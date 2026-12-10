@@ -51,8 +51,39 @@ try{
     await command('Page.navigate',{url:process.env.HVL_OFFLINE?pathToFileURL(path.resolve(process.env.HVL_OFFLINE)).href:'http://127.0.0.1:'+port});
     await when("!!window.hvl && hvl.match.state.tick>0");
     await js("document.getElementById('health').click();hvl.match.state.fighters[0].x=600;hvl.match.state.fighters[1].x=657;");
+    await js(`document.querySelector('#game details').open=true;
+        document.getElementById('recordVideo').checked=!document.getElementById('recordVideo').disabled;
+        window.downloads=[];const createURL=URL.createObjectURL;
+        URL.createObjectURL=blob=>{downloads.push(blob);return createURL.call(URL,blob);};
+        HTMLAnchorElement.prototype.click=function(){};
+        document.getElementById('recordStart').click();
+        window.dispatchEvent(new ErrorEvent('error',{message:'diagnostic test error'}));`);
     await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyJ'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyJ'}));");
     await when('hvl.match.state.fighters[1].life < hvl.match.state.fighters[1].spec.life');
+    await js(`document.getElementById('bugNote').value='Kick connects';
+        document.getElementById('markBug').click();document.getElementById('recordStop').click();
+        document.getElementById('sessionExport').click();`);
+    assert.equal(await js("(async()=>JSON.parse(await downloads[0].text()).engineVersion)()"),'002');
+    assert.equal(await js('hvl.session.markers[0].note'),'Kick connects');
+    assert.equal(await js('hvl.session.runtime[0].message'),'diagnostic test error');
+    assert(await js('hvl.session.frameRate.length>0'));
+    const videoEnabled=await js("document.getElementById('recordVideo').checked");
+    if(process.env.HVL_REQUIRE_VIDEO)assert(videoEnabled,'Canvas video APIs are unavailable');
+    if(videoEnabled){
+        await when("!document.getElementById('videoExport').disabled");
+        await js("document.getElementById('videoExport').click()");
+        assert(await js("downloads[1].size>0 && downloads[1].type.startsWith('video/')"));
+    }
+    await js(`(async()=>{
+        const imported=new DataTransfer();
+        imported.items.add(new File([await downloads[0].text()],'session.json',{type:'application/json'}));
+        const input=document.getElementById('sessionImport');input.files=imported.files;
+        input.dispatchEvent(new Event('change'));
+    })()`);
+    await when("document.getElementById('diagnosticStatus').textContent.startsWith('Imported')");
+    await js("document.getElementById('sessionReplay').click()");
+    await when("document.getElementById('diagnosticStatus').textContent.includes('Replay verified')");
+    await js("document.getElementById('replayExit').click()");
     const screenshot=await command('Page.captureScreenshot',{format:'png'});
     if(process.argv[3]){
         const {writeFile}=await import('node:fs/promises');
@@ -70,7 +101,7 @@ try{
     assert.equal(await js('hvl.project.characters[0].animations.idle.frames.at(-1).anchor[0]'),17);
     assert.equal(await js('hvl.match.state.stage.width'),1500);
     assert.deepEqual(pageErrors,[]);
-    console.log('Browser checks passed: keyboard hit, canvas, PNG import, anchor/stage edit, persistence and shared runtime configuration.');
+    console.log('Browser checks passed: keyboard hit, recording, marker, runtime/FPS, JSON export/import, replay, PNG import, edits and persistence. Canvas video: '+(videoEnabled?'verified':'unavailable')+'.');
 }finally{
     ws?.close();edge.kill();server.kill();
 }

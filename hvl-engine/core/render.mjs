@@ -2,13 +2,18 @@ import { animationFrame, spriteOf, boxes, clamp, HZ } from './engine.mjs';
 
 export function assetCache(request=()=>new Image()) {
     const images=new Map();
-    return url=>{
+    const lookup=url=>{
         if(!images.has(url)){
             const image=request();image.src=url;images.set(url,image);
         }
         const image=images.get(url);
         return image.complete&&image.naturalWidth ? image : null;
     };
+    lookup.status=url=>{
+        const image=images.get(url);
+        return !image?.complete?'loading':image.naturalWidth?'ready':'missing';
+    };
+    return lookup;
 }
 
 export function sprite(ctx, frame, x, y, facing, scale, cache, color='#74ded8'){

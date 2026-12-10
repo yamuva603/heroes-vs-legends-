@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Heroes vs Legends · Engine 001</title>
+  <title>Heroes vs Legends · Engine 002</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <header>
-    <div><span class="eyebrow">HVL / ENGINE 001</span><h1>Heroes vs Legends</h1></div>
+    <div><span class="eyebrow">HVL / ENGINE 002</span><h1>Heroes vs Legends</h1></div>
     <nav aria-label="Workspace"><button id="gameTab" class="active">Play</button><button id="studioTab">Studio</button></nav>
   </header>
   <main>
@@ -30,6 +30,18 @@
         <h3>Frame data</h3><output id="telemetry" class="mono"></output>
       </aside>
       <div class="controls panel"><div><b>Player 1</b> WASD · U/Y punches · J/K kicks · Shift dash · H special · G throw</div><div><b>Player 2</b> Arrows · Numpad 4/5 punches · 1/2 kicks · 3 dash · 6 special · 0 throw</div><div><b>Gamepad</b> Stick/D-pad · X/Y punches · A/B kicks · RT dash · RB special · LB throw</div></div>
+      <details class="controls panel">
+        <summary>Gameplay diagnostics</summary>
+        <div class="row">
+          <button id="recordStart">Start Recording</button><button id="recordStop" disabled>Stop Recording</button>
+          <button id="markBug" disabled>Add Bug Marker</button><button id="sessionExport" disabled>Export Session</button>
+          <button id="sessionReplay" disabled>Replay Session</button><button id="replayExit" disabled>Exit Replay</button>
+        </div>
+        <label>Bug marker note<input id="bugNote" maxlength="240" placeholder="Optional"></label>
+        <label>Import session<input id="sessionImport" type="file" accept=".json,application/json"></label>
+        <div class="row"><label><input id="recordVideo" type="checkbox"> Capture canvas video</label><button id="videoExport" disabled>Export Video</button></div>
+        <output id="diagnosticStatus" role="status">Recording is off.</output>
+      </details>
     </section>
     <section id="studio" class="workspace" hidden>
       <section class="panel preview">

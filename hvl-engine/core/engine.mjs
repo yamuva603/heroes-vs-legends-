@@ -100,10 +100,11 @@ export function createMatch(config,options={}) {
         fighters:specs.map((c,i)=>createActor(c,stage.spawn[i],i===0?1:-1)), projectiles:[], events:[],stage};
     s.teams=teams.map(rosterIds=>({rosterIds:[...rosterIds],activeIndex:0,tagCooldown:0,assistCooldown:0}));
     const training=options.training??{};
+    let observe=options.observe;
     s.training=!!training.enabled;
     const emit=(kind,x,y,target=null)=>s.events.push({kind,x,y,target});
 
-    function remember(a,input){
+    function remember(a,input,side){
         const raw=Math.sign((input.right?1:0)-(input.left?1:0));
         const direction=raw*a.facing;
         if(a.history.at(-1)?.direction!==direction||a.history.at(-1)?.down!==!!input.down){
@@ -118,6 +119,7 @@ export function createMatch(config,options={}) {
                 if(d>=0&&a.history.slice(d+1).some(x=>x.down&&x.direction===1)&&direction===1&&!input.down)action='special';
             }
             a.pending.push({action,tick:s.tick});
+            if(observe)observe({kind:'buffer',side,button,action});
         }
         a.pending=a.pending.filter(x=>s.tick-x.tick<=8);
     }
@@ -136,10 +138,16 @@ export function createMatch(config,options={}) {
             const desired=a.pending.find(p=>{
                 const candidate=a.spec.moves[moveKey(a,input,p.action)];
                 if(p.action==='jump'||p.action==='dash')return onGround(a)&&!locked;
-                if(!candidate||candidate.groundOnly&&!onGround(a)||a.meter<(candidate.cost??0))return false;
-                return !locked||(a.hit&&current?.cancel?.includes(p.action));
+                const eligible=!!candidate&&!(candidate.groundOnly&&!onGround(a))&&a.meter>=(candidate.cost??0);
+                const accepted=eligible&&(!locked||(a.hit&&current?.cancel?.includes(p.action)));
+                if(observe&&locked&&current)observe({kind:'cancel',side:index,from:a.state,
+                    action:p.action,inputTick:p.tick,accepted:!!accepted});
+                return accepted;
             });
             if(desired){
+                if(observe)observe({kind:'action',side:index,action:desired.action,
+                    move:['jump','dash'].includes(desired.action)?desired.action:moveKey(a,input,desired.action),
+                    inputTick:desired.tick,delayTicks:s.tick-desired.tick});
                 a.pending.splice(0,a.pending.indexOf(desired)+1);
                 if(desired.action==='jump'){a.vy=-a.spec.jump;a.y=-.01;enter(a,'jump');}
                 else if(desired.action==='dash'){a.vx=a.facing*a.spec.speed*2.8;enter(a,'dash');a.stun=8;locked=true;}
@@ -175,7 +183,7 @@ export function createMatch(config,options={}) {
         }
         if(onGround(a))a.vx=approach(a.vx,0,locked?.38:.08);
     }
-    const result=(a,b,m,input,position,target)=>{
+    const result=(a,b,m,input,position,target,contact)=>{
         const back=b.facing===1?input.left:input.right;
         const guard=m.level!=='throw'&&onGround(b)&&back&&
             (!b.spec.moves[b.state])&&b.state!=='hit'&&b.state!=='knockdown'&&
@@ -194,6 +202,7 @@ export function createMatch(config,options={}) {
         b.meter=clamp(b.meter+6,0,b.spec.meter);
         s.freeze=Math.max(s.freeze,m.stop);
         emit(guard?'block':'hit',position.x,position.y,target);
+        if(observe)observe({...contact,outcome:guard?'blocked':'hit',combo:guard?null:a.combo});
     };
     function step(first=blank,second=blank){
         s.events.length=0;
@@ -203,7 +212,8 @@ export function createMatch(config,options={}) {
             {left:s.fighters[1].facing===1,right:s.fighters[1].facing===-1,down:true}:
             training.dummy==='jump'&&!s.fighters[1].stun&&onGround(s.fighters[1])?{press:['jump']}:blank;
         const inputs=[first,second],actors=s.fighters;
-        actors.forEach((a,i)=>remember(a,inputs[i]));
+        if(observe)observe({kind:'effective-input',inputs});
+        actors.forEach((a,i)=>remember(a,inputs[i],i));
         if(s.freeze>0){s.freeze--;return;}
         actors.forEach((a,i)=>move(a,actors[1-i],inputs[i],i));
         const [l,r]=actors[0].x<=actors[1].x?actors:[actors[1],actors[0]];
@@ -215,17 +225,28 @@ export function createMatch(config,options={}) {
         const contacts=[];
         actors.forEach((a,i)=>{
             const b=actors[1-i],m=a.spec.moves[a.state],hit=attackBox(a);
-            if(hit&&overlap(hit,boxAt(b,hurt(b)))&&(m.level!=='throw'||onGround(b)&&b.stun===0)){
-                a.hit=true;contacts.push([a,b,m,inputs[1-i],{x:hit.x+hit.w/2,y:hit.y+hit.h/2},1-i]);
+            if(hit){
+                const hurtbox=boxAt(b,hurt(b)),intersects=overlap(hit,hurtbox);
+                const eligible=m.level!=='throw'||onGround(b)&&b.stun===0;
+                const contact=observe?{kind:'contact',source:'fighter',side:i,target:1-i,move:a.state,
+                    age:a.age,hitbox:hit,hurtbox,intersects,eligible}:undefined;
+                if(intersects&&eligible){
+                    a.hit=true;contacts.push([a,b,m,inputs[1-i],{x:hit.x+hit.w/2,y:hit.y+hit.h/2},1-i,contact]);
+                }else if(observe)observe(contact);
             }
         });
         s.projectiles=s.projectiles.filter(p=>{
             p.x+=p.facing*p.spec.speed;p.age++;
             const target=1-p.owner,b=actors[target];
-            if(overlap(boxAt(p,p.spec.box),boxAt(b,hurt(b)))){
-                contacts.push([actors[p.owner],b,p.move,inputs[target],p,target]);return false;
+            const hitbox=boxAt(p,p.spec.box),hurtbox=boxAt(b,hurt(b)),intersects=overlap(hitbox,hurtbox);
+            const contact=observe?{kind:'contact',source:'projectile',side:p.owner,target,move:'special',
+                age:p.age,hitbox,hurtbox,intersects,eligible:true}:undefined;
+            if(intersects){
+                contacts.push([actors[p.owner],b,p.move,inputs[target],p,target,contact]);return false;
             }
-            return p.age<p.spec.life&&p.x>-100&&p.x<stage.width+100;
+            const remains=p.age<p.spec.life&&p.x>-100&&p.x<stage.width+100;
+            if(observe)observe(remains?contact:{...contact,outcome:'miss'});
+            return remains;
         });
         contacts.forEach(c=>result(...c));
         actors.forEach(a=>{a.age++;if(training.infiniteMeter)a.meter=a.spec.meter;});
@@ -234,5 +255,5 @@ export function createMatch(config,options={}) {
             s.phase='finish';s.winner=a===b?null:a>b?0:1;
         }
     }
-    return {state:s,step};
+    return {state:s,step,setObserver(callback){observe=callback;}};
 }

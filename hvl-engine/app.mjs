@@ -1,5 +1,6 @@
-import {createMatch, validate, fixedClock, animationFrame, HZ} from './core/engine.mjs';
+import {createMatch, validate, fixedClock, animationFrame, spriteOf, HZ} from './core/engine.mjs';
 import {assetCache, sprite, renderGame} from './core/render.mjs';
+import {startSession, recordTick, replaySession, SESSION_LIMIT} from './core/diagnostics.mjs';
 const $=id=>document.getElementById(id);
 const defaults=validate(await (await fetch('./project.json')).json());
 const storageKey='hvl-engine-001';
@@ -35,6 +36,7 @@ function push(i,name){edges[i].push(name);}
 window.addEventListener('keydown',event=>{
     if(editing||event.target?.matches?.('input,select,textarea,button'))return;
     if(event.code==='Escape'&&!event.repeat){togglePause();return;}
+    if(replay)return;
     const side=keyboardSide(event.code);
     if(side<0||side===1&&$('mode').value==='training')return;
     event.preventDefault();
@@ -77,18 +79,40 @@ function setFighters(){
     fill('editFighter',entries,$('editFighter').value||entries[0][0]);
 }
 function reset(){
-    match=createMatch(project,{ids:[$('p1').value,$('p2').value],
+    stopRecording('Match setup changed.');
+    leaveReplay();
+    matchSettings={ids:[$('p1').value,$('p2').value],seconds:99,
         training:{enabled:$('mode').value==='training',dummy:$('dummy').value,
-            infiniteHealth:$('health').checked,infiniteMeter:$('meter').checked}});
+            infiniteHealth:$('health').checked,infiniteMeter:$('meter').checked}};
+    match=createMatch(project,matchSettings);
     document.querySelectorAll('#game button').forEach(b=>b.blur());
     history.length=0;held.clear();edges.forEach(e=>e.length=0);paused=false;$('pause').textContent='Pause';
 }
 function togglePause(){paused=!paused;$('pause').textContent=paused?'Resume':'Pause';}
 function advance(){
+    if(replay){
+        if(replay.done)return;
+        try{
+            replay.step();
+            sound(replay.match.state.events);
+            if(replay.done)diagnosticMessage('Replay verified through tick '+replay.match.state.tick+'.');
+        }catch(error){
+            if(!paused)togglePause();
+            diagnosticMessage(error.message);
+        }
+        return;
+    }
     const inputs=[readInput(0),readInput(1)];
     const symbols=[inputs[0].left?'L':'',inputs[0].right?'R':'',inputs[0].down?'D':'',...inputs[0].press].filter(Boolean).join('+');
     if(symbols&&history.at(-1)!==symbols){history.push(symbols);if(history.length>7)history.shift();}
-    match.step(...inputs);sound(match.state.events);
+    if(recording)trace=[];
+    match.step(...inputs);
+    if(recording){
+        recordTick(session,match,inputs,trace);
+        if(session.ticks.length>=SESSION_LIMIT)stopRecording('Recording limit reached.');
+    }
+    trace=null;
+    sound(match.state.events);
 }
 const clock=fixedClock(advance);
 $('pause').onclick=()=>{togglePause();$('pause').blur();};
@@ -115,6 +139,7 @@ function setEditor(){
 }
 const status=message=>$('editorStatus').textContent=message;
 function tab(studio){
+    if(studio){stopRecording('Opened Studio.');leaveReplay();}
     editing=studio;held.clear();edges.forEach(e=>e.length=0);
     $('game').hidden=studio;$('studio').hidden=!studio;
     $('studioTab').classList.toggle('active',studio);$('gameTab').classList.toggle('active',!studio);
@@ -185,22 +210,163 @@ function renderPreview(dt){
     sprite(ctx,sample.frame,x,y,face,c.scale*1.5,cache,c.color);
     ctx.strokeStyle='#74ffcf';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.moveTo(x,y-12);ctx.lineTo(x,y+12);ctx.stroke();
 }
+let matchSettings, session, recording=false, trace, replay, livePaused;
+let video, videoBlob, spriteSeen, frameSample;
+const diagnosticMessage=message=>$('diagnosticStatus').textContent=message;
+function diagnosticControls(){
+    $('recordStart').disabled=recording||!!replay||!!video;
+    $('recordStop').disabled=$('markBug').disabled=!recording;
+    $('sessionExport').disabled=!session;
+    $('sessionReplay').disabled=recording||!!replay||!session?.ticks.length;
+    $('replayExit').disabled=!replay;
+    $('sessionImport').disabled=recording||!!replay;
+    $('videoExport').disabled=!videoBlob;
+}
+function downloadSessionFile(blob,name){
+    const href=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=href;link.download=name;link.click();
+    setTimeout(()=>URL.revokeObjectURL(href),1000);
+}
+function reportRuntime(kind,message,details={}){
+    if(recording&&session.runtime.length<500)session.runtime.push({
+        tick:match.state.tick,kind,message:String(message).slice(0,1000),...details,
+    });
+}
+window.addEventListener('error',event=>reportRuntime('error',event.message||'Resource error',
+    {file:event.filename??'',line:event.lineno??0,column:event.colno??0}),true);
+window.addEventListener('unhandledrejection',event=>reportRuntime('rejection',event.reason?.message??event.reason));
+function startVideo(){
+    let stream;
+    try{
+        stream=$('arena').captureStream(HZ);
+        const recorder=new MediaRecorder(stream),chunks=[];
+        recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
+        recorder.onerror=event=>reportRuntime('video',event.error?.message??'Video capture failed');
+        recorder.onstop=()=>{
+            stream.getTracks().forEach(track=>track.stop());
+            if(chunks.length)videoBlob=new Blob(chunks,{type:recorder.mimeType});
+            video=null;diagnosticControls();
+        };
+        recorder.start(1000);
+        video=recorder;
+    }catch(error){
+        stream?.getTracks().forEach(track=>track.stop());
+        reportRuntime('video',error.message);
+        diagnosticMessage('Recording gameplay. Video unavailable: '+error.message);
+    }
+}
+function stopRecording(reason=''){
+    if(!recording)return;
+    flushFrameSample();
+    recording=false;
+    match.setObserver(null);
+    session.endedAt=new Date().toISOString();
+    session.stopReason=reason||'Stopped manually';
+    if(video?.state==='recording')video.stop();
+    diagnosticControls();
+    diagnosticMessage([reason,session.ticks.length+' simulation ticks recorded.'].filter(Boolean).join(' '));
+}
+function leaveReplay(){
+    if(!replay)return;
+    replay=null;
+    if(paused!==livePaused)togglePause();
+    held.clear();edges.forEach(queue=>queue.length=0);
+    diagnosticControls();
+    diagnosticMessage('Returned to the live match.');
+}
+function flushFrameSample(){
+    if(!frameSample?.count)return;
+    const {count,ms,maxMs}=frameSample;
+    if(session.frameRate.length<18000)session.frameRate.push({
+        tick:match.state.tick,frames:count,elapsedMs:ms,fps:count*1000/ms,maxFrameMs:maxMs,
+    });
+    frameSample={count:0,ms:0,maxMs:0};
+}
+function recordPresentation(elapsedMs){
+    if(elapsedMs>0){
+        frameSample.count++;frameSample.ms+=elapsedMs;
+        frameSample.maxMs=Math.max(frameSample.maxMs,elapsedMs);
+        if(frameSample.ms>=1000)flushFrameSample();
+    }
+    for(const [side,actor] of match.state.fighters.entries()){
+        const sample=spriteOf(actor),image=sample?.frame.image;
+        const reason=!image?'missing-animation':cache.status(image)==='ready'?null:
+            cache.status(image)==='missing'?'missing-sprite':'loading-sprite';
+        if(!reason)continue;
+        const key=JSON.stringify([side,actor.state,sample?.index,reason]);
+        if(spriteSeen.has(key)||session.sprites.length>=1000)continue;
+        spriteSeen.add(key);
+        session.sprites.push({tick:match.state.tick,side,fighter:actor.spec.id,
+            animation:actor.state,frame:sample?.index??null,reason,placeholder:true});
+    }
+}
+$('recordVideo').disabled=typeof MediaRecorder!=='function'||typeof $('arena').captureStream!=='function';
+$('recordStart').onclick=()=>{
+    session=startSession(project,matchSettings,match.state);
+    session.presentation={speedAtStart:Number($('speed').value),videoRequested:$('recordVideo').checked};
+    spriteSeen=new Set();frameSample={count:0,ms:0,maxMs:0};
+    recording=true;videoBlob=null;
+    match.setObserver(event=>trace?.push(event));
+    diagnosticMessage('Recording gameplay.');
+    if($('recordVideo').checked)startVideo();
+    diagnosticControls();$('recordStart').blur();
+};
+$('recordStop').onclick=()=>{stopRecording();$('recordStop').blur();};
+$('markBug').onclick=()=>{
+    if(session.markers.length<1000)session.markers.push({tick:match.state.tick,note:$('bugNote').value.trim()});
+    $('bugNote').value='';$('markBug').blur();
+    diagnosticMessage('Bug marker added at tick '+match.state.tick+'.');
+};
+$('sessionExport').onclick=()=>{
+    downloadSessionFile(new Blob([JSON.stringify(session)],{type:'application/json'}),'hvl-engine-002-session.json');
+    $('sessionExport').blur();
+};
+$('videoExport').onclick=()=>{
+    const extension=videoBlob.type.startsWith('video/mp4')?'mp4':'webm';
+    downloadSessionFile(videoBlob,'hvl-engine-002-gameplay.'+extension);
+    $('videoExport').blur();
+};
+$('sessionReplay').onclick=()=>{
+    try{
+        replay=replaySession(session);
+        livePaused=paused;
+        if(paused)togglePause();
+        diagnosticControls();
+        diagnosticMessage('Replaying '+session.ticks.length+' simulation ticks.');
+    }catch(error){diagnosticMessage(error.message);}
+    $('sessionReplay').blur();
+};
+$('replayExit').onclick=leaveReplay;
+$('sessionImport').onchange=async event=>{
+    const file=event.target.files[0];event.target.value='';
+    if(!file)return;
+    try{
+        if(file.size>80_000_000)throw Error('Session exceeds 80 MB.');
+        const imported=JSON.parse(await file.text());
+        replaySession(imported);
+        if(recording||replay)return;
+        session=imported;videoBlob=null;diagnosticControls();
+        diagnosticMessage('Imported '+session.ticks.length+' simulation ticks.');
+    }catch(error){diagnosticMessage(error.message);}
+};
 setFighters();setEditor();reset();
 let previous=performance.now();
 function render(now){
-    const dt=Math.min(.12,(now-previous)/1000);previous=now;
+    const elapsed=now-previous,dt=Math.min(.12,elapsed/1000);previous=now;
     if(editing)renderPreview(dt);
     else{
-        scanControllers();
+        if(!replay)scanControllers();
         if(!paused)clock(dt*Number($('speed').value));
-        draw(match.state,$('debug').checked);
-        const a=match.state.fighters[0],m=a.spec.moves[a.state];
-        $('matchStatus').textContent=paused?'Paused':match.state.phase==='finish'?'Round complete · Restart to rematch':$('mode').value==='training'?'Training':'Local versus';
-        $('combo').textContent=a.combo>1&&match.state.tick<a.comboUntil?a.combo+' hits':'';
+        const display=replay?.match.state??match.state;
+        draw(display,$('debug').checked);
+        if(recording)recordPresentation(elapsed);
+        const a=display.fighters[0],m=a.spec.moves[a.state];
+        $('matchStatus').textContent=replay?'Replay · Tick '+display.tick:paused?'Paused':display.phase==='finish'?'Round complete · Restart to rematch':$('mode').value==='training'?'Training':'Local versus';
+        $('combo').textContent=a.combo>1&&display.tick<a.comboUntil?a.combo+' hits':'';
         $('telemetry').textContent=a.state+' · '+a.age+'f'+(m?'\n'+m.startup+' / '+m.active+' / '+m.recovery+' S/A/R':'')+
             '\nInput '+(history.slice(-5).join(' › ')||'—');
     }
     requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
-window.hvl={get match(){return match;},get project(){return project;}};
+window.hvl={get match(){return match;},get project(){return project;},get session(){return session;}};
