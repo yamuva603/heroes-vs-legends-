@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp, readFile} from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+const browser=process.argv[2];
+assert(browser,'Pass the Edge or Chrome executable as the first argument');
+const profile=await mkdtemp(path.join(os.tmpdir(),'hvl-browser-'));
+const server=spawn(process.execPath,['preview.mjs'],{cwd:root,env:{...process.env,HVL_PORT:'0'},windowsHide:true});
+const port=await new Promise((resolve,reject)=>{
+    const deadline=setTimeout(()=>reject(Error('Web server failed to start')),6000);
+    server.stdout.on('data',d=>{const m=/:(\d+)/.exec(d.toString());if(m){clearTimeout(deadline);resolve(Number(m[1]));}});
+    server.once('error',reject);
+});
+const edge=spawn(browser,['--headless=new','--disable-gpu','--no-first-run','--window-size=1440,960','--remote-debugging-port=0','--disable-background-networking','--user-data-dir='+profile,'about:blank'],{windowsHide:true});
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+let ws;
+try{
+    let debug;
+    for(let i=0;i<100&&!debug;i++){
+        try {debug=(await readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];}catch{await sleep(100);}
+    }
+    assert(debug,'Browser did not expose DevTools');
+    const targets=await fetch('http://127.0.0.1:'+debug+'/json/list').then(r=>r.json());
+    ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
+    await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});});
+    let sequence=0;const pending=new Map(),pageErrors=[];
+    ws.addEventListener('message',event=>{
+        const data=JSON.parse(event.data);
+        if(data.method==='Runtime.exceptionThrown')pageErrors.push(data.params.exceptionDetails.text);
+        if(data.id&&pending.has(data.id)){pending.get(data.id)(data);pending.delete(data.id);}
+    });
+    const command=async(method,params={})=>{
+        const id=++sequence;
+        const r=await new Promise(resolve=>{pending.set(id,resolve);ws.send(JSON.stringify({id,method,params}));});
+        assert.ok(!r.error,JSON.stringify(r.error));return r.result;
+    };
+    const js=async expression=>{
+        const r=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+        assert.ok(!r.exceptionDetails,r.exceptionDetails?.exception?.description);return r.result.value;
+    };
+    const when=async expression=>{
+        for(let i=0;i<80;i++)if(await js(expression))return;
+        else await sleep(25);
+        assert.fail('Browser condition failed '+expression);
+    };
+    await command('Runtime.enable');await command('Page.enable');
+    await command('Page.navigate',{url:process.env.HVL_OFFLINE?pathToFileURL(path.resolve(process.env.HVL_OFFLINE)).href:'http://127.0.0.1:'+port});
+    await when("!!window.hvl && hvl.match.state.tick>0");
+    await js("document.getElementById('health').click();hvl.match.state.fighters[0].x=600;hvl.match.state.fighters[1].x=657;");
+    await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyJ'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyJ'}));");
+    await when('hvl.match.state.fighters[1].life < hvl.match.state.fighters[1].spec.life');
+    const screenshot=await command('Page.captureScreenshot',{format:'png'});
+    if(process.argv[3]){
+        const {writeFile}=await import('node:fs/promises');
+        await writeFile(process.argv[3],Buffer.from(screenshot.data,'base64'));
+    }
+    await js("document.getElementById('studioTab').click()");
+    await when("!document.getElementById('studio').hidden");
+    const sample=await readFile(new URL('../assets/pulseforge.png',import.meta.url));
+    await js(`(()=>{const t=new DataTransfer(), p=Uint8Array.from(atob('${sample.toString('base64')}'),x=>x.charCodeAt(0));t.items.add(new File([p],'added.png',{type:'image/png'}));const input=document.getElementById('png');input.files=t.files;input.dispatchEvent(new Event('change'));return true;})()`);
+    await when("document.getElementById('editorStatus').textContent.includes('1 PNG')");
+    await js("document.getElementById('anchorX').value=17;document.getElementById('applyFrame').click();document.getElementById('stageWidth').value=1500;document.getElementById('applyStage').click();document.getElementById('save').click();");
+    await when("document.getElementById('editorStatus').textContent.includes('saved')");
+    await command('Page.reload');
+    await when('window.hvl?.project.stage.width===1500');
+    assert.equal(await js('hvl.project.characters[0].animations.idle.frames.at(-1).anchor[0]'),17);
+    assert.equal(await js('hvl.match.state.stage.width'),1500);
+    assert.deepEqual(pageErrors,[]);
+    console.log('Browser checks passed: keyboard hit, canvas, PNG import, anchor/stage edit, persistence and shared runtime configuration.');
+}finally{
+    ws?.close();edge.kill();server.kill();
+}

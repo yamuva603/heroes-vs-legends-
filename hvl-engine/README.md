@@ -1,0 +1,24 @@
+# Heroes vs Legends Engine 001
+
+Open the offline HTML build with Edge or Chrome. Select **Play** for training or local versus and **Studio** to import PNGs, review frames, and edit sprite anchors or stage placement. Use **Export JSON** for a portable project copy. Browser storage is scoped to the current origin or local file.
+
+## Source workflow
+
+Use Node.js 22 or newer. There are no dependency installs.
+
+    node preview.mjs
+    node --test tests/engine.test.mjs
+    node tests/browser.mjs "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
+    node pack-offline.mjs HVL-Engine-001-Play.html
+
+Open http://127.0.0.1:8080 for the source development server. Its embedded offline counterpart runs without Node. The game shows the current controls. WASD and U/Y/J/K are player one. Arrow keys and NumPad are player two. Optional controller input uses common standard-layout gamepads.
+
+## Architecture
+
+Native browser ES modules and Canvas 2D are the initial runtime. TypeScript remains a reasonable migration once the shared schema stabilizes. Plain ES modules remove the bundler and build steps for this first milestone. The fixed-tick engine has no DOM dependency. Canvas and audio consume state and events. Character and stage settings are shared between the game and Studio.
+
+The simulation uses 60 Hz ticks and a single stage coordinate system. Fighter Y is positive downward relative to the ground. Sprite anchors are pixels inside the source frame and scale applies to the whole character. Facing mirrors both render offsets and collision rectangles. Sprites, hitboxes, hurtboxes, and pushboxes have separate data. Camera motion affects rendering only.
+
+Copy the stage and character examples under templates or use project.json as a complete example. Art in the two starter atlases comes from the supplied approved Native 008 crops, including identified provisional pose mappings. No Ikemen assets or runtime code are required. Character and stage additions live in the project data.
+
+See ENGINE_STATUS.md for coverage and HANDOFF.md for art production.

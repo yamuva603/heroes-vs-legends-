@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Heroes vs Legends · Engine 001</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <div><span class="eyebrow">HVL / ENGINE 001</span><h1>Heroes vs Legends</h1></div>
+    <nav aria-label="Workspace"><button id="gameTab" class="active">Play</button><button id="studioTab">Studio</button></nav>
+  </header>
+  <main>
+    <section id="game" class="workspace">
+      <div class="arena">
+        <canvas id="arena" width="960" height="540" aria-label="HVL fighting stage"></canvas>
+        <div class="arena-footer"><span id="matchStatus" role="status"></span><span id="combo"></span></div>
+      </div>
+      <aside class="panel">
+        <h2>Match setup</h2>
+        <label>Mode<select id="mode"><option value="training">Training</option><option value="versus">Local versus</option></select></label>
+        <label>Player 1<select id="p1"></select></label><label>Player 2<select id="p2"></select></label>
+        <label>Dummy<select id="dummy"><option value="idle">Idle</option><option value="block">Block</option><option value="jump">Jump</option></select></label>
+        <label><input id="health" type="checkbox" checked> Infinite dummy health</label>
+        <label><input id="meter" type="checkbox"> Infinite meter</label>
+        <label><input id="debug" type="checkbox"> Show collision boxes</label>
+        <label>Speed<select id="speed"><option value="1">100%</option><option value=".5">50%</option><option value=".25">25%</option></select></label>
+        <div class="row"><button id="restart" class="primary">Restart</button><button id="pause">Pause</button><button id="step">Step</button></div>
+        <h3>Frame data</h3><output id="telemetry" class="mono"></output>
+      </aside>
+      <div class="controls panel"><div><b>Player 1</b> WASD · U/Y punches · J/K kicks · Shift dash · H special · G throw</div><div><b>Player 2</b> Arrows · Numpad 4/5 punches · 1/2 kicks · 3 dash · 6 special · 0 throw</div><div><b>Gamepad</b> Stick/D-pad · X/Y punches · A/B kicks · RT dash · RB special · LB throw</div></div>
+    </section>
+    <section id="studio" class="workspace" hidden>
+      <section class="panel preview">
+        <h2>Animation preview</h2><canvas id="preview" width="600" height="370" aria-label="Animation anchor preview"></canvas>
+        <div class="row"><button id="previewPlay">Play</button><button id="previewNext">Next frame</button><label><input id="mirror" type="checkbox"> Mirror</label><label><input id="onion" type="checkbox"> Onion skin</label><label>Speed<select id="previewSpeed"><option value="1">100%</option><option value=".5">50%</option><option value=".25">25%</option></select></label></div>
+        <p id="editorStatus" role="status"></p>
+      </section>
+      <aside class="panel editor">
+        <h2>Character &amp; animation</h2>
+        <label>Fighter<select id="editFighter"></select></label>
+        <label>Animation<select id="animation"></select></label>
+        <label>Frame<select id="frame"></select></label>
+        <label>Import PNG frames<input id="png" type="file" accept="image/png" multiple></label>
+        <div class="row"><label>Anchor X<input id="anchorX" type="number"></label><label>Anchor Y<input id="anchorY" type="number"></label><label>Ticks<input id="duration" min="1" type="number"></label></div>
+        <div class="row"><button id="applyFrame">Apply frame</button><button id="earlier">Move earlier</button></div>
+        <h2>Stage</h2>
+        <label>Stage name<input id="stageName"></label><div class="row"><label>Width<input id="stageWidth" type="number"></label><label>Ground Y<input id="stageGround" type="number"></label></div>
+        <div class="row"><label>P1 spawn<input id="spawn1" type="number"></label><label>P2 spawn<input id="spawn2" type="number"></label></div>
+        <button id="applyStage">Apply stage</button>
+        <h2>Project</h2>
+        <div class="row"><button id="save" class="primary">Save locally</button><button id="export">Export JSON</button></div>
+        <label>Import project JSON<input id="import" type="file" accept="application/json"></label>
+      </aside>
+    </section>
+  </main>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

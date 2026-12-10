@@ -1,0 +1,47 @@
+{
+  "loop": false,
+  "frames": [
+    {
+      "crop": [
+        270,
+        122,
+        43,
+        51
+      ],
+      "anchor": [
+        21,
+        51
+      ],
+      "image": "./assets/pulseforge.png",
+      "ticks": 5
+    },
+    {
+      "crop": [
+        315,
+        122,
+        46,
+        47
+      ],
+      "anchor": [
+        23,
+        47
+      ],
+      "image": "./assets/pulseforge.png",
+      "ticks": 3
+    },
+    {
+      "crop": [
+        363,
+        122,
+        41,
+        45
+      ],
+      "anchor": [
+        20,
+        45
+      ],
+      "image": "./assets/pulseforge.png",
+      "ticks": 9
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "Light punch",
+  "startup": 5,
+  "active": 3,
+  "recovery": 9,
+  "damage": 47,
+  "stun": 12,
+  "block": 8,
+  "stop": 4,
+  "level": "mid",
+  "push": 3.5,
+  "launch": 0,
+  "knockdown": false,
+  "box": {
+    "x": 13,
+    "y": -117,
+    "w": 68,
+    "h": 39
+  },
+  "cancel": [
+    "lp",
+    "hp",
+    "lk",
+    "hk",
+    "special"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "skyline-dock",
+  "name": "Skyline Dock",
+  "width": 1340,
+  "ground": 436,
+  "spawn": [
+    527,
+    813
+  ],
+  "palette": [
+    "#111934",
+    "#3c557b",
+    "#192f49",
+    "#172f42"
+  ]
+}
