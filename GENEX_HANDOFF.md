@@ -1,20 +1,11 @@
-# Genex / Codex handoff
+# Genex / Codex handoff — Native 008
 
-Read AGENTS.md first. Native Ikemen GO v1.0.0 is the documented primary target; Roblox is a separate prototype/port. Do not silently switch engines. Ask the owner which target to resume if unclear.
+Archive inspected Dec 10: HVL-008-Complete-Handoff(2).zip, 331 files, 182953321 uncompressed bytes, ZIP CRC checks passed. SHA256: 2a1c06f95978f0f4f464169ab62da00843674e4199f5dcfb67822981ba4862a7. Archive is local, not confirmed uploaded to GitHub.
 
-## Status
-The existing AGENTS.md explicitly says Native 005C/005D, Sprite Factory 003 and binary assets are not confirmed committed. README.md and default.project.json were not found during the Dec 10 audit. The complete HVL-008 ZIP was not available for inspection. No runtime tests were performed. Do not claim the repository is a runnable game until verified.
+Open extracted archive root in Genex. Read IMPLEMENTATION.md first, then AGENTS.md (from GitHub). Native 007 is the documented working baseline; Native 008 art is not yet integrated. Native Ikemen GO first; Roblox later. Latest art: assets/native008/pulseforge.png and assets/native008/vela-strike.png. Older references are historical. Do not substitute old designs. game/Ikemen_GO.exe is the Windows launch candidate; runtime not tested here. Preserve game/LICENSES.txt and Bastion Forge.
 
-## First session
-1. Inventory the local folder and compare against AGENTS.md. Obtain the owner's HVL-008 complete handoff and preserve an untouched backup.
-2. Identify the latest runnable baseline, engine version, licenses, asset manifests and test commands. Keep native and Roblox work separate.
-3. Record missing files and conflicting character references; use the latest owner-approved source art, not invented replacements. Existing repository instructions specify Vela's dark dreadlocks; older concepts may differ.
-4. Run baseline tests before changing code. Work in small reversible commits; never overwrite source art.
-5. Prioritize two playable fighters: movement, facing, jumps, attacks, hit detection, recovery, round reset, animation alignment and distinct specials. Verify in the actual engine.
-6. Maintain STATUS.md, ASSETS.md and CHANGELOG.md with observed results, paths, test commands and remaining issues. Do not label untested features complete.
+Pulseforge definition references kfm.cmd, kfm.cns, kfm.sff, kfm.air and kfm.snd; preserve compatibility and audit inherited placeholder mechanics. Vela has velastrike.cmd/cns/sff/air and movelist.dat. tools/sprite-factory.html and tools/factory002/index.html are present. Older cleaned atlases have 40 frames per fighter according to README; do not assume complete animation coverage.
 
-## Roblox recovery lead
-Prior Studio export records show HVL030.ReferenceData, HVL030BReference (Core, Data, FighterArt, Stage, Viewport), HVLInput.InputController and HVLBot08VerificationOnly. Later records mention HVLEngine040A Animation/StateMachine, HVLEngine040B Movement and a proposed 040C adapter. These are recovery leads, not verified current files. Input probe logs do not prove combat works.
+First task: inventory and run baseline on Windows; report errors before editing. Create feature branch. Crop latest art using explicit rectangles, clean transparency, preserve anchors, use nearest neighbor, map distinct poses and audit AIR/SFF references and collision/timing. Keep effects separate. Test both directions, movement, attacks, grabs, specials, guard, KO, menus. Produce contact sheets, coverage and missing pose reports, Windows smoke test. Keep STATUS.md, ASSETS.md and CHANGELOG.md current. Never claim unrun tests passed. Do not rebuild or switch engines. Preserve original archive.
 
-## Agent prompt
-Audit this existing project without rebuilding it. Follow AGENTS.md and this handoff. Report the actual file inventory, missing assets and baseline test results before implementation. Preserve approved art and engine licenses. If required source files are absent, stop and request the handoff archive.
+GitHub transfer: owner must extract and merge the archive locally; binary upload has not been performed. Review git status and licenses before committing. Keep the original ZIP outside the repository; avoid duplicating engine archives in version control.
