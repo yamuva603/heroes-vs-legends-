@@ -1,51 +1,91 @@
-import { animationFrame, spriteOf, boxes, clamp, HZ } from './engine.mjs';
+import { animationFrame, boxes, clamp, HZ } from './engine.mjs';
 
 export function assetCache(request=()=>new Image()) {
     const images=new Map();
-    return url=>{
+    const lookup=url=>{
         if(!images.has(url)){
             const image=request();image.src=url;images.set(url,image);
         }
         const image=images.get(url);
         return image.complete&&image.naturalWidth ? image : null;
     };
+    lookup.status=url=>{
+        const image=images.get(url);
+        return !image?.complete?'loading':image.naturalWidth?'ready':'missing';
+    };
+    return lookup;
 }
 
 export function sprite(ctx, frame, x, y, facing, scale, cache, color='#74ded8'){
+    const [scaleX,scaleY]=Array.isArray(scale)?scale:[scale,scale];
     const texture=frame&&cache(frame.image);
     ctx.save();
     ctx.translate(Math.round(x),Math.round(y));ctx.scale(facing,1);
+    if(frame?.rotation)ctx.rotate(frame.rotation*Math.PI/180);
     if(texture){
         const [sx,sy,w,h]=frame.crop??[0,0,texture.naturalWidth,texture.naturalHeight];
         const [ax,ay]=frame.anchor, [ox,oy]=frame.offset??[0,0];
-        ctx.drawImage(texture,sx,sy,w,h,Math.round((-ax+ox)*scale),Math.round((-ay+oy)*scale),Math.round(w*scale),Math.round(h*scale));
+        ctx.drawImage(texture,sx,sy,w,h,Math.round((-ax+ox)*scaleX),Math.round((-ay+oy)*scaleY),Math.round(w*scaleX),Math.round(h*scaleY));
     }else{
-        ctx.fillStyle=color;ctx.fillRect(-15*scale,-85*scale,30*scale,85*scale);
-        ctx.fillStyle='#10182d';ctx.fillRect(2*scale,-82*scale,10*scale,5*scale);
+        ctx.fillStyle=color;ctx.fillRect(-15*scaleX,-85*scaleY,30*scaleX,85*scaleY);
+        ctx.fillStyle='#10182d';ctx.fillRect(2*scaleX,-82*scaleY,10*scaleX,5*scaleY);
     }
     ctx.restore();
+}
+
+export function visualPose(spec,state,age,facing){
+    const model=spec.visualModels?.[spec.visualModel];
+    const directed=(facing===-1?model?.left:model?.right)?.[state];
+    const clip=directed??model?.animations?.[state]??spec.animations[state];
+    return {sample:animationFrame(clip,age),facing:directed?1:facing,
+        scale:[spec.scale*(model?.scaleX??1),spec.scale*(model?.scaleY??1)],offset:model?.offset??[0,0]};
+}
+
+export function drawVisual(ctx,spec,state,age,facing,x,y,zoom,cache){
+    const view=visualPose(spec,state,age,facing);
+    const [dx,dy]=view.offset;
+    const scale=view.scale.map(s=>s*zoom);
+    const frame=view.sample?.frame;
+    sprite(ctx,frame,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color);
+    for(const layer of frame?.layers??[])sprite(ctx,layer,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color);
 }
 
 export function renderGame(canvas, cache){
     const c=canvas.getContext('2d');
     const W=canvas.width,H=canvas.height;
     let camera,zoom=1,tick=-1,shock=0,particles=[];
+    function drawLayers(stage,foreground){
+        for(const layer of stage.layers??[]){
+            if(Boolean(layer.foreground)!==foreground)continue;
+            const x=Math.round((layer.x??0)-camera*(layer.parallax??(foreground?1:.5))),y=layer.y??0;
+            const scale=layer.scale??1;
+            if(layer.image){
+                const image=cache(layer.image);
+                if(image)c.drawImage(image,x,y,image.naturalWidth*scale,image.naturalHeight*scale);
+            }else if(layer.color){
+                c.fillStyle=layer.color;c.fillRect(x,y,layer.width*scale,layer.height*scale);
+            }
+        }
+    }
     return (state,debug)=>{
         c.imageSmoothingEnabled=false;
         const {stage,fighters}=state;
         const palette=stage.palette??['#101735','#273c65','#132138','#132735'];
         const distance=Math.abs(fighters[0].x-fighters[1].x);
-        const targetZoom=clamp((W-140)/Math.max(distance,550),Math.min(1,W/stage.width),1);
+        const cam=stage.camera??{};
+        const maxZoom=cam.maxZoom??1;
+        const targetZoom=clamp((W-(cam.margin??140))/Math.max(distance,cam.neutralDistance??550),
+            cam.minZoom??Math.min(maxZoom,W/stage.width),maxZoom);
         if(state.tick<tick){camera=undefined;particles=[];shock=0;zoom=targetZoom;}
-        zoom+= (targetZoom-zoom)*.14;
+        zoom+= (targetZoom-zoom)*(cam.zoomSmoothing??.14);
         const half=W/(2*zoom);
         const target=stage.width<=half*2?stage.width/2:clamp((fighters[0].x+fighters[1].x)/2,half,stage.width-half);
-        camera=camera===undefined?target:camera+(target-camera)*.14;
-        const above=clamp(-(fighters[0].y+fighters[1].y)*.15,0,48);
+        camera=camera===undefined?target:camera+(target-camera)*(cam.smoothing??.14);
+        const above=clamp(-(fighters[0].y+fighters[1].y)*(cam.verticalTracking??.15),0,cam.verticalLimit??48);
         const floor=stage.ground+above;
         if(tick!==state.tick){
             for(const e of state.events){
-                if(e.kind==='hit'||e.kind==='block')shock=e.kind==='hit'?6:3;
+                if(e.kind==='hit'||e.kind==='block')shock=(e.kind==='hit'?6:3)*(cam.shake??1);
                 particles.push({...e,life:14});
             }
             for(const p of particles)p.life--;
@@ -67,10 +107,7 @@ export function renderGame(canvas, cache){
                 c.fillStyle=layer===0?palette[2]:'#182943';
             }
         }
-        for(const layer of stage.layers??[]){
-            const image=cache(layer.image);
-            if(image&&!layer.foreground)c.drawImage(image,Math.round((layer.x??0)-camera*(layer.parallax??.5)),layer.y??0);
-        }
+        drawLayers(stage,false);
         c.fillStyle=palette[3];c.fillRect(0,floor,W,H-floor);
         c.fillStyle='#80c4cf';c.fillRect(0,Math.round(floor),W,2);
         c.strokeStyle='#275276';c.lineWidth=1;c.beginPath();
@@ -82,7 +119,7 @@ export function renderGame(canvas, cache){
         for(const a of fighters){
             const x=screenX(a.x),y=screenY(a.y);
             c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(x,floor+3,a.spec.push*zoom,5,0,0,Math.PI*2);c.fill();
-            sprite(c,spriteOf(a)?.frame,x,y,a.facing,a.spec.scale*zoom,cache,a.spec.color);
+            drawVisual(c,a.spec,a.state,a.age,a.facing,x,y,zoom,cache);
             if(debug){
                 for(const [type,b] of Object.entries(boxes(a))){
                     if(!b)continue;
@@ -102,10 +139,7 @@ export function renderGame(canvas, cache){
             c.fillRect(x-size*1.5,y,3,3);c.fillRect(x+size,y+size,3,3);
         }
         c.globalAlpha=1;c.globalCompositeOperation='source-over';
-        for(const layer of stage.layers??[]){
-            const image=cache(layer.image);
-            if(image&&layer.foreground)c.drawImage(image,Math.round((layer.x??0)-camera*(layer.parallax??1)),layer.y??0);
-        }
+        drawLayers(stage,true);
         fighters.forEach((a,i)=>{
             const x=i?W-384:34,w=350,fill=Math.round(w*a.life/a.spec.life);
             c.fillStyle='#081423';c.fillRect(x,39,w,17);

@@ -1,4 +1,6 @@
-# Engine 001 status
+# Engine 002 extensibility status
+
+Engine 001 remains the default project. The [customization matrix](CUSTOMIZATION_MATRIX.md) tracks the new runtime capabilities and remaining work. The original baseline inventory follows.
 
 ## Implemented
 

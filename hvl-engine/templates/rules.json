@@ -1,0 +1,7 @@
+{
+  "seconds": 99,
+  "damageMultiplier": 1,
+  "comboWindow": 55,
+  "comboDecay": 0.12,
+  "minimumComboScale": 0.45
+}

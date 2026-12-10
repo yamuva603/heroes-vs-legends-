@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Heroes vs Legends · Engine 001</title>
+  <title>Heroes vs Legends · Engine 002</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <header>
-    <div><span class="eyebrow">HVL / ENGINE 001</span><h1>Heroes vs Legends</h1></div>
+    <div><span class="eyebrow">HVL / ENGINE 002</span><h1>Heroes vs Legends</h1></div>
     <nav aria-label="Workspace"><button id="gameTab" class="active">Play</button><button id="studioTab">Studio</button></nav>
   </header>
   <main>
@@ -21,6 +21,7 @@
         <h2>Match setup</h2>
         <label>Mode<select id="mode"><option value="training">Training</option><option value="versus">Local versus</option></select></label>
         <label>Player 1<select id="p1"></select></label><label>Player 2<select id="p2"></select></label>
+        <label>Stage<select id="playStage"></select></label>
         <label>Dummy<select id="dummy"><option value="idle">Idle</option><option value="block">Block</option><option value="jump">Jump</option></select></label>
         <label><input id="health" type="checkbox" checked> Infinite dummy health</label>
         <label><input id="meter" type="checkbox"> Infinite meter</label>
@@ -30,6 +31,18 @@
         <h3>Frame data</h3><output id="telemetry" class="mono"></output>
       </aside>
       <div class="controls panel"><div><b>Player 1</b> WASD · U/Y punches · J/K kicks · Shift dash · H special · G throw</div><div><b>Player 2</b> Arrows · Numpad 4/5 punches · 1/2 kicks · 3 dash · 6 special · 0 throw</div><div><b>Gamepad</b> Stick/D-pad · X/Y punches · A/B kicks · RT dash · RB special · LB throw</div></div>
+      <details class="controls panel">
+        <summary>Gameplay diagnostics</summary>
+        <div class="row">
+          <button id="recordStart">Start Recording</button><button id="recordStop" disabled>Stop Recording</button>
+          <button id="markBug" disabled>Add Bug Marker</button><button id="sessionExport" disabled>Export Session</button>
+          <button id="sessionReplay" disabled>Replay Session</button><button id="replayExit" disabled>Exit Replay</button>
+        </div>
+        <label>Bug marker note<input id="bugNote" maxlength="240" placeholder="Optional"></label>
+        <label>Import session<input id="sessionImport" type="file" accept=".json,application/json"></label>
+        <div class="row"><label><input id="recordVideo" type="checkbox"> Capture canvas video</label><button id="videoExport" disabled>Export Video</button></div>
+        <output id="diagnosticStatus" role="status">Recording is off.</output>
+      </details>
     </section>
     <section id="studio" class="workspace" hidden>
       <section class="panel preview">
@@ -50,6 +63,13 @@
         <div class="row"><label>P1 spawn<input id="spawn1" type="number"></label><label>P2 spawn<input id="spawn2" type="number"></label></div>
         <button id="applyStage">Apply stage</button>
         <h2>Project</h2>
+        <details>
+          <summary>Configuration editor</summary>
+          <label>Section<select id="configSection"><option value="character">Character, visuals and combat</option><option value="stage">Selected stage</option><option value="rules">Ruleset</option><option value="project">Entire project</option></select></label>
+          <label>Configuration JSON<textarea id="configJson" rows="16" spellcheck="false"></textarea></label>
+          <div class="row"><button id="applyConfig">Validate and apply</button><button id="reloadConfig">Reload draft</button><button id="undoConfig">Undo</button><button id="redoConfig">Redo</button></div>
+          <div class="row"><button id="cloneCharacter">Duplicate fighter</button><button id="exportPackage">Export section</button><button id="loadDemo">Load examples</button></div>
+        </details>
         <div class="row"><button id="save" class="primary">Save locally</button><button id="export">Export JSON</button></div>
         <label>Import project JSON<input id="import" type="file" accept="application/json"></label>
       </aside>

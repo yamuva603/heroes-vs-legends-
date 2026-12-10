@@ -1,27 +1,7 @@
 {
-  "name": "Light punch",
-  "startup": 5,
-  "active": 3,
-  "recovery": 9,
-  "damage": 47,
-  "stun": 12,
-  "block": 8,
-  "stop": 4,
-  "level": "mid",
-  "push": 3.5,
-  "launch": 0,
-  "knockdown": false,
-  "box": {
-    "x": 13,
-    "y": -117,
-    "w": 68,
-    "h": 39
-  },
-  "cancel": [
-    "lp",
-    "hp",
-    "lk",
-    "hk",
-    "special"
-  ]
+  "startup": 3, "active": 9, "recovery": 16,
+  "damage": 45, "stun": 12, "block": 8, "stop": 3,
+  "level": "mid", "advance": 3, "windows": [[3, 5], [9, 12]],
+  "box": {"x": 20, "y": -72, "w": 48, "h": 35},
+  "cancel": ["special"]
 }

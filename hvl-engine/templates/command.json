@@ -1,0 +1,8 @@
+{
+  "buttons": ["hp"],
+  "direction": "6",
+  "posture": "ground",
+  "action": "drive",
+  "priority": 10,
+  "buffer": 8
+}

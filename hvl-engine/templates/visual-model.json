@@ -1,0 +1,13 @@
+{
+  "scaleX": 1.2,
+  "scaleY": 0.9,
+  "offset": [0, 0],
+  "animations": {
+    "idle": {
+      "loop": true,
+      "frames": [
+        {"image": "assets/pulseforge.png", "crop": [0, 0, 100, 100], "anchor": [50, 100], "ticks": 6}
+      ]
+    }
+  }
+}
