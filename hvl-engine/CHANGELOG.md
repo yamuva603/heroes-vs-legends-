@@ -1,5 +1,12 @@
 # Changelog
 
+## Engine 003 foundation
+
+- Added release, charge, hold, sequential and staggered chord inputs, configurable mappings and a live command debugger.
+- Added data-driven mobility, custom timed states, multiple collision regions, cancel conditions, air guarding and juggle limits.
+- Added optional team tags and KO replacement, projectile motion, effect styling and training tapes.
+- Kept earlier published builds and replay version checks independent.
+
 ## Engine 002 extensibility milestone
 
 - Added a directional command registry with legacy mappings and a live history display.

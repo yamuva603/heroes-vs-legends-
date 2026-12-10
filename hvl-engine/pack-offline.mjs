@@ -16,7 +16,7 @@ for(const image of new Set(imagesIn(config))){
 }
 const standalone=JSON.stringify({config,art:Object.fromEntries(embedded)}).replaceAll('<','\\u003c');
 const modules=[];
-for(const name of ['core/commands.mjs','core/engine.mjs','core/render.mjs','core/diagnostics.mjs','demo.mjs','app.mjs']){
+for(const name of ['core/commands.mjs','core/movement.mjs','core/engine.mjs','core/render.mjs','core/diagnostics.mjs','demo.mjs','app.mjs']){
     modules.push((await read(name)).replace(/^import [^\n]+\n/gm,'').replace(/^export /gm,'')
         .replace("const defaults=validate(await (await fetch('./project.json')).json());",
             "const offline=JSON.parse(document.getElementById('hvl-data').textContent); const defaults=validate(offline.config);")

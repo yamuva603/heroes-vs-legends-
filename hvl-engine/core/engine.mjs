@@ -1,4 +1,5 @@
-import {compileCommands,directionCode,matchCommands,resolveCommand,validateCommands} from './commands.mjs';
+import {advancedCommands,compileCommands,directionCode,isAdvanced,matchCommands,normalizeDirections,resolveCommand,updateCommandInput,validateCommands} from './commands.mjs';
+import {beginMovement,canMove,movementVelocity,validateMovement} from './movement.mjs';
 
 export const HZ = 60;
 export const BUTTONS = ['lp','hp','lk','hk','special','throw','dash'];
@@ -18,11 +19,32 @@ export function fixedClock(step) {
 }
 export function validate(game,behaviors={}) {
     const {stage,characters}=game;
+    if(game.input?.opposites!==undefined&&!['legacy','neutral','up-priority'].includes(game.input.opposites))
+        throw Error('Unknown opposite direction policy');
+    for(const axis of ['deadZoneX','deadZoneY'])if(game.input?.[axis]!==undefined&&
+        (!Number.isFinite(game.input[axis])||game.input[axis]<0||game.input[axis]>=1))throw Error('Invalid '+axis);
+    for(const device of ['keyboard','controller'])if(game.input?.[device]!==undefined&&
+        (!Array.isArray(game.input[device])||game.input[device].length>2||game.input[device].some(map=>
+            map!==null&&(!map||typeof map!=='object'||Array.isArray(map)||Object.values(map).some(value=>typeof value!=='string'||!value)))))
+        throw Error('Invalid '+device+' remapping');
     if(game.schemaVersion!==undefined&&game.schemaVersion!==1)throw Error('Unsupported project schema version');
     if(game.commands!==undefined)validateCommands(game.commands,'Project');
     const number=(n,label,min=-Infinity,max=Infinity)=>{
         if(!Number.isFinite(n)||n<min||n>max)throw Error(label+' has an invalid number');
     };
+    for(const field of ['master','music','effects','voice'])if(game.audio?.[field]!==undefined)
+        number(game.audio[field],'Audio '+field,0,1);
+    if(game.audio?.maxVoices!==undefined&&(!Number.isInteger(game.audio.maxVoices)||
+        game.audio.maxVoices<1||game.audio.maxVoices>32))throw Error('Invalid audio voice limit');
+    for(const [key,cue] of Object.entries(game.audio?.events??{})){
+        if(typeof cue?.src!=='string'||!cue.src||cue.channel!==undefined&&!['effects','voice','music'].includes(cue.channel))
+            throw Error('Invalid audio cue '+key);
+        if(cue.volume!==undefined)number(cue.volume,'Audio cue '+key,0,1);
+    }
+    if(game.training?.inputs!==undefined&&(!Array.isArray(game.training.inputs)||game.training.inputs.length>18000||
+        game.training.inputs.some(input=>!input||typeof input!=='object'||Array.isArray(input)||
+            ['press','held','release'].some(key=>input[key]!==undefined&&(!Array.isArray(input[key])||
+                input[key].some(button=>typeof button!=='string'))))))throw Error('Invalid training input tape');
     if(!Array.isArray(characters)||characters.length<2||characters.some(c=>typeof c?.id!=='string'||!c.id)||
         new Set(characters.map(c=>c.id)).size!==characters.length)
         throw Error('Supply at least two unique character IDs');
@@ -41,11 +63,33 @@ export function validate(game,behaviors={}) {
         if(level.palette&&(!Array.isArray(level.palette)||level.palette.length!==4||
             level.palette.some(color=>typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color))))throw Error('Stage palette requires four hex colors');
     }
-    for(const [key,min,max] of [['seconds',1,3600],['comboWindow',1,600],['damageMultiplier',0,10],['minimumComboScale',0,1],['comboDecay',0,1]])
+    for(const [key,min,max] of [['seconds',1,3600],['comboWindow',1,600],['damageMultiplier',0,10],['minimumComboScale',0,1],['comboDecay',0,1],['juggleLimit',0,99]])
         if(game.rules?.[key]!==undefined)number(game.rules[key],'Rule '+key,min,max);
+    if(game.rules?.juggleLimit!==undefined&&!Number.isInteger(game.rules.juggleLimit))throw Error('Juggle limit must be an integer');
+    if(game.teamMode!==undefined){
+        const {rosters,tagCooldown,assistCooldown,reserveRecovery,sharedMeter}=game.teamMode??{};
+        if(!Array.isArray(rosters)||rosters.length!==2||rosters.some(roster=>
+            !Array.isArray(roster)||roster.length<1||roster.length>3||roster.some(id=>!characters.some(c=>c.id===id))))
+            throw Error('Team mode needs two rosters with one to three known fighters each');
+        if(tagCooldown!==undefined&&(!Number.isInteger(tagCooldown)||tagCooldown<0||tagCooldown>3600))
+            throw Error('Invalid tag cooldown');
+        if(assistCooldown!==undefined&&(!Number.isInteger(assistCooldown)||assistCooldown<0||assistCooldown>3600))
+            throw Error('Invalid assist cooldown');
+        if(reserveRecovery!==undefined)number(reserveRecovery,'Reserve recovery',0,10);
+        if(sharedMeter!==undefined&&typeof sharedMeter!=='boolean')throw Error('Invalid shared meter setting');
+    }
     const box=(b,label)=>{
         if(!b)throw Error('Missing '+label);
         for(const k of ['x','y','w','h'])number(b[k],label+' '+k,k==='w'||k==='h'?1:-1000,1000);
+    };
+    const boxList=(list,label)=>{
+        if(!Array.isArray(list)||list.length>16)throw Error(label+' requires an array of at most 16 boxes');
+        for(const region of list){
+            box(region,label);
+            if(region.group!==undefined&&(typeof region.group!=='string'||!region.group))throw Error(label+' invalid group');
+            if(region.mask!==undefined&&(!Array.isArray(region.mask)||region.mask.some(group=>typeof group!=='string')))
+                throw Error(label+' invalid mask');
+        }
     };
     const validateFrame=(frame,label,timed)=>{
         if(typeof frame?.image!=='string'||!frame.image||timed&&(!Number.isInteger(frame.ticks)||frame.ticks<1))
@@ -63,6 +107,7 @@ export function validate(game,behaviors={}) {
             if(!Array.isArray(clip?.frames)||!clip.frames.length||clip.loopFrom!==undefined&&
                 (!Number.isInteger(clip.loopFrom)||clip.loopFrom<0||clip.loopFrom>=clip.frames.length))
                 throw Error('Invalid animation '+id);
+            if(clip.speed!==undefined)number(clip.speed,id+' playback speed',.01,16);
             for(const frame of clip.frames){
                 validateFrame(frame,id,true);
                 if(frame.layers!==undefined){
@@ -71,9 +116,17 @@ export function validate(game,behaviors={}) {
                 }
                 if(collision&&frame.hurtbox)box(frame.hurtbox,'Frame hurtbox');
                 if(collision&&frame.hitbox)box(frame.hitbox,'Frame hitbox');
+                if(collision&&frame.hurtboxes!==undefined)boxList(frame.hurtboxes,'Frame hurtboxes');
+                if(collision&&frame.hitboxes!==undefined)boxList(frame.hitboxes,'Frame hitboxes');
             }
         }
     };
+    for(const [key,effect] of Object.entries(game.effects??{})){
+        if(!effect||typeof effect!=='object')throw Error('Invalid effect '+key);
+        for(const [field,max] of [['life',300],['scale',20],['opacity',1],['shake',50]])if(effect[field]!==undefined)
+            number(effect[field],key+' '+field,field==='life'?1:0,max);
+        if(effect.animation)validateClips({[key]:effect.animation},false);
+    }
     for(const c of characters){
         if(c.commands!==undefined)validateCommands(c.commands,c.id);
         for(const model of Object.values(c.visualModels??{})){
@@ -87,11 +140,23 @@ export function validate(game,behaviors={}) {
                 number(c.mobility[key],c.id+' '+key,.01,5000);
                 if(key.endsWith('Duration')&&!Number.isInteger(c.mobility[key]))throw Error(c.id+' '+key+' must be whole ticks');
             }
+        for(const [key,definition] of Object.entries(c.mobility?.abilities??{}))validateMovement(definition,c.id+' '+key);
+        for(const [key,state] of Object.entries(c.states??{})){
+            if(!state||!Number.isInteger(state.duration)||state.duration<1||state.duration>3600||
+                (state.next!==undefined&&typeof state.next!=='string')||
+                (state.posture!==undefined&&!['air','ground'].includes(state.posture))||
+                (state.events!==undefined&&(!Array.isArray(state.events)||state.events.some(event=>
+                    !event||!Number.isInteger(event.tick)||event.tick<0||event.tick>=state.duration||
+                    typeof event.kind!=='string'||!event.kind))))throw Error(c.id+' invalid state '+key);
+        }
         for(const key of ['life','meter','push','speed','acceleration','friction','jump','gravity','scale'])
             number(c[key],c.id+' '+key,.01,5000);
         box(c.hurt,c.id+' hurtbox');
+        if(c.hurtboxes!==undefined)boxList(c.hurtboxes,c.id+' hurtboxes');
         if(!c.animations?.idle?.frames?.length)throw Error(c.id+' requires an idle animation');
         if(!c.moves||typeof c.moves!=='object'||Array.isArray(c.moves))throw Error(c.id+' requires a move map');
+        if(c.assist!==undefined&&(!Object.hasOwn(c.moves,c.assist)||c.moves[c.assist]?.projectile))
+            throw Error(c.id+' assist must name a melee move');
         validateClips(c.animations,true);
         for(const [id,m] of Object.entries(c.moves)){
             if(!m||typeof m!=='object')throw Error('Invalid move '+id);
@@ -101,13 +166,30 @@ export function validate(game,behaviors={}) {
                 if(!Number.isInteger(m[key])||m[key]<(key==='active'?1:0))throw Error(c.id+' '+id+' invalid '+key);
             if(!['mid','low','overhead','throw'].includes(m.level))throw Error('Invalid attack level for '+id);
             if(m.advance!==undefined)number(m.advance,id+' advance',-80,80);
+            if(m.movement!==undefined)validateMovement(m.movement,id);
+            if(m.cancelRules!==undefined&&(!Array.isArray(m.cancelRules)||m.cancelRules.some(rule=>
+                !rule||typeof rule.to!=='string'||!rule.to||
+                (rule.on!==undefined&&!['hit','block','whiff','any'].includes(rule.on))||
+                (rule.from!==undefined&&(!Number.isInteger(rule.from)||rule.from<0))||
+                (rule.until!==undefined&&(!Number.isInteger(rule.until)||rule.until<=(rule.from??0)))||
+                (rule.meter!==undefined&&(!Number.isFinite(rule.meter)||rule.meter<0)))))
+                throw Error(id+' invalid cancel rule');
             if(m.windows&&(!Array.isArray(m.windows)||!m.windows.length||m.projectile||
                 m.windows.some((range,i)=>!Array.isArray(range)||range.length!==2||
                     !Number.isInteger(range[0])||!Number.isInteger(range[1])||range[0]<m.startup||
                     range[0]>=range[1]||range[1]>m.startup+m.active||i>0&&range[0]<m.windows[i-1][1])))
                 throw Error(id+' active windows must be ordered, disjoint and inside the active span');
-            if(!m.projectile)box(m.box,'Attack '+id);
-            else {box(m.projectile.box,'Projectile '+id);number(m.projectile.speed,'Projectile speed',.1,80);number(m.projectile.life,'Projectile life',1,600);}
+            if(!m.projectile){
+                if(m.hitboxes!==undefined)boxList(m.hitboxes,'Attack '+id);
+                else box(m.box,'Attack '+id);
+            }else{
+                if(m.projectile.hitboxes!==undefined)boxList(m.projectile.hitboxes,'Projectile '+id);
+                else box(m.projectile.box,'Projectile '+id);
+                number(m.projectile.speed,'Projectile speed',.1,80);number(m.projectile.life,'Projectile life',1,600);
+                for(const key of ['vy','acceleration','gravity'])if(m.projectile[key]!==undefined)
+                    number(m.projectile[key],id+' projectile '+key,-80,80);
+                if(m.projectile.visual)validateClips({[id]:m.projectile.visual},false);
+            }
         }
     }
     return game;
@@ -133,14 +215,41 @@ const crouching=a=>a.state==='crouch'||a.state==='block-low'||a.state.startsWith
 const hurt=a=>spriteOf(a)?.frame.hurtbox??(crouching(a)?{...a.spec.hurt,y:a.spec.hurt.y*.65,h:a.spec.hurt.h*.65}:a.spec.hurt);
 export const activeWindow=(move,age)=>move.windows?move.windows.findIndex(([from,to])=>from<=age&&age<to):
     move.startup<=age&&age<move.startup+move.active?0:-1;
-function attackBox(a){
-    const m=a.spec.moves[a.state];
-    if(!m||m.projectile)return null;
-    const window=activeWindow(m,a.age);
-    if(window<0||(m.windows?a.hitWindow===window:a.hit))return null;
-    return boxAt(a,spriteOf(a)?.frame.hitbox??m.box);
+function worldRegions(actor,regions){
+    return regions.map(region=>({...boxAt(actor,region),
+        ...(region.group!==undefined?{group:region.group}:{}),
+        ...(region.mask!==undefined?{mask:region.mask}:{}),
+        ...(region.invulnerable?{invulnerable:true}:{})}));
 }
-export function boxes(a) {return {hurt:boxAt(a,hurt(a)),attack:attackBox(a),push:{x:a.x-a.spec.push,y:a.y-55,w:a.spec.push*2,h:55}};}
+function hurtRegions(a){
+    const frame=spriteOf(a)?.frame;
+    return worldRegions(a,frame?.hurtboxes??(frame?.hurtbox?[frame.hurtbox]:a.spec.hurtboxes??[hurt(a)]));
+}
+function attackRegions(a){
+    const m=a.spec.moves[a.state];
+    if(!m||m.projectile)return [];
+    const window=activeWindow(m,a.age);
+    if(window<0||(m.windows?a.hitWindow===window:a.hit))return [];
+    const frame=spriteOf(a)?.frame;
+    return worldRegions(a,frame?.hitboxes??(frame?.hitbox?[frame.hitbox]:m.hitboxes??[m.box]));
+}
+export function boxes(a) {
+    return {hurt:hurtRegions(a)[0]??null,attack:attackRegions(a)[0]??null,
+        push:{x:a.x-a.spec.push,y:a.y-55,w:a.spec.push*2,h:55}};
+}
+export function allBoxes(a){
+    return {hurt:hurtRegions(a),attack:attackRegions(a),push:[boxes(a).push]};
+}
+function collision(hitboxes,hurtboxes){
+    let firstIntersection;
+    for(const hitbox of hitboxes)for(const hurtbox of hurtboxes)if(overlap(hitbox,hurtbox)){
+        const pair={hitbox,hurtbox,intersects:true};
+        firstIntersection??=pair;
+        if(!hurtbox.invulnerable&&(!hitbox.mask||hitbox.mask.includes(hurtbox.group??'hurt'))&&
+            (!hurtbox.mask||hurtbox.mask.includes(hitbox.group??'attack')))return {...pair,allowed:true};
+    }
+    return {...(firstIntersection??{hitbox:hitboxes[0]??null,hurtbox:hurtboxes[0]??null,intersects:false}),allowed:false};
+}
 
 function createActor(spec,x,facing) {
     return {spec,x,y:0,vx:0,vy:0,facing,state:'idle',age:0,life:spec.life,meter:0,stun:0,
@@ -157,39 +266,119 @@ export function createMatch(config,options={}) {
     if(teams.length!==2||teams.some(team=>!Array.isArray(team)||team.length<1||team.length>3||
         team.some(id=>!config.characters.some(c=>c.id===id))))throw Error('Each side requires one to three known fighters');
     const specs=teams.map(team=>config.characters.find(c=>c.id===team[0]));
-    const registries=specs.map(spec=>compileCommands(spec,config.commands));
-    const historyWindow=Math.max(30,...registries.flat().map(command=>command.window??30));
+    const registries=new Map(config.characters.map(spec=>[spec.id,compileCommands(spec,config.commands)]));
+    const enhanced=new Set([...registries].filter(([,registry])=>registry.some(isAdvanced)).map(([id])=>id));
+    const historyWindow=Math.max(30,...[...registries.values()].flat().map(command=>Math.max(command.window??30,
+        command.charge?(command.charge.ticks+(command.charge.grace??6)):0)));
     if(specs.some(x=>!x))throw Error('Unknown fighter');
     const s={tick:0,roundTime:(options.seconds??rules.seconds??99)*HZ,phase:'fight',winner:null,freeze:0,
         fighters:specs.map((c,i)=>createActor(c,stage.spawn[i],i===0?1:-1)), projectiles:[], events:[],stage};
     s.teams=teams.map(rosterIds=>({rosterIds:[...rosterIds],activeIndex:0,tagCooldown:0,assistCooldown:0}));
     const training=options.training??{};
+    const teamPlay=!!options.teamPlay&&!training.enabled;
+    const teamRules=config.teamMode??{};
+    if(teamPlay){
+        s.assists=[];
+        s.teams.forEach(team=>{
+            team.reserves=team.rosterIds.map((id,index)=>index===0?null:{
+                life:config.characters.find(spec=>spec.id===id).life,meter:0,
+            });
+        });
+    }
     let observe=options.observe;
     s.training=!!training.enabled;
     const emit=(kind,x,y,target=null)=>s.events.push({kind,x,y,target});
 
     function remember(a,input,side){
+        const registry=registries.get(a.spec.id);
         const raw=Math.sign((input.right?1:0)-(input.left?1:0));
-        const direction=raw*a.facing;
+        const direction=raw===0?0:raw*a.facing;
         const relative=directionCode(input,a.facing),absolute=directionCode(input,a.facing,true);
-        if(a.history.at(-1)?.relative!==relative||a.history.at(-1)?.absolute!==absolute){
+        const changed=a.history.at(-1)?.relative!==relative||a.history.at(-1)?.absolute!==absolute;
+        if(changed){
             a.history.push({direction,down:!!input.down,relative,absolute,tick:s.tick});
         }
-        a.history=a.history.filter(x=>s.tick-x.tick<=historyWindow);
+        const recent=a.history.filter(x=>s.tick-x.tick<=historyWindow);
+        if(enhanced.has(a.spec.id)&&a.history.length>recent.length){
+            const boundary=a.history[a.history.length-recent.length-1];
+            recent.unshift(boundary);
+        }
+        a.history=recent;
         const press=input.press??[];
-        for(const button of press){
-            const commands=matchCommands(registries[side],a,{...input,press},button,s.tick);
-            if(!commands.length)continue;
+        const advanced=enhanced.has(a.spec.id)?advancedCommands(registry,a,input,updateCommandInput(a,input,s.tick),s.tick,changed,
+            observe?event=>observe({...event,side}):null):[];
+        function buffer(commands,button){
+            if(!commands.length)return;
             const candidates=commands[0].exclusive?[commands[0]]:commands;
             a.pending.push({action:candidates[0].action,commands:candidates,tick:s.tick});
             if(observe)observe({kind:'buffer',side,button,action:candidates[0].action,candidates:candidates.map(c=>c.move??c.action)});
         }
+        const used=new Set();
+        for(const button of press){
+            const normal=matchCommands(registry,a,{...input,press},button,s.tick);
+            const special=advanced.filter(command=>(command.trigger??'press')==='press'&&command.buttons.includes(button));
+            if(special.some(command=>used.has(command)))continue;
+            for(const command of special)used.add(command);
+            buffer([...special,...normal].sort((x,y)=>(y.priority??0)-(x.priority??0)),button);
+        }
+        buffer(advanced.filter(command=>!used.has(command)),null);
         a.pending=a.pending.filter(x=>x.commands.some(command=>s.tick-x.tick<=(command.buffer??8)));
+    }
+    function tag(side,forced){
+        const team=s.teams[side],outgoing=s.fighters[side];
+        if(!forced&&(team.tagCooldown||outgoing.stun||!onGround(outgoing)||outgoing.spec.moves[outgoing.state]||
+            outgoing.mobilityAction||outgoing.customState))return false;
+        let next=-1;
+        for(let offset=1;offset<team.rosterIds.length;offset++){
+            const index=(team.activeIndex+offset)%team.rosterIds.length;
+            if(team.reserves[index]?.life>0){next=index;break;}
+        }
+        if(next<0)return false;
+        const reserve=team.reserves[next],spec=config.characters.find(c=>c.id===team.rosterIds[next]);
+        const incoming=createActor(spec,clamp(outgoing.x,spec.push,stage.width-spec.push),outgoing.facing);
+        incoming.life=reserve.life;
+        incoming.meter=teamRules.sharedMeter?Math.min(outgoing.meter,spec.meter):reserve.meter;
+        team.reserves[team.activeIndex]={life:outgoing.life,meter:outgoing.meter};
+        team.reserves[next]=null;team.activeIndex=next;team.tagCooldown=teamRules.tagCooldown??180;
+        s.fighters[side]=incoming;
+        s.projectiles=s.projectiles.filter(projectile=>projectile.owner!==side);
+        s.assists=s.assists.filter(assist=>assist.owner!==side);
+        emit(forced?'replacement':'tag',incoming.x,incoming.y,side);
+        return true;
+    }
+    function callAssist(side){
+        const team=s.teams[side],actor=s.fighters[side];
+        if(team.assistCooldown||actor.stun||s.assists.some(assist=>assist.owner===side))return;
+        for(let offset=1;offset<team.rosterIds.length;offset++){
+            const slot=(team.activeIndex+offset)%team.rosterIds.length;
+            if(!(team.reserves[slot]?.life>0))continue;
+            const spec=config.characters.find(character=>character.id===team.rosterIds[slot]);
+            if(!spec.assist)continue;
+            s.assists.push({owner:side,id:spec.id,state:spec.assist,age:0,
+                facing:actor.facing,x:clamp(actor.x+actor.facing*35,spec.push,stage.width-spec.push),
+                y:0,hit:false});
+            team.assistCooldown=teamRules.assistCooldown??300;
+            emit('assist',actor.x,actor.y,side);
+            break;
+        }
     }
     function move(a,b,input,index){
         const mobility=a.spec.mobility??{};
+        const ability=key=>Object.hasOwn(mobility.abilities??{},key)?mobility.abilities[key]:null;
+        if(a.mobilityAction&&a.mobilityAction.left===0){
+            delete a.mobilityAction;
+            if(a.stun===0)enter(a,onGround(a)?'idle':'jump');
+        }
+        let custom=a.customState?a.spec.states?.[a.state]:null;
+        if(custom&&a.age>=custom.duration){
+            if(custom.exitEvent)emit(custom.exitEvent,a.x,a.y,index);
+            const next=custom.next??(onGround(a)?'idle':'jump');
+            a.state=next;a.age=0;
+            if(!Object.hasOwn(a.spec.states,next))delete a.customState;
+            custom=a.customState?a.spec.states[next]:null;
+        }
         const current=a.spec.moves[a.state];
-        let locked=!!current||a.stun>0;
+        let locked=!!current||a.stun>0||!!a.mobilityAction||!!custom&&!custom.allowMovement;
         if(!locked&&onGround(a))a.facing=a.x<=b.x?1:-1;
         if(a.stun>0){
             a.stun--;
@@ -206,11 +395,27 @@ export function createMatch(config,options={}) {
                 const {action}=command,moveId=command.move??action;
                 const candidate=a.spec.moves[moveId];
                 selected=command;
-                if(action==='jump'||action==='dash')return onGround(a)&&!locked;
+                const cancel=()=>{
+                    if(!current)return false;
+                    if(!current.cancelRules)return a.hit&&current.cancel?.includes(action);
+                    return current.cancelRules.some(rule=>rule.to===action&&
+                        (!rule.on||rule.on==='any'||rule.on==='whiff'&&
+                            !a.attackOutcome&&a.age>=current.startup+current.active||rule.on===a.attackOutcome)&&
+                        a.age>=(rule.from??0)&&a.age<(rule.until??Infinity)&&
+                        a.meter>=(rule.meter??0)&&(!rule.airOnly||!onGround(a))&&
+                        (!rule.groundOnly||onGround(a))&&a.combo>=(rule.combo??0));
+                };
+                const nextState=a.spec.states?.[moveId];
+                if(nextState)return (!locked||!!custom?.interruptible)&&
+                    (!nextState.posture||nextState.posture===(onGround(a)?'ground':'air'));
+                const motion=ability(moveId);
+                if(motion)return canMove(motion,a,moveId,s.tick)&&
+                    (!locked||!!motion.cancel&&cancel());
+                if(action==='jump'||action==='dash')return onGround(a)&&(!locked||!!current?.cancelRules&&cancel());
                 const eligible=!!candidate&&!(candidate.groundOnly&&!onGround(a))&&a.meter>=(candidate.cost??0);
-                const accepted=eligible&&(!locked||(a.hit&&current?.cancel?.includes(action)));
+                const accepted=eligible&&(!locked||!!custom?.allowAttack||cancel());
                 if(observe&&locked&&current)observe({kind:'cancel',side:index,from:a.state,
-                    action,inputTick:p.tick,accepted:!!accepted});
+                    action,inputTick:p.tick,accepted:!!accepted,reason:accepted?'authorized':!eligible?'move unavailable':'cancel conditions'});
                 return accepted;
             });
             if(desired){
@@ -219,7 +424,16 @@ export function createMatch(config,options={}) {
                     move:moveId,
                     inputTick:desired.tick,delayTicks:s.tick-desired.tick});
                 a.pending.splice(0,a.pending.indexOf(desired)+1);
-                if(action==='jump'){a.vy=-a.spec.jump;a.y=-.01;enter(a,'jump');}
+                if(selected.consume&&a.commandInput)a.commandInput.consumed=s.tick;
+                delete a.attackOutcome;
+                const motion=ability(moveId);
+                const nextState=a.spec.states?.[moveId];
+                if(custom?.exitEvent)emit(custom.exitEvent,a.x,a.y,index);
+                delete a.customState;
+                if(nextState){
+                    a.state=moveId;a.age=0;a.customState=true;locked=true;
+                }else if(motion){beginMovement(a,moveId,motion,input,s.tick);locked=true;}
+                else if(action==='jump'){a.vy=-a.spec.jump;a.y=-.01;enter(a,'jump');}
                 else if(action==='dash'){a.vx=a.facing*a.spec.speed*(mobility.dashMultiplier??2.8);enter(a,'dash');a.stun=mobility.dashDuration??8;locked=true;}
                 else{
                     enter(a,moveId);a.age=0;a.hit=false;locked=true;
@@ -231,26 +445,49 @@ export function createMatch(config,options={}) {
                 const d=(input.right?1:0)-(input.left?1:0);
                 const target=input.down?0:d*a.spec.speed;
                 a.vx=approach(a.vx,target,target===0?a.spec.friction:a.spec.acceleration);
-                enter(a,input.down?'crouch':d?(d===a.facing?'walk':'back-walk'):'idle');
+                if(!a.customState)enter(a,input.down?'crouch':d?(d===a.facing?'walk':'back-walk'):'idle');
             }else if(!locked&&!onGround(a)){
                 const d=(input.right?1:0)-(input.left?1:0);
                 a.vx=approach(a.vx,d*a.spec.speed,mobility.airAcceleration??a.spec.acceleration*.28);
             }
         }
+        const stateDefinition=a.customState?a.spec.states?.[a.state]:null;
+        if(stateDefinition){
+            if(a.age===0&&stateDefinition.entryEvent)emit(stateDefinition.entryEvent,a.x,a.y,index);
+            for(const event of stateDefinition.events??[])if(event.tick===a.age)emit(event.kind,a.x,a.y,index);
+        }
         const special=a.spec.moves[a.state];
+        const movement=a.mobilityAction?ability(a.mobilityAction.key):null;
+        if(movement){
+            if(movement.acceleration!==undefined)a.vx+=a.facing*movement.acceleration;
+            a.mobilityAction.left--;
+        }
+        const moveMotion=special?.movement;
+        const moveMotionActive=moveMotion&&a.age>=(moveMotion.start??0)&&
+            a.age<(moveMotion.start??0)+(moveMotion.duration??1);
+        if(moveMotionActive)movementVelocity(a,input,moveMotion);
         if(special?.advance!==undefined&&activeWindow(special,a.age)>=0)a.vx=a.facing*special.advance;
         if(special?.behavior)behaviors[special.behavior]({actor:a,opponent:b,move:special,tick:s.tick,input});
         if(special?.projectile&&a.age===special.startup&&!a.hit){
             a.hit=true;
-            s.projectiles.push({owner:index,x:a.x+a.facing*24,y:a.y-55,facing:a.facing,
-                age:0,move:special,spec:special.projectile});
+            const projectile={owner:index,x:a.x+a.facing*24,y:a.y-55,facing:a.facing,
+                age:0,move:special,spec:special.projectile};
+            if(['vy','acceleration','gravity'].some(key=>projectile.spec[key]!==undefined)){
+                projectile.vx=a.facing*projectile.spec.speed;
+                projectile.vy=projectile.spec.vy??0;
+            }
+            s.projectiles.push(projectile);
             emit('launch',a.x,a.y-55);
         }
         a.x=clamp(a.x+a.vx,a.spec.push,stage.width-a.spec.push);
         if(a.y<0||a.vy<0){
-            a.y+=a.vy;a.vy=Math.min(a.vy+a.spec.gravity,mobility.terminalVelocity??Infinity);
+            const gravity=(moveMotionActive?moveMotion.gravity:movement?.gravity)??1;
+            a.y+=a.vy;a.vy=Math.min(a.vy+a.spec.gravity*gravity,mobility.terminalVelocity??Infinity);
             if(a.y>=0){
                 a.y=0;a.vy=0;
+                delete a.juggle;
+                delete a.mobilityUse;
+                delete a.mobilityAction;
                 if(a.stun===0){enter(a,'land');a.stun=mobility.landingDuration??4;}
             }
         }
@@ -258,9 +495,14 @@ export function createMatch(config,options={}) {
     }
     const result=(a,b,m,input,position,target,contact)=>{
         const back=b.facing===1?input.left:input.right;
-        const guard=m.level!=='throw'&&onGround(b)&&back&&
+        const guard=m.level!=='throw'&&(onGround(b)||b.spec.defense?.airGuard)&&back&&
             (!b.spec.moves[b.state])&&b.state!=='hit'&&b.state!=='knockdown'&&
+            b.spec.states?.[b.state]?.allowDefense!==false&&
             (m.level!=='low'||input.down)&&(m.level!=='overhead'||!input.down);
+        if(!guard&&!onGround(b)&&rules.juggleLimit!==undefined&&(b.juggle??0)>=rules.juggleLimit){
+            if(observe)observe({...contact,outcome:'juggle-limit'});
+            return;
+        }
         if(!guard){
             const sequence=s.tick<=a.comboUntil?a.combo+1:1;
             a.combo=sequence;a.comboUntil=s.tick+(rules.comboWindow??55);
@@ -268,9 +510,13 @@ export function createMatch(config,options={}) {
                 Math.max(rules.minimumComboScale??.45,1-(sequence-1)*(rules.comboDecay??.12)))));
             enter(b,m.knockdown?'knockdown':'hit');
             if(m.launch){b.vy=-m.launch;b.y=Math.min(-.01,b.y);}
+            if(rules.juggleLimit!==undefined&&!onGround(b))b.juggle=(b.juggle??0)+1;
         }else enter(b,input.down?'block-low':'block');
+        if(m.cancelRules&&a.spec.moves[a.state]===m)a.attackOutcome=guard?'block':'hit';
         if(training.enabled&&training.infiniteHealth&&target===1)b.life=b.spec.life;
         b.stun=guard?m.block:m.stun;b.pending.length=0;
+        delete b.mobilityAction;
+        delete b.customState;
         b.vx=a.facing*(guard?(m.push??4)*.45:(m.push??4));
         a.meter=clamp(a.meter+(guard?5:12),0,a.spec.meter);
         b.meter=clamp(b.meter+6,0,b.spec.meter);
@@ -282,13 +528,44 @@ export function createMatch(config,options={}) {
         s.events.length=0;
         if(s.phase!=='fight')return;
         s.tick++;
-        if(training.enabled)second=training.dummy==='block'?
-            {left:s.fighters[1].facing===1,right:s.fighters[1].facing===-1,down:true}:
-            training.dummy==='jump'&&!s.fighters[1].stun&&onGround(s.fighters[1])?{press:['jump']}:blank;
-        const inputs=[first,second],actors=s.fighters;
+        if(training.enabled){
+            const dummy=s.fighters[1],back={left:dummy.facing===1,right:dummy.facing===-1};
+            switch(training.dummy){
+                case 'block':second={...back,down:true};break;
+                case 'crouch':second={down:true};break;
+                case 'jump':second=!dummy.stun&&onGround(dummy)?{press:['jump']}:blank;break;
+                case 'playback':{
+                    const tape=config.training?.inputs??[];
+                    const frame=s.tick-1;
+                    second=tape[config.training?.loop&&tape.length?frame%tape.length:frame]??blank;
+                    break;
+                }
+                case 'spar':{
+                    const opponent=s.fighters[0],profile=dummy.spec.ai??{};
+                    const distance=Math.abs(dummy.x-opponent.x),cadence=profile.cadence??24,range=profile.range??80;
+                    second=distance>range?{left:opponent.x<dummy.x,right:opponent.x>dummy.x}:
+                        profile.guard&&s.tick%cadence>=Math.floor(cadence/2)?{...back,down:true}:
+                        s.tick%cadence===0?{press:[profile.attack??'lp']}:blank;
+                    break;
+                }
+                default:second=blank;
+            }
+        }
+        const inputs=[first,second].map(input=>normalizeDirections(input,config.input?.opposites)),actors=s.fighters;
         if(observe)observe({kind:'effective-input',inputs});
         actors.forEach((a,i)=>remember(a,inputs[i],i));
         if(s.freeze>0){s.freeze--;return;}
+        if(teamPlay)s.teams.forEach((team,side)=>{
+            team.tagCooldown=Math.max(0,team.tagCooldown-1);
+            team.assistCooldown=Math.max(0,team.assistCooldown-1);
+            const tagged=inputs[side].press?.includes('tag')&&tag(side,false);
+            if(!tagged&&inputs[side].press?.includes('assist'))callAssist(side);
+            if(teamRules.reserveRecovery)team.reserves.forEach((reserve,index)=>{
+                if(!reserve||reserve.life<=0)return;
+                const spec=config.characters.find(character=>character.id===team.rosterIds[index]);
+                reserve.life=Math.min(spec.life,reserve.life+teamRules.reserveRecovery);
+            });
+        });
         actors.forEach((a,i)=>move(a,actors[1-i],inputs[i],i));
         const [l,r]=actors[0].x<=actors[1].x?actors:[actors[1],actors[0]];
         const minimum=l.spec.push+r.spec.push;
@@ -298,13 +575,13 @@ export function createMatch(config,options={}) {
         }
         const contacts=[];
         actors.forEach((a,i)=>{
-            const b=actors[1-i],m=a.spec.moves[a.state],hit=attackBox(a);
-            if(hit){
-                const hurtbox=boxAt(b,hurt(b)),intersects=overlap(hit,hurtbox);
+            const b=actors[1-i],m=a.spec.moves[a.state],hitboxes=attackRegions(a);
+            if(hitboxes.length){
+                const hurtboxes=hurtRegions(b),pair=collision(hitboxes,hurtboxes),hit=pair.hitbox;
                 const eligible=m.level!=='throw'||onGround(b)&&b.stun===0;
                 const contact=observe?{kind:'contact',source:'fighter',side:i,target:1-i,move:a.state,
-                    age:a.age,hitbox:hit,hurtbox,intersects,eligible}:undefined;
-                if(intersects&&eligible){
+                    age:a.age,...pair,hitboxes,hurtboxes,eligible}:undefined;
+                if(pair.allowed&&eligible){
                     a.hit=true;
                     if(m.windows)a.hitWindow=activeWindow(m,a.age);
                     contacts.push([a,b,m,inputs[1-i],{x:hit.x+hit.w/2,y:hit.y+hit.h/2},1-i,contact]);
@@ -312,22 +589,50 @@ export function createMatch(config,options={}) {
             }
         });
         s.projectiles=s.projectiles.filter(p=>{
-            p.x+=p.facing*p.spec.speed;p.age++;
+            p.x+=p.vx??p.facing*p.spec.speed;p.age++;
+            if(p.vx!==undefined){
+                p.y+=p.vy;
+                p.vx=clamp(p.vx+p.facing*(p.spec.acceleration??0),-120,120);
+                p.vy=clamp(p.vy+(p.spec.gravity??0),-120,120);
+            }
             const target=1-p.owner,b=actors[target];
-            const hitbox=boxAt(p,p.spec.box),hurtbox=boxAt(b,hurt(b)),intersects=overlap(hitbox,hurtbox);
+            const hitboxes=worldRegions(p,p.spec.hitboxes??[p.spec.box]),hurtboxes=hurtRegions(b);
+            const pair=collision(hitboxes,hurtboxes);
             const contact=observe?{kind:'contact',source:'projectile',side:p.owner,target,move:'special',
-                age:p.age,hitbox,hurtbox,intersects,eligible:true}:undefined;
-            if(intersects){
+                age:p.age,...pair,hitboxes,hurtboxes,eligible:true}:undefined;
+            if(pair.allowed){
                 contacts.push([actors[p.owner],b,p.move,inputs[target],p,target,contact]);return false;
             }
-            const remains=p.age<p.spec.life&&p.x>-100&&p.x<stage.width+100;
+            const remains=p.age<p.spec.life&&p.x>-100&&p.x<stage.width+100&&
+                (p.vy===undefined||p.y>-1500&&p.y<300);
             if(observe)observe(remains?contact:{...contact,outcome:'miss'});
             return remains;
         });
+        if(teamPlay)s.assists=s.assists.filter(assist=>{
+            const spec=config.characters.find(character=>character.id===assist.id),move=spec.moves[assist.state];
+            const target=1-assist.owner,b=actors[target];
+            const hitboxes=attackRegions({...assist,spec}),hurtboxes=hurtRegions(b);
+            const pair=collision(hitboxes,hurtboxes);
+            if(pair.allowed&&(move.level!=='throw'||onGround(b)&&b.stun===0)){
+                assist.hit=true;
+                if(move.windows)assist.hitWindow=activeWindow(move,assist.age);
+                const contact={kind:'contact',source:'assist',side:assist.owner,target,move:assist.state,
+                    age:assist.age,...pair,hitboxes,hurtboxes,eligible:true};
+                contacts.push([actors[assist.owner],b,move,inputs[target],assist,target,contact]);
+            }
+            return ++assist.age<move.startup+move.active+move.recovery;
+        });
         contacts.forEach(c=>result(...c));
         actors.forEach(a=>{a.age++;if(training.infiniteMeter)a.meter=a.spec.meter;});
+        if(teamPlay)actors.forEach((actor,side)=>{if(actor.life===0)tag(side,true);});
         if(!training.enabled&&(--s.roundTime<=0||actors.some(a=>a.life===0))){
-            const [a,b]=actors.map(x=>x.life/x.spec.life);
+            const [a,b]=actors.map((actor,side)=>{
+                if(!teamPlay)return actor.life/actor.spec.life;
+                const team=s.teams[side];
+                if(actor.life<=0)return 0;
+                return (actor.life+team.reserves.reduce((life,reserve)=>life+(reserve?.life??0),0))/
+                    team.rosterIds.reduce((life,id)=>life+config.characters.find(character=>character.id===id).life,0);
+            });
             s.phase='finish';s.winner=a===b?null:a>b?0:1;
         }
     }

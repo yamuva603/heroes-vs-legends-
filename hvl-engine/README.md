@@ -1,4 +1,6 @@
-# Heroes vs Legends Engine 002 Extensibility
+# Heroes vs Legends Engine 003 Foundation
+
+See [FOUNDATION.md](FOUNDATION.md) for the Engine 003 controls, configuration fields and examples.
 
 In **Studio → Configuration editor**, select **Load examples**. Return to Play and select **Pulseforge Heavy**, **Sky Courier (development)** or **Hangar Annex**. Heavy's forward, back and down-forward with HP demonstrate directional commands.
 
@@ -13,7 +15,7 @@ Use Node.js 22 or newer. There are no dependency installs.
     node preview.mjs
     node --test tests/*.test.mjs
     node tests/browser.mjs "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
-    node pack-offline.mjs HVL-Engine-002-Play.html
+    node pack-offline.mjs HVL-Engine-003-Foundation-Play.html
 
 Open http://127.0.0.1:8080 for the source development server. Its embedded offline counterpart runs without Node. The game shows the current controls. WASD and U/Y/J/K are player one. Arrow keys and NumPad are player two. Optional controller input uses common standard-layout gamepads.
 

@@ -1,4 +1,4 @@
-import { animationFrame, boxes, clamp, HZ } from './engine.mjs';
+import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 
 export function assetCache(request=()=>new Image()) {
     const images=new Map();
@@ -34,10 +34,14 @@ export function sprite(ctx, frame, x, y, facing, scale, cache, color='#74ded8'){
 }
 
 export function visualPose(spec,state,age,facing){
+    state=spec.states?.[state]?.animation??state;
     const model=spec.visualModels?.[spec.visualModel];
     const directed=(facing===-1?model?.left:model?.right)?.[state];
     const clip=directed??model?.animations?.[state]??spec.animations[state];
-    return {sample:animationFrame(clip,age),facing:directed?1:facing,
+    const time=Math.floor(age*(clip?.speed??1));
+    const duration=clip?.reverse?clip.frames.reduce((sum,frame)=>sum+frame.ticks,0):0;
+    const poseAge=clip?.reverse?duration-1-(clip.loop?time%duration:Math.min(time,duration-1)):time;
+    return {sample:animationFrame(clip,poseAge),facing:directed?1:facing,
         scale:[spec.scale*(model?.scaleX??1),spec.scale*(model?.scaleY??1)],offset:model?.offset??[0,0]};
 }
 
@@ -67,7 +71,8 @@ export function renderGame(canvas, cache){
             }
         }
     }
-    return (state,debug)=>{
+    return (state,debug,project)=>{
+        const effects=project.effects??{};
         c.imageSmoothingEnabled=false;
         const {stage,fighters}=state;
         const palette=stage.palette??['#101735','#273c65','#132138','#132735'];
@@ -85,8 +90,11 @@ export function renderGame(canvas, cache){
         const floor=stage.ground+above;
         if(tick!==state.tick){
             for(const e of state.events){
-                if(e.kind==='hit'||e.kind==='block')shock=(e.kind==='hit'?6:3)*(cam.shake??1);
-                particles.push({...e,life:14});
+                const style=Object.hasOwn(effects,e.kind)?effects[e.kind]:null;
+                if(e.kind==='hit'||e.kind==='block'||style?.shake!==undefined)
+                    shock=(style?.shake??(e.kind==='hit'?6:3))*(cam.shake??1);
+                const duration=style?.life??14;
+                particles.push({...e,style,duration,life:duration});
             }
             for(const p of particles)p.life--;
             particles=particles.filter(p=>p.life>0);shock=Math.max(0,shock-.6);tick=state.tick;
@@ -116,13 +124,17 @@ export function renderGame(canvas, cache){
             const x=Math.round(i*76-camera%76);c.moveTo(x,floor);c.lineTo(W/2+(x-W/2)*1.6,H);
         }
         c.stroke();
+        for(const assist of state.assists??[]){
+            const spec=project.characters.find(character=>character.id===assist.id);
+            if(spec)drawVisual(c,spec,assist.state,assist.age,assist.facing,
+                screenX(assist.x),screenY(assist.y),zoom,cache);
+        }
         for(const a of fighters){
             const x=screenX(a.x),y=screenY(a.y);
             c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(x,floor+3,a.spec.push*zoom,5,0,0,Math.PI*2);c.fill();
             drawVisual(c,a.spec,a.state,a.age,a.facing,x,y,zoom,cache);
             if(debug){
-                for(const [type,b] of Object.entries(boxes(a))){
-                    if(!b)continue;
+                for(const [type,regions] of Object.entries(allBoxes(a)))for(const b of regions){
                     c.strokeStyle={hurt:'#64ffc0',attack:'#ff667f',push:'#ffc674'}[type];
                     c.strokeRect(screenX(b.x),screenY(b.y),b.w*zoom,b.h*zoom);
                 }
@@ -130,13 +142,24 @@ export function renderGame(canvas, cache){
         }
         c.globalCompositeOperation='lighter';
         for(const p of state.projectiles){
-            c.fillStyle=fighters[p.owner].spec.color;c.beginPath();c.ellipse(screenX(p.x),screenY(p.y),17*zoom,7*zoom,0,0,Math.PI*2);c.fill();
+            const sample=animationFrame(p.spec.visual,p.age);
+            if(sample)sprite(c,sample.frame,screenX(p.x),screenY(p.y),p.facing,zoom,cache);
+            else{
+                c.fillStyle=fighters[p.owner].spec.color;c.beginPath();
+                c.ellipse(screenX(p.x),screenY(p.y),17*zoom,7*zoom,0,0,Math.PI*2);c.fill();
+            }
         }
         for(const p of particles){
-            c.globalAlpha=p.life/14;c.strokeStyle=p.kind==='block'?'#8adfff':'#ffb56b';
-            const size=4+(14-p.life)*1.4,x=screenX(p.x),y=screenY(p.y);
-            c.strokeRect(x-size,y-size,size*2,size*2);c.fillStyle=c.strokeStyle;
-            c.fillRect(x-size*1.5,y,3,3);c.fillRect(x+size,y+size,3,3);
+            const elapsed=p.duration-p.life,x=screenX(p.x),y=screenY(p.y);
+            c.globalAlpha=(p.life/p.duration)*(p.style?.opacity??1);
+            const image=animationFrame(p.style?.animation,elapsed);
+            if(image)sprite(c,image.frame,x,y,1,p.style?.scale??1,cache);
+            else{
+                c.strokeStyle=p.style?.color??(p.kind==='block'?'#8adfff':'#ffb56b');
+                const size=(4+elapsed*1.4)*(p.style?.scale??1);
+                c.strokeRect(x-size,y-size,size*2,size*2);c.fillStyle=c.strokeStyle;
+                c.fillRect(x-size*1.5,y,3,3);c.fillRect(x+size,y+size,3,3);
+            }
         }
         c.globalAlpha=1;c.globalCompositeOperation='source-over';
         drawLayers(stage,true);

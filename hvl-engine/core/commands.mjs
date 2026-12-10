@@ -19,14 +19,23 @@ export function validateCommands(commands,label) {
     const validDirection=value=>/^[1-9]$/.test(value);
     for(const [index,command] of commands.entries()){
         const validNumber=(value,min,max)=>value===undefined||Number.isInteger(value)&&value>=min&&value<=max;
-        if(!command || !Array.isArray(command.buttons)||!command.buttons.length||
+        if(!command || !Array.isArray(command.buttons)||!command.buttons.length&&command.trigger!=='direction'||
             command.buttons.some(button=>typeof button!=='string'||!button)||
             typeof command.action!=='string'||!command.action||
             (command.move!==undefined&&typeof command.move!=='string')||
             (command.direction!==undefined&&!validDirection(command.direction))||
             (command.motion!==undefined&&(!Array.isArray(command.motion)||!command.motion.length||command.motion.some(x=>!validDirection(x))))||
             (command.posture!==undefined&&!['air','stand','crouch','ground'].includes(command.posture))||
-            !validNumber(command.window,1,120)||!validNumber(command.buffer,0,120)||!validNumber(command.priority,-1000,1000)){
+            (command.trigger!==undefined&&!['press','release','direction','hold'].includes(command.trigger))||
+            (command.trigger==='direction'&&command.direction===undefined&&!command.motion)||
+            (command.sequence!==undefined&&(!Array.isArray(command.sequence)||!command.sequence.length||
+                command.sequence.some(key=>typeof key!=='string'||!key)))||
+            (command.charge!==undefined&&(!validDirection(command.charge?.direction)||
+                !Number.isInteger(command.charge.ticks)||!validNumber(command.charge.ticks,1,120)||
+                !validNumber(command.charge.grace,0,120)))||
+            !validNumber(command.holdTicks,1,120)||!validNumber(command.chordTolerance,0,12)||
+            !validNumber(command.leniency,0,120)||!validNumber(command.window,1,120)||
+            !validNumber(command.buffer,0,120)||!validNumber(command.priority,-1000,1000)){
             throw Error(label+' invalid command at index '+index);
         }
     }
@@ -41,15 +50,97 @@ function matchesMotion(command,history,tick) {
     if(!command.motion)return true;
     let index=command.motion.length-1;
     const field=command.absolute?'absolute':'relative';
+    let skipped=0;
     for(let i=history.length-1;i>=0&&tick-history[i].tick<=(command.window??30);i--){
-        if(history[i][field]===String(command.motion[index])&&--index<0)return true;
+        if(history[i][field]===String(command.motion[index])){
+            if(--index<0)return true;
+        }else if(++skipped>(command.leniency??Infinity))return false;
         if(command.resetOnStart&&index>0&&history[i][field]===String(command.motion[0]))return false;
     }
     return false;
 }
 
+export function normalizeDirections(input,policy='legacy'){
+    if(policy==='legacy')return input;
+    const result={...input};
+    if(result.left&&result.right)result.left=result.right=false;
+    if(result.up&&result.down){
+        result.down=false;
+        if(policy==='neutral')result.up=false;
+    }
+    return result;
+}
+
+function hasSequence(sequence,edges,tick,window){
+    let index=sequence.length-1,lastTick=tick+1;
+    for(let i=edges.length-1;i>=0&&tick-edges[i].tick<=window;i--){
+        if(edges[i].tick<lastTick&&edges[i].key===sequence[index]){
+            lastTick=edges[i].tick;
+            if(--index<0)return true;
+        }
+    }
+    return false;
+}
+
+function hasCharge(command,history,tick){
+    const {direction,ticks,grace=6}=command.charge;
+    const field=command.absolute?'absolute':'relative';
+    for(let i=history.length-1;i>=0;i--){
+        const end=history[i+1]?.tick??tick+1;
+        if(tick-end>grace)break;
+        if(history[i][field]===String(direction)&&end-history[i].tick>=ticks)return true;
+    }
+    return false;
+}
+
+export function updateCommandInput(actor,input,tick){
+    const timeline=actor.commandInput??={held:{},presses:[],consumed:0};
+    const held=Object.fromEntries((input.held??[]).map(key=>[key,
+        Object.hasOwn(timeline.held,key)?timeline.held[key]+1:1]));
+    const released=Object.fromEntries((input.release??[]).map(key=>[key,
+        Object.hasOwn(timeline.held,key)?timeline.held[key]:0]));
+    timeline.held=held;
+    for(const key of input.press??[])timeline.presses.push({key,tick});
+    timeline.presses=timeline.presses.filter(edge=>edge.tick>=tick-120);
+    return {timeline,released};
+}
+
+export function advancedCommands(registry,actor,input,historyState,tick,changed,report){
+    const {timeline,released}=historyState;
+    return registry.filter(command=>{
+        if(!isAdvanced(command))return false;
+        const trigger=command.trigger??'press';
+        const active=trigger==='direction'?changed:trigger==='hold'?
+            command.buttons.some(key=>timeline.held[key]===(command.holdTicks??1)):
+            command.buttons.some(key=>(trigger==='release'?input.release:input.press)?.includes(key));
+        if(!active)return false;
+        const edges=timeline.presses.filter(edge=>!command.consume||edge.tick>timeline.consumed);
+        const held=trigger==='release'?released:timeline.held;
+        const reasons=[
+            [command.direction!==undefined&&directionCode(input,actor.facing,command.absolute)!==String(command.direction),'direction'],
+            [command.state&&command.state!==actor.state,'state'],
+            [!matchesMotion(command,actor.history,tick),'motion'],
+            [command.charge&&!hasCharge(command,actor.history,tick),'charge'],
+            [command.sequence&&!hasSequence(command.sequence,edges,tick,command.window??30),'button sequence'],
+            [command.holdTicks&&!command.buttons.every(key=>Object.hasOwn(held,key)&&held[key]>=command.holdTicks),'hold time'],
+            [trigger==='press'&&command.chordTolerance!==undefined&&!command.buttons.every(key=>
+                edges.some(edge=>edge.key===key&&tick-edge.tick<=command.chordTolerance)),'chord timing'],
+            [trigger==='press'&&command.chordTolerance===undefined&&!command.anyButton&&
+                !command.buttons.every(key=>input.press?.includes(key)),'buttons'],
+        ];
+        const reason=reasons.find(([failed])=>failed)?.[1];
+        report?.({kind:'command',action:command.action,accepted:!reason,reason:reason??'buffered'});
+        return !reason;
+    });
+}
+
+export function isAdvanced(command){
+    return Boolean(command.trigger||command.charge||command.sequence||command.holdTicks||command.consume||
+        command.chordTolerance!==undefined);
+}
+
 export function matchCommands(registry,actor,input,button,tick) {
-    return registry.filter(command=>command.buttons.includes(button)&&
+    return registry.filter(command=>!isAdvanced(command)&&command.buttons.includes(button)&&
         (command.anyButton||command.buttons.every(key=>input.press.includes(key)))&&
         (command.direction===undefined||directionCode(input,actor.facing,command.absolute)===String(command.direction))&&
         (!command.state||command.state===actor.state)&&matchesMotion(command,actor.history,tick));

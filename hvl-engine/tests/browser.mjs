@@ -63,7 +63,7 @@ try{
     await js(`document.getElementById('bugNote').value='Kick connects';
         document.getElementById('markBug').click();document.getElementById('recordStop').click();
         document.getElementById('sessionExport').click();`);
-    assert.equal(await js("(async()=>JSON.parse(await downloads[0].text()).engineVersion)()"),'002-extensibility');
+    assert.equal(await js("(async()=>JSON.parse(await downloads[0].text()).engineVersion)()"),'003-foundation');
     assert.equal(await js('hvl.session.markers[0].note'),'Kick connects');
     assert.equal(await js('hvl.session.runtime[0].message'),'diagnostic test error');
     assert(await js('hvl.session.frameRate.length>0'));
@@ -117,10 +117,18 @@ try{
         const p1=document.getElementById('p1');p1.value='pulseforge-heavy';p1.dispatchEvent(new Event('change'));`);
     assert.equal(await js('hvl.match.state.stage.id'),'hangar');
     assert.equal(await js('hvl.match.state.fighters[0].spec.id'),'pulseforge-heavy');
+    await js(`const mode=document.getElementById('mode');mode.value='team';mode.dispatchEvent(new Event('change'));
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyF'}));`);
+    await when("hvl.match.state.assists[0]?.id==='pulseforge-heavy'");
+    await js(`
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));`);
+    await when('hvl.match.state.teams[0].activeIndex===1');
     await command('Page.reload');
     await when("window.hvl?.project.characters[0].name==='Edited Pulseforge' && hvl.project.stages[0].id==='hangar'");
     assert.deepEqual(pageErrors,[]);
-    console.log('Browser checks passed: keyboard hit, recording, JSON export/import, replay, Studio edits, undo/redo, persistence, development fighter and stage selection. Canvas video: '+(videoEnabled?'verified':'unavailable')+'.');
+    console.log('Browser checks passed: keyboard hit, recording, JSON export/import, replay, Studio edits, undo/redo, persistence, fighter and stage selection, tag and assist. Canvas video: '+(videoEnabled?'verified':'unavailable')+'.');
 }finally{
     ws?.close();edge.kill();server.kill();
 }

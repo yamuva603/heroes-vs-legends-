@@ -3,7 +3,7 @@ import {visualPose} from './render.mjs';
 
 export const SESSION_LIMIT = 18000;
 const format = 'hvl-gameplay-session';
-const version = '002-extensibility';
+const version = '003-foundation';
 const copy = structuredClone;
 
 function snapshot(state) {
@@ -67,8 +67,11 @@ export function replaySession(session) {
         session.simulationHz !== HZ || !Array.isArray(session.ticks) || session.ticks.length > SESSION_LIMIT ||
         session.initial?.fighters?.length !== 2) throw Error('Unsupported gameplay session');
     const match = createMatch(session.project, session.settings);
-    const specs = match.state.fighters.map(actor => actor.spec);
     const initial = copy(session.initial);
+    const specs=match.state.fighters.map((actor,i)=>{
+        const team=initial.teams?.[i];
+        return session.project.characters.find(spec=>spec.id===team?.rosterIds[team.activeIndex])??actor.spec;
+    });
     Object.assign(match.state, initial, {fighters: initial.fighters.map((actor, i) => ({...actor, spec: specs[i]}))});
     let index = 0;
     return {

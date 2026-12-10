@@ -4,35 +4,55 @@ import {startSession, recordTick, replaySession, SESSION_LIMIT} from './core/dia
 import {makeDemo} from './demo.mjs';
 const $=id=>document.getElementById(id);
 const defaults=validate(await (await fetch('./project.json')).json());
-const storageKey='hvl-engine-002-extensibility';
+const storageKey='hvl-engine-003-foundation';
 function load(){
-    try{return validate(JSON.parse(localStorage.getItem(storageKey)??localStorage.getItem('hvl-engine-001'))??structuredClone(defaults));}
+    try{return validate(JSON.parse(localStorage.getItem(storageKey)??localStorage.getItem('hvl-engine-002-extensibility')??
+        localStorage.getItem('hvl-engine-001'))??structuredClone(defaults));}
     catch{return structuredClone(defaults);}
 }
 let project=load(), match, paused=false, editing=false, previewPlaying=false, previewAge=0;
 const cache=assetCache(),draw=renderGame($('arena'),cache);
 const held=new Set(),edges=[[],[]],deviceHeld=[new Set(),new Set()];
-const bindings=[
-    {KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyU:'lp',KeyY:'hp',KeyJ:'lk',KeyK:'hk',ShiftLeft:'dash',KeyH:'special',KeyG:'throw'},
-    {ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'hp',Numpad1:'lk',Numpad2:'hk',Numpad3:'dash',Numpad6:'special',Numpad0:'throw'},
+const releaseEdges=[[],[]];
+const defaultKeys=[
+    {KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyU:'lp',KeyY:'hp',KeyJ:'lk',KeyK:'hk',ShiftLeft:'dash',KeyH:'special',KeyG:'throw',KeyL:'tag',KeyF:'assist'},
+    {ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'hp',Numpad1:'lk',Numpad2:'hk',Numpad3:'dash',Numpad6:'special',Numpad0:'throw',Numpad7:'tag',Numpad8:'assist'},
 ];
+const defaultPad={0:'lk',1:'hk',2:'lp',3:'hp',4:'throw',5:'special',7:'dash',12:'jump',13:'down',14:'left',15:'right'};
+const keyBindings=side=>project.input?.keyboard?.[side]??defaultKeys[side];
 const directions=['left','right','down'];
 const history=[];
 let latestAudio;
+const soundVoices=new Set();
 function sound(events){
-    if(!latestAudio||latestAudio.state!=='running')return;
+    const audio=(replay?session.project:project).audio??{};
     for(const e of events){
+        const cue=Object.hasOwn(audio.events??{},e.kind)?audio.events[e.kind]:null;
+        if(cue?.src){
+            if(soundVoices.size>=(audio.maxVoices??8))continue;
+            const voice=new Audio(cue.src);
+            voice.volume=(audio.master??1)*(audio[cue.channel??'effects']??1)*(cue.volume??1);
+            const free=()=>soundVoices.delete(voice);
+            soundVoices.add(voice);
+            voice.addEventListener('ended',free,{once:true});
+            voice.addEventListener('error',free,{once:true});
+            void voice.play().catch(error=>{free();reportRuntime('audio',error.message);});
+            continue;
+        }
+        if(!latestAudio||latestAudio.state!=='running')continue;
         const ctx=latestAudio,o=ctx.createOscillator(),g=ctx.createGain(),now=ctx.currentTime;
         o.type=e.kind==='block'?'triangle':'square';
         o.frequency.setValueAtTime(e.kind==='launch'?360:e.kind==='block'?220:95,now);
         o.frequency.exponentialRampToValueAtTime(e.kind==='launch'?620:45,now+.075);
-        g.gain.setValueAtTime(.028,now);g.gain.exponentialRampToValueAtTime(.001,now+.12);
+        const volume=(audio.master??1)*(audio.effects??1);
+        if(volume===0)continue;
+        g.gain.setValueAtTime(.028*volume,now);g.gain.exponentialRampToValueAtTime(.001*volume,now+.12);
         o.connect(g);g.connect(ctx.destination);o.start();o.stop(now+.13);
     }
 }
 window.addEventListener('pointerdown',()=>{try{latestAudio??=new AudioContext();void latestAudio.resume();}catch{}},{once:true});
-function keyboardSide(code){return bindings[0][code]?0:bindings[1][code]?1:-1;}
-function keyCommand(code,side){return bindings[side][code];}
+function keyCommand(code,side){const keys=keyBindings(side);return Object.hasOwn(keys,code)?keys[code]:null;}
+function keyboardSide(code){return keyCommand(code,0)?0:keyCommand(code,1)?1:-1;}
 function push(i,name){edges[i].push(name);}
 window.addEventListener('keydown',event=>{
     if(editing||event.target?.matches?.('input,select,textarea,button'))return;
@@ -44,30 +64,38 @@ window.addEventListener('keydown',event=>{
     if(!held.has(event.code)&&!directions.includes(keyCommand(event.code,side)))push(side,keyCommand(event.code,side));
     held.add(event.code);
 });
-window.addEventListener('keyup',event=>held.delete(event.code));
-window.addEventListener('blur',()=>{held.clear();edges.forEach(e=>e.length=0);deviceHeld.forEach(s=>s.clear());});
+window.addEventListener('keyup',event=>{
+    const side=keyboardSide(event.code);
+    if(held.delete(event.code)&&side>=0)releaseEdges[side].push(keyCommand(event.code,side));
+});
+function clearInput(){
+    held.clear();[...edges,...releaseEdges].forEach(queue=>queue.length=0);deviceHeld.forEach(set=>set.clear());
+}
+window.addEventListener('blur',clearInput);
 function scanControllers(){
     const pads=[...(navigator.getGamepads?.()??[])].filter(Boolean);
     for(let i=0;i<2;i++){
         const pad=pads[i],previous=deviceHeld[i],next=new Set();
         if(pad){
-            const down=idx=>pad.buttons[idx]?.pressed;
-            if(pad.axes[0]<-.28||down(14))next.add('left');
-            if(pad.axes[0]>.28||down(15))next.add('right');
-            if(pad.axes[1]>.48||down(13))next.add('down');
-            if(pad.axes[1]<-.48||down(12))next.add('jump');
-            for(const [button,name] of [[2,'lp'],[3,'hp'],[0,'lk'],[1,'hk'],[7,'dash'],[5,'special'],[4,'throw']])
-                if(down(button))next.add(name);
+            const x=project.input?.deadZoneX??.28,y=project.input?.deadZoneY??.48;
+            if(pad.axes[0]<-x)next.add('left');
+            if(pad.axes[0]>x)next.add('right');
+            if(pad.axes[1]>y)next.add('down');
+            if(pad.axes[1]<-y)next.add('jump');
+            for(const [button,name] of Object.entries(project.input?.controller?.[i]??defaultPad))
+                if(pad.buttons[button]?.pressed)next.add(name);
         }
         for(const name of next)if(!previous.has(name)&&!directions.includes(name))push(i,name);
+        for(const name of previous)if(!next.has(name))releaseEdges[i].push(name);
         deviceHeld[i]=next;
     }
 }
 function readInput(i){
-    const out={press:edges[i].splice(0)};
-    for(const [key,name] of Object.entries(bindings[i]))if(held.has(key)&&directions.includes(name))out[name]=true;
-    for(const name of directions)if(deviceHeld[i].has(name))out[name]=true;
-    if(deviceHeld[i].has('jump')||[...held].some(key=>bindings[i][key]==='jump'))out.up=true;
+    const buttons=new Set([...deviceHeld[i],...[...held].map(key=>keyCommand(key,i)).filter(Boolean)]);
+    const release=releaseEdges[i].splice(0).filter(button=>!buttons.has(button));
+    const out={press:edges[i].splice(0),held:[...buttons],release};
+    for(const name of directions)if(buttons.has(name))out[name]=true;
+    if(buttons.has('jump')||buttons.has('up'))out.up=true;
     return out;
 }
 function fill(id,options,value){
@@ -80,6 +108,8 @@ function setFighters(){
     fill('p2',entries,$('p2').value||entries[1][0]);
     fill('editFighter',entries,$('editFighter').value||entries[0][0]);
     fill('playStage',[project.stage,...(project.stages??[])].map(stage=>[stage.id,stage.name]),$('playStage').value);
+    $('mode').querySelector('[value="team"]').disabled=!project.teamMode;
+    if(!project.teamMode&&$('mode').value==='team')$('mode').value='training';
 }
 function reset(){
     stopRecording('Match setup changed.');
@@ -87,9 +117,10 @@ function reset(){
     matchSettings={ids:[$('p1').value,$('p2').value],stageId:$('playStage').value,
         training:{enabled:$('mode').value==='training',dummy:$('dummy').value,
             infiniteHealth:$('health').checked,infiniteMeter:$('meter').checked}};
+    if($('mode').value==='team'&&project.teamMode)Object.assign(matchSettings,{teamPlay:true,teams:project.teamMode.rosters});
     match=createMatch(project,matchSettings);
     document.querySelectorAll('#game button').forEach(b=>b.blur());
-    history.length=0;held.clear();edges.forEach(e=>e.length=0);paused=false;$('pause').textContent='Pause';
+    history.length=0;clearInput();commandLog.length=0;configureObserver();paused=false;$('pause').textContent='Pause';
 }
 function togglePause(){paused=!paused;$('pause').textContent=paused?'Resume':'Pause';}
 function advance(){
@@ -144,7 +175,7 @@ function setEditor(){
 const status=message=>$('editorStatus').textContent=message;
 function tab(studio){
     if(studio){stopRecording('Opened Studio.');leaveReplay();}
-    editing=studio;held.clear();edges.forEach(e=>e.length=0);
+    editing=studio;clearInput();
     $('game').hidden=studio;$('studio').hidden=!studio;
     $('studioTab').classList.toggle('active',studio);$('gameTab').classList.toggle('active',!studio);
     if(!studio)reset();
@@ -286,6 +317,19 @@ function renderPreview(dt){
     ctx.strokeStyle='#74ffcf';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.moveTo(x,y-12);ctx.lineTo(x,y+12);ctx.stroke();
 }
 let matchSettings, session, recording=false, trace, replay, livePaused;
+const commandLog=[];
+function configureObserver(){
+    match.setObserver(recording||$('commandDebug').checked?event=>{
+        if(recording)trace?.push(event);
+        if($('commandDebug').checked&&event.side===0&&['command','buffer','action','cancel'].includes(event.kind)){
+            commandLog.push(event.kind+' '+event.action+(event.reason?' · '+event.reason:'')+
+                (event.accepted===false?' · rejected':''));
+            if(commandLog.length>8)commandLog.shift();
+            $('commandLog').textContent=commandLog.join('\n');
+        }
+    }:null);
+}
+$('commandDebug').onchange=configureObserver;
 let video, videoBlob, spriteSeen, frameSample;
 const diagnosticMessage=message=>$('diagnosticStatus').textContent=message;
 function diagnosticControls(){
@@ -334,7 +378,7 @@ function stopRecording(reason=''){
     if(!recording)return;
     flushFrameSample();
     recording=false;
-    match.setObserver(null);
+    configureObserver();
     session.endedAt=new Date().toISOString();
     session.stopReason=reason||'Stopped manually';
     if(video?.state==='recording')video.stop();
@@ -345,7 +389,7 @@ function leaveReplay(){
     if(!replay)return;
     replay=null;
     if(paused!==livePaused)togglePause();
-    held.clear();edges.forEach(queue=>queue.length=0);
+    clearInput();
     diagnosticControls();
     diagnosticMessage('Returned to the live match.');
 }
@@ -381,7 +425,7 @@ $('recordStart').onclick=()=>{
     session.presentation={speedAtStart:Number($('speed').value),videoRequested:$('recordVideo').checked};
     spriteSeen=new Set();frameSample={count:0,ms:0,maxMs:0};
     recording=true;videoBlob=null;
-    match.setObserver(event=>trace?.push(event));
+    configureObserver();
     diagnosticMessage('Recording gameplay.');
     if($('recordVideo').checked)startVideo();
     diagnosticControls();$('recordStart').blur();
@@ -393,12 +437,12 @@ $('markBug').onclick=()=>{
     diagnosticMessage('Bug marker added at tick '+match.state.tick+'.');
 };
 $('sessionExport').onclick=()=>{
-    downloadSessionFile(new Blob([JSON.stringify(session)],{type:'application/json'}),'hvl-engine-002-session.json');
+    downloadSessionFile(new Blob([JSON.stringify(session)],{type:'application/json'}),'hvl-engine-003-session.json');
     $('sessionExport').blur();
 };
 $('videoExport').onclick=()=>{
     const extension=videoBlob.type.startsWith('video/mp4')?'mp4':'webm';
-    downloadSessionFile(videoBlob,'hvl-engine-002-gameplay.'+extension);
+    downloadSessionFile(videoBlob,'hvl-engine-003-gameplay.'+extension);
     $('videoExport').blur();
 };
 $('sessionReplay').onclick=()=>{
@@ -433,10 +477,13 @@ function render(now){
         if(!replay)scanControllers();
         if(!paused)clock(dt*Number($('speed').value));
         const display=replay?.match.state??match.state;
-        draw(display,$('debug').checked);
+        draw(display,$('debug').checked,replay?session.project:project);
         if(recording)recordPresentation(elapsed);
         const a=display.fighters[0],m=a.spec.moves[a.state];
-        $('matchStatus').textContent=replay?'Replay · Tick '+display.tick:paused?'Paused':display.phase==='finish'?'Round complete · Restart to rematch':$('mode').value==='training'?'Training':'Local versus';
+        const teamStatus=display.teams[0].reserves?display.teams.map(team=>
+            (1+team.reserves.filter(reserve=>reserve?.life>0).length)+' alive · '+team.tagCooldown+'f tag · '+
+            team.assistCooldown+'f assist').join(' / '):null;
+        $('matchStatus').textContent=replay?'Replay · Tick '+display.tick:paused?'Paused':display.phase==='finish'?'Round complete · Restart to rematch':teamStatus??($('mode').value==='training'?'Training':'Local versus');
         $('combo').textContent=a.combo>1&&display.tick<a.comboUntil?a.combo+' hits':'';
         $('telemetry').textContent=a.state+' · '+a.age+'f'+(m?'\n'+m.startup+' / '+m.active+' / '+m.recovery+' S/A/R':'')+
             '\nInput '+(history.slice(-5).join(' › ')||'—')+
