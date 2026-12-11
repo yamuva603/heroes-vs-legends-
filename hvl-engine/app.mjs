@@ -230,6 +230,12 @@ function setFighters(){
     fill('p1',entries,$('p1').value||project.defaultFighters?.[0]||entries[0][0]);
     fill('p2',entries,$('p2').value||project.defaultFighters?.[1]||entries[1][0]);
     fill('editFighter',entries,$('editFighter').value||project.defaultFighters?.[0]||entries[0][0]);
+    for(const id of ['p1','p2','editFighter']){
+        const select=$(id);
+        for(const option of select.options)option.hidden=['pulseforge','velastrike'].includes(option.value);
+        if(select.selectedOptions[0]?.hidden)
+            select.value=[...select.options].find(option=>!option.hidden)?.value??'';
+    }
     fill('playStage',[project.stage,...(project.stages??[])].map(stage=>[stage.id,stage.name]),
         $('playStage').value||project.defaultTrainingStage);
     $('mode').querySelector('[value="team"]').disabled=!project.teamMode;

@@ -52,6 +52,7 @@ try{
     await when("!!window.hvl && hvl.match.state.tick>0");
     assert(await js("hvl.match.state.fighters.every(actor=>actor.spec.id==='guy')"));
     assert.equal(await js('hvl.match.state.stage.id'),'guy-dojo');
+    assert(await js("['p1','p2','editFighter'].every(id=>['pulseforge','velastrike'].every(value=>document.getElementById(id).querySelector('option[value='+value+']').hidden))"));
     await command('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,x:18,y:14});
     await command('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:18,y:14});
     await js("window.tokyoCheerPlayed=false;const NativeAudio=window.Audio;window.Audio=class extends NativeAudio{constructor(src){super(src);if(src.startsWith('data:audio/ogg'))window.tokyoCheerPlayed=true;}};const stagePicker=document.getElementById('playStage');stagePicker.value='tokyo-station';stagePicker.dispatchEvent(new Event('change'));const tokyoFighter=document.getElementById('p2');tokyoFighter.value='pulseforge-reactor';tokyoFighter.dispatchEvent(new Event('change'));");
