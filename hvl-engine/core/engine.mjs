@@ -1,4 +1,4 @@
-import {smartSparInput} from './smart-spar.mjs';
+import {smartSparInput,chooseCpuCombo} from './smart-spar.mjs';
 import {advancedCommands,compileCommands,directionCode,eligibleCommands,isAdvanced,matchCommands,normalizeDirections,resolveCommand,updateCommandInput,validateCommands} from './commands.mjs';
 import {beginMovement,canMove,movementVelocity,onGround,validateMovement} from './movement.mjs';
 import {validateAssets} from './assets.mjs';
@@ -730,6 +730,15 @@ export function createMatch(config,options={}) {
             damage=Math.min(b.life,Math.max(1,Math.round(m.damage*(rules.damageMultiplier??1)*
                 Math.max(rules.minimumComboScale??.45,1-(sequence-1)*(rules.comboDecay??.12)))));
             b.life-=damage;
+            const cpu=options.bots?.[1-target]||target===0&&training.enabled&&training.dummy==='smart-spar';
+            if(cpu&&m.level!=='throw'&&rules.variedCpuCombos){
+                if(rules.situationalCpuCombos){
+                    if(sequence===1)a.comboStyle=chooseCpuCombo(a,b,m,s);
+                    if(m.followJump)a.lastCpuFinish=0;
+                    else if(m.projectile&&sequence>1)a.lastCpuFinish=1;
+                    else if(m.effect?.kind==='beam'||m.knockdown&&onGround(a)||a.state==='retreating-cut'&&sequence>1)a.lastCpuFinish=2;
+                }else if(sequence===1)a.comboStyle=((a.comboStyle??-1)+1)%3;
+            }
             if(damageReadout){
                 a.lastDamage=damage;
                 a.comboDamage=(sequence===1?0:a.comboDamage??0)+damage;
@@ -840,7 +849,7 @@ export function createMatch(config,options={}) {
                     second=tape[config.training?.loop&&tape.length?frame%tape.length:frame]??blank;
                     break;
                 }
-                case 'smart-spar':second=smartSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu);break;
+                case 'smart-spar':second=smartSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu,rules.situationalCpuCombos);break;
                 case 'spar':{
                     const opponent=s.fighters[0],profile=dummy.spec.ai??{};
                     const distance=Math.abs(dummy.x-opponent.x),cadence=profile.cadence??24,range=profile.range??80;
@@ -854,7 +863,7 @@ export function createMatch(config,options={}) {
         }
         const actors=s.fighters;
         const inputs=[first,second].map((input,side)=>normalizeDirections(
-            options.bots?.[side]?smartSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu):input,config.input?.opposites));
+            options.bots?.[side]?smartSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos):input,config.input?.opposites));
         if(s.freeze===0)actors.forEach((actor,side)=>{
             if(refined(actor)&&!actor.stun&&!actor.spec.moves[actor.state]&&!actor.mobilityAction&&!actor.customState)
                 actor.facing=actor.x<=actors[1-side].x?1:-1;
