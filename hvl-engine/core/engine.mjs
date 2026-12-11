@@ -736,7 +736,7 @@ export function createMatch(config,options={}) {
                     if(sequence===1)a.comboStyle=chooseCpuCombo(a,b,m,s);
                     if(m.followJump)a.lastCpuFinish=0;
                     else if(m.projectile&&sequence>1)a.lastCpuFinish=1;
-                    else if(m.effect?.kind==='beam'||m.knockdown&&onGround(a)||a.state==='retreating-cut'&&sequence>1)a.lastCpuFinish=2;
+                    else if(m.effect?.kind==='beam'||a.spec.cpuAbilityRoutes&&a.state===a.spec.signature||m.knockdown&&onGround(a)||a.state==='retreating-cut'&&sequence>1)a.lastCpuFinish=2;
                 }else if(sequence===1)a.comboStyle=((a.comboStyle??-1)+1)%3;
             }
             if(damageReadout){

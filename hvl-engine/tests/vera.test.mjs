@@ -70,3 +70,21 @@ test('Violet Dive is directional, preserves normal HK and punishes a low whiff w
     assert.equal(vera.stun,11);
     assert.equal(pulse.life,pulse.spec.life);
 });
+
+test('Vera CPU lands Rush, Spark and Dive as combo follow-ups',()=>{
+    for(const side of [0,1]){
+        const hits=new Set();
+        const roster=side===0?ids:[ids[1],ids[0]];
+        const bots=side===0?[true,false]:[false,true];
+        const match=createMatch(project,{ids:roster,stageId,bots,observe:e=>{
+            if(e.side===side&&e.outcome==='hit'&&e.combo>=2)hits.add(e.move);
+        },training:side===0?{enabled:true,infiniteHealth:true,infiniteBoth:true,spacing:74}:undefined,
+        seconds:60});
+        match.state.fighters[side].meter=65;
+        for(let tick=0;tick<1200;tick++){
+            if(side===1)match.state.fighters[0].life=match.state.fighters[0].spec.life;
+            match.step();
+        }
+        for(const move of ['violet-rush','special','violet-dive'])assert(hits.has(move),move+' on P'+(side+1));
+    }
+});
