@@ -724,7 +724,8 @@ export function createMatch(config,options={}) {
         if(!guard){
             const sequence=s.tick<=a.comboUntil&&(!refined(a)||b.stun>0||
                 b.spec.defense?.groundRecovery&&recovering.has(b))?a.combo+1:1;
-            if(sequence===1&&rules.variedCpuCombos&&m.level!=='throw')a.comboStyle=((a.comboStyle??-1)+1)%3;
+            if(sequence===1&&rules.variedCpuCombos&&m.level!=='throw'&&
+                (options.bots?.[1-target]||target===0&&training.enabled&&training.dummy==='smart-spar'))a.comboStyle=((a.comboStyle??-1)+1)%3;
             a.combo=sequence;a.comboUntil=s.tick+(rules.comboWindow??55);
             damage=Math.min(b.life,Math.max(1,Math.round(m.damage*(rules.damageMultiplier??1)*
                 Math.max(rules.minimumComboScale??.45,1-(sequence-1)*(rules.comboDecay??.12)))));
