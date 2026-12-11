@@ -20,13 +20,25 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false){
     if(own){
         if(dummy.attackOutcome!=='hit'||dummy.pending.length)return {};
         if(own.followJump)return press('jump',{up:true});
+        const style=dummy.comboStyle;
         if(onGround(dummy)){
+            if(style!==undefined&&onGround(opponent)){
+                if(guy){
+                    if(style===1&&dummy.state==='lp'&&distance<=86&&canCancel('lk'))return press('lk');
+                    if(style===1&&distance<=132&&canCancel('advancing-cut'))return press('arcade-heavy',toward);
+                    if(style===2&&signatureReady&&distance<=105&&canCancel('retreating-cut'))return press('arcade-heavy',away);
+                    if(style===2&&dummy.state.startsWith('crouch-')&&distance<=105&&canCancel('hk'))return press('hk',{down:true});
+                }
+                if(pulse&&style!==0&&['lp','crouch-lp','crouch-lk','lk'].includes(dummy.state)&&
+                    distance<=119&&canCancel('hp'))return press('hp');
+                if(pulse&&style===1&&canCancel('hk')&&distance<=115)return press('hk');
+            }
             if(pulse&&signatureReady&&phase<30&&distance<104&&canCancel('hp')&&onGround(opponent))return press('hp');
             if((guy||pulse)&&canCancel('hp')&&distance<108&&onGround(opponent))return press('hp',{down:true});
             if(signatureReady&&canCancel(signature)&&onGround(opponent))return press('signature');
             if(pulse&&dummy.state==='hp'&&canCancel('hk')&&distance<115)return press('hk');
             if(canCancel('special')&&onGround(opponent))return press('special');
-        }else if(dummy.state==='air-lp')return press(pulse?'hp':'lk');
+        }else if(dummy.state==='air-lp')return press(pulse&&style!==2?'hp':'lk');
         else if(guy&&dummy.state==='air-lk'&&distance<88)return press('hk');
         else if(guy&&['air-lk','air-hp'].includes(dummy.state))return press('hp',{down:true});
         else if(['air-lk','air-hp'].includes(dummy.state))return press('hk');

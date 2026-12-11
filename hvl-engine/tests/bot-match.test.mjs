@@ -53,3 +53,14 @@ test('Guy can manually finish a low confirm into Air Side Kick knockdown',()=>{
     assert.equal(pulse.state,'knockdown');
 });
 
+test('CPU fighters land distinct follow-ups instead of repeating one route',()=>{
+    const routes=[new Set(),new Set()],current=[[],[]];
+    const match=createMatch(project,{...settings,training:{enabled:true,infiniteHealth:true,infiniteBoth:true},observe:e=>{
+        if(e.outcome!=='hit')return;
+        if(e.combo===1)current[e.side]=[];
+        current[e.side].push(e.move);
+        if(e.combo>=2)routes[e.side].add(current[e.side].slice(0,2).join('/'));
+    }});
+    for(let tick=0;tick<1000;tick++)match.step();
+    for(const [side,seen] of routes.entries())assert(seen.size>=3,'CPU '+side+': '+[...seen].join(', '));
+});
