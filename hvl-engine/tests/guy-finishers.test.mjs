@@ -56,8 +56,10 @@ test('forward and reverse throws release in the intended direction from either f
 test('blocked attacks report zero damage and do not raise combo damage',()=>{
     const results=[];
     const match=createMatch(project,{...setup,observe:e=>{if(e.outcome==='blocked')results.push(e);}});
+    match.state.fighters[1].x=665;
     match.step({press:['lp']},{right:true});
     for(let i=0;i<10&&!results.length;i++)match.step({}, {right:true});
     assert.equal(results[0]?.damage,0);
     assert.equal(match.state.fighters[0].comboDamage,undefined);
 });
+

@@ -20,7 +20,7 @@ test('pushblock queues through freeze, creates space over several ticks and only
         const events=[];
         const match=createMatch(project,{...settings,observe:event=>events.push(event)});
         const [a,b]=match.state.fighters;
-        a.x=630;b.x=705;
+        a.x=630;b.x=684;
         const defender=match.state.fighters[side],attacker=match.state.fighters[1-side];
         const away=side===0?'left':'right';
         const input=[{},{}];
@@ -48,3 +48,4 @@ test('pushblock input cannot activate from idle or hitstun',()=>{
     assert(!events.some(event=>event.kind==='pushblock'));
     assert.equal(match.state.fighters[0].state,'hit');
 });
+

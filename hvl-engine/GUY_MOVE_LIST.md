@@ -4,8 +4,8 @@ Move with A and D, crouch with S, and jump with W. Toward and away follow Guy's 
 
 | Key | Neutral standing | Crouching | Airborne |
 | --- | --- | --- | --- |
-| I | Centerline Stab (mid) | S+I Low Blade | Air Stab |
-| O | Axe Kick (overhead) | S+O Rising Blade (launcher) | Falling Arc |
+| I | Straight Jab (mid) | S+I Low Blade | Air Stab |
+| O | Axe Kick (overhead) | S+O Rising Uppercut (launcher) | Falling Arc |
 | P | Crossbow Bolt | Crossbow Bolt | Airborne Crossbow Bolt |
 | J | Close Knee | S+J Low Kick | Air Knee |
 | K | High Side Kick | S+K Low Heavy Kick | Air Side Kick |
@@ -19,3 +19,4 @@ Move with A and D, crouch with S, and jump with W. Toward and away follow Guy's 
 - U, Y, H and G retain their earlier inputs. Y retains its legacy neutral heavy attack. The new neutral overhead is on O.
 
 Try S+O → W → I → J → S+O for a launcher, air chain, and Plunging Blade. From farther away, try Toward+O → P on contact. In training, select **Crouch guard drill** to see the neutral overhead connect.
+

@@ -61,7 +61,7 @@ test('ordinary attacks cannot reset grounded knockdown but explicit OTG moves ca
 
 test('hitting on the last hitstun tick continues a combo',()=>{
     const match=createMatch(project,settings),[a,b]=match.state.fighters;
-    a.x=610;b.x=718;a.state='lp';a.age=a.spec.moves.lp.startup;
+    a.x=610;b.x=675;a.state='lp';a.age=a.spec.moves.lp.startup;
     a.combo=1;a.comboDamage=53;a.comboUntil=30;
     b.state='hit';b.stun=1;
     match.step();
@@ -128,3 +128,4 @@ test('crossbow no longer cancels its own recovery on hit',()=>{
     for(let tick=0;tick<15;tick++)match.step();
     assert.equal(events.filter(event=>event.kind==='action'&&event.move==='special').length,1);
 });
+

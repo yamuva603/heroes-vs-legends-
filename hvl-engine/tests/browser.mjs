@@ -58,7 +58,7 @@ try{
         const {writeFile}=await import('node:fs/promises');
         await writeFile(process.env.HVL_GUY_SCREENSHOT,Buffer.from(screenshot.data,'base64'));
     }
-    await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyI'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyI'}));");
+    await js("hvl.match.state.fighters[1].x=680;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyI'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyI'}));");
     await when('hvl.match.state.fighters[0].combo>=1');
     await js("document.getElementById('restart').click();window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyO'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyO'}));");
     await when("hvl.match.state.fighters[0].state==='overhead'");
@@ -204,3 +204,4 @@ try{
 }finally{
     ws?.close();edge.kill();server.kill();
 }
+

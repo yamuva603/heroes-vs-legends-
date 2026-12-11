@@ -54,3 +54,17 @@ test('the new O mapping finishes Guy’s launcher route',()=>{
     waitFor(()=>hits.includes('falling-slash'));
     assert.deepEqual(hits,['crouch-hp','air-lp','air-lk','falling-slash']);
 });
+
+test('neutral LP is a short jab that lands up close and misses beyond the fist',()=>{
+    for(const [distance,expected] of [[70,true],[125,false]]){
+        const match=createMatch(project,setup);
+        const [guy,dummy]=match.state.fighters;
+        dummy.x=guy.x+distance;
+        const health=dummy.life;
+        match.step({press:['lp']});
+        assert.equal(guy.state,'lp');
+        for(let tick=0;tick<20;tick++)match.step();
+        assert.equal(dummy.life<health,expected);
+    }
+});
+
