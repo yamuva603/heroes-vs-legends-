@@ -160,6 +160,7 @@ export function validate(game,behaviors={}) {
         if(!c.moves||typeof c.moves!=='object'||Array.isArray(c.moves))throw Error(c.id+' requires a move map');
         if(c.assist!==undefined&&(!Object.hasOwn(c.moves,c.assist)||c.moves[c.assist]?.projectile))
             throw Error(c.id+' assist must name a melee move');
+        if(c.defense?.reactionGravity!==undefined)number(c.defense.reactionGravity,c.id+' reaction gravity',.01,20);
         for(const key of ['throwEscapeWindow','recoveryRollDuration'])if(c.defense?.[key]!==undefined){
             number(c.defense[key],c.id+' '+key,1,30);
             if(!Number.isInteger(c.defense[key]))throw Error(c.id+' '+key+' must be whole ticks');
@@ -612,7 +613,8 @@ export function createMatch(config,options={}) {
                 playReaction(a,'fall');
             const gravity=(moveMotionActive?moveMotion.gravity:movement?.gravity)??1;
             a.y+=a.vy;
-            a.vy=Math.min(a.vy+a.spec.gravity*gravity,mobility.terminalVelocity??Infinity);
+            const baseGravity=(a.reaction||a.hardLanding)?(a.spec.defense?.reactionGravity??a.spec.gravity):a.spec.gravity;
+            a.vy=Math.min(a.vy+baseGravity*gravity,mobility.terminalVelocity??Infinity);
             if(a.y>=0){
                 a.y=0;a.vy=0;
                 delete a.reaction;
@@ -664,6 +666,7 @@ export function createMatch(config,options={}) {
                 if(m.throwArc)playReaction(b,'launch');
                 else if(m.launch)playReaction(b,'launch');
                 else if(!onGround(b))playReaction(b,m.fallFinish?'fall':'airHit');
+                else if(low&&!m.knockdown)playReaction(b,'lowHit');
                 else delete b.reaction;
             }
             if(m.fallFinish&&!onGround(b)){

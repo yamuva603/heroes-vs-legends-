@@ -8,7 +8,7 @@ Move with A and D, crouch with S, and jump with W. Toward and away follow Guy's 
 | O | Axe Kick (overhead) | S+O Rising Uppercut (launcher) | Falling Arc |
 | P | Crossbow Bolt | Crossbow Bolt | Airborne Crossbow Bolt |
 | J | Close Knee | S+J Low Kick | Air Knee |
-| K | High Side Kick | S+K Low Heavy Kick | Air Side Kick |
+| K | High Side Kick | S+K Low Sweep (knockdown) | Air Side Kick |
 | L | Forward Throw | Forward Throw if the target is in reach | Toward or Away + L |
 
 - **Toward+O** uses Advancing Cut. **Away+O** uses Retreating Cut. Both cancel into Crossbow on hit.

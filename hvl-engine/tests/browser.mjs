@@ -69,6 +69,12 @@ try{
     await js("const sparSlot=document.getElementById('p2');sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));const sparMode=document.getElementById('dummy');sparMode.value='smart-spar';sparMode.dispatchEvent(new Event('change'));");
     await when("hvl.match.state.fighters[1].combo>=2");
     await js("sparMode.value='idle';sparMode.dispatchEvent(new Event('change'));sparSlot.value='guy';sparSlot.dispatchEvent(new Event('change'));");
+    await js("sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+67;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyS'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyJ'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyJ'}));");
+    await when("hvl.match.state.fighters[1].reaction?.clip==='reaction-low-hit'");
+    assert.equal(await js("hvl.match.state.fighters[1].state"),'hit');
+    await js("document.getElementById('restart').click();hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+67;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyS'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyK'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyK'}));");
+    await when("hvl.match.state.fighters[1].state==='knockdown'");
+    await js("window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyS'}));sparSlot.value='guy';sparSlot.dispatchEvent(new Event('change'));");
     if(process.env.HVL_GUY_SCREENSHOT){
         await when("hvl.match.state.tick>12");
         const screenshot=await command('Page.captureScreenshot',{format:'png'});

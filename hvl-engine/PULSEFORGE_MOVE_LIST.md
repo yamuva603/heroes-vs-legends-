@@ -7,7 +7,7 @@ Pulseforge is a mobile armored rushdown fighter with a short jump-cancelable upp
 | I | Reactor Jab | Body Jab | Air Jab |
 | O | Piston Cross | Reactor Uppercut | Meteor Fist |
 | J | Knee Check | Shin Kick | Air Knee |
-| K | Arc Kick | Turbine Sweep | Jet Kick |
+| K | Arc Kick | Turbine Sweep (knockdown) | Jet Kick |
 | P | Reactor Burst | Reactor Burst | — |
 | L | Reactor Toss | Reactor Toss | Toward+L Forward Air Toss or Away+L Reverse Air Toss |
 
