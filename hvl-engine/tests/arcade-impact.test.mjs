@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {createMatch} from '../core/engine.mjs';
+import {createMatch,targetRecovery} from '../core/engine.mjs';
 import {assetCache,preloadFighter,readyVisual,visualPose} from '../core/render.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
@@ -67,4 +67,28 @@ test('hitting on the last hitstun tick continues a combo',()=>{
     match.step();
     assert.equal(a.combo,2);
     assert(a.comboDamage>53);
+});
+
+test('a thrown dummy becomes hittable after wake-up and quick wake shortens only training recovery',()=>{
+    const downTimes=[];
+    for(const quickWake of [false,true]){
+        const events=[];
+        const match=createMatch(project,{...settings,training:{enabled:true,quickWake},observe:event=>events.push(event)});
+        const [guy,dummy]=match.state.fighters;
+        guy.x=620;dummy.x=675;
+        match.step({press:['throw']});
+        for(let tick=0;tick<24&&!dummy.throwMotion;tick++)match.step();
+        assert.equal(targetRecovery(dummy),'thrown');
+        for(let tick=0;tick<28&&dummy.throwMotion;tick++)match.step();
+        assert.equal(targetRecovery(dummy),'knockdown');
+        let elapsed=0;
+        while(targetRecovery(dummy)&&elapsed<45){match.step();elapsed++;}
+        assert.equal(targetRecovery(dummy),null);
+        downTimes.push(elapsed);
+        for(let tick=0;tick<25&&dummy.x-guy.x>63;tick++)match.step({right:true});
+        match.step({press:['lk']});
+        for(let tick=0;tick<12;tick++)match.step();
+        assert(events.some(event=>event.move==='lk'&&event.outcome==='hit'));
+    }
+    assert(downTimes[1]<downTimes[0]);
 });

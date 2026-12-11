@@ -10,6 +10,8 @@ HVL uses a flat arena. The combat focus is launches, aerial hitstun, hitstop, di
 | Last hitstun tick | A hit that connects before the defender could act continues the previous combo. |
 | Guard and throws | S+U is a low, Toward+K is an overhead, and U is a mid. G throws forward and Away+G throws behind Guy. The defender travels through an arc and lands in knockdown. |
 
+The P2 status line shows throw and wake-up protection, the falling reaction, and spacing when P2 is available. Quick dummy get-up shortens grounded knockdown and rise for the dummy in training. Hit with S+Y and wait to see the launch and fall. Jump and use S+Y during an airborne combo to cause a hard knockdown.
+
 The test roster includes higher-detail movement, combat, grab and reaction sprites, as well as super jump, pushblock and a damage readout. Some moves still share cels. The latest runtime data is in project.json. The older build-guy.mjs script was used for the original provisional atlas and should not be run to rebuild the detailed Guy configuration.
 
 From the hvl-engine folder, run node --test tests/*.test.mjs to check the combat and art paths. Run node pack-offline.mjs HVL-Guy-Combat-Polish-Play.html for the standalone build. Run node pack-guy.mjs output-directory to produce a portable character JSON and frame preview.

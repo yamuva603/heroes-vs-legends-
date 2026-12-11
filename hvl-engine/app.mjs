@@ -1,4 +1,4 @@
-import {createMatch, validate, fixedClock, animationFrame,allBoxes,HZ} from './core/engine.mjs';
+import {createMatch, validate, fixedClock, animationFrame,allBoxes,targetRecovery,HZ} from './core/engine.mjs';
 import {assetCache, sprite, renderGame, visualPose,preloadFighter} from './core/render.mjs';
 import {startSession, recordTick, replaySession, SESSION_LIMIT} from './core/diagnostics.mjs';
 import {makeDemo} from './demo.mjs';
@@ -154,12 +154,14 @@ function reset(){
     matchSettings={ids:practice?['lab-bolt','lab-cinder']:[$('p1').value,$('p2').value],
         stageId:practice?'combat-lab':$('playStage').value,
         training:{enabled:practice||$('mode').value==='training',dummy:practice?'idle':$('dummy').value,
-            infiniteHealth:$('health').checked,infiniteMeter:$('meter').checked}};
+            infiniteHealth:$('health').checked,infiniteMeter:$('meter').checked,
+            quickWake:$('quickWake').checked}};
     if($('mode').value==='team'&&project.teamMode)Object.assign(matchSettings,{teamPlay:true,teams:project.teamMode.rosters});
     match=createMatch(matchProject,matchSettings);
     const fighters=matchSettings.teams?.flat()??matchSettings.ids;
     for(const id of new Set(fighters))preloadFighter(matchProject.characters.find(character=>character.id===id),cache);
     for(const id of ['p1','p2','playStage','dummy'])$(id).disabled=practice;
+    $('quickWake').disabled=!matchSettings.training.enabled;
     $('practice').hidden=!practice;
     lessonProgress=0;refreshLesson();
     document.querySelectorAll('#game button').forEach(b=>b.blur());
@@ -218,7 +220,7 @@ const clock=fixedClock(advance);
 $('pause').onclick=()=>{togglePause();$('pause').blur();};
 $('step').onclick=()=>{if(!paused)togglePause();advance();$('step').blur();};
 $('restart').onclick=reset;
-for(const id of ['mode','p1','p2','dummy','health','meter','playStage'])$(id).onchange=reset;
+for(const id of ['mode','p1','p2','dummy','health','meter','quickWake','playStage'])$(id).onchange=reset;
 
 const char=()=>project.characters.find(c=>c.id===$('editFighter').value);
 const clip=()=>char().animations[$('animation').value];
@@ -716,6 +718,14 @@ function render(now){
                 ' ('+actor.combo+' '+(actor.combo===1?'hit':'hits')+')']:[]);
         $('combo').textContent=counters.length?counters.join(' / '):
             a.combo>1&&display.tick<a.comboUntil?a.combo+' hits':'';
+        const dummy=display.fighters[1],recovery=targetRecovery(dummy);
+        const recoveryText=recovery==='thrown'?'In throw animation':
+            recovery==='knockdown'?'Down · '+dummy.stun+'f until getting up':
+            recovery==='rise'?'Getting up · '+dummy.stun+'f remaining':null;
+        $('targetStatus').textContent=recoveryText?
+            'P2 · '+recoveryText+' · protected':
+            dummy.reaction?.clip==='reaction-fall'?'P2 · Falling · can be hit':
+            'P2 · Can be hit · '+Math.round(Math.abs(dummy.x-a.x))+' px away';
         $('telemetry').textContent=a.state+' · '+a.age+'f'+(m?'\n'+m.startup+' / '+m.active+' / '+m.recovery+' S/A/R':'')+
             ($('showInputs').checked?'\nInput '+(history.slice(-5).join(' › ')||'—')+
             '\nDirections '+(a.history.slice(-6).map(entry=>entry.relative).join(' › ')||'—')+

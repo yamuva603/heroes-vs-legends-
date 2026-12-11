@@ -30,6 +30,7 @@
         <label>Dummy<select id="dummy"><option value="idle">Idle</option><option value="block">Retreat and block low</option><option value="stand-guard">Standing guard drill</option><option value="crouch-guard">Crouch guard drill</option><option value="jump">Jump</option><option value="crouch">Crouch</option><option value="spar">Spar</option><option value="playback">Project input tape</option></select></label>
         <label><input id="health" type="checkbox" checked> Infinite dummy health</label>
         <label><input id="meter" type="checkbox"> Infinite meter</label>
+        <label><input id="quickWake" type="checkbox"> Quick dummy get-up</label>
         <label><input id="debug" type="checkbox"> Show collision boxes</label>
         <label><input id="showInputs" type="checkbox" checked> Show input history</label>
         <label>Speed<select id="speed"><option value="1">100%</option><option value=".5">50%</option><option value=".25">25%</option></select></label>
@@ -42,6 +43,7 @@
       </aside>
       <div class="controls panel">
         <output id="guardReadout" aria-live="polite"></output>
+        <div><output id="targetStatus"></output></div>
         <h2>Command list</h2>
         <div><b>Move</b> A / D · <b>Crouch</b> S · <b>Jump</b> W · <b>Dash</b> Shift</div>
         <div><b>Light punch</b> U · <b>Light kick</b> J · <b>Heavy punch</b> Y · <b>Heavy kick</b> K</div>

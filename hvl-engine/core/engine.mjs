@@ -236,6 +236,12 @@ function hurtRegions(a){
     const frame=spriteOf(a)?.frame;
     return worldRegions(a,frame?.hurtboxes??(frame?.hurtbox?[frame.hurtbox]:a.spec.hurtboxes??[hurt(a)]));
 }
+export function targetRecovery(actor){
+    if(actor.throwMotion)return 'thrown';
+    if(actor.spec.defense?.groundRecovery&&onGround(actor)&&['knockdown','rise'].includes(actor.state))
+        return actor.state;
+    return null;
+}
 function attackRegions(a){
     const m=a.spec.moves[a.state];
     if(!m||m.projectile)return [];
@@ -405,11 +411,14 @@ export function createMatch(config,options={}) {
             attacker.x=clamp(victim.x-arc.releaseSide*(victim.spec.push+attacker.spec.push+4),
                 attacker.spec.push,stage.width-attacker.spec.push);
         victim.facing=victim.x<=attacker.x?1:-1;
-        victim.stun=arc.landingStun;
+        victim.stun=wakeTiming(index,arc.landingStun);
         delete victim.throwMotion;
         delete victim.reaction;
         enter(victim,'knockdown');victim.age=0;
         emit('ground-impact',victim.x,0,index);
+    }
+    function wakeTiming(side,duration){
+        return training.enabled&&training.quickWake&&side===1?Math.min(duration,4):duration;
     }
     function move(a,b,input,index){
         if(a.throwMotion){updateThrow(a,b,index);return;}
@@ -432,7 +441,7 @@ export function createMatch(config,options={}) {
         if(!locked&&onGround(a))a.facing=a.x<=b.x?1:-1;
         if(a.stun>0||a.hardLanding){
             a.stun=Math.max(0,a.stun-1);
-            if(a.state==='knockdown'&&a.stun===0&&onGround(a)){enter(a,'rise');a.stun=10;}
+            if(a.state==='knockdown'&&a.stun===0&&onGround(a)){enter(a,'rise');a.stun=wakeTiming(index,10);}
             else if(a.stun===0&&!a.hardLanding)enter(a,onGround(a)?'idle':'jump');
             if(a.stun===0&&!a.hardLanding)delete a.reaction;
         }else {
@@ -563,7 +572,7 @@ export function createMatch(config,options={}) {
                 delete a.mobilityAction;
                 if(a.hardLanding){
                     delete a.hardLanding;
-                    enter(a,'knockdown');a.stun=Math.max(a.stun,16);
+                    enter(a,'knockdown');a.stun=wakeTiming(index,Math.max(a.stun,16));
                     emit('ground-impact',a.x,a.y,index);
                 }else if(a.stun===0){enter(a,'land');a.stun=special?.landingRecovery??mobility.landingDuration??4;}
             }
@@ -622,6 +631,7 @@ export function createMatch(config,options={}) {
         if(m.cancelRules&&a.spec.moves[a.state]===m)a.attackOutcome=guard?'block':'hit';
         if(training.enabled&&training.infiniteHealth&&target===1)b.life=b.spec.life;
         b.stun=guard?m.block:m.stun;b.pending.length=0;
+        if(!guard&&m.knockdown&&onGround(b))b.stun=wakeTiming(target,b.stun);
         delete b.mobilityAction;
         delete b.customState;
         if(!guard&&m.throwArc){
@@ -655,8 +665,10 @@ export function createMatch(config,options={}) {
     };
     const guarding=actor=>actor.stun>0&&['block','block-low','block-air'].includes(actor.state);
     const recovering=new Set();
-    const canHit=(defender,move)=>!(defender.spec.defense?.groundRecovery&&onGround(defender)&&
-        ['knockdown','rise'].includes(defender.state)&&!move.otg);
+    const canHit=(defender,move)=>{
+        const recovery=targetRecovery(defender);
+        return recovery===null||(recovery!=='thrown'&&!!move.otg);
+    };
     function pushblock(defender,attacker,side){
         if(!defender.pushblockQueued)return;
         delete defender.pushblockQueued;
