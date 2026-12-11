@@ -8,7 +8,7 @@ Move with A and D, crouch with S, and jump with W. Toward and away follow Guy's 
 | O | Axe Kick (overhead) | S+O Rising Uppercut (launcher) | Falling Arc |
 | P | Crossbow Bolt | Crossbow Bolt | Airborne Crossbow Bolt |
 | J | Close Knee | S+J Low Kick | Air Knee |
-| K | High Side Kick | S+K Low Sweep (knockdown) | Air Side Kick |
+| K | High Side Kick | S+K Low Sweep (knockdown) | Air Side Kick (knockdown) |
 | L | Forward Throw | Forward Throw if the target is in reach | Toward or Away + L |
 
 - **Toward+O** uses Advancing Cut. **Away+O** uses Retreating Cut. Both cancel into Crossbow on hit.
@@ -20,5 +20,5 @@ Move with A and D, crouch with S, and jump with W. Toward and away follow Guy's 
 - **F** calls an assist and **;** tags in the existing team mode.
 - U, Y, H and G retain their earlier inputs. Y retains its legacy neutral heavy attack. The new neutral overhead is on O.
 
-Try S+O → W → I → J → S+O for a launcher, air chain, and Plunging Blade. From farther away, try Toward+O → P on contact. In training, select **Crouch guard drill** to see the neutral overhead connect.
+Try I → S+O → W → air I → air J → air K for a close-range hit confirm into Air Side Kick knockdown. S+O → W → I → J → S+O still gives Guy a Plunging Blade route at suitable spacing. From farther away, try Toward+O → P on contact. In training, select **Crouch guard drill** to see the neutral overhead connect.
 

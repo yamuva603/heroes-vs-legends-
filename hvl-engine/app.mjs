@@ -67,7 +67,7 @@ const defaultPad={0:'lk',1:'hk',2:'lp',3:'hp',4:'throw',5:'special',6:'pushblock
 const playInput=()=>$('mode').value==='practice'?{}:project.input??{};
 const keyBindings=side=>playInput().keyboard?.[side]??defaultKeys[side];
 const directions=['left','right','down'];
-const history=[];
+const history=[[],[]];
 let latestAudio;
 const soundVoices=new Set();
 function sound(events){
@@ -181,6 +181,7 @@ function reset(){
     matchProject=practice?makeCombatLab(project):project;
     matchSettings={ids:practice?['lab-bolt','lab-cinder']:[$('p1').value,$('p2').value],
         stageId:practice?'combat-lab':$('playStage').value,
+        bots:[!practice&&$('bot1').checked,!practice&&$('bot2').checked],
         training:{enabled:practice||$('mode').value==='training',dummy:practice?'idle':$('dummy').value,
             infiniteHealth:$('health').checked,infiniteMeter:$('meter').checked,
             quickWake:$('quickWake').checked}};
@@ -189,12 +190,13 @@ function reset(){
     const fighters=matchSettings.teams?.flat()??matchSettings.ids;
     for(const id of new Set(fighters))preloadFighter(matchProject.characters.find(character=>character.id===id),cache);
     for(const id of ['p1','p2'])$(id).disabled=practice||matchSettings.teamPlay===true;
-    for(const id of ['playStage','dummy'])$(id).disabled=practice;
+    for(const id of ['playStage','bot1','bot2'])$(id).disabled=practice;
+    $('dummy').disabled=!matchSettings.training.enabled||practice||matchSettings.bots[1];
     $('quickWake').disabled=!matchSettings.training.enabled;
     $('practice').hidden=!practice;
     lessonProgress=0;refreshLesson();
     document.querySelectorAll('#game button').forEach(b=>b.blur());
-    history.length=0;renderEvents.length=0;clearInput();commandLog.length=0;configureObserver();paused=false;$('pause').textContent='Pause';
+    history.forEach(entries=>entries.length=0);renderEvents.length=0;clearInput();commandLog.length=0;configureObserver();paused=false;$('pause').textContent='Pause';
     $('guardReadout').textContent='';
 }
 function refreshLesson(){
@@ -233,8 +235,7 @@ function advance(){
         return;
     }
     const inputs=[readInput(0),readInput(1)];
-    const symbols=[inputs[0].left?'L':'',inputs[0].right?'R':'',inputs[0].down?'D':'',...inputs[0].press].filter(Boolean).join('+');
-    if(symbols&&history.at(-1)!==symbols){history.push(symbols);if(history.length>7)history.shift();}
+    if(!isBotSide(0))rememberDisplayInput(inputs[0],0);
     if(recording)trace=[];
     match.step(...inputs);
     renderEvents.push(...match.state.events);
@@ -249,7 +250,7 @@ const clock=fixedClock(advance);
 $('pause').onclick=()=>{togglePause();$('pause').blur();};
 $('step').onclick=()=>{if(!paused)togglePause();advance();$('step').blur();};
 $('restart').onclick=reset;
-for(const id of ['mode','p1','p2','dummy','health','meter','quickWake','playStage'])$(id).onchange=reset;
+for(const id of ['mode','p1','p2','bot1','bot2','dummy','health','meter','quickWake','playStage'])$(id).onchange=reset;
 
 const char=()=>project.characters.find(c=>c.id===$('editFighter').value);
 const clip=()=>char().animations[$('animation').value];
@@ -553,8 +554,15 @@ function renderPreview(dt){
 }
 let matchSettings, session, recording=false, trace, replay, livePaused;
 const commandLog=[];
+const isBotSide=side=>matchSettings.bots?.[side]||side===1&&matchSettings.training.enabled&&matchSettings.training.dummy==='smart-spar';
+function rememberDisplayInput(input,side){
+    const symbols=[input.left?'L':'',input.right?'R':'',input.down?'D':'',...input.press??[]].filter(Boolean).join('+');
+    const entries=history[side];
+    if(symbols&&entries.at(-1)!==symbols){entries.push(symbols);if(entries.length>7)entries.shift();}
+}
 function configureObserver(){
-    match.setObserver(recording||$('commandDebug').checked||$('mode').value==='practice'?event=>{
+    match.setObserver(recording||$('commandDebug').checked||$('mode').value==='practice'||isBotSide(0)||isBotSide(1)?event=>{
+        if(event.kind==='effective-input')event.inputs.forEach((input,side)=>{if(isBotSide(side))rememberDisplayInput(input,side);});
         observeLesson(event);
         if(recording)trace?.push(event);
         if($('commandDebug').checked&&event.side===0&&['command','buffer','action','cancel'].includes(event.kind)){
@@ -738,10 +746,12 @@ function render(now){
         }
         if(recording)recordPresentation(elapsed);
         const a=display.fighters[0],m=a.spec.moves[a.state];
+        const botSides=[0,1].filter(isBotSide).map(side=>'P'+(side+1));
+        const botStatus=botSides.length===2?'CPU vs CPU':botSides.length?botSides[0]+' CPU':null;
         const teamStatus=display.teams[0].reserves?display.teams.map(team=>
             (1+team.reserves.filter(reserve=>reserve?.life>0).length)+' alive · '+team.tagCooldown+'f tag · '+
             team.assistCooldown+'f assist').join(' / '):null;
-        $('matchStatus').textContent=replay?'Replay · Tick '+display.tick:paused?'Paused':display.phase==='finish'?'Round complete · Restart to rematch':teamStatus??($('mode').value==='practice'?'Combo practice':$('mode').value==='training'?'Training':'Local versus');
+        $('matchStatus').textContent=replay?'Replay · Tick '+display.tick:paused?'Paused':display.phase==='finish'?'Round complete · Restart to rematch':(botStatus&&teamStatus?[botStatus,teamStatus].join(' · '):botStatus??teamStatus)??($('mode').value==='practice'?'Combo practice':$('mode').value==='training'?'Training':'Local versus');
         const counters=display.fighters.flatMap((actor,side)=>actor.lastDamage!==undefined?
             ['P'+(side+1)+' · Hit '+actor.lastDamage+' · Combo '+actor.comboDamage+
                 ' ('+actor.combo+' '+(actor.combo===1?'hit':'hits')+')']:[]);
@@ -756,7 +766,8 @@ function render(now){
             dummy.reaction?.clip==='reaction-fall'?'P2 · Falling · can be hit':
             'P2 · Can be hit · '+Math.round(Math.abs(dummy.x-a.x))+' px away';
         $('telemetry').textContent=(m?.name??a.state)+' · '+a.age+'f'+(m?'\n'+m.startup+' / '+m.active+' / '+m.recovery+' S/A/R':'')+
-            ($('showInputs').checked?'\nInput '+(history.slice(-5).join(' › ')||'—')+
+            ($('showInputs').checked?'\n'+(isBotSide(0)?'P1 CPU ':'')+'Input '+(history[0].slice(-5).join(' › ')||'—')+
+            (isBotSide(1)?'\nP2 CPU Input '+(history[1].slice(-5).join(' › ')||'—'):'')+
             '\nDirections '+(a.history.slice(-6).map(entry=>entry.relative).join(' › ')||'—')+
             '\nPending '+(a.pending.slice(-4).map(entry=>entry.action).join(' › ')||'—'):'');
     }

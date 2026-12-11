@@ -748,7 +748,7 @@ export function createMatch(config,options={}) {
         s.events.length=0;
         if(s.phase!=='fight')return;
         s.tick++;
-        if(training.enabled){
+        if(training.enabled&&!options.bots?.[1]){
             const dummy=s.fighters[1],back={left:dummy.facing===1,right:dummy.facing===-1};
             switch(training.dummy){
                 case 'block':second={...back,down:true};break;
@@ -774,7 +774,9 @@ export function createMatch(config,options={}) {
                 default:second=blank;
             }
         }
-        const inputs=[first,second].map(input=>normalizeDirections(input,config.input?.opposites)),actors=s.fighters;
+        const actors=s.fighters;
+        const inputs=[first,second].map((input,side)=>normalizeDirections(
+            options.bots?.[side]?smartSparInput(actors[side],actors[1-side],s,side):input,config.input?.opposites));
         if(s.freeze===0)actors.forEach((actor,side)=>{
             if(refined(actor)&&!actor.stun&&!actor.spec.moves[actor.state]&&!actor.mobilityAction&&!actor.customState)
                 actor.facing=actor.x<=actors[1-side].x?1:-1;

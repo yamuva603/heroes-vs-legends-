@@ -75,6 +75,12 @@ try{
     await js("document.getElementById('restart').click();hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+67;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyS'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyK'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyK'}));");
     await when("hvl.match.state.fighters[1].state==='knockdown'");
     await js("window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyS'}));sparSlot.value='guy';sparSlot.dispatchEvent(new Event('change'));");
+    await js("stockMode.value='versus';stockMode.dispatchEvent(new Event('change'));sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));document.getElementById('bot1').click();document.getElementById('bot2').click();");
+    await when("document.getElementById('matchStatus').textContent==='CPU vs CPU'");
+    await js("for(let tick=0;tick<270;tick++)document.getElementById('step').click();");
+    assert(await js("hvl.match.state.fighters.every(a=>a.life<a.spec.life)"));
+    assert.match(await js("document.getElementById('telemetry').textContent"),/P2 CPU Input/);
+    await js("document.getElementById('bot1').click();document.getElementById('bot2').click();stockMode.value='training';stockMode.dispatchEvent(new Event('change'));sparSlot.value='guy';sparSlot.dispatchEvent(new Event('change'));");
     if(process.env.HVL_GUY_SCREENSHOT){
         await when("hvl.match.state.tick>12");
         const screenshot=await command('Page.captureScreenshot',{format:'png'});
