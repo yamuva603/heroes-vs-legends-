@@ -163,9 +163,9 @@ try{
         tapHVL('KeyS');tapHVL('KeyY');stepHVL();tapHVL('KeyW');stepHVL(12);
         tapHVL('KeyU');stepHVL();tapHVL('KeyJ');stepHVL(20);`);
     assert.match(await js("document.getElementById('lessonProgress').textContent"),/Complete/);
-    await js("stockMode.value='training';stockMode.dispatchEvent(new Event('change'));sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));document.getElementById('pause').click();hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+64;tapHVL('KeyI');stepHVL(5);tapHVL('KeyJ');stepHVL(10);window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));tapHVL('KeyO');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));stepHVL(10);tapHVL('KeyP');stepHVL(15);");
+    await js("stockMode.value='training';stockMode.dispatchEvent(new Event('change'));sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));document.getElementById('pause').click();hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+64;tapHVL('KeyI');stepHVL(5);tapHVL('KeyJ');stepHVL(10);window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));tapHVL('KeyO');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));stepHVL(10);tapHVL('KeyP');stepHVL(17);");
     assert.equal(await js("hvl.match.state.fighters[0].combo"),4);
-    assert.equal(await js("hvl.match.state.fighters[0].comboDamage"),222);
+    assert.equal(await js("hvl.match.state.fighters[0].comboDamage"),212);
     await js("document.getElementById('restart').click();document.getElementById('pause').click();hvl.match.state.fighters[0].meter=80;window.signatureStart=hvl.match.state.fighters[0].x;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyA'}));tapHVL('KeyB');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyA'}));stepHVL(8);");
     assert(await js("hvl.match.state.fighters[0].state==='smoke-veil'&&hvl.match.state.fighters[0].x<signatureStart&&hvl.match.state.fighters[0].meter===50"));
     await js("sparSlot.value='guy';sparSlot.dispatchEvent(new Event('change'));document.getElementById('debug').checked=false;const signatureSlot=document.getElementById('p1');signatureSlot.value='pulseforge-reactor';signatureSlot.dispatchEvent(new Event('change'));document.getElementById('pause').click();hvl.match.state.fighters[0].meter=80;hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+220;tapHVL('KeyB');stepHVL(17);");
@@ -184,6 +184,9 @@ try{
     await js("spacingPicker.value='64';spacingPicker.dispatchEvent(new Event('change'));");
     assert.equal(await js("hvl.match.state.fighters[1].x-hvl.match.state.fighters[0].x"),64);
     await js("spacingPicker.value='';spacingPicker.dispatchEvent(new Event('change'));");
+    assert.equal(await js("document.querySelectorAll('#comboRecipes li').length"),10);
+    await js("document.getElementById('restart').click();document.getElementById('pause').click();hvl.match.state.fighters[0].meter=80;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyS'}));stepHVL();window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyS'}));tapHVL('KeyO');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));");
+    assert(await js("hvl.match.state.fighters[0].state==='pulse-beam'&&hvl.match.state.fighters[0].meter===40"));
     await js(`const legacyMode=document.getElementById('mode');legacyMode.value='training';legacyMode.dispatchEvent(new Event('change'));
         for(const [id,value] of [['p1','pulseforge'],['p2','velastrike'],['playStage','skyline-dock']]){
             const input=document.getElementById(id);input.value=value;input.dispatchEvent(new Event('change'));

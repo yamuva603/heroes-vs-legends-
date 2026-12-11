@@ -1,3 +1,4 @@
+import {comboRecipes} from './combo-recipes.mjs';
 import {createMatch, validate, fixedClock, animationFrame,allBoxes,targetRecovery,HZ} from './core/engine.mjs';
 import {assetCache, sprite, renderGame, visualPose,preloadFighter,signatureReadout} from './core/render.mjs';
 import {startSession, recordTick, replaySession, SESSION_LIMIT} from './core/diagnostics.mjs';
@@ -7,6 +8,18 @@ import {animationChecklist,animationRequirements,createFighterTemplate,qualityRe
 import {labLessons,makeCombatLab} from './combat-lab.mjs';
 const $=id=>document.getElementById(id);
 const defaults=validate(await (await fetch('./project.json')).json());
+for(const fighterId of [...new Set(comboRecipes.map(route=>route.fighter))]){
+    const title=document.createElement('h3');
+    title.textContent=defaults.characters.find(character=>character.id===fighterId).name;
+    const list=document.createElement('ul');
+    for(const route of comboRecipes.filter(recipe=>recipe.fighter===fighterId)){
+        const row=document.createElement('li');
+        row.textContent=route.name+' · '+route.steps.map(step=>step.keys).join(' → ')+
+            (route.meter?' · meter required':'');
+        list.append(row);
+    }
+    $('comboRecipes').append(title,list);
+}
 const storageKey='hvl-engine-003-foundation';
 function load(){
     try{

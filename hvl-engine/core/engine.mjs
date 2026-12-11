@@ -260,6 +260,8 @@ export function validate(game,behaviors={}) {
                 number(m.projectile.speed,'Projectile speed',.1,80);number(m.projectile.life,'Projectile life',1,600);
                 for(const key of ['vy','acceleration','gravity'])if(m.projectile[key]!==undefined)
                     number(m.projectile[key],id+' projectile '+key,-80,80);
+                if(m.projectile.duckable!==undefined&&typeof m.projectile.duckable!=='boolean')
+                    throw Error(id+' projectile duckable must be boolean');
                 if(m.projectile.checkMuzzle!==undefined&&typeof m.projectile.checkMuzzle!=='boolean')
                     throw Error(id+' projectile checkMuzzle must be boolean');
                 if(m.projectile.visual)validateClips({[id]:m.projectile.visual},false);
@@ -916,9 +918,10 @@ export function createMatch(config,options={}) {
             const target=1-p.owner,b=actors[target];
             const hitboxes=worldRegions(p,p.spec.hitboxes??[p.spec.box]),hurtboxes=hurtRegions(b);
             const pair=collision(hitboxes,hurtboxes);
-            const eligible=canHit(b,p.move);
+            const ducked=p.spec.duckable&&onGround(b)&&crouching(b);
+            const eligible=!ducked&&canHit(b,p.move);
             const contact=observe?{kind:'contact',source:'projectile',side:p.owner,target,move:'special',
-                age:p.age,...pair,hitboxes,hurtboxes,eligible}:undefined;
+                age:p.age,...pair,hitboxes,hurtboxes,eligible,...(ducked?{ducked:true}:{})}:undefined;
             if(pair.allowed&&eligible){
                 contacts.push([actors[p.owner],b,p.move,inputs[target],p,target,contact]);return false;
             }

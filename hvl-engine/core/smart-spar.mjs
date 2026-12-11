@@ -32,6 +32,13 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false){
         else if(['air-lk','air-hp'].includes(dummy.state))return press('hk');
         return {};
     }
+    if(onGround(dummy)&&state.projectiles.some(projectile=>{
+        if(projectile.owner===side||!projectile.spec.duckable)return false;
+        const velocity=projectile.vx??projectile.facing*projectile.spec.speed;
+        const gap=(dummy.x-projectile.x)*Math.sign(velocity);
+        const height=projectile.y-dummy.y;
+        return gap>=-38&&gap<=Math.abs(velocity)*11+24&&height<-30&&height>dummy.spec.hurt.y-24;
+    }))return {down:true};
     const protectedTarget=opponent.throwMotion||['knockdown','rise','recovery-roll'].includes(opponent.state);
     if(careful&&protectedTarget)return {};
     if(!onGround(dummy)){
@@ -54,6 +61,8 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false){
     }
     if(distance>230&&pulse&&!state.projectiles.some(p=>p.owner===side)&&phase<18)return press('special');
     if(distance>140)return dummy.mobilityAction?toward:press('dash',toward);
+    if(pulse&&distance>96&&distance<=142&&threat&&opponent.age>=threat.startup+threat.active&&
+        onGround(opponent)&&phase<46&&dummy.spec.moves.special?.projectile?.duckable)return press('hp',toward);
     if(!onGround(opponent)&&distance<85&&opponent.y<-12)return press('hp',{down:true});
     if(!onGround(opponent)||distance>100)return toward;
     if(opponent.stun>0&&['knockdown','rise','block','block-low'].includes(opponent.state))return {};

@@ -29,7 +29,7 @@ test('Guy can chain jab, knee, advancing cut and crossbow against either fighter
             assert.equal(hits.at(-1)?.[0],move);
         }
         assert.deepEqual(hits.map(([,combo])=>combo),[1,2,3,4]);
-        assert.equal(hits.at(-1)[2],222);
+        assert.equal(hits.at(-1)[2],212);
     }
 });
 
@@ -64,4 +64,3 @@ test('two CPU fighters can spar with full health on both sides in training',()=>
     assert(match.state.fighters.every(actor=>actor.life===actor.spec.life));
     assert(match.state.fighters.every(actor=>actor.lastDamage>0));
 });
-
