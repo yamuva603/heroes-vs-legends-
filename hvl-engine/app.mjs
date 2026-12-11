@@ -9,8 +9,18 @@ const $=id=>document.getElementById(id);
 const defaults=validate(await (await fetch('./project.json')).json());
 const storageKey='hvl-engine-003-foundation';
 function load(){
-    try{return validate(JSON.parse(localStorage.getItem(storageKey)??localStorage.getItem('hvl-engine-002-extensibility')??
-        localStorage.getItem('hvl-engine-001'))??structuredClone(defaults));}
+    try{
+        const saved=JSON.parse(localStorage.getItem(storageKey)??localStorage.getItem('hvl-engine-002-extensibility')??
+            localStorage.getItem('hvl-engine-001'))??structuredClone(defaults);
+        if(!saved.characters.some(character=>character.id==='guy')){
+            saved.characters.push(structuredClone(defaults.characters.find(character=>character.id==='guy')));
+        }
+        const stage=defaults.stages.find(item=>item.id===defaults.defaultTrainingStage);
+        if(saved.stage.id!==stage.id&&!saved.stages?.some(item=>item.id===stage.id))saved.stages=[...(saved.stages??[]),structuredClone(stage)];
+        saved.defaultFighters??=defaults.defaultFighters;
+        saved.defaultTrainingStage??=defaults.defaultTrainingStage;
+        return validate(saved);
+    }
     catch{return structuredClone(defaults);}
 }
 let project=load(), match, matchProject, paused=false, editing=false, previewPlaying=false, previewAge=0;
@@ -128,10 +138,11 @@ function fill(id,options,value){
 }
 function setFighters(){
     const entries=project.characters.map(c=>[c.id,c.name]);
-    fill('p1',entries,$('p1').value||entries[0][0]);
-    fill('p2',entries,$('p2').value||entries[1][0]);
-    fill('editFighter',entries,$('editFighter').value||entries[0][0]);
-    fill('playStage',[project.stage,...(project.stages??[])].map(stage=>[stage.id,stage.name]),$('playStage').value);
+    fill('p1',entries,$('p1').value||project.defaultFighters?.[0]||entries[0][0]);
+    fill('p2',entries,$('p2').value||project.defaultFighters?.[1]||entries[1][0]);
+    fill('editFighter',entries,$('editFighter').value||project.defaultFighters?.[0]||entries[0][0]);
+    fill('playStage',[project.stage,...(project.stages??[])].map(stage=>[stage.id,stage.name]),
+        $('playStage').value||project.defaultTrainingStage);
     $('mode').querySelector('[value="team"]').disabled=!project.teamMode;
     if(!project.teamMode&&$('mode').value==='team')$('mode').value='training';
 }

@@ -132,11 +132,21 @@ export function renderGame(canvas, cache){
             if(spec)drawVisual(c,spec,assist.state,assist.age,assist.facing,
                 screenX(assist.x),screenY(assist.y),zoom,cache);
         }
-        for(const a of fighters){
+        for(const [side,a] of fighters.entries()){
             const x=screenX(a.x),y=screenY(a.y);
             c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(x,floor+3,a.spec.push*zoom,5,0,0,Math.PI*2);c.fill();
             if(a.spec.trainingRig)drawTrainingRig(c,a,x,y,zoom);
-            else drawVisual(c,a.spec,a.state,a.age,a.facing,x,y,zoom,cache);
+            else{
+                const smoothing=c.imageSmoothingEnabled;
+                if(a.spec.smoothSprites)c.imageSmoothingEnabled=true;
+                drawVisual(c,a.spec,a.state,a.age,a.facing,x,y,zoom,cache);
+                c.imageSmoothingEnabled=smoothing;
+            }
+            if(fighters[0].spec.id===fighters[1].spec.id&&!a.spec.trainingRig){
+                c.fillStyle=side?'#ffcf83':'#8ff0fb';
+                c.font='bold 12px system-ui';c.textAlign='center';
+                c.fillText('P'+(side+1),x,y+(a.spec.hurt.y-16)*zoom);
+            }
             if(debug){
                 for(const [type,regions] of Object.entries(allBoxes(a)))for(const b of regions){
                     c.strokeStyle={hurt:'#64ffc0',attack:'#ff667f',push:'#ffc674'}[type];
