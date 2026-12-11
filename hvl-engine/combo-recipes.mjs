@@ -68,4 +68,13 @@ export const comboRecipes=[
     {fighter:'vera-strike',name:'Backfist into Spark',gap:66,steps:[
         ground('lk','lk','LK'),ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
     ]},
+
+    {fighter:'vera-strike',name:'Violet Rush Sweep',gap:65,meter:50,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),
+        ground('violet-rush','hk','236+HK',{motion:'236'}),
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hk','hk','Down+HK',{down:true}),
+    ]},
+    {fighter:'vera-strike',name:'Jump-in Violet Dive',gap:78,steps:[
+        jump,air('air-lk','lk','LK'),air('violet-dive','hk','Down+HK',{down:true}),
+    ]},
 ];
