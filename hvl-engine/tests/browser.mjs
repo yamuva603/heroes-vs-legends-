@@ -178,6 +178,12 @@ try{
     await js("stepHVL(23);");
     assert(await js("hvl.match.state.fighters[0].state==='pulse-beam'&&hvl.match.state.fighters[0].combo===3&&hvl.match.state.fighters[0].meter===40"));
     assert.match(await js("document.getElementById('signatures').textContent"),/Pulse Beam/);
+    await js("const spacingPicker=document.getElementById('spacing');spacingPicker.value='320';spacingPicker.dispatchEvent(new Event('change'));document.getElementById('pause').click();tapHVL('KeyI');stepHVL(20);");
+    assert.equal(await js("hvl.match.state.fighters[1].x-hvl.match.state.fighters[0].x"),320);
+    await when("document.getElementById('targetStatus').textContent.includes('Reactor Jab')&&document.getElementById('targetStatus').textContent.includes('px short')");
+    await js("spacingPicker.value='64';spacingPicker.dispatchEvent(new Event('change'));");
+    assert.equal(await js("hvl.match.state.fighters[1].x-hvl.match.state.fighters[0].x"),64);
+    await js("spacingPicker.value='';spacingPicker.dispatchEvent(new Event('change'));");
     await js(`const legacyMode=document.getElementById('mode');legacyMode.value='training';legacyMode.dispatchEvent(new Event('change'));
         for(const [id,value] of [['p1','pulseforge'],['p2','velastrike'],['playStage','skyline-dock']]){
             const input=document.getElementById(id);input.value=value;input.dispatchEvent(new Event('change'));

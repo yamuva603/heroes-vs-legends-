@@ -1,5 +1,5 @@
 import {createMatch, validate, fixedClock, animationFrame,allBoxes,targetRecovery,HZ} from './core/engine.mjs';
-import {assetCache, sprite, renderGame, visualPose,preloadFighter} from './core/render.mjs';
+import {assetCache, sprite, renderGame, visualPose,preloadFighter,signatureReadout} from './core/render.mjs';
 import {startSession, recordTick, replaySession, SESSION_LIMIT} from './core/diagnostics.mjs';
 import {makeDemo} from './demo.mjs';
 import {auditAssets,mergePackageAssets,portablePackage,renameAsset,resolveAsset} from './core/assets.mjs';
@@ -227,12 +227,13 @@ function reset(){
     leaveReplay();
     const practice=$('mode').value==='practice';
     matchProject=practice?makeCombatLab(project):project;
+    const trainingSpacing=$('mode').value==='training'?Number($('spacing').value)||undefined:undefined;
     matchSettings={ids:practice?['lab-bolt','lab-cinder']:[$('p1').value,$('p2').value],
         stageId:practice?'combat-lab':$('playStage').value,
         bots:[!practice&&$('bot1').checked,!practice&&$('bot2').checked],
         training:{enabled:practice||$('mode').value==='training',dummy:practice?'idle':$('dummy').value,
             infiniteHealth:$('health').checked,infiniteBoth:!practice&&$('bot1').checked&&$('bot2').checked,infiniteMeter:$('meter').checked,
-            quickWake:$('quickWake').checked}};
+            quickWake:$('quickWake').checked,...(trainingSpacing===undefined?{}:{spacing:trainingSpacing})}};
     if($('mode').value==='team'&&project.teamMode)Object.assign(matchSettings,{teamPlay:true,teams:project.teamMode.rosters});
     match=createMatch(matchProject,matchSettings);
     const fighters=matchSettings.teams?.flat()??matchSettings.ids;
@@ -240,12 +241,14 @@ function reset(){
     for(const id of ['p1','p2'])$(id).disabled=practice||matchSettings.teamPlay===true;
     for(const id of ['playStage','bot1','bot2'])$(id).disabled=practice;
     $('dummy').disabled=!matchSettings.training.enabled||practice||matchSettings.bots[1];
+    for(const id of ['spacing','whiffFeedback'])$(id).disabled=$('mode').value!=='training';
     $('quickWake').disabled=!matchSettings.training.enabled;
     $('practice').hidden=!practice;
     lessonProgress=0;refreshLesson();
     document.querySelectorAll('#game button').forEach(b=>b.blur());
     history.forEach(entries=>entries.length=0);renderEvents.length=0;clearInput();commandLog.length=0;configureObserver();paused=false;$('pause').textContent='Pause';
     $('guardReadout').textContent='';
+    attackAttempt=null;trainingHint=null;
 }
 function refreshLesson(){
     const lesson=labLessons[$('lesson').value];
@@ -286,6 +289,7 @@ function advance(){
     if(!isBotSide(0))rememberDisplayInput(inputs[0],0);
     if(recording)trace=[];
     match.step(...inputs);
+    if(attackAttempt&&match.state.fighters[0].state!==attackAttempt.id)finishAttackAttempt();
     renderEvents.push(...match.state.events);
     if(recording){
         recordTick(session,match,inputs,trace);
@@ -298,7 +302,7 @@ const clock=fixedClock(advance);
 $('pause').onclick=()=>{togglePause();$('pause').blur();};
 $('step').onclick=()=>{if(!paused)togglePause();advance();$('step').blur();};
 $('restart').onclick=reset;
-for(const id of ['mode','p1','p2','bot1','bot2','dummy','health','meter','quickWake','playStage'])$(id).onchange=reset;
+for(const id of ['mode','p1','p2','bot1','bot2','dummy','health','meter','quickWake','spacing','playStage'])$(id).onchange=reset;
 
 const char=()=>project.characters.find(c=>c.id===$('editFighter').value);
 const clip=()=>char().animations[$('animation').value];
@@ -602,6 +606,32 @@ function renderPreview(dt){
 }
 let matchSettings, session, recording=false, trace, replay, livePaused;
 const commandLog=[];
+let attackAttempt,trainingHint;
+const whiffFeedback=()=>$('mode').value==='training'&&$('whiffFeedback').checked;
+function finishAttackAttempt(){
+    const attempt=attackAttempt;
+    attackAttempt=null;
+    if(!attempt?.sawContact||attempt.connected)return;
+    const reason=attempt.protected&&!attempt.eligible?'target protected':attempt.gap>0&&Number.isFinite(attempt.gap)?
+        Math.ceil(attempt.gap)+' px short':'missed at this height or angle';
+    trainingHint={text:attempt.name+' · '+reason,until:match.state.tick+75};
+}
+function observePracticeAttack(event){
+    if(event.side!==0)return;
+    if(event.kind==='action'){
+        finishAttackAttempt();
+        const move=match.state.fighters[0].spec.moves[event.move];
+        if(move&&!move.projectile&&!move.noContact)attackAttempt={id:event.move,name:move.name??event.move,gap:Infinity};
+        return;
+    }
+    if(event.kind!=='contact'||event.source!=='fighter'||event.move!==attackAttempt?.id)return;
+    attackAttempt.sawContact=true;
+    if(event.outcome==='hit'||event.outcome==='blocked'){attackAttempt.connected=true;trainingHint=null;return;}
+    if(!event.eligible){attackAttempt.protected=true;return;}
+    attackAttempt.eligible=true;
+    for(const h of event.hitboxes)for(const b of event.hurtboxes)
+        attackAttempt.gap=Math.min(attackAttempt.gap,Math.max(0,h.x-b.x-b.w,b.x-h.x-h.w));
+}
 const isBotSide=side=>matchSettings.bots?.[side]||side===1&&matchSettings.training.enabled&&matchSettings.training.dummy==='smart-spar';
 function rememberDisplayInput(input,side){
     const symbols=[input.left?'L':'',input.right?'R':'',input.down?'D':'',...input.press??[]].filter(Boolean).join('+');
@@ -609,8 +639,9 @@ function rememberDisplayInput(input,side){
     if(symbols&&entries.at(-1)!==symbols){entries.push(symbols);if(entries.length>7)entries.shift();}
 }
 function configureObserver(){
-    match.setObserver(recording||$('commandDebug').checked||$('mode').value==='practice'||isBotSide(0)||isBotSide(1)?event=>{
+    match.setObserver(recording||$('commandDebug').checked||$('mode').value==='practice'||whiffFeedback()||isBotSide(0)||isBotSide(1)?event=>{
         if(event.kind==='effective-input')event.inputs.forEach((input,side)=>{if(isBotSide(side))rememberDisplayInput(input,side);});
+        if(whiffFeedback())observePracticeAttack(event);
         observeLesson(event);
         if(recording)trace?.push(event);
         if($('commandDebug').checked&&event.side===0&&['command','buffer','action','cancel'].includes(event.kind)){
@@ -622,6 +653,7 @@ function configureObserver(){
     }:null);
 }
 $('commandDebug').onchange=configureObserver;
+$('whiffFeedback').onchange=()=>{attackAttempt=null;trainingHint=null;configureObserver();};
 let video, videoBlob, spriteSeen, frameSample;
 const diagnosticMessage=message=>$('diagnosticStatus').textContent=message;
 function diagnosticControls(){
@@ -776,7 +808,8 @@ function render(now){
         const advanced=!paused?clock(dt*Number($('speed').value)):0;
         const display=replay?.match.state??match.state;
         const presentation=renderEvents.splice(0);
-        const effects=draw(display,$('debug').checked,replay?session.project:matchProject,presentation);
+        const effects=draw(display,$('debug').checked,replay?session.project:matchProject,presentation,
+            !replay&&trainingHint?.until>=display.tick?trainingHint.text:'');
         const result=presentation.findLast(event=>event.attackLevel);
         if(result)$('guardReadout').textContent=result.attackLevel.toUpperCase()+' · '+
             (result.kind==='block'?'BLOCKED':'HIT')+' · '+(result.holdingBack?result.guardMode+' guard':'No guard');
@@ -803,10 +836,8 @@ function render(now){
             team.assistCooldown+'f assist').join(' / '):null;
         $('matchStatus').textContent=replay?'Replay · Tick '+display.tick:paused?'Paused':display.phase==='finish'?'Round complete · Restart to rematch':(botStatus&&teamStatus?[botStatus,teamStatus].join(' · '):botStatus??teamStatus)??($('mode').value==='practice'?'Combo practice':$('mode').value==='training'?'Training':'Local versus');
         $('signatures').textContent=display.fighters.flatMap((actor,side)=>{
-            const id=actor.spec.signature,move=actor.spec.moves[id];
-            if(!move)return [];
-            const remaining=Math.max(0,(actor.moveReady?.[id]??0)-display.tick);
-            return ['P'+(side+1)+' '+move.name+' · '+(remaining?Math.ceil(remaining/6)/10+'s':actor.meter>=(move.cost??0)?'Ready':Math.ceil(move.cost-actor.meter)+' meter needed')];
+            const info=signatureReadout(actor,display.tick);
+            return info?['P'+(side+1)+' '+info.text]:[];
         }).join(' / ');
         const counters=display.fighters.flatMap((actor,side)=>actor.lastDamage!==undefined&&display.tick<=actor.comboUntil?
             ['P'+(side+1)+' · Hit '+actor.lastDamage+' · Combo '+actor.comboDamage+
@@ -818,7 +849,7 @@ function render(now){
             recovery==='knockdown'?'Down · '+dummy.stun+'f until getting up':
             recovery==='rise'?'Getting up · '+dummy.stun+'f remaining':
             recovery==='rolling'?'Recovery roll':null;
-        $('targetStatus').textContent=recoveryText?
+        $('targetStatus').textContent=!replay&&trainingHint?.until>=display.tick?trainingHint.text:recoveryText?
             'P2 · '+recoveryText+' · protected':
             dummy.reaction?.clip==='reaction-fall'?'P2 · Falling · can be hit':
             'P2 · Can be hit · '+Math.round(Math.abs(dummy.x-a.x))+' px away';

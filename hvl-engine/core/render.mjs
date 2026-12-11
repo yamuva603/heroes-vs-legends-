@@ -127,7 +127,10 @@ function drawMoveEffect(c,actor,x,y,zoom,tick,visual){
         const pulse=1+Math.sin(tick*.84)*.12;
         if(firing){
             const corona=h*pulse;
-            c.globalAlpha=.25;c.fillRect(origin,center-corona,reach,corona*2);
+            const haze=c.createLinearGradient(origin,center-corona,origin,center+corona);
+            haze.addColorStop(0,effect.color+'00');haze.addColorStop(.5,effect.color+'54');haze.addColorStop(1,effect.color+'00');
+            c.fillStyle=haze;c.globalAlpha=1;c.fillRect(origin,center-corona,reach,corona*2);
+            c.fillStyle=effect.color;
             c.globalAlpha=.66;c.fillRect(origin,center-corona*.5,reach,corona);
             const core=c.createLinearGradient(origin,center,origin+reach,center);
             core.addColorStop(0,'#ffffff');core.addColorStop(.76,'#e5ffff');core.addColorStop(1,'#a0efff');
@@ -151,6 +154,17 @@ function drawMoveEffect(c,actor,x,y,zoom,tick,visual){
     c.restore();
 }
 
+export function signatureReadout(actor,tick){
+    const id=actor.spec.signature,move=actor.spec.moves[id];
+    if(!move)return null;
+    const remaining=Math.max(0,(actor.moveReady?.[id]??0)-tick);
+    const missing=Math.max(0,Math.ceil((move.cost??0)-actor.meter));
+    const phase=actor.state===id?'active':remaining?'cooldown':missing?'meter':'ready';
+    const status=phase==='active'?(actor.age<move.startup?'Starting':actor.age<move.startup+move.active?'Active':'Recovering'):
+        phase==='cooldown'?Math.ceil(remaining/6)/10+'s cooldown':phase==='meter'?'Need '+missing+' meter':'Ready';
+    return {phase,text:move.name+' · '+status};
+}
+
 export function renderGame(canvas, cache){
     const c=canvas.getContext('2d');
     const W=canvas.width,H=canvas.height;
@@ -169,7 +183,7 @@ export function renderGame(canvas, cache){
             }
         }
     }
-    return (state,debug,project,events=state.events)=>{
+    return (state,debug,project,events=state.events,trainingHint='')=>{
         const effects=project.effects??{};
         c.imageSmoothingEnabled=false;
         const {stage,fighters}=state;
@@ -347,7 +361,22 @@ export function renderGame(canvas, cache){
             c.fillStyle=a.spec.color;c.fillRect(i?x+w-fill:x,39,fill,17);
             c.fillStyle='#526d9b';c.fillRect(x,61,w*a.meter/a.spec.meter,3);
             c.fillStyle='#fff';c.font='bold 17px system-ui';c.textAlign=i?'right':'left';c.fillText(a.spec.name,i?x+w:x,32);
+            const info=signatureReadout(a,state.tick);
+            if(info){
+                c.font='bold 11px system-ui';
+                const signatureText=Math.floor(a.meter)+' / '+a.spec.meter+'  ·  '+info.text;
+                const width=Math.ceil(c.measureText(signatureText).width)+12;
+                c.fillStyle='#081423dd';c.fillRect(i?x+w-width:x,69,width,17);
+                c.fillStyle=info.phase==='ready'?'#85f2dd':info.phase==='active'?'#fff0a9':'#e0ecfb';
+                c.fillText(signatureText,i?x+w-6:x+6,81);
+            }
         });
+        if(trainingHint){
+            c.font='600 12px system-ui';c.textAlign='left';
+            const width=Math.ceil(c.measureText(trainingHint).width)+14;
+            c.fillStyle='#081423e8';c.fillRect(34,93,width,21);
+            c.fillStyle='#f2dfb0';c.fillText(trainingHint,41,108);
+        }
         c.fillStyle='#0b1526';c.fillRect(W/2-40,17,80,45);c.fillStyle='#e9f5ff';
         c.textAlign='center';c.font='bold 25px monospace';c.fillText(state.training?'∞':String(Math.ceil(state.roundTime/HZ)),W/2,49);
         if(state.phase==='finish'){

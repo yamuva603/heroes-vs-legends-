@@ -366,6 +366,12 @@ export function createMatch(config,options={}) {
         a.x=clamp(middle-gap/2,a.spec.push,stage.width-a.spec.push);
         b.x=clamp(middle+gap/2,b.spec.push,stage.width-b.spec.push);
     }
+    if(training.enabled&&Number.isFinite(training.spacing)){
+        const [left,right]=s.fighters;
+        const gap=clamp(training.spacing,left.spec.push+right.spec.push,stage.width-left.spec.push-right.spec.push);
+        const center=clamp((stage.spawn[0]+stage.spawn[1])/2,left.spec.push+gap/2,stage.width-right.spec.push-gap/2);
+        left.x=center-gap/2;right.x=center+gap/2;
+    }
     const teamPlay=!!options.teamPlay&&!training.enabled;
     const teamRules=config.teamMode??{};
     if(teamPlay){
