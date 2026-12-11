@@ -413,6 +413,7 @@ export function createMatch(config,options={}) {
         victim.facing=victim.x<=attacker.x?1:-1;
         victim.stun=wakeTiming(index,arc.landingStun);
         delete victim.throwMotion;
+        delete victim.hardLanding;
         delete victim.reaction;
         enter(victim,'knockdown');victim.age=0;
         emit('ground-impact',victim.x,0,index);
@@ -607,7 +608,7 @@ export function createMatch(config,options={}) {
                 a.comboDamage=(sequence===1?0:a.comboDamage??0)+damage;
             }
             enter(b,m.knockdown?'knockdown':'hit');
-            if(m.launch){
+            if(m.launch&&!m.throwArc){
                 b.vy=-m.launch;
                 b.y=Math.min(-.01,b.y);
             }
@@ -621,7 +622,7 @@ export function createMatch(config,options={}) {
                 b.vy=Math.max(b.vy,m.fallFinish);
                 b.hardLanding=true;
             }
-            if(m.knockdown&&!onGround(b)&&b.spec.defense?.groundRecovery)b.hardLanding=true;
+            if(m.knockdown&&!m.throwArc&&!onGround(b)&&b.spec.defense?.groundRecovery)b.hardLanding=true;
             if(rules.juggleLimit!==undefined&&!onGround(b))b.juggle=(b.juggle??0)+1;
         }else{
             enter(b,guardMode==='air'&&b.spec.defense?.guardRules?'block-air':input.down?'block-low':'block');
@@ -640,6 +641,7 @@ export function createMatch(config,options={}) {
             b.throwMotion={from:b.x,to:clamp(a.x+releaseSide*distance,b.spec.push,stage.width-b.spec.push),
                 age:0,duration:m.throwArc,height:m.throwSide==='back'?43:32,landingStun:m.stun,releaseSide};
             b.y=0;b.vy=0;
+            delete b.hardLanding;
         }else if(!guard&&m.throwSide==='back'){
             const gap=a.spec.push+b.spec.push+8;
             b.x=clamp(a.x-a.facing*gap,b.spec.push,stage.width-b.spec.push);

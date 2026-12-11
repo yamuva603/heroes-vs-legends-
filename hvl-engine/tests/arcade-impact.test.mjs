@@ -92,3 +92,39 @@ test('a thrown dummy becomes hittable after wake-up and quick wake shortens only
     }
     assert(downTimes[1]<downTimes[0]);
 });
+
+test('reverse throw finishes wake-up and the next close hit registers on either side',()=>{
+    for(const side of [0,1]){
+        const events=[];
+        const match=createMatch(project,settings);
+        match.setObserver(e=>events.push(e));
+        match.state.fighters[0].x=620;match.state.fighters[1].x=675;
+        const victim=match.state.fighters[1-side],attacker=match.state.fighters[side];
+        const inputs=[{},{}];inputs[side]={press:['throw'],[side===0?'left':'right']:true};
+        match.step(...inputs);
+        for(let tick=0;tick<70;tick++)match.step();
+        assert(events.some(e=>e.move==='reverse-throw'&&e.outcome==='hit'));
+        assert.equal(victim.hardLanding,undefined);
+        assert.equal(victim.state,'idle');
+        assert.equal(targetRecovery(victim),null);
+        for(let tick=0;tick<20&&Math.abs(victim.x-attacker.x)>52;tick++){
+            const walk=[{},{}];
+            walk[side]={[victim.x>attacker.x?'right':'left']:true};match.step(...walk);
+        }
+        const slash=[{},{}];slash[side]={press:['lp']};match.step(...slash);
+        for(let tick=0;tick<12;tick++)match.step();
+        assert(events.some(e=>e.move==='lp'&&e.outcome==='hit'));
+    }
+});
+
+test('crossbow no longer cancels its own recovery on hit',()=>{
+    const events=[];
+    const match=createMatch(project,{...settings,observe:event=>events.push(event)});
+    match.step({press:['special']});
+    for(let tick=0;tick<20&&!events.some(event=>event.source==='projectile'&&event.outcome==='hit');tick++)
+        match.step();
+    assert(events.some(event=>event.source==='projectile'&&event.outcome==='hit'));
+    match.step({press:['special']});
+    for(let tick=0;tick<15;tick++)match.step();
+    assert.equal(events.filter(event=>event.kind==='action'&&event.move==='special').length,1);
+});
