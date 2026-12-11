@@ -25,3 +25,7 @@ Idle, walk, back-walk, low/air guard, recovery roll and Piston Rush reuse poses.
 
 The source sheets were generated with built-in ImageGen. The combat prompt requested a 4×4 transparent sheet with consistent exposed face, short locs, silver/navy segmented armor, cyan reactor and blue sash, and separately posed movement, stance normals, aerial attacks and projectile release. The second prompt referenced the first sheet and requested a 4×3 transparent expansion for backward step, guard, recoil, fall, down, rise, grab, air knee, stomp and hammerfist.
 
+## Combat lab
+
+Select Pulseforge as Player 2 in **Training** and choose **Adaptive spar**. The dummy uses ordinary game inputs to close distance, block visible attacks, punish jumps, and follow confirmed hits. To rerun the combo search, run `node analyze-pulseforge.mjs pulseforge-analysis.json` from the engine folder. The JSON lists exact button ticks and failure counts.
+

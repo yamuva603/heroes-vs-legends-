@@ -1,3 +1,4 @@
+import {smartSparInput} from './smart-spar.mjs';
 import {advancedCommands,compileCommands,directionCode,eligibleCommands,isAdvanced,matchCommands,normalizeDirections,resolveCommand,updateCommandInput,validateCommands} from './commands.mjs';
 import {beginMovement,canMove,movementVelocity,onGround,validateMovement} from './movement.mjs';
 import {validateAssets} from './assets.mjs';
@@ -758,6 +759,7 @@ export function createMatch(config,options={}) {
                     second=tape[config.training?.loop&&tape.length?frame%tape.length:frame]??blank;
                     break;
                 }
+                case 'smart-spar':second=smartSparInput(dummy,s.fighters[0],s);break;
                 case 'spar':{
                     const opponent=s.fighters[0],profile=dummy.spec.ai??{};
                     const distance=Math.abs(dummy.x-opponent.x),cadence=profile.cadence??24,range=profile.range??80;

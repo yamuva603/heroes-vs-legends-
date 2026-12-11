@@ -62,3 +62,32 @@ test('Guy and Pulseforge assist, tag, and replace a knocked-out teammate in stoc
     assert.equal(match.state.phase,'fight');
 });
 
+test('Piston Cross can cancel into Arc Kick on hit only',()=>{
+    for(const result of ['hit','block','whiff']){
+        const trace=[];
+        const match=createMatch(project,{...settings,observe:e=>trace.push(e)});
+        const [pulse,guy]=match.state.fighters;
+        guy.x=pulse.x+(result==='whiff'?215:75);
+        const guard=result==='block'?{right:true}:{};
+        match.step({press:['hp']},guard);
+        for(let tick=0;tick<10;tick++)match.step({},guard);
+        match.step({press:['hk']},guard);
+        for(let tick=0;tick<10;tick++)match.step({},guard);
+        assert.equal(trace.some(e=>e.kind==='cancel'&&e.from==='hp'&&e.action==='hk'&&e.accepted),result==='hit');
+    }
+});
+
+test('adaptive spar is deterministic and uses a real multi-hit chain',()=>{
+    const run=()=>{
+        const hits=[];
+        const match=createMatch(project,{ids:['guy',id],stageId:'guy-dojo',training:{enabled:true,dummy:'smart-spar'},observe:e=>{
+            if(e.side===1&&e.outcome==='hit')hits.push([e.move,e.combo]);
+        }});
+        for(let tick=0;tick<420;tick++)match.step();
+        return hits;
+    };
+    const hits=run();
+    assert(hits.some(([,combo])=>combo>=3));
+    assert.deepEqual(run(),hits);
+});
+

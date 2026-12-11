@@ -19,7 +19,7 @@ for(const source of new Set(assetReferences(config).map(ref=>resolveAsset(config
 }
 const standalone=JSON.stringify({config,art:Object.fromEntries(embedded)}).replaceAll('<','\\u003c');
 const modules=[];
-for(const name of ['core/assets.mjs','core/content-tools.mjs','core/commands.mjs','core/movement.mjs','core/engine.mjs','core/training-rig.mjs','core/render.mjs','core/diagnostics.mjs','demo.mjs','combat-lab.mjs','app.mjs']){
+for(const name of ['core/assets.mjs','core/content-tools.mjs','core/commands.mjs','core/movement.mjs','core/smart-spar.mjs','core/engine.mjs','core/training-rig.mjs','core/render.mjs','core/diagnostics.mjs','demo.mjs','combat-lab.mjs','app.mjs']){
     modules.push((await read(name)).replace(/^import [^\n]+\n/gm,'').replace(/^export /gm,'')
         .replace("const defaults=validate(await (await fetch('./project.json')).json());",
             "const offline=JSON.parse(document.getElementById('hvl-data').textContent); const defaults=validate(offline.config);")
@@ -29,3 +29,4 @@ const html=(await read('index.html')).replace('<link rel="stylesheet" href="./st
     .replace('<script type="module" src="./app.mjs"></script>',
         ()=>'<script id="hvl-data" type="application/json">'+standalone+'</script>\n<script type="module">'+modules.join('\n')+'</script>');
 await fs.writeFile(output,html);
+

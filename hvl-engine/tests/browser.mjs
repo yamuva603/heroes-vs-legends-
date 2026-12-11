@@ -61,6 +61,9 @@ try{
     await js("hvl.match.state.fighters[1].x+=120;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyP'}));");
     await when("hvl.match.state.projectiles.some(p=>p.move.name==='Reactor Burst')");
     await js("stockMode.value='training';stockMode.dispatchEvent(new Event('change'));");
+    await js("const sparSlot=document.getElementById('p2');sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));const sparMode=document.getElementById('dummy');sparMode.value='smart-spar';sparMode.dispatchEvent(new Event('change'));");
+    await when("hvl.match.state.fighters[1].combo>=2");
+    await js("sparMode.value='idle';sparMode.dispatchEvent(new Event('change'));sparSlot.value='guy';sparSlot.dispatchEvent(new Event('change'));");
     if(process.env.HVL_GUY_SCREENSHOT){
         await when("hvl.match.state.tick>12");
         const screenshot=await command('Page.captureScreenshot',{format:'png'});
