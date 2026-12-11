@@ -52,6 +52,15 @@ try{
     await when("!!window.hvl && hvl.match.state.tick>0");
     assert(await js("hvl.match.state.fighters.every(actor=>actor.spec.id==='guy')"));
     assert.equal(await js('hvl.match.state.stage.id'),'guy-dojo');
+    await js("const stockMode=document.getElementById('mode');stockMode.value='team';stockMode.dispatchEvent(new Event('change'));");
+    assert.equal(await js("hvl.match.state.fighters[1].spec.id"),'pulseforge-reactor');
+    await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyF'}));");
+    await when("hvl.match.state.assists[0]?.id==='pulseforge-reactor'");
+    await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Semicolon'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'Semicolon'}));");
+    await when("hvl.match.state.fighters[0].spec.id==='pulseforge-reactor'");
+    await js("hvl.match.state.fighters[1].x+=120;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyP'}));");
+    await when("hvl.match.state.projectiles.some(p=>p.move.name==='Reactor Burst')");
+    await js("stockMode.value='training';stockMode.dispatchEvent(new Event('change'));");
     if(process.env.HVL_GUY_SCREENSHOT){
         await when("hvl.match.state.tick>12");
         const screenshot=await command('Page.captureScreenshot',{format:'png'});

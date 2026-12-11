@@ -15,6 +15,13 @@ function load(){
         if(!saved.characters.some(character=>character.id==='guy')){
             saved.characters.push(structuredClone(defaults.characters.find(character=>character.id==='guy')));
         }
+        const reactor=defaults.characters.find(character=>character.id==='pulseforge-reactor');
+        if(reactor&&!saved.characters.some(character=>character.id===reactor.id)){
+            const legacy=saved.characters.find(character=>character.id==='pulseforge');
+            if(legacy?.name==='Pulseforge')legacy.name='Pulseforge (Legacy)';
+            saved.characters.push(structuredClone(reactor));
+        }
+        saved.teamMode??=structuredClone(defaults.teamMode);
         const stage=defaults.stages.find(item=>item.id===defaults.defaultTrainingStage);
         if(saved.stage.id!==stage.id&&!saved.stages?.some(item=>item.id===stage.id))saved.stages=[...(saved.stages??[]),structuredClone(stage)];
         saved.defaultFighters??=defaults.defaultFighters;
@@ -166,7 +173,8 @@ function reset(){
     match=createMatch(matchProject,matchSettings);
     const fighters=matchSettings.teams?.flat()??matchSettings.ids;
     for(const id of new Set(fighters))preloadFighter(matchProject.characters.find(character=>character.id===id),cache);
-    for(const id of ['p1','p2','playStage','dummy'])$(id).disabled=practice;
+    for(const id of ['p1','p2'])$(id).disabled=practice||matchSettings.teamPlay===true;
+    for(const id of ['playStage','dummy'])$(id).disabled=practice;
     $('quickWake').disabled=!matchSettings.training.enabled;
     $('practice').hidden=!practice;
     lessonProgress=0;refreshLesson();
@@ -741,3 +749,4 @@ function render(now){
 }
 requestAnimationFrame(render);
 window.hvl={get match(){return match;},get project(){return project;},get session(){return session;}};
+
