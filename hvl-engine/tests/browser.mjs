@@ -54,7 +54,7 @@ try{
     assert.equal(await js('hvl.match.state.stage.id'),'guy-dojo');
     await command('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,x:18,y:14});
     await command('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:18,y:14});
-    await js("window.tokyoCheerPlayed=false;const NativeAudio=window.Audio;window.Audio=class extends NativeAudio{constructor(src){super(src);if(src.startsWith('data:audio/ogg'))this.addEventListener('playing',()=>{window.tokyoCheerPlayed=true;});}};const stagePicker=document.getElementById('playStage');stagePicker.value='tokyo-station';stagePicker.dispatchEvent(new Event('change'));const tokyoFighter=document.getElementById('p2');tokyoFighter.value='pulseforge-reactor';tokyoFighter.dispatchEvent(new Event('change'));");
+    await js("window.tokyoCheerPlayed=false;const NativeAudio=window.Audio;window.Audio=class extends NativeAudio{constructor(src){super(src);if(src.startsWith('data:audio/ogg'))window.tokyoCheerPlayed=true;}};const stagePicker=document.getElementById('playStage');stagePicker.value='tokyo-station';stagePicker.dispatchEvent(new Event('change'));const tokyoFighter=document.getElementById('p2');tokyoFighter.value='pulseforge-reactor';tokyoFighter.dispatchEvent(new Event('change'));");
     await when("hvl.match.state.stage.id==='tokyo-station' && (()=>{const data=document.getElementById('arena').getContext('2d').getImageData(0,390,960,27).data;let gold=0;for(let i=0;i<data.length;i+=4)if(data[i]>150&&data[i+1]>110&&data[i+2]<95)gold++;return gold>550;})()");
     await js("document.getElementById('pause').click();window.audienceBand=()=>Array.from(document.getElementById('arena').getContext('2d').getImageData(55,181,300,145).data);window.tokyoBandBefore=audienceBand();");
     await js("for(let tick=0;tick<19;tick++)document.getElementById('step').click();");
@@ -66,7 +66,8 @@ try{
         await writeFile(process.env.HVL_TOKYO_SCREENSHOT,Buffer.from(image.split(',')[1],'base64'));
     }
     await js("hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+55;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));");
-    await when("window.tokyoCheerPlayed===true");
+    await when("hvl.match.state.fighters[1].state==='knockdown'&&!hvl.match.state.fighters[1].throwMotion");
+    assert.equal(await js("window.tokyoCheerPlayed"),false);
     if(process.env.HVL_TOKYO_VIDEO){
         const data=await js(`(async()=>{
             const arena=document.getElementById('arena'),stream=arena.captureStream(30);
