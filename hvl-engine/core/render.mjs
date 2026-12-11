@@ -85,11 +85,27 @@ export function fightCameraCenter(stageWidth,half,pad,left,right,previous,smooth
     return safeMin<=safeMax?clamp(tracked,safeMin,safeMax):clamp(tracked,stageMin,stageMax);
 }
 
+export function audiencePose(person,stage,tick,cheer){
+    const walking=person.speed!==undefined;
+    const bleed=stage.backdrop.bleed??0;
+    const span=stage.width+bleed*2;
+    const travel=(((person.x+bleed+tick*person.speed)%span)+span)%span;
+    const x=walking?travel-bleed:person.x;
+    const phase=tick+person.phase;
+    if(walking)return {x,frame:Math.floor(phase/7)%4,bob:0};
+    const delay=cheer?Math.floor(Math.min(16,Math.abs(x-cheer.x)/42))+person.phase%6:0;
+    const reaction=cheer?tick-cheer.tick-delay:-1;
+    const route=[1,2,2,3,2,1];
+    const frame=reaction>=0&&reaction<route.length*7?route[Math.floor(reaction/7)]:
+        phase%112<10?1:phase%112>=96?3:0;
+    return {x,frame,bob:Math.round(Math.sin(phase/12)*1.5)};
+}
+
 export function renderGame(canvas, cache){
     const c=canvas.getContext('2d');
     const W=canvas.width,H=canvas.height;
     const previousReady=new WeakMap();
-    let camera,zoom=1,tick=-1,shock=0,particles=[];
+    let camera,zoom=1,tick=-1,shock=0,particles=[],cheer,stageId;
     function drawLayers(stage,foreground){
         for(const layer of stage.layers??[]){
             if(Boolean(layer.foreground)!==foreground)continue;
@@ -113,7 +129,7 @@ export function renderGame(canvas, cache){
         const maxZoom=cam.maxZoom??1;
         const targetZoom=clamp((W-(cam.margin??140))/Math.max(distance,cam.neutralDistance??550),
             cam.minZoom??Math.min(maxZoom,W/stage.width),maxZoom);
-        if(state.tick<tick){camera=undefined;particles=[];shock=0;zoom=targetZoom;}
+        if(state.tick<tick||stage.id!==stageId){camera=undefined;particles=[];shock=0;zoom=targetZoom;cheer=undefined;tick=-1;stageId=stage.id;}
         zoom+= (targetZoom-zoom)*(cam.zoomSmoothing??.14);
         const half=W/(2*zoom);
         const left=Math.min(fighters[0].x,fighters[1].x),right=Math.max(fighters[0].x,fighters[1].x);
@@ -122,6 +138,9 @@ export function renderGame(canvas, cache){
         const floor=stage.ground+above;
         if(tick!==state.tick){
             for(const e of events){
+                if(stage.audience&&(['ground-impact','tag','replacement'].includes(e.kind)||
+                    e.kind==='hit'&&fighters.some(fighter=>fighter.combo>=3&&fighter.comboUntil>=state.tick))&&
+                    (!cheer||state.tick-cheer.tick>=51))cheer={tick:state.tick,x:e.x};
                 const style=Object.hasOwn(effects,e.kind)?effects[e.kind]:null;
                 if(e.kind==='hit'||e.kind==='block'||style?.shake!==undefined)
                     shock=(style?.shake??(e.kind==='hit'?6:3))*(cam.shake??1);
@@ -170,6 +189,20 @@ export function renderGame(canvas, cache){
             c.fillRect(0,0,W,H);
             c.drawImage(backdropImage,0,0,sourceWidth,sourceFloor,left,0,span,floorLine);
             c.drawImage(backdropImage,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,H-floorLine);
+            const audience=stage.audience,peopleImage=audience&&cache(audience.image);
+            if(peopleImage){
+                const railY=Math.round(floorLine*audience.rail/backdrop.floor);
+                const feetY=floorLine*audience.baseline/backdrop.floor;
+                c.save();
+                c.beginPath();c.rect(0,0,W,railY);c.clip();
+                for(const person of audience.people){
+                    const pose=audiencePose(person,stage,state.tick,cheer);
+                    const frame=audience.clips[person.clip][pose.frame];
+                    sprite(c,{...frame,image:audience.image},screenX(pose.x),feetY+pose.bob,
+                        person.facing,person.scale*zoom,cache);
+                }
+                c.restore();
+            }
             drawLayers(stage,false);
         }
         for(const assist of state.assists??[]){

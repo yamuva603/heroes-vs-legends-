@@ -40,6 +40,11 @@ function load(){
         const tokyo=defaults.stages.find(item=>item.id==='tokyo-station');
         if(tokyo&&saved.stage.id!==tokyo.id&&!saved.stages?.some(item=>item.id===tokyo.id))
             saved.stages=[...(saved.stages??[]),structuredClone(tokyo)];
+        const savedTokyo=[saved.stage,...(saved.stages??[])].find(item=>item.id===tokyo?.id);
+        if(tokyo?.audience&&savedTokyo&&!savedTokyo.audience&&savedTokyo.backdrop?.image==='assets/stages/tokyo-station.jpg'){
+            savedTokyo.backdrop=structuredClone(tokyo.backdrop);
+            savedTokyo.audience=structuredClone(tokyo.audience);
+        }
         const stage=defaults.stages.find(item=>item.id===defaults.defaultTrainingStage);
         if(saved.stage.id!==stage.id&&!saved.stages?.some(item=>item.id===stage.id))saved.stages=[...(saved.stages??[]),structuredClone(stage)];
         saved.defaultFighters??=defaults.defaultFighters;

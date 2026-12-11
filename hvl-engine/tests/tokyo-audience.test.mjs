@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {audiencePose} from '../core/render.mjs';
+import {createMatch,validate} from '../core/engine.mjs';
+import {assetReferences} from '../core/assets.mjs';
+
+const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
+const stage=project.stages.find(s=>s.id==='tokyo-station');
+
+test('Tokyo extras walk, loop and react to nearby impact cues at different times',()=>{
+    const walker=stage.audience.people.find(person=>person.speed>0);
+    const watchers=stage.audience.people.filter(person=>person.speed===undefined);
+    assert(audiencePose(walker,stage,19).x>audiencePose(walker,stage,0).x);
+    assert.notEqual(audiencePose(walker,stage,7).frame,audiencePose(walker,stage,0).frame);
+    const position=audiencePose(walker,stage,100000).x;
+    assert(position>=-stage.backdrop.bleed&&position<stage.width+stage.backdrop.bleed);
+    const near=watchers[0];
+    const far=watchers.at(-1);
+    const cue={tick:100,x:near.x};
+    assert.equal(audiencePose(near,stage,111,cue).frame,2);
+    assert.notEqual(audiencePose(far,stage,111,cue).frame,2);
+});
+
+test('the audience is portable and presentation-only',()=>{
+    validate(project);
+    const sources=assetReferences(project).map(ref=>ref.source);
+    assert(sources.includes(stage.audience.image));
+    assert(sources.includes(stage.backdrop.image));
+    const empty=structuredClone(project);
+    delete empty.stages.find(s=>s.id===stage.id).audience;
+    const config={stageId:stage.id,ids:['guy','pulseforge-reactor'],bots:[true,true]};
+    const a=createMatch(project,config),b=createMatch(empty,config);
+    for(let tick=0;tick<160;tick++){a.step();b.step();}
+    const {stage:artA,...stateA}=a.state;
+    const {stage:artB,...stateB}=b.state;
+    assert.deepEqual(stateA,stateB);
+});
+

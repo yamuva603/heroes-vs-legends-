@@ -68,6 +68,29 @@ export function validate(game,behaviors={}) {
             number(level.backdrop.floor,level.id+' backdrop floor',.1,.98);
             if(level.backdrop.bleed!==undefined)number(level.backdrop.bleed,level.id+' backdrop bleed',0,1000);
         }
+        if(level.audience!==undefined){
+            const audience=level.audience;
+            if(!level.backdrop||!audience||typeof audience.image!=='string'||!audience.image||
+                !audience.clips||typeof audience.clips!=='object'||!Array.isArray(audience.people)||audience.people.length>64)
+                throw Error(level.id+' invalid audience');
+            number(audience.rail,level.id+' audience rail',0,level.backdrop.floor);
+            number(audience.baseline,level.id+' audience baseline',audience.rail,level.backdrop.floor);
+            for(const frames of Object.values(audience.clips)){
+                if(!Array.isArray(frames)||frames.length!==4)throw Error(level.id+' audience clip needs four cels');
+                for(const frame of frames)if(!frame||!Array.isArray(frame.crop)||frame.crop.length!==4||
+                    frame.crop.some((value,index)=>!Number.isInteger(value)||value<(index<2?0:1))||
+                    !Array.isArray(frame.anchor)||frame.anchor.length!==2||frame.anchor.some(value=>!Number.isFinite(value)))
+                    throw Error(level.id+' invalid audience cel');
+            }
+            for(const person of audience.people){
+                if(!person||!Object.hasOwn(audience.clips,person.clip)||![-1,1].includes(person.facing))
+                    throw Error(level.id+' invalid audience member');
+                number(person.x,level.id+' audience position',-1000,level.width+1000);
+                number(person.phase,level.id+' audience phase',0,2000);
+                number(person.scale,level.id+' audience scale',.025,2);
+                if(person.speed!==undefined)number(person.speed,level.id+' audience speed',-20,20);
+            }
+        }
         if(level.crowd!==undefined){
             if(!level.crowd||typeof level.crowd.src!=='string'||!level.crowd.src)
                 throw Error(level.id+' crowd requires audio');

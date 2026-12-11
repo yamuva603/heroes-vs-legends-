@@ -56,6 +56,10 @@ try{
     await command('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:18,y:14});
     await js("window.tokyoCheerPlayed=false;const NativeAudio=window.Audio;window.Audio=class extends NativeAudio{constructor(src){super(src);if(src.startsWith('data:audio/ogg'))this.addEventListener('playing',()=>{window.tokyoCheerPlayed=true;});}};const stagePicker=document.getElementById('playStage');stagePicker.value='tokyo-station';stagePicker.dispatchEvent(new Event('change'));const tokyoFighter=document.getElementById('p2');tokyoFighter.value='pulseforge-reactor';tokyoFighter.dispatchEvent(new Event('change'));");
     await when("hvl.match.state.stage.id==='tokyo-station' && (()=>{const data=document.getElementById('arena').getContext('2d').getImageData(0,390,960,27).data;let gold=0;for(let i=0;i<data.length;i+=4)if(data[i]>150&&data[i+1]>110&&data[i+2]<95)gold++;return gold>550;})()");
+    await js("document.getElementById('pause').click();window.audienceBand=()=>Array.from(document.getElementById('arena').getContext('2d').getImageData(55,181,300,145).data);window.tokyoBandBefore=audienceBand();");
+    await js("for(let tick=0;tick<19;tick++)document.getElementById('step').click();");
+    await when("audienceBand().reduce((count,value,index)=>count+Number(Math.abs(value-tokyoBandBefore[index])>12),0)>250");
+    await js("document.getElementById('pause').click();");
     if(process.env.HVL_TOKYO_SCREENSHOT){
         const image=await js("document.getElementById('arena').toDataURL('image/png')");
         const {writeFile}=await import('node:fs/promises');
@@ -63,6 +67,26 @@ try{
     }
     await js("hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+55;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));");
     await when("window.tokyoCheerPlayed===true");
+    if(process.env.HVL_TOKYO_VIDEO){
+        const data=await js(`(async()=>{
+            const arena=document.getElementById('arena'),stream=arena.captureStream(30);
+            const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8',videoBitsPerSecond:1800000});
+            const parts=[];
+            recorder.ondataavailable=event=>parts.push(event.data);
+            const complete=new Promise(resolve=>recorder.onstop=resolve);
+            document.getElementById('bot1').click();document.getElementById('bot2').click();
+            recorder.start();
+            await new Promise(resolve=>setTimeout(resolve,4300));
+            recorder.stop();await complete;
+            document.getElementById('bot1').click();document.getElementById('bot2').click();
+            stream.getTracks().forEach(track=>track.stop());
+            return await new Promise(resolve=>{
+                const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(new Blob(parts,{type:'video/webm'}));
+            });
+        })()`);
+        const {writeFile}=await import('node:fs/promises');
+        await writeFile(process.env.HVL_TOKYO_VIDEO,Buffer.from(data.split(',')[1],'base64'));
+    }
     await js("window.Audio=NativeAudio;tokyoFighter.value='guy';tokyoFighter.dispatchEvent(new Event('change'));stagePicker.value='guy-dojo';stagePicker.dispatchEvent(new Event('change'));");
 
     await js("const stockMode=document.getElementById('mode');stockMode.value='team';stockMode.dispatchEvent(new Event('change'));");
