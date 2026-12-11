@@ -345,7 +345,16 @@ export function renderGame(canvas, cache){
         for(const p of state.projectiles){
             const sample=animationFrame(p.spec.visual,p.age);
             if(sample)sprite(c,sample.frame,screenX(p.x),screenY(p.y),p.facing,zoom,cache);
-            else{
+            else if(p.spec.appearance==='violet-spark'){
+                c.save();c.translate(screenX(p.x),screenY(p.y));c.scale(p.facing*zoom,zoom);
+                c.fillStyle='#8541ff';c.globalAlpha=.39;c.fillRect(-33,-4,36,8);
+                c.fillStyle='#c77aff';c.globalAlpha=.9;
+                c.beginPath();c.moveTo(-16,0);c.lineTo(-4,-8);c.lineTo(14,0);c.lineTo(-4,8);c.closePath();c.fill();
+                c.fillStyle='#f9dcff';c.fillRect(-9,-2,18,4);
+                c.fillStyle='#9b59ff';c.globalAlpha=.53;
+                for(let i=0;i<4;i++)c.fillRect(-11-(p.age*5+i*9)%30,((p.age+i*4)%11)-5,5,2);
+                c.restore();
+            }else{
                 c.fillStyle=fighters[p.owner].spec.color;c.beginPath();
                 c.ellipse(screenX(p.x),screenY(p.y),17*zoom,7*zoom,0,0,Math.PI*2);c.fill();
             }

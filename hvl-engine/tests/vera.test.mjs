@@ -44,3 +44,29 @@ test('Vera can assist and tag in using the shared team system',()=>{
     match.step({press:['tag']});
     assert.equal(match.state.fighters[0].spec.id,'vera-strike');
 });
+
+test('Violet Dive is directional, preserves normal HK and punishes a low whiff with landing recovery',()=>{
+    for(const side of [0,1]){
+        const chosen=side===0?ids:[ids[1],ids[0]];
+        const events=[];
+        const match=createMatch(project,{ids:chosen,stageId,observe:e=>events.push(e)});
+        const [left,right]=match.state.fighters;
+        right.x=left.x+90;
+        const vera=match.state.fighters[side];
+        vera.y=-86;
+        const inputs=[{},{}];inputs[side]={down:true,press:['hk']};match.step(...inputs);
+        assert.equal(vera.state,'violet-dive');
+        wait(match,()=>events.some(e=>hasHit(e,'violet-dive')));
+        assert.equal(match.state.fighters[1-side].state,'knockdown');
+    }
+    for(const [height,down,move] of [[0,true,'crouch-hk'],[-75,false,'air-hk']]){
+        const match=createMatch(project,{ids,stageId}),vera=match.state.fighters[0];
+        vera.y=height;match.step({down,press:['hk']});assert.equal(vera.state,move);
+    }
+    const match=createMatch(project,{ids,stageId}),[vera,pulse]=match.state.fighters;
+    pulse.x=vera.x+360;vera.y=-68;
+    match.step({down:true,press:['hk']});
+    wait(match,()=>vera.state==='land');
+    assert.equal(vera.stun,11);
+    assert.equal(pulse.life,pulse.spec.life);
+});
