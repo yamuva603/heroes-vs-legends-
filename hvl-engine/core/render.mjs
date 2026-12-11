@@ -108,7 +108,16 @@ function timedMoveEffect(actor){
 function drawMoveEffect(c,actor,x,y,zoom,tick,visual){
     const {move,effect}=visual;
     c.save();c.translate(x,y);c.scale(actor.facing*zoom,zoom);
-    if(effect.kind==='veil'){
+    if(effect.kind==='rush'){
+        c.globalCompositeOperation='lighter';c.fillStyle=effect.color;
+        for(let i=0;i<8;i++){
+            const drift=(tick*7+i*19)%85;
+            c.globalAlpha=.16+(i%3)*.1;
+            c.fillRect(-24-drift,-30-i*12,20+i*6,2+(i%3));
+        }
+        c.globalAlpha=.43;c.strokeStyle='#e6caff';c.lineWidth=3;
+        c.beginPath();c.ellipse(42,-91,20,26,.25,0,Math.PI*2);c.stroke();
+    }else if(effect.kind==='veil'){
         const envelope=Math.sin(Math.PI*(actor.age-effect.from+1)/(effect.until-effect.from+1));
         c.fillStyle=effect.color;
         for(let i=0;i<7;i++){
@@ -278,7 +287,7 @@ export function renderGame(canvas, cache){
             const visualEffect=timedMoveEffect(a);
             const x=screenX(a.x),y=screenY(a.y);
             c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(x,floor+3,a.spec.push*zoom,5,0,0,Math.PI*2);c.fill();
-            if(visualEffect?.effect.kind==='veil')drawMoveEffect(c,a,x,y,zoom,state.tick,visualEffect);
+            if(['veil','rush'].includes(visualEffect?.effect.kind))drawMoveEffect(c,a,x,y,zoom,state.tick,visualEffect);
             if(a.spec.trainingRig)drawTrainingRig(c,a,x,y,zoom);
             else{
                 const smoothing=c.imageSmoothingEnabled;

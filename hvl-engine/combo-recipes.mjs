@@ -48,4 +48,24 @@ export const comboRecipes=[
         ground('crouch-lk','lk','Down+LK',{down:true}),
         ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
     ]},
+
+    {fighter:'vera-strike',name:'Jab into Violet Rush',gap:65,meter:50,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),
+        ground('violet-rush','hk','236+HK',{motion:'236'}),ground('lk','lk','LK'),
+    ]},
+    {fighter:'vera-strike',name:'Knee Rush Confirm',gap:67,meter:50,steps:[
+        ground('lk','lk','LK'),ground('hp','hp','HP'),
+        ground('violet-rush','hk','236+HK',{motion:'236'}),
+    ]},
+    {fighter:'vera-strike',name:'Spring Uppercut Route',gap:72,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hp','hp','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-hp','hp','HP'),air('air-hk','hk','HK'),
+    ]},
+    {fighter:'vera-strike',name:'Ankle Tap Sweep',gap:69,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('crouch-hk','hk','Down+HK',{down:true}),
+    ]},
+    {fighter:'vera-strike',name:'Backfist into Spark',gap:66,steps:[
+        ground('lk','lk','LK'),ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
 ];

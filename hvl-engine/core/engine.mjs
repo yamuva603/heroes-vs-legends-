@@ -223,7 +223,7 @@ export function validate(game,behaviors={}) {
             if(m.noContact&&(m.projectile||m.windows))throw Error(id+' non-contact move has offensive properties');
             if(m.effect!==undefined){
                 const effect=m.effect;
-                if(!effect||!['beam','veil'].includes(effect.kind)||!/^#[0-9a-f]{6}$/i.test(effect.color)||
+                if(!effect||!['beam','veil','rush'].includes(effect.kind)||!/^#[0-9a-f]{6}$/i.test(effect.color)||
                     !Number.isInteger(effect.from)||!Number.isInteger(effect.until)||effect.from<0||
                     effect.until<=effect.from||effect.until>m.startup+m.active+m.recovery)
                     throw Error(id+' invalid timed effect');
