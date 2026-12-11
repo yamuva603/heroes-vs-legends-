@@ -115,3 +115,52 @@ test('holding down brakes either dash before the next movement tick',()=>{
     }
 });
 
+test('throw escape buffers during hitstop on the ground and in the air',()=>{
+    for(const air of [false,true]){
+        const match=createMatch(project,setup),[attacker,victim]=match.state.fighters;
+        victim.x=attacker.x+55;
+        if(air)attacker.y=victim.y=-100;
+        match.step({right:air,press:['throw']});
+        for(let tick=0;!victim.throwMotion&&tick<10;tick++)match.step();
+        assert(victim.throwMotion&&match.state.freeze>0);
+        const life=victim.life;
+        match.step({}, {press:['throw']});
+        for(let tick=0;victim.throwMotion&&tick<10;tick++)match.step();
+        assert.equal(victim.throwMotion,undefined);
+        assert.equal(victim.life,life);
+        assert.notEqual(victim.state,'knockdown');
+        assert.equal(victim.pending.length,0);
+        assert.equal(victim.y<0,air);
+    }
+});
+
+test('throw escape expires and a held grab does not escape automatically',()=>{
+    const match=createMatch(project,setup),[attacker,victim]=match.state.fighters;
+    victim.x=attacker.x+55;
+    match.step({press:['throw']});
+    for(let tick=0;(victim.throwMotion?.age??0)<4&&tick<24;tick++)
+        match.step({}, {held:['throw']});
+    assert.equal(victim.throwMotion?.age,4);
+    match.step({}, {press:['throw']});
+    assert(victim.throwMotion);
+    for(let tick=0;victim.throwMotion&&tick<20;tick++)match.step();
+    assert.equal(victim.state,'knockdown');
+});
+
+test('recovery roll moves in either current input direction, then returns control',()=>{
+    for(const direction of [-1,1]){
+        const match=createMatch(project,setup),[attacker,victim]=match.state.fighters;
+        victim.x=attacker.x+150;
+        victim.state='knockdown';victim.stun=24;
+        const x=victim.x;
+        match.step({}, {[direction<0?'left':'right']:true,press:['throw']});
+        assert.equal(victim.state,'recovery-roll');
+        assert.equal(Math.sign(victim.x-x),direction);
+        assert.equal(victim.pending.length,0);
+        for(let tick=0;victim.state==='recovery-roll'&&tick<12;tick++)match.step();
+        assert.equal(victim.state,'idle');
+        match.step({}, {press:['lp']});
+        assert.equal(victim.state,'lp');
+    }
+});
+

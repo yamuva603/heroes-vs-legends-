@@ -67,6 +67,9 @@ try{
     await js("document.getElementById('restart').click();const [a,b]=hvl.match.state.fighters;b.x=a.x+55;a.y=b.y=-100;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));");
     await when("hvl.match.state.fighters[1].throwMotion?.fromY<0");
     await js("window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));");
+    await js("document.getElementById('restart').click();const rollDummy=hvl.match.state.fighters[0];rollDummy.state='knockdown';rollDummy.stun=24;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));");
+    await when("hvl.match.state.fighters[0].state==='recovery-roll'");
+    await js("window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));");
     await js("const practice=document.getElementById('mode');practice.value='practice';practice.dispatchEvent(new Event('change'));");
     await when('hvl.match.state.tick>0');
     assert.equal(await js('hvl.match.state.fighters[0].spec.id'),'lab-bolt');

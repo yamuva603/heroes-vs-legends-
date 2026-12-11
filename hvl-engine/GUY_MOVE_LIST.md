@@ -15,6 +15,8 @@ Move with A and D, crouch with S, and jump with W. Toward and away follow Guy's 
 - **S+O in the air** uses Plunging Blade. **S+K in the air** uses Dive Kick.
 - **Toward+L** is Forward Throw. **Away+L** is Reverse Throw. In the air, hold toward or away and press **L** to throw a nearby airborne opponent who can act. Air throws beat air guard. The active pose temporarily reuses Guy’s ground grab art.
 - **Shift** dashes. Hold away and press Shift or double-tap away to backdash. Press S during either dash to stop and crouch. Tap S and then W for a super jump.
+- **L** immediately after a throw connects escapes the remaining throw and skips its knockdown. Damage already dealt stays applied. Hitstop inputs count, then there are four live ticks to react.
+- While knocked down, hold **left or right + L** to roll in that direction and get up early. Guy is protected during the roll and uses provisional get-up poses.
 - **F** calls an assist and **;** tags in the existing team mode.
 - U, Y, H and G retain their earlier inputs. Y retains its legacy neutral heavy attack. The new neutral overhead is on O.
 

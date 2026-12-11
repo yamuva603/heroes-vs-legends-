@@ -159,6 +159,10 @@ export function validate(game,behaviors={}) {
         if(!c.moves||typeof c.moves!=='object'||Array.isArray(c.moves))throw Error(c.id+' requires a move map');
         if(c.assist!==undefined&&(!Object.hasOwn(c.moves,c.assist)||c.moves[c.assist]?.projectile))
             throw Error(c.id+' assist must name a melee move');
+        for(const key of ['throwEscapeWindow','recoveryRollDuration'])if(c.defense?.[key]!==undefined){
+            number(c.defense[key],c.id+' '+key,1,30);
+            if(!Number.isInteger(c.defense[key]))throw Error(c.id+' '+key+' must be whole ticks');
+        }
         if(c.defense?.pushblock!==undefined)
             number(c.defense.pushblock,c.id+' pushblock distance',1,100);
         validateClips(c.animations,true);
@@ -240,6 +244,7 @@ function hurtRegions(a){
 }
 export function targetRecovery(actor){
     if(actor.throwMotion)return 'thrown';
+    if(actor.state==='recovery-roll')return 'rolling';
     if(actor.spec.defense?.groundRecovery&&onGround(actor)&&['knockdown','rise'].includes(actor.state))
         return actor.state;
     return null;
@@ -423,7 +428,40 @@ export function createMatch(config,options={}) {
     function wakeTiming(side,duration){
         return training.enabled&&training.quickWake&&side===1?Math.min(duration,4):duration;
     }
+    function recoveryCommand(actor,input){
+        if(!input.press?.includes('throw'))return null;
+        const defense=actor.spec.defense;
+        if(actor.throwMotion&&actor.throwMotion.age<(defense?.throwEscapeWindow??0))return {type:'throw-escape'};
+        const direction=Number(!!input.right)-Number(!!input.left);
+        if(direction&&defense?.recoveryRollDuration&&onGround(actor)&&actor.state==='knockdown')
+            return {type:'recovery-roll',direction};
+        return null;
+    }
+    function applyRecovery(actor,opponent,index){
+        const command=actor.recoveryCommand;
+        if(!command)return;
+        delete actor.recoveryCommand;
+        actor.pending.length=0;
+        delete actor.reaction;
+        delete actor.hardLanding;
+        if(command.type==='throw-escape'){
+            delete actor.throwMotion;
+            delete actor.juggle;
+            const direction=actor.x===opponent.x?-actor.facing:Math.sign(actor.x-opponent.x);
+            actor.vx=direction*3.5;
+            actor.vy=0;
+            actor.stun=onGround(actor)?5:0;
+            enter(actor,onGround(actor)?'land':'jump');
+        }else{
+            actor.stun=actor.spec.defense.recoveryRollDuration;
+            actor.vx=command.direction*6;
+            enter(actor,'recovery-roll');
+        }
+        emit(command.type,actor.x,actor.y,index);
+        observe?.({kind:command.type,side:index});
+    }
     function move(a,b,input,index){
+        applyRecovery(a,b,index);
         if(a.throwMotion){updateThrow(a,b,index);return;}
         const mobility=a.spec.mobility??{};
         const ability=key=>Object.hasOwn(mobility.abilities??{},key)?mobility.abilities[key]:null;
@@ -449,7 +487,10 @@ export function createMatch(config,options={}) {
         if(a.stun>0||a.hardLanding){
             a.stun=Math.max(0,a.stun-1);
             if(a.state==='knockdown'&&a.stun===0&&onGround(a)){enter(a,'rise');a.stun=wakeTiming(index,10);}
-            else if(a.stun===0&&!a.hardLanding)enter(a,onGround(a)?'idle':'jump');
+            else if(a.stun===0&&!a.hardLanding){
+                if(a.state==='recovery-roll')a.vx=0;
+                enter(a,onGround(a)?'idle':'jump');
+            }
             if(a.stun===0&&!a.hardLanding)delete a.reaction;
         }else {
             if(current&&a.age>=current.startup+current.active+current.recovery){
@@ -677,7 +718,7 @@ export function createMatch(config,options={}) {
     const canHit=(defender,move)=>{
         const recovery=targetRecovery(defender);
         if(move.level==='throw'&&(onGround(defender)===!!move.airThrow||defender.stun>0))return false;
-        return recovery===null||(recovery!=='thrown'&&!!move.otg);
+        return recovery===null||(recovery!=='thrown'&&recovery!=='rolling'&&!!move.otg);
     };
     function pushblock(defender,attacker,side){
         if(!defender.pushblockQueued)return;
@@ -735,6 +776,11 @@ export function createMatch(config,options={}) {
         });
         if(observe)observe({kind:'effective-input',inputs});
         actors.forEach((a,i)=>{
+            const recovery=recoveryCommand(a,inputs[i]);
+            if(recovery){
+                a.recoveryCommand??=recovery;
+                inputs[i]={...inputs[i],press:inputs[i].press.filter(button=>button!=='throw')};
+            }
             remember(a,inputs[i],i);
             if(a.spec.defense?.pushblock&&guarding(a)&&!a.pushblockUsed&&inputs[i].press?.includes('pushblock'))
                 a.pushblockQueued=true;
