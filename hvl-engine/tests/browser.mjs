@@ -60,6 +60,11 @@ try{
     await when("hvl.match.state.fighters[0].spec.id==='pulseforge-reactor'");
     await js("hvl.match.state.fighters[1].x+=120;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyP'}));");
     await when("hvl.match.state.projectiles.some(p=>p.move.name==='Reactor Burst')");
+    await js("document.getElementById('restart').click();window.dispatchEvent(new KeyboardEvent('keydown',{code:'Semicolon'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'Semicolon'}));");
+    await when("hvl.match.state.fighters[0].spec.id==='pulseforge-reactor'");
+    await js("hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+55;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyA'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));");
+    await when("hvl.match.state.fighters[1].throwMotion?.releaseSide===-1");
+    await js("window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyA'}));");
     await js("stockMode.value='training';stockMode.dispatchEvent(new Event('change'));");
     await js("const sparSlot=document.getElementById('p2');sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));const sparMode=document.getElementById('dummy');sparMode.value='smart-spar';sparMode.dispatchEvent(new Event('change'));");
     await when("hvl.match.state.fighters[1].combo>=2");

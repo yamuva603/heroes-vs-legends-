@@ -91,3 +91,36 @@ test('adaptive spar is deterministic and uses a real multi-hit chain',()=>{
     assert.deepEqual(run(),hits);
 });
 
+test('Pulseforge directional throws release forward or behind from either facing',()=>{
+    for(const side of [0,1])for(const air of [false,true])for(const reverse of [false,true]){
+        const match=createMatch(project,{ids:[id,id],stageId:'guy-dojo'});
+        const [left,right]=match.state.fighters;
+        right.x=left.x+55;
+        if(air)left.y=right.y=-115;
+        const attacker=match.state.fighters[side],victim=match.state.fighters[1-side];
+        const facing=attacker.facing;
+        const direction=(reverse?-facing:facing)===1?'right':'left';
+        const inputs=[{},{}];inputs[side]={[direction]:true,press:['throw']};
+        match.step(...inputs);
+        const expected=air?(reverse?'reverse-air-throw':'air-throw'):(reverse?'reverse-throw':'throw');
+        assert.equal(attacker.state,expected);
+        until(match,()=>!!victim.throwMotion);
+        assert.equal(victim.y<0,air);
+        assert.equal(victim.throwMotion.releaseSide,facing*(reverse?-1:1));
+        until(match,()=>victim.state==='knockdown'&&!victim.throwMotion);
+        assert.equal(Math.sign(victim.x-attacker.x),facing*(reverse?-1:1));
+    }
+});
+
+test('Pulseforge retains a neutral ground throw and cannot neutral throw in the air',()=>{
+    for(const air of [false,true]){
+        const match=createMatch(project,settings);
+        const [pulse,guy]=match.state.fighters;
+        guy.x=pulse.x+55;
+        if(air)pulse.y=guy.y=-100;
+        match.step({press:['throw']});
+        assert.equal(pulse.state==='throw',!air);
+        if(!air)until(match,()=>!!guy.throwMotion);
+    }
+});
+

@@ -13,7 +13,7 @@ test('fixed simulation clock is invariant across render cadence',()=>{
 test('different fighters retain their own moves, physics and assets',async()=>{
     validate(config);assert.notEqual(config.characters[0].speed,config.characters[1].speed);
     for(const c of config.characters){
-        assert.equal(Object.keys(c.moves).length,c.id==='guy'?22:c.id==='pulseforge-reactor'?16:14);
+        assert.equal(Object.keys(c.moves).length,c.id==='guy'?22:c.id==='pulseforge-reactor'?19:14);
         for(const a of Object.values(c.animations))for(const f of a.frames){
             const png=await readFile(new URL('../'+f.image,import.meta.url));
             assert.equal(png.toString('ascii',12,16),'IHDR');

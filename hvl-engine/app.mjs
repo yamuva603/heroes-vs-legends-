@@ -21,6 +21,21 @@ function load(){
             if(legacy?.name==='Pulseforge')legacy.name='Pulseforge (Legacy)';
             saved.characters.push(structuredClone(reactor));
         }
+        const savedReactor=saved.characters.find(character=>character.id==='pulseforge-reactor');
+        if(reactor&&savedReactor&&!savedReactor.moves['reverse-throw']&&
+            savedReactor.animations?.throw?.frames?.[1]?.image==='assets/pulseforge-reactor/grab.png'){
+            for(const id of ['reverse-throw','air-throw','reverse-air-throw']){
+                savedReactor.moves[id]??=structuredClone(reactor.moves[id]);
+                savedReactor.animations[id]??=structuredClone(reactor.animations[id]);
+                savedReactor.animationRequirements??={};
+                savedReactor.animationRequirements[id]??=structuredClone(reactor.animationRequirements[id]);
+            }
+            savedReactor.commands??=[];
+            for(const command of reactor.commands.filter(c=>c.buttons.includes('throw'))){
+                if(!savedReactor.commands.some(c=>c.buttons.includes('throw')&&c.direction===command.direction&&c.posture===command.posture))
+                    savedReactor.commands.push(structuredClone(command));
+            }
+        }
         saved.teamMode??=structuredClone(defaults.teamMode);
         const stage=defaults.stages.find(item=>item.id===defaults.defaultTrainingStage);
         if(saved.stage.id!==stage.id&&!saved.stages?.some(item=>item.id===stage.id))saved.stages=[...(saved.stages??[]),structuredClone(stage)];

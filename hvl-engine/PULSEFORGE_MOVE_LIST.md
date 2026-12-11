@@ -9,11 +9,12 @@ Pulseforge is a mobile armored rushdown fighter with a short jump-cancelable upp
 | J | Knee Check | Shin Kick | Air Knee |
 | K | Arc Kick | Turbine Sweep | Jet Kick |
 | P | Reactor Burst | Reactor Burst | — |
-| L | Reactor Toss | Reactor Toss | — |
+| L | Reactor Toss | Reactor Toss | Toward+L Forward Air Toss or Away+L Reverse Air Toss |
 
 - **Toward+O** does Piston Rush. Cancel into **P** on hit.
 - **Down+K in the air** does Reactor Stomp. **Shift in the air** does Air Boost once per jump.
 - At close range, try **S+O → W → I → J → K**. Tap W as the uppercut hits, then use the three air attacks. Jet Kick ends in a knockdown.
+- **L** or **Toward+L** throws forward on the ground. **Away+L** throws behind you. In the air, hold **toward or away** and press **L** to grab a nearby air opponent and throw in that direction. All four throws reuse Pulseforge’s grab pose.
 - **L** escapes a grab on a fresh press. **A/D+L** rolls while knocked down.
 - Choose **Team versus** for Guy/Pulseforge against Pulseforge/Guy. Player 1 presses **;** to tag and **F** for an assist. Player 2 uses **Numpad 7** and **Numpad 8**. Tag from neutral on the ground. A surviving teammate replaces a KO'd fighter. This release uses the engine's existing instant tag and assist entry.
 
