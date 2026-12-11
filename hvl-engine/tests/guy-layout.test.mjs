@@ -68,3 +68,50 @@ test('neutral LP is a short jab that lands up close and misses beyond the fist',
     }
 });
 
+test('air throws carry opponents to the chosen side without snapping them to the floor',()=>{
+    for(const side of [0,1])for(const reverse of [false,true]){
+        const match=createMatch(project,setup),[left,right]=match.state.fighters;
+        right.x=left.x+55;left.y=right.y=-100;
+        const attacker=match.state.fighters[side],victim=match.state.fighters[1-side];
+        const toward=side===0?'right':'left',away=side===0?'left':'right';
+        const facing=attacker.facing;
+        const inputs=[{},{}];inputs[side]={[reverse?away:toward]:true,press:['throw']};
+        match.step(...inputs);
+        assert.equal(attacker.state,reverse?'reverse-air-throw':'air-throw');
+        const guard=side===0?'right':'left';
+        const held=[{},{}];held[1-side]={[guard]:true};
+        for(let tick=0;tick<9&&!victim.throwMotion;tick++)match.step(...held);
+        assert(victim.throwMotion);
+        assert(victim.y<-70,'throw starts at the contact altitude');
+        assert(victim.life<victim.spec.life,'air guard does not block a throw');
+        for(let tick=0;tick<40&&victim.throwMotion;tick++)match.step();
+        assert.equal(victim.y,0);
+        assert.equal(victim.state,'knockdown');
+        assert.equal(Math.sign(victim.x-attacker.x),facing*(reverse?-1:1));
+    }
+});
+
+test('air throws whiff against grounded, distant and hitstunned opponents',()=>{
+    for(const [height,distance,stun] of [[0,55,0],[-24,130,0],[-24,55,30]]){
+        const match=createMatch(project,setup),[attacker,victim]=match.state.fighters;
+        attacker.y=-24;victim.y=height;victim.x=attacker.x+distance;victim.stun=stun;
+        match.step({right:true,press:['throw']});
+        for(let tick=0;tick<14;tick++)match.step();
+        assert.equal(victim.life,victim.spec.life);
+        assert.equal(victim.throwMotion,undefined);
+    }
+});
+
+test('holding down brakes either dash before the next movement tick',()=>{
+    for(const reverse of [false,true]){
+        const match=createMatch(project,setup),guy=match.state.fighters[0];
+        match.step({left:reverse,press:['dash']});
+        assert.equal(guy.state,reverse?'backdash':'dash');
+        const x=guy.x;
+        match.step({down:true});
+        assert.equal(guy.state,'crouch');
+        assert.equal(guy.x,x);
+        assert.equal(guy.mobilityAction,undefined);
+    }
+});
+

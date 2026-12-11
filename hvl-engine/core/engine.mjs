@@ -172,6 +172,8 @@ export function validate(game,behaviors={}) {
             if(m.advance!==undefined)number(m.advance,id+' advance',-80,80);
             if(m.movement!==undefined)validateMovement(m.movement,id);
             if(m.fallFinish!==undefined)number(m.fallFinish,id+' fall speed',1,32);
+            if(m.airThrow!==undefined&&(typeof m.airThrow!=='boolean'||m.airThrow&&
+                (m.level!=='throw'||m.groundOnly)))throw Error(id+' invalid air throw');
             if(m.throwSide!==undefined&&(m.level!=='throw'||m.throwSide!=='back'))
                 throw Error(id+' invalid throw direction');
             if(m.throwArc!==undefined&&(!Number.isInteger(m.throwArc)||m.throwArc<4||m.throwArc>30||m.level!=='throw'))
@@ -399,7 +401,7 @@ export function createMatch(config,options={}) {
         const progress=++arc.age/arc.duration;
         const previousX=victim.x,previousY=victim.y;
         victim.x=arc.from+(arc.to-arc.from)*progress;
-        victim.y=-arc.height*4*progress*(1-progress);
+        victim.y=(arc.fromY??0)*(1-progress)-arc.height*4*progress*(1-progress);
         victim.vx=victim.x-previousX;victim.vy=victim.y-previousY;
         if(progress>=.55&&!arc.falling){
             arc.falling=true;
@@ -425,6 +427,10 @@ export function createMatch(config,options={}) {
         if(a.throwMotion){updateThrow(a,b,index);return;}
         const mobility=a.spec.mobility??{};
         const ability=key=>Object.hasOwn(mobility.abilities??{},key)?mobility.abilities[key]:null;
+        if(mobility.crouchDashBrake&&input.down&&['dash','backdash'].includes(a.mobilityAction?.key)){
+            a.mobilityAction.left=0;
+            a.vx=0;
+        }
         if(a.mobilityAction&&a.mobilityAction.left===0){
             delete a.mobilityAction;
             if(a.stun===0)enter(a,onGround(a)?'idle':'jump');
@@ -471,7 +477,7 @@ export function createMatch(config,options={}) {
                 if(motion)return canMove(motion,a,moveId,s.tick)&&
                     (!locked||!!motion.cancel&&cancel());
                 if(action==='jump'||action==='dash')return onGround(a)&&(!locked||!!current?.cancelRules&&cancel());
-                const eligible=!!candidate&&!(candidate.groundOnly&&!onGround(a))&&a.meter>=(candidate.cost??0);
+                const eligible=!!candidate&&!(candidate.groundOnly&&!onGround(a))&&!(candidate.airThrow&&onGround(a))&&a.meter>=(candidate.cost??0);
                 const dashOpen=refined(a)&&['dash','backdash'].includes(a.mobilityAction?.key)&&a.age>=2;
                 const accepted=eligible&&(!locked||dashOpen||!!custom?.allowAttack||cancel());
                 if(observe&&locked&&current)observe({kind:'cancel',side:index,from:a.state,
@@ -639,8 +645,9 @@ export function createMatch(config,options={}) {
             const releaseSide=a.facing*(m.throwSide==='back'?-1:1);
             const distance=m.throwSide==='back'?76:120;
             b.throwMotion={from:b.x,to:clamp(a.x+releaseSide*distance,b.spec.push,stage.width-b.spec.push),
-                age:0,duration:m.throwArc,height:m.throwSide==='back'?43:32,landingStun:m.stun,releaseSide};
-            b.y=0;b.vy=0;
+                age:0,duration:m.throwArc,...(m.airThrow?{fromY:b.y}:{}),height:m.throwSide==='back'?43:32,landingStun:m.stun,releaseSide};
+            if(!m.airThrow)b.y=0;
+            b.vy=0;
             delete b.hardLanding;
         }else if(!guard&&m.throwSide==='back'){
             const gap=a.spec.push+b.spec.push+8;
@@ -669,6 +676,7 @@ export function createMatch(config,options={}) {
     const recovering=new Set();
     const canHit=(defender,move)=>{
         const recovery=targetRecovery(defender);
+        if(move.level==='throw'&&(onGround(defender)===!!move.airThrow||defender.stun>0))return false;
         return recovery===null||(recovery!=='thrown'&&!!move.otg);
     };
     function pushblock(defender,attacker,side){
@@ -759,7 +767,7 @@ export function createMatch(config,options={}) {
             const b=actors[1-i],m=a.spec.moves[a.state],hitboxes=attackRegions(a);
             if(hitboxes.length){
                 const hurtboxes=hurtRegions(b),pair=collision(hitboxes,hurtboxes),hit=pair.hitbox;
-                const eligible=canHit(b,m)&&(m.level!=='throw'||onGround(b)&&b.stun===0);
+                const eligible=canHit(b,m);
                 const contact=observe||refined(a)?{kind:'contact',source:'fighter',side:i,target:1-i,move:a.state,
                     age:a.age,...pair,hitboxes,hurtboxes,eligible}:undefined;
                 if(pair.allowed&&eligible){
@@ -795,7 +803,7 @@ export function createMatch(config,options={}) {
             const target=1-assist.owner,b=actors[target];
             const hitboxes=attackRegions({...assist,spec}),hurtboxes=hurtRegions(b);
             const pair=collision(hitboxes,hurtboxes);
-            if(pair.allowed&&canHit(b,move)&&(move.level!=='throw'||onGround(b)&&b.stun===0)){
+            if(pair.allowed&&canHit(b,move)){
                 assist.hit=true;
                 if(move.windows)assist.hitWindow=activeWindow(move,assist.age);
                 const contact={kind:'contact',source:'assist',side:assist.owner,target,move:assist.state,
@@ -820,4 +828,5 @@ export function createMatch(config,options={}) {
     }
     return {state:s,step,setObserver(callback){observe=callback;}};
 }
+
 

@@ -9,12 +9,12 @@ Move with A and D, crouch with S, and jump with W. Toward and away follow Guy's 
 | P | Crossbow Bolt | Crossbow Bolt | Airborne Crossbow Bolt |
 | J | Close Knee | S+J Low Kick | Air Knee |
 | K | High Side Kick | S+K Low Heavy Kick | Air Side Kick |
-| L | Forward Throw | Forward Throw if the target is in reach | — |
+| L | Forward Throw | Forward Throw if the target is in reach | Toward or Away + L |
 
 - **Toward+O** uses Advancing Cut. **Away+O** uses Retreating Cut. Both cancel into Crossbow on hit.
 - **S+O in the air** uses Plunging Blade. **S+K in the air** uses Dive Kick.
-- **Toward+L** is Forward Throw. **Away+L** is Reverse Throw.
-- **Shift** dashes. Hold away and press Shift or double-tap away to backdash. Tap S and then W for a super jump.
+- **Toward+L** is Forward Throw. **Away+L** is Reverse Throw. In the air, hold toward or away and press **L** to throw a nearby airborne opponent who can act. Air throws beat air guard. The active pose temporarily reuses Guy’s ground grab art.
+- **Shift** dashes. Hold away and press Shift or double-tap away to backdash. Press S during either dash to stop and crouch. Tap S and then W for a super jump.
 - **F** calls an assist and **;** tags in the existing team mode.
 - U, Y, H and G retain their earlier inputs. Y retains its legacy neutral heavy attack. The new neutral overhead is on O.
 
