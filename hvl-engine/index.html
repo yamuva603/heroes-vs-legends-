@@ -27,7 +27,7 @@
         </section>
         <label>Player 1<select id="p1"></select></label><label>Player 2<select id="p2"></select></label>
         <label>Stage<select id="playStage"></select></label>
-        <label>Dummy<select id="dummy"><option value="idle">Idle</option><option value="block">Block</option><option value="jump">Jump</option><option value="crouch">Crouch</option><option value="spar">Spar</option><option value="playback">Project input tape</option></select></label>
+        <label>Dummy<select id="dummy"><option value="idle">Idle</option><option value="block">Retreat and block low</option><option value="stand-guard">Standing guard drill</option><option value="crouch-guard">Crouch guard drill</option><option value="jump">Jump</option><option value="crouch">Crouch</option><option value="spar">Spar</option><option value="playback">Project input tape</option></select></label>
         <label><input id="health" type="checkbox" checked> Infinite dummy health</label>
         <label><input id="meter" type="checkbox"> Infinite meter</label>
         <label><input id="debug" type="checkbox"> Show collision boxes</label>
@@ -41,10 +41,15 @@
         <output id="performanceStatus" class="mono"></output>
       </aside>
       <div class="controls panel">
+        <output id="guardReadout" aria-live="polite"></output>
         <h2>Command list</h2>
         <div><b>Move</b> A / D · <b>Crouch</b> S · <b>Jump</b> W · <b>Dash</b> Shift</div>
         <div><b>Light punch</b> U · <b>Light kick</b> J · <b>Heavy punch</b> Y · <b>Heavy kick</b> K</div>
-        <div><b>Guy launcher</b> S + Y, then W · <b>Crossbow</b> H or quarter-circle forward + attack · <b>Backdash</b> Away + Shift or tap away twice · <b>Throw</b> G · <b>Guard</b> Hold away</div>
+        <div><b>Guy launcher</b> S + Y, then W · <b>Crossbow</b> H or quarter-circle forward + attack · <b>Backdash</b> Away + Shift or tap away twice · <b>Grab</b> G at close range · <b>Guard</b> Hold away</div>
+        <div><b>Advancing cut</b> Hold toward the opponent + Y · <b>Dive kick</b> While airborne, hold S + K · <b>Cut follow-up</b> H after the cut lands</div>
+        <div><b>Super jump</b> Tap S, then W · <b>Pushblock</b> Press I while blocking a hit (P2 NumPad 9)</div>
+        <div><b>Falling sword finisher</b> While airborne, hold S + Y · <b>Forward throw</b> G or Toward + G · <b>Reverse throw</b> Away + G</div>
+        <div><b>Low</b> S + U · crouch guard · <b>Overhead</b> Toward + K · standing guard</div>
         <div><b>Player 2</b> Arrows · Numpad 4/5 punches · 1/2 kicks · 3 dash · 6 special · 0 throw</div>
         <div><b>Gamepad</b> Stick/D-pad · X/Y punches · A/B kicks · RT dash · RB special · LB throw</div>
       </div>
@@ -115,3 +120,4 @@
   <script type="module" src="./app.mjs"></script>
 </body>
 </html>
+

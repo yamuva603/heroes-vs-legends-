@@ -1,5 +1,5 @@
 import {createMatch, validate, fixedClock, animationFrame,allBoxes,HZ} from './core/engine.mjs';
-import {assetCache, sprite, renderGame, visualPose} from './core/render.mjs';
+import {assetCache, sprite, renderGame, visualPose,preloadFighter} from './core/render.mjs';
 import {startSession, recordTick, replaySession, SESSION_LIMIT} from './core/diagnostics.mjs';
 import {makeDemo} from './demo.mjs';
 import {auditAssets,mergePackageAssets,portablePackage,renameAsset,resolveAsset} from './core/assets.mjs';
@@ -36,10 +36,10 @@ const directionTaps=[{},{}];
 const renderEvents=[];
 let lessonProgress=0;
 const defaultKeys=[
-    {KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyU:'lp',KeyY:'hp',KeyJ:'lk',KeyK:'hk',ShiftLeft:'dash',KeyH:'special',KeyG:'throw',KeyL:'tag',KeyF:'assist'},
-    {ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'hp',Numpad1:'lk',Numpad2:'hk',Numpad3:'dash',Numpad6:'special',Numpad0:'throw',Numpad7:'tag',Numpad8:'assist'},
+    {KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyU:'lp',KeyY:'hp',KeyJ:'lk',KeyK:'hk',ShiftLeft:'dash',KeyH:'special',KeyG:'throw',KeyL:'tag',KeyF:'assist',KeyI:'pushblock'},
+    {ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'hp',Numpad1:'lk',Numpad2:'hk',Numpad3:'dash',Numpad6:'special',Numpad0:'throw',Numpad7:'tag',Numpad8:'assist',Numpad9:'pushblock'},
 ];
-const defaultPad={0:'lk',1:'hk',2:'lp',3:'hp',4:'throw',5:'special',7:'dash',12:'jump',13:'down',14:'left',15:'right'};
+const defaultPad={0:'lk',1:'hk',2:'lp',3:'hp',4:'throw',5:'special',6:'pushblock',7:'dash',12:'jump',13:'down',14:'left',15:'right'};
 const playInput=()=>$('mode').value==='practice'?{}:project.input??{};
 const keyBindings=side=>playInput().keyboard?.[side]??defaultKeys[side];
 const directions=['left','right','down'];
@@ -129,7 +129,7 @@ function readInput(i){
     if(!out.left&&!out.right&&directionTaps[i].horizontal)out[directionTaps[i].horizontal]=true;
     if(directionTaps[i].vertical)out.down=true;
     directionTaps[i]={};
-    if(buttons.has('jump')||buttons.has('up'))out.up=true;
+    if(buttons.has('jump')||buttons.has('up')||out.press.includes('jump'))out.up=true;
     return out;
 }
 function fill(id,options,value){
@@ -157,11 +157,14 @@ function reset(){
             infiniteHealth:$('health').checked,infiniteMeter:$('meter').checked}};
     if($('mode').value==='team'&&project.teamMode)Object.assign(matchSettings,{teamPlay:true,teams:project.teamMode.rosters});
     match=createMatch(matchProject,matchSettings);
+    const fighters=matchSettings.teams?.flat()??matchSettings.ids;
+    for(const id of new Set(fighters))preloadFighter(matchProject.characters.find(character=>character.id===id),cache);
     for(const id of ['p1','p2','playStage','dummy'])$(id).disabled=practice;
     $('practice').hidden=!practice;
     lessonProgress=0;refreshLesson();
     document.querySelectorAll('#game button').forEach(b=>b.blur());
     history.length=0;renderEvents.length=0;clearInput();commandLog.length=0;configureObserver();paused=false;$('pause').textContent='Pause';
+    $('guardReadout').textContent='';
 }
 function refreshLesson(){
     const lesson=labLessons[$('lesson').value];
@@ -611,7 +614,8 @@ function recordPresentation(elapsedMs){
     }
     for(const [side,actor] of match.state.fighters.entries()){
         if(actor.spec.trainingRig)continue;
-        const sample=visualPose(actor.spec,actor.state,actor.age,actor.facing).sample,image=sample?.frame.image;
+        const sample=visualPose(actor.spec,actor.reaction?.clip??actor.state,actor.reaction?.age??actor.age,actor.facing).sample,
+            image=sample?.frame.image;
         const reason=!image?'missing-animation':cache.status(image)==='ready'?null:
             cache.status(image)==='missing'?'missing-sprite':'loading-sprite';
         if(!reason)continue;
@@ -651,6 +655,7 @@ $('videoExport').onclick=()=>{
 $('sessionReplay').onclick=()=>{
     try{
         replay=replaySession(session);
+        for(const actor of replay.match.state.fighters)preloadFighter(actor.spec,cache);
         livePaused=paused;
         if(paused)togglePause();
         diagnosticControls();
@@ -681,7 +686,11 @@ function render(now){
         if(!replay)scanControllers();
         const advanced=!paused?clock(dt*Number($('speed').value)):0;
         const display=replay?.match.state??match.state;
-        const effects=draw(display,$('debug').checked,replay?session.project:matchProject,renderEvents.splice(0));
+        const presentation=renderEvents.splice(0);
+        const effects=draw(display,$('debug').checked,replay?session.project:matchProject,presentation);
+        const result=presentation.findLast(event=>event.attackLevel);
+        if(result)$('guardReadout').textContent=result.attackLevel.toUpperCase()+' · '+
+            (result.kind==='block'?'BLOCKED':'HIT')+' · '+(result.holdingBack?result.guardMode+' guard':'No guard');
         if($('performanceToggle').checked){
             perfFrames++;perfTicks+=advanced;
             if(now-perfStart>=500){
@@ -702,7 +711,11 @@ function render(now){
             (1+team.reserves.filter(reserve=>reserve?.life>0).length)+' alive · '+team.tagCooldown+'f tag · '+
             team.assistCooldown+'f assist').join(' / '):null;
         $('matchStatus').textContent=replay?'Replay · Tick '+display.tick:paused?'Paused':display.phase==='finish'?'Round complete · Restart to rematch':teamStatus??($('mode').value==='practice'?'Combo practice':$('mode').value==='training'?'Training':'Local versus');
-        $('combo').textContent=a.combo>1&&display.tick<a.comboUntil?a.combo+' hits':'';
+        const counters=display.fighters.flatMap((actor,side)=>actor.lastDamage!==undefined?
+            ['P'+(side+1)+' · Hit '+actor.lastDamage+' · Combo '+actor.comboDamage+
+                ' ('+actor.combo+' '+(actor.combo===1?'hit':'hits')+')']:[]);
+        $('combo').textContent=counters.length?counters.join(' / '):
+            a.combo>1&&display.tick<a.comboUntil?a.combo+' hits':'';
         $('telemetry').textContent=a.state+' · '+a.age+'f'+(m?'\n'+m.startup+' / '+m.active+' / '+m.recovery+' S/A/R':'')+
             ($('showInputs').checked?'\nInput '+(history.slice(-5).join(' › ')||'—')+
             '\nDirections '+(a.history.slice(-6).map(entry=>entry.relative).join(' › ')||'—')+

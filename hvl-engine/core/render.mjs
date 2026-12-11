@@ -18,16 +18,17 @@ export function assetCache(request=()=>new Image()) {
     return lookup;
 }
 
-export function sprite(ctx, frame, x, y, facing, scale, cache, color='#74ded8'){
+export function sprite(ctx, frame, x, y, facing, scale, cache, color='#74ded8',smooth=false){
     const [scaleX,scaleY]=Array.isArray(scale)?scale:[scale,scale];
     const texture=frame&&cache(frame.image);
     ctx.save();
-    ctx.translate(Math.round(x),Math.round(y));ctx.scale(facing,1);
+    const snap=smooth?value=>value:Math.round;
+    ctx.translate(snap(x),snap(y));ctx.scale(frame?.flipX?-facing:facing,1);
     if(frame?.rotation)ctx.rotate(frame.rotation*Math.PI/180);
     if(texture){
         const [sx,sy,w,h]=frame.crop??[0,0,texture.naturalWidth,texture.naturalHeight];
         const [ax,ay]=frame.anchor, [ox,oy]=frame.offset??[0,0];
-        ctx.drawImage(texture,sx,sy,w,h,Math.round((-ax+ox)*scaleX),Math.round((-ay+oy)*scaleY),Math.round(w*scaleX),Math.round(h*scaleY));
+        ctx.drawImage(texture,sx,sy,w,h,snap((-ax+ox)*scaleX),snap((-ay+oy)*scaleY),snap(w*scaleX),snap(h*scaleY));
     }else{
         ctx.fillStyle=color;ctx.fillRect(-15*scaleX,-85*scaleY,30*scaleX,85*scaleY);
         ctx.fillStyle='#10182d';ctx.fillRect(2*scaleX,-82*scaleY,10*scaleX,5*scaleY);
@@ -47,18 +48,37 @@ export function visualPose(spec,state,age,facing){
         scale:[spec.scale*(model?.scaleX??1),spec.scale*(model?.scaleY??1)],offset:model?.offset??[0,0]};
 }
 
-export function drawVisual(ctx,spec,state,age,facing,x,y,zoom,cache){
-    const view=visualPose(spec,state,age,facing);
+export function preloadFighter(spec,cache){
+    const clips=[spec.animations];
+    for(const model of Object.values(spec.visualModels??{}))
+        clips.push(model.animations??{},model.left??{},model.right??{});
+    const assets=new Set();
+    for(const collection of clips)for(const clip of Object.values(collection))for(const frame of clip.frames){
+        assets.add(frame.image);
+        for(const layer of frame.layers??[])assets.add(layer.image);
+    }
+    for(const image of assets)cache(image);
+}
+
+export function readyVisual(view,previous,cache){
+    const frame=view.sample?.frame;
+    if(!frame)return view;
+    if([frame,...(frame.layers??[])].every(cel=>cache(cel.image)))return view;
+    return previous?{...previous,facing:view.facing}:null;
+}
+
+export function drawVisual(ctx,spec,state,age,facing,x,y,zoom,cache,view=visualPose(spec,state,age,facing)){
     const [dx,dy]=view.offset;
     const scale=view.scale.map(s=>s*zoom);
     const frame=view.sample?.frame;
-    sprite(ctx,frame,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color);
-    for(const layer of frame?.layers??[])sprite(ctx,layer,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color);
+    sprite(ctx,frame,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites);
+    for(const layer of frame?.layers??[])sprite(ctx,layer,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites);
 }
 
 export function renderGame(canvas, cache){
     const c=canvas.getContext('2d');
     const W=canvas.width,H=canvas.height;
+    const previousReady=new WeakMap();
     let camera,zoom=1,tick=-1,shock=0,particles=[];
     function drawLayers(stage,foreground){
         for(const layer of stage.layers??[]){
@@ -139,8 +159,26 @@ export function renderGame(canvas, cache){
             else{
                 const smoothing=c.imageSmoothingEnabled;
                 if(a.spec.smoothSprites)c.imageSmoothingEnabled=true;
-                drawVisual(c,a.spec,a.state,a.age,a.facing,x,y,zoom,cache);
+                const stateName=a.reaction?.clip??a.state,age=a.reaction?.age??a.age;
+                const requested=visualPose(a.spec,stateName,age,a.facing);
+                const view=readyVisual(requested,previousReady.get(a),cache);
+                if(view){
+                    if(view===requested&&view.sample)previousReady.set(a,view);
+                    drawVisual(c,a.spec,stateName,age,a.facing,x,y,zoom,cache,view);
+                }
                 c.imageSmoothingEnabled=smoothing;
+            }
+            const move=a.spec.moves[a.state],trail=move?.swingTrail;
+            if(trail&&a.age>move.startup&&a.age<=move.startup+move.active){
+                const fade=1-(a.age-move.startup-1)/move.active;
+                const [start,control,end]=trail.arc;
+                c.save();
+                c.translate(x,y);c.scale(a.facing*zoom,zoom);
+                c.globalAlpha=.48*fade;
+                c.lineCap='round';c.strokeStyle=trail.color;c.lineWidth=5*fade;
+                c.beginPath();c.moveTo(...start);c.quadraticCurveTo(...control,...end);c.stroke();
+                c.globalAlpha=.7*fade;c.strokeStyle='#fff3d9';c.lineWidth=1.4;
+                c.stroke();c.restore();
             }
             if(fighters[0].spec.id===fighters[1].spec.id&&!a.spec.trainingRig){
                 c.fillStyle=side?'#ffcf83':'#8ff0fb';

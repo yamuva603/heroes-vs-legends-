@@ -1,5 +1,5 @@
 import {advancedCommands,compileCommands,directionCode,eligibleCommands,isAdvanced,matchCommands,normalizeDirections,resolveCommand,updateCommandInput,validateCommands} from './commands.mjs';
-import {beginMovement,canMove,movementVelocity,validateMovement} from './movement.mjs';
+import {beginMovement,canMove,movementVelocity,onGround,validateMovement} from './movement.mjs';
 import {validateAssets} from './assets.mjs';
 
 export const HZ = 60;
@@ -159,6 +159,8 @@ export function validate(game,behaviors={}) {
         if(!c.moves||typeof c.moves!=='object'||Array.isArray(c.moves))throw Error(c.id+' requires a move map');
         if(c.assist!==undefined&&(!Object.hasOwn(c.moves,c.assist)||c.moves[c.assist]?.projectile))
             throw Error(c.id+' assist must name a melee move');
+        if(c.defense?.pushblock!==undefined)
+            number(c.defense.pushblock,c.id+' pushblock distance',1,100);
         validateClips(c.animations,true);
         for(const [id,m] of Object.entries(c.moves)){
             if(!m||typeof m!=='object')throw Error('Invalid move '+id);
@@ -166,9 +168,16 @@ export function validate(game,behaviors={}) {
                 throw Error('Unregistered behavior: '+m.behavior);
             for(const key of ['startup','active','recovery','damage','stun','block','stop'])
                 if(!Number.isInteger(m[key])||m[key]<(key==='active'?1:0))throw Error(c.id+' '+id+' invalid '+key);
-            if(!['mid','low','overhead','throw'].includes(m.level))throw Error('Invalid attack level for '+id);
+            if(!['mid','low','overhead','high','throw'].includes(m.level))throw Error('Invalid attack level for '+id);
             if(m.advance!==undefined)number(m.advance,id+' advance',-80,80);
             if(m.movement!==undefined)validateMovement(m.movement,id);
+            if(m.fallFinish!==undefined)number(m.fallFinish,id+' fall speed',1,32);
+            if(m.throwSide!==undefined&&(m.level!=='throw'||m.throwSide!=='back'))
+                throw Error(id+' invalid throw direction');
+            if(m.throwArc!==undefined&&(!Number.isInteger(m.throwArc)||m.throwArc<4||m.throwArc>30||m.level!=='throw'))
+                throw Error(id+' invalid throw arc duration');
+            if(m.landingRecovery!==undefined&&(!Number.isInteger(m.landingRecovery)||
+                m.landingRecovery<0||m.landingRecovery>120))throw Error(id+' invalid landing recovery');
             if(m.cancelRules!==undefined&&(!Array.isArray(m.cancelRules)||m.cancelRules.some(rule=>
                 !rule||typeof rule.to!=='string'||!rule.to||
                 (rule.on!==undefined&&!['hit','block','whiff','any'].includes(rule.on))||
@@ -211,7 +220,6 @@ export function animationFrame(clip,tick){
 export function spriteOf(actor){
     return animationFrame(actor.spec.animations[actor.state],actor.age);
 }
-const onGround=a=>a.y>=0;
 const enter=(a,state)=>{if(a.state!==state){a.state=state;a.age=0;}};
 const crouching=a=>a.state==='crouch'||a.state==='block-low'||a.state.startsWith('crouch-');
 const hurt=a=>spriteOf(a)?.frame.hurtbox??(crouching(a)?{...a.spec.hurt,y:a.spec.hurt.y*.65,h:a.spec.hurt.h*.65}:a.spec.hurt);
@@ -224,6 +232,7 @@ function worldRegions(actor,regions){
         ...(region.invulnerable?{invulnerable:true}:{})}));
 }
 function hurtRegions(a){
+    if(a.throwMotion)return [];
     const frame=spriteOf(a)?.frame;
     return worldRegions(a,frame?.hurtboxes??(frame?.hurtbox?[frame.hurtbox]:a.spec.hurtboxes??[hurt(a)]));
 }
@@ -281,6 +290,12 @@ export function createMatch(config,options={}) {
         fighters:specs.map((c,i)=>createActor(c,stage.spawn[i],i===0?1:-1)), projectiles:[], events:[],stage};
     s.teams=teams.map(rosterIds=>({rosterIds:[...rosterIds],activeIndex:0,tagCooldown:0,assistCooldown:0}));
     const training=options.training??{};
+    if(training.enabled&&['stand-guard','crouch-guard'].includes(training.dummy)){
+        const [a,b]=s.fighters,gap=Math.max(80,a.spec.push+b.spec.push+8);
+        const middle=(stage.spawn[0]+stage.spawn[1])/2;
+        a.x=clamp(middle-gap/2,a.spec.push,stage.width-a.spec.push);
+        b.x=clamp(middle+gap/2,b.spec.push,stage.width-b.spec.push);
+    }
     const teamPlay=!!options.teamPlay&&!training.enabled;
     const teamRules=config.teamMode??{};
     if(teamPlay){
@@ -368,7 +383,36 @@ export function createMatch(config,options={}) {
             break;
         }
     }
+    function playReaction(actor,key){
+        const clip=actor.spec.reactionCels?.[key];
+        if(clip&&Object.hasOwn(actor.spec.animations,clip))actor.reaction={clip,age:0};
+        else delete actor.reaction;
+    }
+    function updateThrow(victim,attacker,index){
+        const arc=victim.throwMotion;
+        const progress=++arc.age/arc.duration;
+        const previousX=victim.x,previousY=victim.y;
+        victim.x=arc.from+(arc.to-arc.from)*progress;
+        victim.y=-arc.height*4*progress*(1-progress);
+        victim.vx=victim.x-previousX;victim.vy=victim.y-previousY;
+        if(progress>=.55&&!arc.falling){
+            arc.falling=true;
+            playReaction(victim,'fall');
+        }
+        if(progress<1)return;
+        victim.y=0;victim.vx=0;victim.vy=0;
+        if(Math.abs(victim.x-attacker.x)<victim.spec.push+attacker.spec.push)
+            attacker.x=clamp(victim.x-arc.releaseSide*(victim.spec.push+attacker.spec.push+4),
+                attacker.spec.push,stage.width-attacker.spec.push);
+        victim.facing=victim.x<=attacker.x?1:-1;
+        victim.stun=arc.landingStun;
+        delete victim.throwMotion;
+        delete victim.reaction;
+        enter(victim,'knockdown');victim.age=0;
+        emit('ground-impact',victim.x,0,index);
+    }
     function move(a,b,input,index){
+        if(a.throwMotion){updateThrow(a,b,index);return;}
         const mobility=a.spec.mobility??{};
         const ability=key=>Object.hasOwn(mobility.abilities??{},key)?mobility.abilities[key]:null;
         if(a.mobilityAction&&a.mobilityAction.left===0){
@@ -386,10 +430,11 @@ export function createMatch(config,options={}) {
         const current=a.spec.moves[a.state];
         let locked=!!current||a.stun>0||!!a.mobilityAction||!!custom&&!custom.allowMovement;
         if(!locked&&onGround(a))a.facing=a.x<=b.x?1:-1;
-        if(a.stun>0){
-            a.stun--;
+        if(a.stun>0||a.hardLanding){
+            a.stun=Math.max(0,a.stun-1);
             if(a.state==='knockdown'&&a.stun===0&&onGround(a)){enter(a,'rise');a.stun=10;}
-            else if(a.stun===0)enter(a,onGround(a)?'idle':'jump');
+            else if(a.stun===0&&!a.hardLanding)enter(a,onGround(a)?'idle':'jump');
+            if(a.stun===0&&!a.hardLanding)delete a.reaction;
         }else {
             if(current&&a.age>=current.startup+current.active+current.recovery){
                 enter(a,onGround(a)?'idle':'jump');locked=false;
@@ -460,7 +505,7 @@ export function createMatch(config,options={}) {
                 }
             }
             if(!locked&&onGround(a)&&a.state!=='dash'){
-                const d=(input.right?1:0)-(input.left?1:0);
+                const d=input.trainingHold?0:(input.right?1:0)-(input.left?1:0);
                 const target=input.down?0:d*a.spec.speed;
                 const acceleration=target===0?a.spec.friction:
                     target*a.vx<0?(mobility.turnAcceleration??a.spec.acceleration):a.spec.acceleration;
@@ -504,44 +549,94 @@ export function createMatch(config,options={}) {
             emit('launch',a.x,a.y+(special.projectile.offsetY??-55));
         }
         a.x=clamp(a.x+a.vx,a.spec.push,stage.width-a.spec.push);
-        if(a.y<0||a.vy<0){
+        if(!onGround(a)||a.vy<0){
+            if(a.reaction&&a.stun>0&&a.vy>2&&a.spec.reactionCels?.fall&&a.reaction.clip!==a.spec.reactionCels.fall)
+                playReaction(a,'fall');
             const gravity=(moveMotionActive?moveMotion.gravity:movement?.gravity)??1;
-            a.y+=a.vy;a.vy=Math.min(a.vy+a.spec.gravity*gravity,mobility.terminalVelocity??Infinity);
+            a.y+=a.vy;
+            a.vy=Math.min(a.vy+a.spec.gravity*gravity,mobility.terminalVelocity??Infinity);
             if(a.y>=0){
                 a.y=0;a.vy=0;
+                delete a.reaction;
                 delete a.juggle;
                 delete a.mobilityUse;
                 delete a.mobilityAction;
-                if(a.stun===0){enter(a,'land');a.stun=mobility.landingDuration??4;}
+                if(a.hardLanding){
+                    delete a.hardLanding;
+                    enter(a,'knockdown');a.stun=Math.max(a.stun,16);
+                    emit('ground-impact',a.x,a.y,index);
+                }else if(a.stun===0){enter(a,'land');a.stun=special?.landingRecovery??mobility.landingDuration??4;}
             }
         }
         if(onGround(a))a.vx=approach(a.vx,0,locked?.38:.08);
     }
     const result=(a,b,m,input,position,target,contact)=>{
+        const damageReadout=a.spec.damageReadout===true;
         const back=b.facing===1?input.left:input.right;
-        const guard=m.level!=='throw'&&(onGround(b)||b.spec.defense?.airGuard)&&back&&
+        const high=m.level==='overhead'||m.level==='high',low=m.level==='low';
+        const grounded=onGround(b),guardMode=!grounded?'air':input.down?'crouch':'stand';
+        const correctGuard=!grounded&&b.spec.defense?.guardRules?!low:(!low||input.down)&&(!high||!input.down);
+        const guard=m.level!=='throw'&&(grounded||b.spec.defense?.airGuard)&&back&&
+            !(b.spec.defense?.groundRecovery&&recovering.has(b))&&
             (!b.spec.moves[b.state])&&b.state!=='hit'&&b.state!=='knockdown'&&
             b.spec.states?.[b.state]?.allowDefense!==false&&
-            (m.level!=='low'||input.down)&&(m.level!=='overhead'||!input.down);
+            correctGuard;
         if(!guard&&!onGround(b)&&rules.juggleLimit!==undefined&&(b.juggle??0)>=rules.juggleLimit){
             if(observe)observe({...contact,outcome:'juggle-limit'});
             return;
         }
+        let damage=0;
         if(!guard){
-            const sequence=s.tick<=a.comboUntil&&(!refined(a)||b.stun>0)?a.combo+1:1;
+            const sequence=s.tick<=a.comboUntil&&(!refined(a)||b.stun>0||
+                b.spec.defense?.groundRecovery&&recovering.has(b))?a.combo+1:1;
             a.combo=sequence;a.comboUntil=s.tick+(rules.comboWindow??55);
-            b.life=Math.max(0,b.life-Math.max(1,Math.round(m.damage*(rules.damageMultiplier??1)*
+            damage=Math.min(b.life,Math.max(1,Math.round(m.damage*(rules.damageMultiplier??1)*
                 Math.max(rules.minimumComboScale??.45,1-(sequence-1)*(rules.comboDecay??.12)))));
+            b.life-=damage;
+            if(damageReadout){
+                a.lastDamage=damage;
+                a.comboDamage=(sequence===1?0:a.comboDamage??0)+damage;
+            }
             enter(b,m.knockdown?'knockdown':'hit');
-            if(m.launch){b.vy=-m.launch;b.y=Math.min(-.01,b.y);}
+            if(m.launch){
+                b.vy=-m.launch;
+                b.y=Math.min(-.01,b.y);
+            }
+            if(b.spec.reactionCels){
+                if(m.throwArc)playReaction(b,'launch');
+                else if(m.launch)playReaction(b,'launch');
+                else if(!onGround(b))playReaction(b,m.fallFinish?'fall':'airHit');
+                else delete b.reaction;
+            }
+            if(m.fallFinish&&!onGround(b)){
+                b.vy=Math.max(b.vy,m.fallFinish);
+                b.hardLanding=true;
+            }
+            if(m.knockdown&&!onGround(b)&&b.spec.defense?.groundRecovery)b.hardLanding=true;
             if(rules.juggleLimit!==undefined&&!onGround(b))b.juggle=(b.juggle??0)+1;
-        }else enter(b,input.down?'block-low':'block');
+        }else{
+            enter(b,guardMode==='air'&&b.spec.defense?.guardRules?'block-air':input.down?'block-low':'block');
+            delete b.reaction;
+            if(b.spec.defense?.pushblock)delete b.pushblockUsed;
+        }
         if(m.cancelRules&&a.spec.moves[a.state]===m)a.attackOutcome=guard?'block':'hit';
         if(training.enabled&&training.infiniteHealth&&target===1)b.life=b.spec.life;
         b.stun=guard?m.block:m.stun;b.pending.length=0;
         delete b.mobilityAction;
         delete b.customState;
-        b.vx=a.facing*(guard?(m.push??4)*.45:(m.push??4));
+        if(!guard&&m.throwArc){
+            const releaseSide=a.facing*(m.throwSide==='back'?-1:1);
+            const distance=m.throwSide==='back'?76:120;
+            b.throwMotion={from:b.x,to:clamp(a.x+releaseSide*distance,b.spec.push,stage.width-b.spec.push),
+                age:0,duration:m.throwArc,height:m.throwSide==='back'?43:32,landingStun:m.stun,releaseSide};
+            b.y=0;b.vy=0;
+        }else if(!guard&&m.throwSide==='back'){
+            const gap=a.spec.push+b.spec.push+8;
+            b.x=clamp(a.x-a.facing*gap,b.spec.push,stage.width-b.spec.push);
+            a.x=clamp(b.x+a.facing*gap,a.spec.push,stage.width-a.spec.push);
+            b.facing=a.facing;
+        }
+        b.vx=a.facing*(m.throwSide==='back'?-1:1)*(guard?(m.push??4)*.45:(m.push??4));
         a.meter=clamp(a.meter+(guard?5:12),0,a.spec.meter);
         b.meter=clamp(b.meter+6,0,b.spec.meter);
         s.freeze=Math.max(s.freeze,m.stop);
@@ -551,8 +646,37 @@ export function createMatch(config,options={}) {
                 (Math.max(hitbox.y,hurtbox.y)+Math.min(hitbox.y+hitbox.h,hurtbox.y+hurtbox.h))/2,target);
             s.events.at(-1).contact={hitbox,hurtbox};
         }else emit(guard?'block':'hit',position.x,position.y,target);
-        if(observe)observe({...contact,outcome:guard?'blocked':'hit',combo:guard?null:a.combo});
+        if(damageReadout)s.events.at(-1).damage=damage;
+        if(a.spec.defense?.guardRules||b.spec.defense?.guardRules)
+            Object.assign(s.events.at(-1),{attackLevel:high?'overhead':m.level,guardMode,holdingBack:!!back});
+        if(observe)observe({...contact,outcome:guard?'blocked':'hit',combo:guard?null:a.combo,
+            ...(a.spec.defense?.guardRules||b.spec.defense?.guardRules?{attackLevel:high?'overhead':m.level,guardMode}:{}),
+            ...(damageReadout?{damage,comboDamage:guard?0:a.comboDamage}:{})});
     };
+    const guarding=actor=>actor.stun>0&&['block','block-low','block-air'].includes(actor.state);
+    const recovering=new Set();
+    const canHit=(defender,move)=>!(defender.spec.defense?.groundRecovery&&onGround(defender)&&
+        ['knockdown','rise'].includes(defender.state)&&!move.otg);
+    function pushblock(defender,attacker,side){
+        if(!defender.pushblockQueued)return;
+        delete defender.pushblockQueued;
+        if(!guarding(defender)||defender.pushblockUsed)return;
+        const direction=attacker.x===defender.x?defender.facing:Math.sign(attacker.x-defender.x);
+        defender.pushblockMotion={direction,step:defender.spec.defense.pushblock/5,left:5};
+        attacker.vx=0;
+        defender.pushblockUsed=true;
+        emit('pushblock',defender.x,defender.y-75,side);
+        if(observe)observe({kind:'pushblock',side,distance:defender.spec.defense.pushblock});
+    }
+    function applyPushblockMotion(defender,attacker){
+        const push=defender.pushblockMotion;
+        if(!push)return;
+        const before=attacker.x;
+        attacker.x=clamp(before+push.direction*push.step,attacker.spec.push,stage.width-attacker.spec.push);
+        const leftover=push.step-Math.abs(attacker.x-before);
+        defender.x=clamp(defender.x-push.direction*leftover,defender.spec.push,stage.width-defender.spec.push);
+        if(--push.left===0)delete defender.pushblockMotion;
+    }
     function step(first=blank,second=blank){
         s.events.length=0;
         if(s.phase!=='fight')return;
@@ -561,6 +685,8 @@ export function createMatch(config,options={}) {
             const dummy=s.fighters[1],back={left:dummy.facing===1,right:dummy.facing===-1};
             switch(training.dummy){
                 case 'block':second={...back,down:true};break;
+                case 'stand-guard':second={...back,trainingHold:true};break;
+                case 'crouch-guard':second={...back,down:true,trainingHold:true};break;
                 case 'crouch':second={down:true};break;
                 case 'jump':second=!dummy.stun&&onGround(dummy)?{press:['jump']}:blank;break;
                 case 'playback':{
@@ -586,7 +712,11 @@ export function createMatch(config,options={}) {
                 actor.facing=actor.x<=actors[1-side].x?1:-1;
         });
         if(observe)observe({kind:'effective-input',inputs});
-        actors.forEach((a,i)=>remember(a,inputs[i],i));
+        actors.forEach((a,i)=>{
+            remember(a,inputs[i],i);
+            if(a.spec.defense?.pushblock&&guarding(a)&&!a.pushblockUsed&&inputs[i].press?.includes('pushblock'))
+                a.pushblockQueued=true;
+        });
         if(s.freeze>0){s.freeze--;return;}
         if(teamPlay)s.teams.forEach((team,side)=>{
             team.tagCooldown=Math.max(0,team.tagCooldown-1);
@@ -599,10 +729,14 @@ export function createMatch(config,options={}) {
                 reserve.life=Math.min(spec.life,reserve.life+teamRules.reserveRecovery);
             });
         });
+        actors.forEach((a,i)=>pushblock(a,actors[1-i],i));
+        recovering.clear();
+        for(const actor of actors)if(actor.stun===1&&actor.state==='hit')recovering.add(actor);
         actors.forEach((a,i)=>move(a,actors[1-i],inputs[i],i));
+        actors.forEach((a,i)=>applyPushblockMotion(a,actors[1-i]));
         const [l,r]=actors[0].x<=actors[1].x?actors:[actors[1],actors[0]];
         const minimum=l.spec.push+r.spec.push;
-        if(Math.abs(l.y-r.y)<46&&r.x-l.x<minimum){
+        if(!l.throwMotion&&!r.throwMotion&&Math.abs(l.y-r.y)<46&&r.x-l.x<minimum){
             const center=clamp((l.x+r.x)/2,l.spec.push+minimum/2,stage.width-r.spec.push-minimum/2);
             l.x=center-minimum/2;r.x=center+minimum/2;
         }
@@ -611,7 +745,7 @@ export function createMatch(config,options={}) {
             const b=actors[1-i],m=a.spec.moves[a.state],hitboxes=attackRegions(a);
             if(hitboxes.length){
                 const hurtboxes=hurtRegions(b),pair=collision(hitboxes,hurtboxes),hit=pair.hitbox;
-                const eligible=m.level!=='throw'||onGround(b)&&b.stun===0;
+                const eligible=canHit(b,m)&&(m.level!=='throw'||onGround(b)&&b.stun===0);
                 const contact=observe||refined(a)?{kind:'contact',source:'fighter',side:i,target:1-i,move:a.state,
                     age:a.age,...pair,hitboxes,hurtboxes,eligible}:undefined;
                 if(pair.allowed&&eligible){
@@ -631,9 +765,10 @@ export function createMatch(config,options={}) {
             const target=1-p.owner,b=actors[target];
             const hitboxes=worldRegions(p,p.spec.hitboxes??[p.spec.box]),hurtboxes=hurtRegions(b);
             const pair=collision(hitboxes,hurtboxes);
+            const eligible=canHit(b,p.move);
             const contact=observe?{kind:'contact',source:'projectile',side:p.owner,target,move:'special',
-                age:p.age,...pair,hitboxes,hurtboxes,eligible:true}:undefined;
-            if(pair.allowed){
+                age:p.age,...pair,hitboxes,hurtboxes,eligible}:undefined;
+            if(pair.allowed&&eligible){
                 contacts.push([actors[p.owner],b,p.move,inputs[target],p,target,contact]);return false;
             }
             const remains=p.age<p.spec.life&&p.x>-100&&p.x<stage.width+100&&
@@ -646,7 +781,7 @@ export function createMatch(config,options={}) {
             const target=1-assist.owner,b=actors[target];
             const hitboxes=attackRegions({...assist,spec}),hurtboxes=hurtRegions(b);
             const pair=collision(hitboxes,hurtboxes);
-            if(pair.allowed&&(move.level!=='throw'||onGround(b)&&b.stun===0)){
+            if(pair.allowed&&canHit(b,move)&&(move.level!=='throw'||onGround(b)&&b.stun===0)){
                 assist.hit=true;
                 if(move.windows)assist.hitWindow=activeWindow(move,assist.age);
                 const contact={kind:'contact',source:'assist',side:assist.owner,target,move:assist.state,
@@ -656,7 +791,7 @@ export function createMatch(config,options={}) {
             return ++assist.age<move.startup+move.active+move.recovery;
         });
         contacts.forEach(c=>result(...c));
-        actors.forEach(a=>{a.age++;if(training.infiniteMeter)a.meter=a.spec.meter;});
+        actors.forEach(a=>{a.age++;if(a.reaction)a.reaction.age++;if(training.infiniteMeter)a.meter=a.spec.meter;});
         if(teamPlay)actors.forEach((actor,side)=>{if(actor.life===0)tag(side,true);});
         if(!training.enabled&&(--s.roundTime<=0||actors.some(a=>a.life===0))){
             const [a,b]=actors.map((actor,side)=>{

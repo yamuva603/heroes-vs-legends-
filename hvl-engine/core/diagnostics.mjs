@@ -26,13 +26,14 @@ export function startSession(project, settings, state) {
 }
 
 function pose(actor) {
-    const sample = visualPose(actor.spec,actor.state,actor.age,actor.facing).sample;
+    const animation=actor.reaction?.clip??actor.state;
+    const sample = visualPose(actor.spec,animation,actor.reaction?.age??actor.age,actor.facing).sample;
     const move = actor.spec.moves[actor.state];
     const phase = !move ? null : actor.age < move.startup ? 'startup' :
         activeWindow(move,actor.age)>=0 ? 'active' :
             actor.age < move.startup + move.active ? 'between-active-windows' : 'recovery';
     return {
-        animation: actor.state, frame: actor.spec.trainingRig?(phase==='startup'?0:phase==='active'?1:phase==='recovery'?2:0):
+        animation, frame: actor.spec.trainingRig?(phase==='startup'?0:phase==='active'?1:phase==='recovery'?2:0):
             sample?.index ?? null, age: actor.age,
         phase, timing: move ? {startup: move.startup, active: move.active, recovery: move.recovery} : null,
         boxes: boxes(actor),

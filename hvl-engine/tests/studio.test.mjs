@@ -27,7 +27,7 @@ test('portable project deduplicates bytes and merges without overwriting conflic
     const pack=await portablePackage(config,'project',config,async path=>{
         read.push(path);return 'data:image/png;base64,'+Buffer.from(path).toString('base64');
     });
-    assert.equal(read.length,4);
+    assert.equal(read.length,new Set(assetReferences(config).map(ref=>ref.source)).size);
     const staging={assets:{'embedded-1':{source:'kept.png'}}};
     const restored=mergePackageAssets(staging,JSON.parse(JSON.stringify(pack)));
     restored.assets=staging.assets;

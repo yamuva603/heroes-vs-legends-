@@ -1,5 +1,7 @@
 # Guy implementation and art handoff
 
+The original provisional implementation is described below. See [Guy arcade combat polish](GUY_COMBAT_POLISH.md) for the current runtime and build instructions.
+
 Guy is the default for both slots in a fresh browser and the default Studio selection. Existing projects keep their saved assets and authoring tools. The Bolt and Cinder practice lessons are still selectable. Use Training for Guy versus Guy, or choose Local versus for a second player.
 
 - **Ground chain** · U → J → Y. **Launcher** · S+Y → W → U → J. **Crossbow** · H or quarter-circle forward plus an attack. Hold away and press Shift to backdash. A neutral-separated double tap works for either dash.

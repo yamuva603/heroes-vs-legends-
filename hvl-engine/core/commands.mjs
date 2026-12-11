@@ -1,3 +1,5 @@
+import {onGround} from './movement.mjs';
+
 const attackButtons = ['lp','hp','lk','hk'];
 export const defaultCommands = [
     {buttons:attackButtons, anyButton:true, direction:'6', motion:['2','3'], resetOnStart:true, exclusive:true, window:30, priority:20, action:'special'},
@@ -151,7 +153,7 @@ export function resolveCommand(pending,actor,input,tick) {
 }
 
 export function eligibleCommands(pending,actor,input,tick) {
-    const posture=actor.y<0?'air':input.down?'crouch':'stand';
+    const posture=!onGround(actor)?'air':input.down?'crouch':'stand';
     return pending.commands.filter(command=>tick-pending.tick<=(command.buffer??8)&&
         (!command.posture||command.posture===posture||command.posture==='ground'&&posture!=='air'));
 }

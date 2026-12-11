@@ -1,0 +1,15 @@
+# Guy arcade combat polish
+
+HVL uses a flat arena. The combat focus is launches, aerial hitstun, hitstop, directional throws, knockback, guard height, and grounded recovery.
+
+| Change | Behavior |
+| --- | --- |
+| Movement art | Active roster textures are requested at match setup. While a texture is decoding, the renderer holds the fighter's last ready pose. Guy uses subpixel placement with his smoothed art. |
+| Air knockdown | A fighter with groundRecovery enabled stays in the falling reaction after hitstun expires. Touchdown starts grounded knockdown and emits a floor impact. |
+| Grounded recovery | Ordinary attacks cannot restart grounded knockdown or rise for Guy. An explicit move may use otg to hit a downed fighter. |
+| Last hitstun tick | A hit that connects before the defender could act continues the previous combo. |
+| Guard and throws | S+U is a low, Toward+K is an overhead, and U is a mid. G throws forward and Away+G throws behind Guy. The defender travels through an arc and lands in knockdown. |
+
+The test roster includes higher-detail movement, combat, grab and reaction sprites, as well as super jump, pushblock and a damage readout. Some moves still share cels. The latest runtime data is in project.json. The older build-guy.mjs script was used for the original provisional atlas and should not be run to rebuild the detailed Guy configuration.
+
+From the hvl-engine folder, run node --test tests/*.test.mjs to check the combat and art paths. Run node pack-offline.mjs HVL-Guy-Combat-Polish-Play.html for the standalone build. Run node pack-guy.mjs output-directory to produce a portable character JSON and frame preview.

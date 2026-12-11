@@ -18,7 +18,7 @@ export function validateMovement(definition,label){
 }
 
 export function canMove(definition,actor,key,tick){
-    const ground=actor.y>=0;
+    const ground=onGround(actor);
     return !(definition.posture==='air'&&ground||definition.posture==='ground'&&!ground)&&
         (!definition.states||definition.states.includes(actor.state))&&
         (actor.mobilityUse?.[key]??0)<(definition.uses??Infinity)&&
@@ -48,5 +48,11 @@ export function beginMovement(actor,key,definition,input,tick){
     actor.age=0;
     actor.mobilityAction={key,left:definition.duration??1};
     movementVelocity(actor,input,definition);
-    if(actor.y>=0&&actor.vy<0)actor.y=-.01;
+    if(onGround(actor)&&actor.vy<0){
+        actor.y-=.01;
+    }
 }
+export function onGround(actor){
+    return actor.y>=0;
+}
+
