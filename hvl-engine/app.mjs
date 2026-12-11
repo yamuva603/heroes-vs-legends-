@@ -36,7 +36,9 @@ const directionTaps=[{},{}];
 const renderEvents=[];
 let lessonProgress=0;
 const defaultKeys=[
-    {KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyU:'lp',KeyY:'hp',KeyJ:'lk',KeyK:'hk',ShiftLeft:'dash',KeyH:'special',KeyG:'throw',KeyL:'tag',KeyF:'assist',KeyI:'pushblock'},
+    {KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyI:'lp',KeyO:'arcade-heavy',KeyP:'special',
+        KeyJ:'lk',KeyK:'hk',KeyL:'throw',KeyM:'pushblock',KeyF:'assist',Semicolon:'tag',
+        KeyU:'lp',KeyY:'hp',KeyH:'special',KeyG:'throw',ShiftLeft:'dash'},
     {ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'hp',Numpad1:'lk',Numpad2:'hk',Numpad3:'dash',Numpad6:'special',Numpad0:'throw',Numpad7:'tag',Numpad8:'assist',Numpad9:'pushblock'},
 ];
 const defaultPad={0:'lk',1:'hk',2:'lp',3:'hp',4:'throw',5:'special',6:'pushblock',7:'dash',12:'jump',13:'down',14:'left',15:'right'};
@@ -74,7 +76,11 @@ function sound(events){
     }
 }
 window.addEventListener('pointerdown',()=>{try{latestAudio??=new AudioContext();void latestAudio.resume();}catch{}},{once:true});
-function keyCommand(code,side){const keys=keyBindings(side);return Object.hasOwn(keys,code)?keys[code]:null;}
+function keyCommand(code,side){
+    const keys=keyBindings(side),action=Object.hasOwn(keys,code)?keys[code]:null;
+    if(action==='arcade-heavy'&&match?.state.fighters[side]?.spec.id!=='guy')return 'hp';
+    return action;
+}
 function keyboardSide(code){return keyCommand(code,0)?0:keyCommand(code,1)?1:-1;}
 function push(i,name){edges[i].push(name);}
 window.addEventListener('keydown',event=>{
@@ -726,7 +732,7 @@ function render(now){
             'P2 · '+recoveryText+' · protected':
             dummy.reaction?.clip==='reaction-fall'?'P2 · Falling · can be hit':
             'P2 · Can be hit · '+Math.round(Math.abs(dummy.x-a.x))+' px away';
-        $('telemetry').textContent=a.state+' · '+a.age+'f'+(m?'\n'+m.startup+' / '+m.active+' / '+m.recovery+' S/A/R':'')+
+        $('telemetry').textContent=(m?.name??a.state)+' · '+a.age+'f'+(m?'\n'+m.startup+' / '+m.active+' / '+m.recovery+' S/A/R':'')+
             ($('showInputs').checked?'\nInput '+(history.slice(-5).join(' › ')||'—')+
             '\nDirections '+(a.history.slice(-6).map(entry=>entry.relative).join(' › ')||'—')+
             '\nPending '+(a.pending.slice(-4).map(entry=>entry.action).join(' › ')||'—'):'');

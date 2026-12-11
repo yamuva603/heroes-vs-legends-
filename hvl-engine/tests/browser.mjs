@@ -58,8 +58,12 @@ try{
         const {writeFile}=await import('node:fs/promises');
         await writeFile(process.env.HVL_GUY_SCREENSHOT,Buffer.from(screenshot.data,'base64'));
     }
-    await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyU'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyU'}));");
+    await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyI'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyI'}));");
     await when('hvl.match.state.fighters[0].combo>=1');
+    await js("document.getElementById('restart').click();window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyO'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyO'}));");
+    await when("hvl.match.state.fighters[0].state==='overhead'");
+    await js("document.getElementById('restart').click();hvl.match.state.fighters[1].x=665;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));");
+    await when("!!hvl.match.state.fighters[1].throwMotion");
     await js("const practice=document.getElementById('mode');practice.value='practice';practice.dispatchEvent(new Event('change'));");
     await when('hvl.match.state.tick>0');
     assert.equal(await js('hvl.match.state.fighters[0].spec.id'),'lab-bolt');
@@ -165,8 +169,8 @@ try{
         window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyF'}));`);
     await when("hvl.match.state.assists[0]?.id==='pulseforge-heavy'");
     await js(`
-        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));
-        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));`);
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'Semicolon'}));
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'Semicolon'}));`);
     await when('hvl.match.state.teams[0].activeIndex===1');
     await command('Page.reload');
     await when("window.hvl?.project.characters[0].name==='Edited Pulseforge' && hvl.project.stages.some(stage=>stage.id==='hangar')");

@@ -1,0 +1,21 @@
+# Guy's arcade move list
+
+Move with A and D, crouch with S, and jump with W. Toward and away follow Guy's facing. Hold away to guard. Press M during blockstun to pushblock.
+
+| Key | Neutral standing | Crouching | Airborne |
+| --- | --- | --- | --- |
+| I | Centerline Stab (mid) | S+I Low Blade | Air Stab |
+| O | Axe Kick (overhead) | S+O Rising Blade (launcher) | Falling Arc |
+| P | Crossbow Bolt | Crossbow Bolt | Airborne Crossbow Bolt |
+| J | Close Knee | S+J Low Kick | Air Knee |
+| K | High Side Kick | S+K Low Heavy Kick | Air Side Kick |
+| L | Forward Throw | Forward Throw if the target is in reach | — |
+
+- **Toward+O** uses Advancing Cut. **Away+O** uses Retreating Cut. Both cancel into Crossbow on hit.
+- **S+O in the air** uses Plunging Blade. **S+K in the air** uses Dive Kick.
+- **Toward+L** is Forward Throw. **Away+L** is Reverse Throw.
+- **Shift** dashes. Hold away and press Shift or double-tap away to backdash. Tap S and then W for a super jump.
+- **F** calls an assist and **;** tags in the existing team mode.
+- U, Y, H and G retain their earlier inputs. Y retains its legacy neutral heavy attack. The new neutral overhead is on O.
+
+Try S+O → W → I → J → S+O for a launcher, air chain, and Plunging Blade. From farther away, try Toward+O → P on contact. In training, select **Crouch guard drill** to see the neutral overhead connect.

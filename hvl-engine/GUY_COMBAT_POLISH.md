@@ -12,6 +12,8 @@ HVL uses a flat arena. The combat focus is launches, aerial hitstun, hitstop, di
 
 The P2 status line shows throw and wake-up protection, the falling reaction, and spacing when P2 is available. Quick dummy get-up shortens grounded knockdown and rise for the dummy in training. Hit with S+Y and wait to see the launch and fall. Jump and use S+Y during an airborne combo to cause a hard knockdown.
 
+The [arcade keyboard layout](GUY_MOVE_LIST.md) is I/O/P over J/K/L. Earlier attack keys are still available.
+
 Reverse throws now clear their landing state when the throw arc ends. Previously a second, ordinary launch could leave the dummy stuck in rise. The three standing sword cuts also cover the space near the extended hand, and Crossbow must finish recovery before firing again.
 
 The test roster includes higher-detail movement, combat, grab and reaction sprites, as well as super jump, pushblock and a damage readout. Some moves still share cels. The latest runtime data is in project.json. The older build-guy.mjs script was used for the original provisional atlas and should not be run to rebuild the detailed Guy configuration.

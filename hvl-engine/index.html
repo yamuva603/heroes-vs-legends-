@@ -19,7 +19,7 @@
       </div>
       <aside class="panel">
         <h2>Match setup</h2>
-        <label>Mode<select id="mode"><option value="training">Training</option><option value="practice">Combo practice (Bolt and Cinder)</option><option value="versus">Local versus</option><option value="team" disabled>Team versus (L / NumPad 7 to tag)</option></select></label>
+        <label>Mode<select id="mode"><option value="training">Training</option><option value="practice">Combo practice (Bolt and Cinder)</option><option value="versus">Local versus</option><option value="team" disabled>Team versus (; / NumPad 7 to tag)</option></select></label>
         <section id="practice">
           <h3>Combo lesson</h3>
           <label>Route<select id="lesson"><option value="ground">Ground chain</option><option value="air">Launcher and air chain</option></select></label>
@@ -46,12 +46,18 @@
         <div><output id="targetStatus"></output></div>
         <h2>Command list</h2>
         <div><b>Move</b> A / D · <b>Crouch</b> S · <b>Jump</b> W · <b>Dash</b> Shift</div>
-        <div><b>Light punch</b> U · <b>Light kick</b> J · <b>Heavy punch</b> Y · <b>Heavy kick</b> K</div>
-        <div><b>Guy launcher</b> S + Y, then W · <b>Crossbow</b> H or quarter-circle forward + attack · <b>Backdash</b> Away + Shift or tap away twice · <b>Grab</b> G at close range · <b>Guard</b> Hold away</div>
-        <div><b>Advancing cut</b> Hold toward the opponent + Y · <b>Dive kick</b> While airborne, hold S + K · <b>Cut follow-up</b> H after the cut lands</div>
-        <div><b>Super jump</b> Tap S, then W · <b>Pushblock</b> Press I while blocking a hit (P2 NumPad 9)</div>
-        <div><b>Falling sword finisher</b> While airborne, hold S + Y · <b>Forward throw</b> G or Toward + G · <b>Reverse throw</b> Away + G</div>
-        <div><b>Low</b> S + U · crouch guard · <b>Overhead</b> Toward + K · standing guard</div>
+        <div><b>Guy</b> I Stab · O Overhead · P Crossbow · J Light kick · K Heavy kick · L Grab</div>
+        <details>
+          <summary>Guy's directional moves</summary>
+          <p><b>Standing</b> I Centerline Stab · O Axe Kick (overhead) · J Close Knee · K High Side Kick · P Crossbow Bolt</p>
+          <p><b>Direction + O</b> Toward Advancing Cut · Away Retreating Cut · Down Rising Blade (launcher)</p>
+          <p><b>Crouching</b> S+I Low Blade · S+J Low Kick · S+K Low Heavy Kick</p>
+          <p><b>Airborne</b> I Air Stab · O Falling Arc · J Air Knee · K Air Side Kick · S+O Plunging Blade · S+K Dive Kick</p>
+          <p><b>Throws</b> L or Toward+L Forward Throw · Away+L Reverse Throw</p>
+          <p><b>Defense</b> Hold away to guard · M during blockstun to pushblock · Tap S, then W to super jump</p>
+          <p><b>Team</b> F calls an assist · ; tags</p>
+          <p>Toward and away follow Guy's facing. U, Y, H and G still work as legacy attack keys.</p>
+        </details>
         <div><b>Player 2</b> Arrows · Numpad 4/5 punches · 1/2 kicks · 3 dash · 6 special · 0 throw</div>
         <div><b>Gamepad</b> Stick/D-pad · X/Y punches · A/B kicks · RT dash · RB special · LB throw</div>
       </div>
