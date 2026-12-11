@@ -147,7 +147,11 @@ export function matchCommands(registry,actor,input,button,tick) {
 }
 
 export function resolveCommand(pending,actor,input,tick) {
+    return eligibleCommands(pending,actor,input,tick)[0];
+}
+
+export function eligibleCommands(pending,actor,input,tick) {
     const posture=actor.y<0?'air':input.down?'crouch':'stand';
-    return pending.commands.find(command=>tick-pending.tick<=(command.buffer??8)&&
+    return pending.commands.filter(command=>tick-pending.tick<=(command.buffer??8)&&
         (!command.posture||command.posture===posture||command.posture==='ground'&&posture!=='air'));
 }

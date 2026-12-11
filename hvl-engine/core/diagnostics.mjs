@@ -3,7 +3,7 @@ import {visualPose} from './render.mjs';
 
 export const SESSION_LIMIT = 18000;
 const format = 'hvl-gameplay-session';
-const version = '003-foundation';
+const version = '004-combat-refinement';
 const copy = structuredClone;
 
 function snapshot(state) {
@@ -32,7 +32,8 @@ function pose(actor) {
         activeWindow(move,actor.age)>=0 ? 'active' :
             actor.age < move.startup + move.active ? 'between-active-windows' : 'recovery';
     return {
-        animation: actor.state, frame: sample?.index ?? null, age: actor.age,
+        animation: actor.state, frame: actor.spec.trainingRig?(phase==='startup'?0:phase==='active'?1:phase==='recovery'?2:0):
+            sample?.index ?? null, age: actor.age,
         phase, timing: move ? {startup: move.startup, active: move.active, recovery: move.recovery} : null,
         boxes: boxes(actor),
     };
@@ -69,7 +70,7 @@ export function recordTick(session, match, inputs, trace) {
 }
 
 export function replaySession(session) {
-    if (session?.format !== format || session.schemaVersion !== 1 || session.engineVersion !== version ||
+    if (session?.format !== format || session.schemaVersion !== 1 || ![version,'003-foundation'].includes(session.engineVersion) ||
         session.simulationHz !== HZ || !Array.isArray(session.ticks) || session.ticks.length > SESSION_LIMIT ||
         session.initial?.fighters?.length !== 2) throw Error('Unsupported gameplay session');
     const match = createMatch(session.project, session.settings);

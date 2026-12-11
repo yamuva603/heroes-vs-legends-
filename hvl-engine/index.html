@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Heroes vs Legends · Engine 003</title>
+  <title>Heroes vs Legends · Engine 004</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <header>
-    <div><span class="eyebrow">HVL / ENGINE 003</span><h1>Heroes vs Legends</h1></div>
+    <div><span class="eyebrow">HVL / ENGINE 004</span><h1>Heroes vs Legends</h1></div>
     <nav aria-label="Workspace"><button id="gameTab" class="active">Play</button><button id="studioTab">Studio</button></nav>
   </header>
   <main>
@@ -19,13 +19,19 @@
       </div>
       <aside class="panel">
         <h2>Match setup</h2>
-        <label>Mode<select id="mode"><option value="training">Training</option><option value="versus">Local versus</option><option value="team" disabled>Team versus (L / NumPad 7 to tag)</option></select></label>
+        <label>Mode<select id="mode"><option value="practice">Combo practice</option><option value="training">Training</option><option value="versus">Local versus</option><option value="team" disabled>Team versus (L / NumPad 7 to tag)</option></select></label>
+        <section id="practice">
+          <h3>Combo lesson</h3>
+          <label>Route<select id="lesson"><option value="ground">Ground chain</option><option value="air">Launcher and air chain</option></select></label>
+          <p id="lessonGuide"></p><output id="lessonProgress" role="status"></output>
+        </section>
         <label>Player 1<select id="p1"></select></label><label>Player 2<select id="p2"></select></label>
         <label>Stage<select id="playStage"></select></label>
         <label>Dummy<select id="dummy"><option value="idle">Idle</option><option value="block">Block</option><option value="jump">Jump</option><option value="crouch">Crouch</option><option value="spar">Spar</option><option value="playback">Project input tape</option></select></label>
         <label><input id="health" type="checkbox" checked> Infinite dummy health</label>
         <label><input id="meter" type="checkbox"> Infinite meter</label>
         <label><input id="debug" type="checkbox"> Show collision boxes</label>
+        <label><input id="showInputs" type="checkbox" checked> Show input history</label>
         <label>Speed<select id="speed"><option value="1">100%</option><option value=".5">50%</option><option value=".25">25%</option></select></label>
         <div class="row"><button id="restart" class="primary">Restart</button><button id="pause">Pause</button><button id="step">Step</button></div>
         <h3>Frame data</h3><output id="telemetry" class="mono"></output>
@@ -34,7 +40,14 @@
         <label><input id="performanceToggle" type="checkbox"> Performance overlay</label>
         <output id="performanceStatus" class="mono"></output>
       </aside>
-      <div class="controls panel"><div><b>Player 1</b> WASD · U/Y punches · J/K kicks · Shift dash · H special · G throw</div><div><b>Player 2</b> Arrows · Numpad 4/5 punches · 1/2 kicks · 3 dash · 6 special · 0 throw</div><div><b>Gamepad</b> Stick/D-pad · X/Y punches · A/B kicks · RT dash · RB special · LB throw</div></div>
+      <div class="controls panel">
+        <h2>Command list</h2>
+        <div><b>Move</b> A / D · <b>Crouch</b> S · <b>Jump</b> W · <b>Dash</b> Shift</div>
+        <div><b>Light punch</b> U · <b>Light kick</b> J · <b>Heavy punch</b> Y · <b>Heavy kick</b> K</div>
+        <div><b>Launcher in Combo practice</b> S + Y · <b>Special</b> H or quarter-circle forward + attack · <b>Throw</b> G · <b>Guard</b> Hold away</div>
+        <div><b>Player 2</b> Arrows · Numpad 4/5 punches · 1/2 kicks · 3 dash · 6 special · 0 throw</div>
+        <div><b>Gamepad</b> Stick/D-pad · X/Y punches · A/B kicks · RT dash · RB special · LB throw</div>
+      </div>
       <details class="controls panel">
         <summary>Gameplay diagnostics</summary>
         <div class="row">

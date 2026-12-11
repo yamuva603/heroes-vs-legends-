@@ -1,4 +1,4 @@
-import {advancedCommands,compileCommands,directionCode,isAdvanced,matchCommands,normalizeDirections,resolveCommand,updateCommandInput,validateCommands} from './commands.mjs';
+import {advancedCommands,compileCommands,directionCode,eligibleCommands,isAdvanced,matchCommands,normalizeDirections,resolveCommand,updateCommandInput,validateCommands} from './commands.mjs';
 import {beginMovement,canMove,movementVelocity,validateMovement} from './movement.mjs';
 import {validateAssets} from './assets.mjs';
 
@@ -137,9 +137,9 @@ export function validate(game,behaviors={}) {
             for(const clips of [model.animations,model.left,model.right])if(clips!==undefined)validateClips(clips,false);
         }
         if(c.visualModel&&!Object.hasOwn(c.visualModels??{},c.visualModel))throw Error(c.id+' unknown visual model');
-        for(const key of ['airAcceleration','dashMultiplier','dashDuration','landingDuration','terminalVelocity'])
+        for(const key of ['airAcceleration','turnAcceleration','dashMultiplier','dashDuration','landingDuration','terminalVelocity'])
             if(c.mobility?.[key]!==undefined){
-                number(c.mobility[key],c.id+' '+key,.01,5000);
+                number(c.mobility[key],c.id+' '+key,key==='landingDuration'?0:.01,5000);
                 if(key.endsWith('Duration')&&!Number.isInteger(c.mobility[key]))throw Error(c.id+' '+key+' must be whole ticks');
             }
         for(const [key,definition] of Object.entries(c.mobility?.abilities??{}))validateMovement(definition,c.id+' '+key);
@@ -264,6 +264,7 @@ export function createMatch(config,options={}) {
     const stage=options.stageId?(config.stages??[]).find(stage=>stage.id===options.stageId)??(config.stage.id===options.stageId?config.stage:null):config.stage;
     if(!stage)throw Error('Unknown stage '+options.stageId);
     const rules=config.rules??{};
+    const refined=config.combatRefinement===true;
     const teams=options.teams??(options.ids??config.characters.slice(0,2).map(c=>c.id)).map(id=>[id]);
     if(teams.length!==2||teams.some(team=>!Array.isArray(team)||team.length<1||team.length>3||
         team.some(id=>!config.characters.some(c=>c.id===id))))throw Error('Each side requires one to three known fighters');
@@ -391,9 +392,7 @@ export function createMatch(config,options={}) {
                 enter(a,onGround(a)?'idle':'jump');locked=false;
             }
             let selected;
-            const desired=a.pending.find(p=>{
-                const command=resolveCommand(p,a,input,s.tick);
-                if(!command)return false;
+            const canAct=(p,command)=>{
                 const {action}=command,moveId=command.move??action;
                 const candidate=a.spec.moves[moveId];
                 selected=command;
@@ -415,10 +414,16 @@ export function createMatch(config,options={}) {
                     (!locked||!!motion.cancel&&cancel());
                 if(action==='jump'||action==='dash')return onGround(a)&&(!locked||!!current?.cancelRules&&cancel());
                 const eligible=!!candidate&&!(candidate.groundOnly&&!onGround(a))&&a.meter>=(candidate.cost??0);
-                const accepted=eligible&&(!locked||!!custom?.allowAttack||cancel());
+                const dashOpen=refined&&a.mobilityAction?.key==='dash'&&a.age>=2;
+                const accepted=eligible&&(!locked||dashOpen||!!custom?.allowAttack||cancel());
                 if(observe&&locked&&current)observe({kind:'cancel',side:index,from:a.state,
                     action,inputTick:p.tick,accepted:!!accepted,reason:accepted?'authorized':!eligible?'move unavailable':'cancel conditions'});
                 return accepted;
+            };
+            const desired=a.pending.find(p=>{
+                if(refined)return eligibleCommands(p,a,input,s.tick).some(command=>canAct(p,command));
+                const command=resolveCommand(p,a,input,s.tick);
+                return command&&canAct(p,command);
             });
             if(desired){
                 const {action}=selected,moveId=selected.move??action;
@@ -432,10 +437,18 @@ export function createMatch(config,options={}) {
                 const nextState=a.spec.states?.[moveId];
                 if(custom?.exitEvent)emit(custom.exitEvent,a.x,a.y,index);
                 delete a.customState;
+                if(refined)delete a.mobilityAction;
                 if(nextState){
                     a.state=moveId;a.age=0;a.customState=true;locked=true;
                 }else if(motion){beginMovement(a,moveId,motion,input,s.tick);locked=true;}
-                else if(action==='jump'){a.vy=-a.spec.jump;a.y=-.01;enter(a,'jump');}
+                else if(action==='jump'){
+                    a.vy=-(current?.followJump??a.spec.jump);a.y=-.01;enter(a,'jump');
+                    if(refined){
+                        const direction=(input.right?1:0)-(input.left?1:0);
+                        a.vx=direction*a.spec.speed+(current?.followJump&&!direction?a.facing*1.2:0);
+                        locked=false;
+                    }
+                }
                 else if(action==='dash'){a.vx=a.facing*a.spec.speed*(mobility.dashMultiplier??2.8);enter(a,'dash');a.stun=mobility.dashDuration??8;locked=true;}
                 else{
                     enter(a,moveId);a.age=0;a.hit=false;locked=true;
@@ -446,11 +459,16 @@ export function createMatch(config,options={}) {
             if(!locked&&onGround(a)&&a.state!=='dash'){
                 const d=(input.right?1:0)-(input.left?1:0);
                 const target=input.down?0:d*a.spec.speed;
-                a.vx=approach(a.vx,target,target===0?a.spec.friction:a.spec.acceleration);
+                const acceleration=target===0?a.spec.friction:
+                    target*a.vx<0?(mobility.turnAcceleration??a.spec.acceleration):a.spec.acceleration;
+                a.vx=approach(a.vx,target,acceleration);
                 if(!a.customState)enter(a,input.down?'crouch':d?(d===a.facing?'walk':'back-walk'):'idle');
             }else if(!locked&&!onGround(a)){
                 const d=(input.right?1:0)-(input.left?1:0);
                 a.vx=approach(a.vx,d*a.spec.speed,mobility.airAcceleration??a.spec.acceleration*.28);
+            }else if(refined&&!onGround(a)&&a.spec.moves[a.state]?.airDrift){
+                const d=(input.right?1:0)-(input.left?1:0);
+                if(d)a.vx=approach(a.vx,d*a.spec.speed,mobility.airAcceleration*.55);
             }
         }
         const stateDefinition=a.customState?a.spec.states?.[a.state]:null;
@@ -506,7 +524,7 @@ export function createMatch(config,options={}) {
             return;
         }
         if(!guard){
-            const sequence=s.tick<=a.comboUntil?a.combo+1:1;
+            const sequence=s.tick<=a.comboUntil&&(!refined||b.stun>0)?a.combo+1:1;
             a.combo=sequence;a.comboUntil=s.tick+(rules.comboWindow??55);
             b.life=Math.max(0,b.life-Math.max(1,Math.round(m.damage*(rules.damageMultiplier??1)*
                 Math.max(rules.minimumComboScale??.45,1-(sequence-1)*(rules.comboDecay??.12)))));
@@ -523,7 +541,12 @@ export function createMatch(config,options={}) {
         a.meter=clamp(a.meter+(guard?5:12),0,a.spec.meter);
         b.meter=clamp(b.meter+6,0,b.spec.meter);
         s.freeze=Math.max(s.freeze,m.stop);
-        emit(guard?'block':'hit',position.x,position.y,target);
+        if(refined&&contact?.hitbox&&contact.hurtbox){
+            const {hitbox,hurtbox}=contact;
+            emit(guard?'block':'hit',(Math.max(hitbox.x,hurtbox.x)+Math.min(hitbox.x+hitbox.w,hurtbox.x+hurtbox.w))/2,
+                (Math.max(hitbox.y,hurtbox.y)+Math.min(hitbox.y+hitbox.h,hurtbox.y+hurtbox.h))/2,target);
+            s.events.at(-1).contact={hitbox,hurtbox};
+        }else emit(guard?'block':'hit',position.x,position.y,target);
         if(observe)observe({...contact,outcome:guard?'blocked':'hit',combo:guard?null:a.combo});
     };
     function step(first=blank,second=blank){
@@ -554,6 +577,10 @@ export function createMatch(config,options={}) {
             }
         }
         const inputs=[first,second].map(input=>normalizeDirections(input,config.input?.opposites)),actors=s.fighters;
+        if(refined&&s.freeze===0)actors.forEach((actor,side)=>{
+            if(!actor.stun&&!actor.spec.moves[actor.state]&&!actor.mobilityAction&&!actor.customState)
+                actor.facing=actor.x<=actors[1-side].x?1:-1;
+        });
         if(observe)observe({kind:'effective-input',inputs});
         actors.forEach((a,i)=>remember(a,inputs[i],i));
         if(s.freeze>0){s.freeze--;return;}
@@ -581,7 +608,7 @@ export function createMatch(config,options={}) {
             if(hitboxes.length){
                 const hurtboxes=hurtRegions(b),pair=collision(hitboxes,hurtboxes),hit=pair.hitbox;
                 const eligible=m.level!=='throw'||onGround(b)&&b.stun===0;
-                const contact=observe?{kind:'contact',source:'fighter',side:i,target:1-i,move:a.state,
+                const contact=observe||refined?{kind:'contact',source:'fighter',side:i,target:1-i,move:a.state,
                     age:a.age,...pair,hitboxes,hurtboxes,eligible}:undefined;
                 if(pair.allowed&&eligible){
                     a.hit=true;

@@ -50,6 +50,32 @@ try{
     await command('Runtime.enable');await command('Page.enable');
     await command('Page.navigate',{url:process.env.HVL_OFFLINE?pathToFileURL(path.resolve(process.env.HVL_OFFLINE)).href:'http://127.0.0.1:'+port});
     await when("!!window.hvl && hvl.match.state.tick>0");
+    assert.equal(await js('hvl.match.state.fighters[0].spec.id'),'lab-bolt');
+    assert(await js(`(()=>{const ctx=document.getElementById('arena').getContext('2d');
+        const pixels=ctx.getImageData(0,0,960,540).data;let blue=0,orange=0;
+        for(let y=235;y<450;y++)for(let x=330;x<630;x++){
+            const i=(y*960+x)*4;
+            if(pixels[i]===71&&pixels[i+1]===224&&pixels[i+2]===255)blue++;
+            if(pixels[i]===255&&pixels[i+1]===173&&pixels[i+2]===88)orange++;
+        }
+        return blue>50&&orange>50;
+    })()`));
+    await js(`window.tapHVL=(code,target=window)=>{
+        target.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true}));
+        target.dispatchEvent(new KeyboardEvent('keyup',{code,bubbles:true}));
+    };
+    window.stepHVL=(count=1)=>{for(let i=0;i<count;i++)document.getElementById('step').click();};
+    document.getElementById('pause').click();
+    const debug=document.getElementById('debug');
+    debug.focus();debug.checked=true;
+    tapHVL('KeyU',debug);stepHVL();tapHVL('KeyJ');stepHVL(13);tapHVL('KeyY');stepHVL(12);`);
+    assert.match(await js("document.getElementById('lessonProgress').textContent"),/Complete/);
+    await js(`const lesson=document.getElementById('lesson');lesson.value='air';lesson.dispatchEvent(new Event('change'));
+        document.getElementById('pause').click();
+        tapHVL('KeyS');tapHVL('KeyY');stepHVL();tapHVL('KeyW');stepHVL(12);
+        tapHVL('KeyU');stepHVL();tapHVL('KeyJ');stepHVL(20);`);
+    assert.match(await js("document.getElementById('lessonProgress').textContent"),/Complete/);
+    await js("const legacyMode=document.getElementById('mode');legacyMode.value='training';legacyMode.dispatchEvent(new Event('change'));");
     await js("document.getElementById('health').click();hvl.match.state.fighters[0].x=600;hvl.match.state.fighters[1].x=657;");
     await js(`document.querySelector('#game details').open=true;
         document.getElementById('recordVideo').checked=!document.getElementById('recordVideo').disabled;
@@ -63,7 +89,7 @@ try{
     await js(`document.getElementById('bugNote').value='Kick connects';
         document.getElementById('markBug').click();document.getElementById('recordStop').click();
         document.getElementById('sessionExport').click();`);
-    assert.equal(await js("(async()=>JSON.parse(await downloads[0].text()).engineVersion)()"),'003-foundation');
+    assert.equal(await js("(async()=>JSON.parse(await downloads[0].text()).engineVersion)()"),'004-combat-refinement');
     assert.equal(await js('hvl.session.markers[0].note'),'Kick connects');
     assert.equal(await js('hvl.session.runtime[0].message'),'diagnostic test error');
     assert(await js('hvl.session.frameRate.length>0'));
@@ -99,6 +125,7 @@ try{
     await command('Page.reload');
     await when('window.hvl?.project.stage.width===1500');
     assert.equal(await js('hvl.project.characters[0].animations.idle.frames.at(-1).anchor[0]'),17);
+    await js("const setup=document.getElementById('mode');setup.value='training';setup.dispatchEvent(new Event('change'));");
     assert.equal(await js('hvl.match.state.stage.width'),1500);
     await js(`document.getElementById('studioTab').click();document.getElementById('loadDemo').click();
         const editor=document.getElementById('configJson'), config=JSON.parse(editor.value);
@@ -146,13 +173,14 @@ try{
         const input=document.getElementById('import');input.files=files.files;input.dispatchEvent(new Event('change'));
     })()`);
     await when("hvl.project.characters.some(actor=>actor.id==='dev-flight')");
-    await js(`document.getElementById('gameTab').click();const fighter=document.getElementById('p1');
+    await js(`document.getElementById('gameTab').click();const setupMode=document.getElementById('mode');
+        setupMode.value='training';setupMode.dispatchEvent(new Event('change'));const fighter=document.getElementById('p1');
         fighter.value='dev-flight';fighter.dispatchEvent(new Event('change'));
         document.getElementById('performanceToggle').click();`);
     await when("document.getElementById('performanceStatus').textContent.includes('textures')");
     assert.equal(await js("hvl.match.state.fighters[0].spec.id"),'dev-flight');
     assert.deepEqual(pageErrors,[]);
-    console.log('Browser checks passed: gameplay, replay, Studio edits, named restore, template, artwork checklist, portable project import, performance overlay, tag and assist. Canvas video: '+(videoEnabled?'verified':'unavailable')+'.');
+    console.log('Browser checks passed: both combat lessons, quick taps with focused toggles, legacy gameplay, replay, Studio, portable project import, tag and assist. Canvas video: '+(videoEnabled?'verified':'unavailable')+'.');
 }finally{
     ws?.close();edge.kill();server.kill();
 }

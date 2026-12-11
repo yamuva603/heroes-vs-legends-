@@ -1,5 +1,11 @@
 # Changelog
 
+## Engine 004 combat refinement
+
+- Added Bolt and Cinder with collision-driven practice poses and two playable combo lessons.
+- Added lab-specific ground and aerial chains, launcher jump cancel, shorter locks and responsive steering.
+- Improved input capture around Play controls and retained effects across simulation catch-up.
+
 ## Engine 003 Studio continuation
 
 - Added asset registration, replacement, renaming, previews, audits and portable packages.

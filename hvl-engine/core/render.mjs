@@ -1,4 +1,5 @@
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
+import {drawTrainingRig} from './training-rig.mjs';
 
 export function assetCache(request=()=>new Image()) {
     const images=new Map();
@@ -72,7 +73,7 @@ export function renderGame(canvas, cache){
             }
         }
     }
-    return (state,debug,project)=>{
+    return (state,debug,project,events=state.events)=>{
         const effects=project.effects??{};
         c.imageSmoothingEnabled=false;
         const {stage,fighters}=state;
@@ -90,7 +91,7 @@ export function renderGame(canvas, cache){
         const above=clamp(-(fighters[0].y+fighters[1].y)*(cam.verticalTracking??.15),0,cam.verticalLimit??48);
         const floor=stage.ground+above;
         if(tick!==state.tick){
-            for(const e of state.events){
+            for(const e of events){
                 const style=Object.hasOwn(effects,e.kind)?effects[e.kind]:null;
                 if(e.kind==='hit'||e.kind==='block'||style?.shake!==undefined)
                     shock=(style?.shake??(e.kind==='hit'?6:3))*(cam.shake??1);
@@ -134,12 +135,19 @@ export function renderGame(canvas, cache){
         for(const a of fighters){
             const x=screenX(a.x),y=screenY(a.y);
             c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(x,floor+3,a.spec.push*zoom,5,0,0,Math.PI*2);c.fill();
-            drawVisual(c,a.spec,a.state,a.age,a.facing,x,y,zoom,cache);
+            if(a.spec.trainingRig)drawTrainingRig(c,a,x,y,zoom);
+            else drawVisual(c,a.spec,a.state,a.age,a.facing,x,y,zoom,cache);
             if(debug){
                 for(const [type,regions] of Object.entries(allBoxes(a)))for(const b of regions){
                     c.strokeStyle={hurt:'#64ffc0',attack:'#ff667f',push:'#ffc674'}[type];
                     c.strokeRect(screenX(b.x),screenY(b.y),b.w*zoom,b.h*zoom);
                 }
+            }
+        }
+        if(debug)for(const event of events)if(event.contact){
+            for(const [box,color] of [[event.contact.hitbox,'#fff3a8'],[event.contact.hurtbox,'#a8ffdd']]){
+                c.strokeStyle=color;
+                c.strokeRect(screenX(box.x),screenY(box.y),box.w*zoom,box.h*zoom);
             }
         }
         c.globalCompositeOperation='lighter';

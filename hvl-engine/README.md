@@ -1,4 +1,6 @@
-# Heroes vs Legends Engine 003 Foundation
+# Heroes vs Legends Engine 004 Combat Refinement
+
+Open the offline build to start **Combo practice**. See [COMBAT_REFINEMENT.md](COMBAT_REFINEMENT.md) for lesson inputs, mechanical changes, and verification.
 
 See [FOUNDATION.md](FOUNDATION.md) for the Engine 003 controls, configuration fields and examples.
 
