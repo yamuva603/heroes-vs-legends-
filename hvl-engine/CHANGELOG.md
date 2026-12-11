@@ -1,5 +1,11 @@
 # Changelog
 
+## Engine 003 Studio continuation
+
+- Added asset registration, replacement, renaming, previews, audits and portable packages.
+- Added named project snapshots, undo for direct Studio editing, draft property reset and seven playable development templates.
+- Added artwork requirements, content warnings, replay checksums, a performance overlay and a simulation benchmark.
+
 ## Engine 003 foundation
 
 - Added release, charge, hold, sequential and staggered chord inputs, configurable mappings and a live command debugger.

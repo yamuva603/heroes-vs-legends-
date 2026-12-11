@@ -127,8 +127,32 @@ try{
     await when('hvl.match.state.teams[0].activeIndex===1');
     await command('Page.reload');
     await when("window.hvl?.project.characters[0].name==='Edited Pulseforge' && hvl.project.stages[0].id==='hangar'");
+    await js(`document.getElementById('studioTab').click();
+        document.getElementById('revisionName').value='Approved snapshot';
+        document.getElementById('saveRevision').click();
+        document.getElementById('archetype').value='flight';document.getElementById('createFighter').click();
+        window.downloads=[];const originalURL=URL.createObjectURL;
+        URL.createObjectURL=blob=>{downloads.push(blob);return originalURL.call(URL,blob);};
+        HTMLAnchorElement.prototype.click=function(){};
+        document.getElementById('artJson').click();
+        document.getElementById('portableProject').click();`);
+    await when('downloads.length===2');
+    assert.equal(await js("(async()=>JSON.parse(await downloads[0].text()).some(row=>row.animation==='idle'))()"),true);
+    await js("document.getElementById('restoreRevision').click()");
+    assert.equal(await js("hvl.project.characters.some(actor=>actor.id==='dev-flight')"),false);
+    await js(`(async()=>{
+        const files=new DataTransfer();
+        files.items.add(new File([await downloads[1].text()],'portable.json',{type:'application/json'}));
+        const input=document.getElementById('import');input.files=files.files;input.dispatchEvent(new Event('change'));
+    })()`);
+    await when("hvl.project.characters.some(actor=>actor.id==='dev-flight')");
+    await js(`document.getElementById('gameTab').click();const fighter=document.getElementById('p1');
+        fighter.value='dev-flight';fighter.dispatchEvent(new Event('change'));
+        document.getElementById('performanceToggle').click();`);
+    await when("document.getElementById('performanceStatus').textContent.includes('textures')");
+    assert.equal(await js("hvl.match.state.fighters[0].spec.id"),'dev-flight');
     assert.deepEqual(pageErrors,[]);
-    console.log('Browser checks passed: keyboard hit, recording, JSON export/import, replay, Studio edits, undo/redo, persistence, fighter and stage selection, tag and assist. Canvas video: '+(videoEnabled?'verified':'unavailable')+'.');
+    console.log('Browser checks passed: gameplay, replay, Studio edits, named restore, template, artwork checklist, portable project import, performance overlay, tag and assist. Canvas video: '+(videoEnabled?'verified':'unavailable')+'.');
 }finally{
     ws?.close();edge.kill();server.kill();
 }

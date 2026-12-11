@@ -1,5 +1,7 @@
 # HVL Engine 003 gameplay diagnostics
 
+New sessions include a per-tick simulation checksum. Replay verifies the checksum and full serialized state. Earlier Engine 003 sessions without checksums continue to use state comparison.
+
 Open **Gameplay diagnostics** under the training controls. Select **Start Recording** before reproducing the issue. You can start from an existing match, including during hitstop. To annotate a problem, enter an optional note and select **Add Bug Marker**. Select **Stop Recording**, then **Export Session** to save the JSON report. Restarting the match, changing match setup, and opening Studio stop the current recording and retain its report.
 
 Select **Import session** and **Replay Session** to reproduce an Engine 003 report. The replay starts from its saved match state and applies the recorded inputs one simulation tick at a time. The replay checks each resulting state and reports the first divergent tick. Use the existing Pause, Step and Speed controls to inspect it. **Exit Replay** returns to the live match.

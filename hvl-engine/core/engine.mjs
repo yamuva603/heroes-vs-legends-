@@ -1,5 +1,6 @@
 import {advancedCommands,compileCommands,directionCode,isAdvanced,matchCommands,normalizeDirections,resolveCommand,updateCommandInput,validateCommands} from './commands.mjs';
 import {beginMovement,canMove,movementVelocity,validateMovement} from './movement.mjs';
+import {validateAssets} from './assets.mjs';
 
 export const HZ = 60;
 export const BUTTONS = ['lp','hp','lk','hk','special','throw','dash'];
@@ -18,6 +19,7 @@ export function fixedClock(step) {
     };
 }
 export function validate(game,behaviors={}) {
+    validateAssets(game);
     const {stage,characters}=game;
     if(game.input?.opposites!==undefined&&!['legacy','neutral','up-priority'].includes(game.input.opposites))
         throw Error('Unknown opposite direction policy');

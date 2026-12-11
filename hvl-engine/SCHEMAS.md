@@ -1,5 +1,7 @@
 # Extensibility schema v1
 
+Example shared registry entry and frame reference are `"assets":{"atlas":{"source":"assets/pulseforge.png"}}` and `"image":"asset:atlas"`. Portable packages use schemaVersion 1, type, data and assets. See [ASSET_MANAGEMENT.md](ASSET_MANAGEMENT.md).
+
 Engine 001 projects with no schemaVersion load with compatibility defaults. Studio writes schemaVersion 1 on save or export. The default project keeps the original fighters and stage.
 
 | Section | Fields |

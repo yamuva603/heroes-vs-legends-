@@ -10,6 +10,12 @@ function snapshot(state) {
     const {events, stage, fighters, ...rest} = state;
     return copy({...rest, fighters: fighters.map(({spec, ...fighter}) => fighter)});
 }
+export function simulationChecksum(state){
+    let hash=2166136261;
+    const json=JSON.stringify(state);
+    for(let index=0;index<json.length;index++)hash=Math.imul(hash^json.charCodeAt(index),16777619);
+    return (hash>>>0).toString(16).padStart(8,'0');
+}
 
 export function startSession(project, settings, state) {
     return {
@@ -58,7 +64,7 @@ export function recordTick(session, match, inputs, trace) {
             }
         }
     }
-    session.ticks.push({tick: state.tick, inputs: copy(inputs), poses, events,
+    session.ticks.push({tick: state.tick, inputs: copy(inputs), poses, events,checksum:simulationChecksum(state),
         effects: copy(match.state.events), state});
 }
 
@@ -83,7 +89,9 @@ export function replaySession(session) {
             if (!Array.isArray(entry?.inputs) || entry.inputs.length !== 2 ||
                 entry.tick !== match.state.tick + 1) throw Error('Invalid input at replay step ' + (index + 1));
             match.step(...entry.inputs);
-            if (JSON.stringify(snapshot(match.state)) !== JSON.stringify(entry.state)) {
+            const actual=snapshot(match.state);
+            if ((entry.checksum!==undefined&&simulationChecksum(actual)!==entry.checksum)||
+                JSON.stringify(actual) !== JSON.stringify(entry.state)) {
                 throw Error('Replay diverged at simulation tick ' + entry.tick);
             }
             index++;

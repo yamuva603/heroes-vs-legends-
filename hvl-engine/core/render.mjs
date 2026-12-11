@@ -13,6 +13,7 @@ export function assetCache(request=()=>new Image()) {
         const image=images.get(url);
         return !image?.complete?'loading':image.naturalWidth?'ready':'missing';
     };
+    lookup.count=()=>[...images.values()].filter(image=>image.complete&&image.naturalWidth).length;
     return lookup;
 }
 
@@ -98,6 +99,7 @@ export function renderGame(canvas, cache){
             }
             for(const p of particles)p.life--;
             particles=particles.filter(p=>p.life>0);shock=Math.max(0,shock-.6);tick=state.tick;
+            if(particles.length>150)particles=particles.slice(-150);
         }
         const screenX=x=>W/2+(x-camera)*zoom+Math.round(Math.sin(state.tick*2)*shock);
         const screenY=y=>floor+y*zoom;
@@ -176,5 +178,6 @@ export function renderGame(canvas, cache){
             c.fillStyle='#071020dd';c.fillRect(0,H/2-51,W,102);c.fillStyle='#72e8e0';
             c.font='bold 38px system-ui';c.fillText(state.winner===null?'Draw':fighters[state.winner].spec.name+' wins',W/2,H/2+13);
         }
+        return particles.length;
     };
 }

@@ -1,5 +1,7 @@
 # Art and engine handoff
 
+Generate a fighter-specific artwork checklist before producing frames. Keep the authored masters separate and use named asset references in the runtime project where multiple clips share a file. See [ANIMATION_PIPELINE.md](ANIMATION_PIPELINE.md) and [ASSET_MANAGEMENT.md](ASSET_MANAGEMENT.md).
+
 Put replacement art in a named visual model. Keep gameplay frame boxes in the base clips. Use the Studio configuration editor to validate, export or undo model changes. The [schema guide](SCHEMAS.md) lists the supported fields.
 
 Keep working source art separate from the sprites the game loads. Deliver transparent right-facing PNGs with consistent pixel size, no shadows or labels baked into the silhouette, and no opponent pixels, projectiles or effect trails in character cels. Use one standing scale for every pose. An airborne or knocked-down cel keeps its intended shape.

@@ -1,7 +1,9 @@
-import {createMatch, validate, fixedClock, animationFrame, HZ} from './core/engine.mjs';
+import {createMatch, validate, fixedClock, animationFrame,allBoxes,HZ} from './core/engine.mjs';
 import {assetCache, sprite, renderGame, visualPose} from './core/render.mjs';
 import {startSession, recordTick, replaySession, SESSION_LIMIT} from './core/diagnostics.mjs';
 import {makeDemo} from './demo.mjs';
+import {auditAssets,mergePackageAssets,portablePackage,renameAsset,resolveAsset} from './core/assets.mjs';
+import {animationChecklist,animationRequirements,createFighterTemplate,qualityReport} from './core/content-tools.mjs';
 const $=id=>document.getElementById(id);
 const defaults=validate(await (await fetch('./project.json')).json());
 const storageKey='hvl-engine-003-foundation';
@@ -11,7 +13,12 @@ function load(){
     catch{return structuredClone(defaults);}
 }
 let project=load(), match, paused=false, editing=false, previewPlaying=false, previewAge=0;
-const cache=assetCache(),draw=renderGame($('arena'),cache);
+const embeddedAssets={};
+const loadTexture=assetCache();
+const assetSource=url=>resolveAsset(replay?session.project:project,url,embeddedAssets);
+const cache=url=>{const source=assetSource(url);return source?loadTexture(source):null;};
+cache.status=url=>{const source=assetSource(url);return source?loadTexture.status(source):'missing';};
+const draw=renderGame($('arena'),cache);
 const held=new Set(),edges=[[],[]],deviceHeld=[new Set(),new Set()];
 const releaseEdges=[[],[]];
 const defaultKeys=[
@@ -28,9 +35,10 @@ function sound(events){
     const audio=(replay?session.project:project).audio??{};
     for(const e of events){
         const cue=Object.hasOwn(audio.events??{},e.kind)?audio.events[e.kind]:null;
-        if(cue?.src){
+        const source=cue?.src?assetSource(cue.src):null;
+        if(source){
             if(soundVoices.size>=(audio.maxVoices??8))continue;
-            const voice=new Audio(cue.src);
+            const voice=new Audio(source);
             voice.volume=(audio.master??1)*(audio[cue.channel??'effects']??1)*(cue.volume??1);
             const free=()=>soundVoices.delete(voice);
             soundVoices.add(voice);
@@ -185,14 +193,15 @@ $('editFighter').onchange=setEditor;$('animation').onchange=()=>setFrames();$('f
 $('previewPlay').onclick=()=>{previewPlaying=!previewPlaying;$('previewPlay').textContent=previewPlaying?'Pause':'Play';};
 $('previewNext').onclick=()=>{const i=(selected()+1)%clip().frames.length;$('frame').value=String(i);setAnchor();};
 $('applyFrame').onclick=()=>{
-    const f=clip().frames[selected()],old={...f};
+    const before=structuredClone(project),index=selected(),f=clip().frames[index],old={...f};
     f.anchor=[Number($('anchorX').value),Number($('anchorY').value)];f.ticks=Number($('duration').value);
-    try{validate(project);setFrames(selected());status('Frame updated in the shared project.');}
+    try{validate(project);rememberProject(before);setFrames(index);refreshConfig();status('Frame updated in the shared project.');}
     catch(e){Object.assign(f,old);status(e.message);}
 };
 $('earlier').onclick=()=>{
     const i=selected();if(i<1)return;
-    const frames=clip().frames;[frames[i-1],frames[i]]=[frames[i],frames[i-1]];setFrames(i-1);
+    rememberProject(structuredClone(project));
+    const frames=clip().frames;[frames[i-1],frames[i]]=[frames[i],frames[i-1]];setFrames(i-1);refreshConfig();
 };
 const readData=file=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});
 $('png').onchange=async event=>{
@@ -206,16 +215,22 @@ $('png').onchange=async event=>{
             if(bitmap.naturalWidth>2048||bitmap.naturalHeight>2048)throw Error('PNG exceeds 2048 pixels per side');
             frames.push({image,anchor:[Math.round(bitmap.naturalWidth/2),bitmap.naturalHeight],ticks:6});
         }
-        const index=target.frames.length;target.frames.push(...frames);
-        if(target===clip()&&frames.length)setFrames(index);
+        if(!editing||!project.characters.some(c=>Object.values(c.animations).includes(target)))throw Error('The project changed during image import');
+        const index=target.frames.length;
+        if(frames.length){
+            rememberProject(structuredClone(project));target.frames.push(...frames);
+            if(target===clip())setFrames(index);
+            refreshConfig();
+        }
         status(frames.length+' PNG frames imported. Set their anchors before saving.');
     }catch(e){status(e.message);}
 };
 $('applyStage').onclick=()=>{
+    const before=structuredClone(project);
     const old=project.stage;
     project.stage={...old,name:$('stageName').value,width:Number($('stageWidth').value),ground:Number($('stageGround').value),
         spawn:[Number($('spawn1').value),Number($('spawn2').value)]};
-    try{validate(project);status('Stage updated. Select Play to test it.');}
+    try{validate(project);rememberProject(before);setFighters();refreshConfig();status('Stage updated. Select Play to test it.');}
     catch(e){project.stage=old;status(e.message);}
 };
 $('save').onclick=()=>{
@@ -229,14 +244,20 @@ $('import').onchange=async event=>{
     const file=event.target.files[0];if(!file)return;
     try{
         const imported=JSON.parse(await file.text());
-        if(!imported.type||!Object.hasOwn(imported,'data')||imported.type==='project'){
-            applyProject(imported.type==='project'?imported.data:imported,'Project loaded.');return;
+        if(!imported.type||!Object.hasOwn(imported,'data')){
+            applyProject(imported,'Project loaded.');return;
         }
         if(imported.schemaVersion!==1)throw Error('Unsupported section version');
+        if(imported.type==='project'){
+            const carry={assets:imported.data.assets},data=mergePackageAssets(carry,imported);
+            if(imported.assets)data.assets=carry.assets;
+            applyProject(data,'Project loaded.');return;
+        }
         const next=structuredClone(project);
-        if(imported.type==='character')next.characters.push(imported.data);
-        else if(imported.type==='stage')next.stages=[...(next.stages??[]),imported.data];
-        else if(imported.type==='rules')next.rules=imported.data;
+        const data=imported.assets?mergePackageAssets(next,imported):imported.data;
+        if(imported.type==='character')next.characters.push(data);
+        else if(imported.type==='stage')next.stages=[...(next.stages??[]),data];
+        else if(imported.type==='rules')next.rules=data;
         else throw Error('Unknown section type');
         applyProject(next,'Section imported.');
     }
@@ -264,15 +285,36 @@ function showProject(next,message){
 }
 function applyProject(next,message){
     validate(next);
-    configUndo.push(structuredClone(project));
+    rememberProject(structuredClone(project));
+    showProject(next,message);
+}
+function rememberProject(previous){
+    configUndo.push(previous);
     if(configUndo.length>20)configUndo.shift();
     configRedo.length=0;
-    showProject(next,message);
 }
 function exportConfig(data,name){
     downloadSessionFile(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),name);
 }
 $('configSection').onchange=$('reloadConfig').onclick=refreshConfig;
+$('resetProperty').onclick=()=>{
+    try{
+        const parts=$('propertyPath').value.trim().split('.');
+        if(parts.some(key=>!key||['__proto__','prototype','constructor'].includes(key)))throw Error('Enter a valid dotted property path.');
+        const section=$('configSection').value;
+        const base=section==='character'?defaults.characters.find(actor=>actor.id===char().id):
+            section==='stage'?(selectedStage().id===defaults.stage.id?defaults.stage:undefined):
+            section==='rules'?defaults.rules:defaults;
+        const value=JSON.parse($('configJson').value),last=parts.pop();
+        const parent=parts.reduce((item,key)=>item&&Object.hasOwn(item,key)?item[key]:null,value);
+        const source=parts.reduce((item,key)=>item&&Object.hasOwn(item,key)?item[key]:null,base);
+        if(!parent||typeof parent!=='object'||Array.isArray(parent))throw Error('Choose a property on a JSON object.');
+        if(source&&Object.hasOwn(source,last))parent[last]=structuredClone(source[last]);
+        else delete parent[last];
+        $('configJson').value=JSON.stringify(value,null,2);
+        status('Property reset in the draft. Validate and apply to test it.');
+    }catch(error){status(error.message);}
+};
 $('applyConfig').onclick=()=>{
     try{
         const value=JSON.parse($('configJson').value),next=structuredClone(project);
@@ -301,7 +343,111 @@ $('cloneCharacter').onclick=()=>{
     applyProject(next,'Fighter duplicated.');$('editFighter').value=copy.id;setEditor();
 };
 $('exportPackage').onclick=()=>exportConfig({schemaVersion:1,type:$('configSection').value,data:sectionValue()},'hvl-config-section.json');
+async function savePortable(type,data){
+    try{
+        const bundle=await portablePackage(project,type,data,async source=>{
+            const response=await fetch(Object.hasOwn(embeddedAssets,source)?embeddedAssets[source]:source);
+            if(!response.ok)throw Error('Could not read '+source+' ('+response.status+')');
+            return readData(await response.blob());
+        });
+        exportConfig(bundle,'hvl-'+type+'-portable.json');
+        status('Portable '+type+' exported with '+Object.keys(bundle.assets).length+' embedded assets.');
+    }catch(error){status(error.message);}
+}
+$('portableProject').onclick=()=>savePortable('project',{...project,schemaVersion:1});
+$('portableCharacter').onclick=()=>savePortable('character',char());
+$('artJson').onclick=()=>exportConfig(animationRequirements(project,char()),char().id+'-artwork.json');
+$('artText').onclick=()=>{
+    const character=char(),report=animationChecklist(character,animationRequirements(project,character));
+    downloadSessionFile(new Blob([report],{type:'text/plain'}),character.id+'-artwork.txt');
+};
+async function assetAuditWithProbe(current){
+    const report=auditAssets(current),sources=new Map();
+    for(const {source,path} of report.references){
+        const resolved=resolveAsset(current,source,embeddedAssets);
+        if(resolved&&!sources.has(resolved))sources.set(resolved,{source,path});
+    }
+    report.failedImages=[];
+    for(const [source,reference] of sources){
+        if(!/^data:image\//i.test(source)&&!(/\.(?:png|jpe?g|webp|gif)(?:$|[?#])/i.test(source)))continue;
+        const image=new Image();image.src=source;
+        try{await image.decode();}catch{report.failedImages.push(reference);}
+    }
+    return report;
+}
+$('assetAudit').onclick=async()=>{
+    status('Checking image references…');
+    const report=await assetAuditWithProbe(project);
+    exportConfig(report,'hvl-asset-audit.json');
+    status('Asset audit exported.');
+};
+$('qualityReport').onclick=()=>exportConfig(qualityReport(project),'hvl-validation-report.json');
+$('renameAsset').onclick=()=>{
+    try{applyProject(renameAsset(project,$('assetId').value.trim(),$('assetNewId').value.trim()),'Asset and references renamed.');}
+    catch(error){status(error.message);}
+};
+$('assetFile').onchange=async event=>{
+    const file=event.target.files[0],id=$('assetId').value.trim(),original=project;
+    event.target.value='';
+    if(!file)return;
+    try{
+        if(file.size>5_000_000||!(/^(image\/(png|jpeg|webp)|audio\/|font\/)/.test(file.type)))
+            throw Error('Choose a PNG, JPEG, WebP, audio or font file under 5 MB.');
+        const source=await readData(file);
+        if(file.type.startsWith('image/')){
+            const image=new Image();image.src=source;await image.decode();
+            if(image.naturalWidth>4096||image.naturalHeight>4096)throw Error('Image exceeds 4096 pixels per side.');
+        }
+        if(project!==original)throw Error('The project changed during asset import.');
+        const next={...project,assets:{...project.assets,[id]:{source,name:file.name,mediaType:file.type}}};
+        applyProject(next,'Asset saved as asset:'+id+'.');
+    }catch(error){status(error.message);}
+};
+$('assetPreview').onclick=()=>{
+    const source=resolveAsset(project,'asset:'+$('assetId').value.trim(),embeddedAssets);
+    const preview=$('assetPreviewImage');
+    if(!source){preview.hidden=true;status('Asset ID could not be resolved.');return;}
+    preview.hidden=false;preview.src=source;
+};
+const revisionKey=storageKey+'-revisions';
+const revisions=()=>{
+    try{return JSON.parse(localStorage.getItem(revisionKey))??[];}catch{return [];}
+};
+function refreshRevisions(){
+    fill('projectRevision',revisions().map((revision,index)=>[String(index),revision.name]),$('projectRevision').value);
+}
+$('saveRevision').onclick=()=>{
+    try{
+        const name=$('revisionName').value.trim(),items=revisions();
+        if(!name||items.some(revision=>revision.name===name))throw Error('Use a unique snapshot name.');
+        if(items.length>=10)throw Error('Ten-snapshot limit reached. Export the project as a backup.');
+        localStorage.setItem(revisionKey,JSON.stringify([...items,{name,project}]));
+        refreshRevisions();$('projectRevision').value=String(items.length);status('Snapshot saved.');
+    }catch(error){status(error.message);}
+};
+$('restoreRevision').onclick=()=>{
+    try{
+        const item=revisions()[$('projectRevision').value];
+        if(!item)throw Error('Choose a snapshot.');
+        applyProject(item.project,'Snapshot restored. Select Play to start a fresh match.');
+    }catch(error){status(error.message);}
+};
+$('compareRevision').onclick=()=>{
+    const item=revisions()[$('projectRevision').value];
+    if(!item){status('Choose a snapshot.');return;}
+    const changed=[...new Set([...Object.keys(item.project),...Object.keys(project)])]
+        .filter(key=>JSON.stringify(item.project[key])!==JSON.stringify(project[key]));
+    status(changed.length?'Changed since '+item.name+': '+changed.join(', '):'Project matches '+item.name+'.');
+};
 $('loadDemo').onclick=()=>applyProject(makeDemo(defaults),'Examples loaded into the working project. Use Undo to restore.');
+$('createFighter').onclick=()=>{
+    try{
+        const next=structuredClone(project),fighter=createFighterTemplate({...next,characters:[defaults.characters[0],...next.characters]},$('archetype').value);
+        next.characters.push(fighter);
+        applyProject(next,'Template added. Select Play to test the fighter.');
+        $('editFighter').value=fighter.id;setEditor();
+    }catch(error){status(error.message);}
+};
 function renderPreview(dt){
     const canvas=$('preview'),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
     const c=char(),animation=clip();
@@ -468,16 +614,31 @@ $('sessionImport').onchange=async event=>{
         diagnosticMessage('Imported '+session.ticks.length+' simulation ticks.');
     }catch(error){diagnosticMessage(error.message);}
 };
-setFighters();setEditor();reset();
+setFighters();setEditor();refreshRevisions();reset();
 let previous=performance.now();
+let perfStart=previous,perfFrames=0,perfTicks=0;
 function render(now){
     const elapsed=now-previous,dt=Math.min(.12,elapsed/1000);previous=now;
     if(editing)renderPreview(dt);
     else{
         if(!replay)scanControllers();
-        if(!paused)clock(dt*Number($('speed').value));
+        const advanced=!paused?clock(dt*Number($('speed').value)):0;
         const display=replay?.match.state??match.state;
-        draw(display,$('debug').checked,replay?session.project:project);
+        const effects=draw(display,$('debug').checked,replay?session.project:project);
+        if($('performanceToggle').checked){
+            perfFrames++;perfTicks+=advanced;
+            if(now-perfStart>=500){
+                const seconds=(now-perfStart)/1000;
+                const boxes=display.fighters.reduce((sum,actor)=>sum+Object.values(allBoxes(actor)).flat().length,0);
+                $('performanceStatus').textContent=(perfFrames/seconds).toFixed(1)+' FPS · '+
+                    (perfTicks/seconds).toFixed(1)+' scheduled steps/s · '+(elapsed).toFixed(1)+' ms\n'+
+                    (2+display.projectiles.length+(display.assists?.length??0))+' entities · '+boxes+' fighter boxes · '+
+                    effects+' effects · '+loadTexture.count()+' textures';
+                perfStart=now;perfTicks=0;perfFrames=0;
+            }
+        }else{
+            perfStart=now;perfTicks=0;perfFrames=0;$('performanceStatus').textContent='';
+        }
         if(recording)recordPresentation(elapsed);
         const a=display.fighters[0],m=a.spec.moves[a.state];
         const teamStatus=display.teams[0].reserves?display.teams.map(team=>

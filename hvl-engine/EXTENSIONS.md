@@ -1,5 +1,7 @@
 # Extending the simulation
 
+Trusted JavaScript integrations can import the asset resolver and content tools. For example, call `resolveAsset(project, 'asset:atlas')` from a presentation adapter. Imported JSON only supplies asset IDs and configuration. The move hook below remains the implemented gameplay registration interface.
+
 Use the shared Studio configuration editor for new normals, models and stages. For move logic beyond the data fields, register a trusted deterministic module with createMatch.
 
 ```js

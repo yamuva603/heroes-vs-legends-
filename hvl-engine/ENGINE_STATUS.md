@@ -1,5 +1,7 @@
 # Engine 003 foundation status
 
+The Studio continuation implements shared asset references, portable packages, project snapshots, seven development templates and artwork coverage reports. Human gameplay acceptance and several advanced runtime systems remain open. See [ENGINE_ACCEPTANCE.md](ENGINE_ACCEPTANCE.md).
+
 Engine 003 adds advanced command recognition, configurable mobility and custom timed states, multi-box attack collision, cancel conditions, projectile motion, and opt-in local team tags and replacement. See [FOUNDATION.md](FOUNDATION.md) for runtime configuration and the [customization matrix](CUSTOMIZATION_MATRIX.md) for remaining work.
 
 Engine 001 remains the default project. The [customization matrix](CUSTOMIZATION_MATRIX.md) tracks the new runtime capabilities and remaining work. The original baseline inventory follows.

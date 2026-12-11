@@ -2,6 +2,10 @@
 
 See [FOUNDATION.md](FOUNDATION.md) for the Engine 003 controls, configuration fields and examples.
 
+The Studio continuation adds portable asset packages, named project snapshots, development fighter templates, artwork checklists and a performance overlay. See [STUDIO_GUIDE.md](STUDIO_GUIDE.md), [ASSET_MANAGEMENT.md](ASSET_MANAGEMENT.md) and [ENGINE_ACCEPTANCE.md](ENGINE_ACCEPTANCE.md).
+
+Generate a portable project from the engine folder with `node pack-project.mjs HVL-Project.json`. Add `--examples` to include the development roster and Hangar Annex.
+
 In **Studio → Configuration editor**, select **Load examples**. Return to Play and select **Pulseforge Heavy**, **Sky Courier (development)** or **Hangar Annex**. Heavy's forward, back and down-forward with HP demonstrate directional commands.
 
 See [SCHEMAS.md](SCHEMAS.md), [EXTENSIONS.md](EXTENSIONS.md), and [CUSTOMIZATION_MATRIX.md](CUSTOMIZATION_MATRIX.md).
