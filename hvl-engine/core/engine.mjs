@@ -62,6 +62,18 @@ export function validate(game,behaviors={}) {
             number(level.camera[key],level.id+' '+key,.01,8000);
         for(const key of ['margin','verticalTracking','verticalLimit','shake','smoothing','zoomSmoothing'])if(level.camera?.[key]!==undefined)
             number(level.camera[key],level.id+' '+key,0,['smoothing','zoomSmoothing'].includes(key)?1:8000);
+        if(level.backdrop!==undefined){
+            if(!level.backdrop||typeof level.backdrop.image!=='string'||!level.backdrop.image)
+                throw Error(level.id+' backdrop requires an image');
+            number(level.backdrop.floor,level.id+' backdrop floor',.1,.98);
+            if(level.backdrop.bleed!==undefined)number(level.backdrop.bleed,level.id+' backdrop bleed',0,1000);
+        }
+        if(level.crowd!==undefined){
+            if(!level.crowd||typeof level.crowd.src!=='string'||!level.crowd.src)
+                throw Error(level.id+' crowd requires audio');
+            number(level.crowd.volume,level.id+' crowd volume',0,1);
+            number(level.crowd.cooldown,level.id+' crowd cooldown',1,3600);
+        }
         if(level.camera?.edgePadding!==undefined)number(level.camera.edgePadding,'Camera edge padding',0,300);
         if(level.camera?.minZoom!==undefined&&level.camera.minZoom>(level.camera.maxZoom??1))throw Error('Camera minimum exceeds maximum');
         if(level.palette&&(!Array.isArray(level.palette)||level.palette.length!==4||

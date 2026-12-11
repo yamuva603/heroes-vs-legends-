@@ -37,6 +37,9 @@ function load(){
             }
         }
         saved.teamMode??=structuredClone(defaults.teamMode);
+        const tokyo=defaults.stages.find(item=>item.id==='tokyo-station');
+        if(tokyo&&saved.stage.id!==tokyo.id&&!saved.stages?.some(item=>item.id===tokyo.id))
+            saved.stages=[...(saved.stages??[]),structuredClone(tokyo)];
         const stage=defaults.stages.find(item=>item.id===defaults.defaultTrainingStage);
         if(saved.stage.id!==stage.id&&!saved.stages?.some(item=>item.id===stage.id))saved.stages=[...(saved.stages??[]),structuredClone(stage)];
         saved.defaultFighters??=defaults.defaultFighters;
@@ -70,20 +73,40 @@ const directions=['left','right','down'];
 const history=[[],[]];
 let latestAudio;
 const soundVoices=new Set();
+let crowdVoice,lastCrowdTick=-Infinity;
+function playSoundCue(source,volume,maxVoices){
+    if(volume===0||soundVoices.size>=maxVoices)return null;
+    const voice=new Audio(source);
+    voice.volume=volume;
+    const free=()=>soundVoices.delete(voice);
+    soundVoices.add(voice);
+    voice.addEventListener('ended',free,{once:true});
+    voice.addEventListener('error',free,{once:true});
+    void voice.play().catch(error=>{free();reportRuntime('audio',error.message);});
+    return voice;
+}
+function clearCrowd(){
+    if(crowdVoice){crowdVoice.pause();soundVoices.delete(crowdVoice);crowdVoice=null;}
+    lastCrowdTick=-Infinity;
+}
 function sound(events){
     const audio=(replay?session.project:matchProject).audio??{};
+    const stageState=(replay?.match??match).state,crowd=stageState.stage.crowd;
+    const activeCrowd=crowdVoice&&!crowdVoice.paused&&!crowdVoice.ended;
+    if(crowd&&latestAudio?.state==='running'&&!activeCrowd&&stageState.tick-lastCrowdTick>=crowd.cooldown&&
+        events.some(event=>['ground-impact','tag','replacement'].includes(event.kind)||event.kind==='hit'&&
+            stageState.fighters.some(fighter=>fighter.combo>=3&&fighter.comboUntil>=stageState.tick))){
+        const source=assetSource(crowd.src);
+        if(source){
+            crowdVoice=playSoundCue(source,crowd.volume*(audio.master??1)*(audio.effects??1),audio.maxVoices??8);
+            if(crowdVoice)lastCrowdTick=stageState.tick;
+        }
+    }
     for(const e of events){
         const cue=Object.hasOwn(audio.events??{},e.kind)?audio.events[e.kind]:null;
         const source=cue?.src?assetSource(cue.src):null;
         if(source){
-            if(soundVoices.size>=(audio.maxVoices??8))continue;
-            const voice=new Audio(source);
-            voice.volume=(audio.master??1)*(audio[cue.channel??'effects']??1)*(cue.volume??1);
-            const free=()=>soundVoices.delete(voice);
-            soundVoices.add(voice);
-            voice.addEventListener('ended',free,{once:true});
-            voice.addEventListener('error',free,{once:true});
-            void voice.play().catch(error=>{free();reportRuntime('audio',error.message);});
+            playSoundCue(source,(audio.master??1)*(audio[cue.channel??'effects']??1)*(cue.volume??1),audio.maxVoices??8);
             continue;
         }
         if(!latestAudio||latestAudio.state!=='running')continue;
@@ -175,6 +198,7 @@ function setFighters(){
     if(!project.teamMode&&$('mode').value==='team')$('mode').value='training';
 }
 function reset(){
+    clearCrowd();
     stopRecording('Match setup changed.');
     leaveReplay();
     const practice=$('mode').value==='practice';
@@ -631,6 +655,7 @@ function stopRecording(reason=''){
 }
 function leaveReplay(){
     if(!replay)return;
+    clearCrowd();
     replay=null;
     if(paused!==livePaused)togglePause();
     clearInput();
@@ -693,6 +718,7 @@ $('videoExport').onclick=()=>{
 };
 $('sessionReplay').onclick=()=>{
     try{
+        clearCrowd();
         replay=replaySession(session);
         for(const actor of replay.match.state.fighters)preloadFighter(actor.spec,cache);
         livePaused=paused;

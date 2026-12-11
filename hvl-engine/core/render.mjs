@@ -134,29 +134,44 @@ export function renderGame(canvas, cache){
         }
         const screenX=x=>W/2+(x-camera)*zoom+Math.round(Math.sin(state.tick*2)*shock);
         const screenY=y=>floor+y*zoom;
-        const sky=c.createLinearGradient(0,0,0,floor);
-        sky.addColorStop(0,palette[0]);sky.addColorStop(1,palette[1]);c.fillStyle=sky;c.fillRect(0,0,W,H);
-        c.fillStyle='#acd3e5';c.globalAlpha=.6;c.beginPath();c.arc(752-(camera-stage.width/2)*.11,110,38,0,Math.PI*2);c.fill();c.globalAlpha=1;
-        for(let layer=0;layer<2;layer++){
-            const shift=(camera*(layer===0?.32:.54))%118;
-            c.fillStyle=layer===0?palette[2]:'#182943';
-            for(let i=-1;i<11;i++){
-                const x=Math.round(i*118-shift),h=70+((i+13)*37+layer*19)%82;
-                c.fillRect(x,floor-h,70+layer*18,h);
-                c.fillStyle='#335774';
-                for(let j=0;j<4;j++)if((i+j)%3)c.fillRect(x+14+12*j,floor-h+22,4,8);
+        const backdrop=stage.backdrop,backdropImage=backdrop&&cache(backdrop.image);
+        if(!backdropImage){
+            const sky=c.createLinearGradient(0,0,0,floor);
+            sky.addColorStop(0,palette[0]);sky.addColorStop(1,palette[1]);c.fillStyle=sky;c.fillRect(0,0,W,H);
+            c.fillStyle='#acd3e5';c.globalAlpha=.6;c.beginPath();c.arc(752-(camera-stage.width/2)*.11,110,38,0,Math.PI*2);c.fill();c.globalAlpha=1;
+            for(let layer=0;layer<2;layer++){
+                const shift=(camera*(layer===0?.32:.54))%118;
                 c.fillStyle=layer===0?palette[2]:'#182943';
+                for(let i=-1;i<11;i++){
+                    const x=Math.round(i*118-shift),h=70+((i+13)*37+layer*19)%82;
+                    c.fillRect(x,floor-h,70+layer*18,h);
+                    c.fillStyle='#335774';
+                    for(let j=0;j<4;j++)if((i+j)%3)c.fillRect(x+14+12*j,floor-h+22,4,8);
+                    c.fillStyle=layer===0?palette[2]:'#182943';
+                }
             }
+            drawLayers(stage,false);
+            c.fillStyle=palette[3];c.fillRect(0,floor,W,H-floor);
+            c.fillStyle='#80c4cf';c.fillRect(0,Math.round(floor),W,2);
+            c.strokeStyle='#275276';c.lineWidth=1;c.beginPath();
+            for(let h=16;floor+h<H;h+=13){c.moveTo(0,Math.round(floor+h));c.lineTo(W,Math.round(floor+h));}
+            for(let i=-12;i<24;i++){
+                const x=Math.round(i*76-camera%76);c.moveTo(x,floor);c.lineTo(W/2+(x-W/2)*1.6,H);
+            }
+            c.stroke();
+        }else{
+            const bleed=backdrop.bleed??0;
+            const width=(stage.width+bleed*2)*zoom;
+            const left=Math.round(screenX(-bleed)),span=Math.ceil(width);
+            const sourceWidth=backdropImage.naturalWidth,sourceHeight=backdropImage.naturalHeight;
+            const sourceFloor=Math.round(sourceHeight*backdrop.floor);
+            const floorLine=Math.round(floor);
+            c.fillStyle=palette[0];
+            c.fillRect(0,0,W,H);
+            c.drawImage(backdropImage,0,0,sourceWidth,sourceFloor,left,0,span,floorLine);
+            c.drawImage(backdropImage,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,H-floorLine);
+            drawLayers(stage,false);
         }
-        drawLayers(stage,false);
-        c.fillStyle=palette[3];c.fillRect(0,floor,W,H-floor);
-        c.fillStyle='#80c4cf';c.fillRect(0,Math.round(floor),W,2);
-        c.strokeStyle='#275276';c.lineWidth=1;c.beginPath();
-        for(let h=16;floor+h<H;h+=13){c.moveTo(0,Math.round(floor+h));c.lineTo(W,Math.round(floor+h));}
-        for(let i=-12;i<24;i++){
-            const x=Math.round(i*76-camera%76);c.moveTo(x,floor);c.lineTo(W/2+(x-W/2)*1.6,H);
-        }
-        c.stroke();
         for(const assist of state.assists??[]){
             const spec=project.characters.find(character=>character.id===assist.id);
             if(spec)drawVisual(c,spec,assist.state,assist.age,assist.facing,

@@ -3,7 +3,7 @@ import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=path.dirname(fileURLToPath(import.meta.url));
-const mime={'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.json':'application/json','.md':'text/markdown'};
+const mime={'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.ogg':'audio/ogg','.json':'application/json','.md':'text/markdown'};
 http.createServer(async(req,res)=>{
     try{
         const name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
@@ -16,3 +16,4 @@ http.createServer(async(req,res)=>{
 }).listen(Number(process.env.HVL_PORT??8080),'127.0.0.1',function(){
     console.log('HVL ready at http://127.0.0.1:'+this.address().port);
 });
+

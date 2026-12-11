@@ -52,6 +52,19 @@ try{
     await when("!!window.hvl && hvl.match.state.tick>0");
     assert(await js("hvl.match.state.fighters.every(actor=>actor.spec.id==='guy')"));
     assert.equal(await js('hvl.match.state.stage.id'),'guy-dojo');
+    await command('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,x:18,y:14});
+    await command('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:18,y:14});
+    await js("window.tokyoCheerPlayed=false;const NativeAudio=window.Audio;window.Audio=class extends NativeAudio{constructor(src){super(src);if(src.startsWith('data:audio/ogg'))this.addEventListener('playing',()=>{window.tokyoCheerPlayed=true;});}};const stagePicker=document.getElementById('playStage');stagePicker.value='tokyo-station';stagePicker.dispatchEvent(new Event('change'));const tokyoFighter=document.getElementById('p2');tokyoFighter.value='pulseforge-reactor';tokyoFighter.dispatchEvent(new Event('change'));");
+    await when("hvl.match.state.stage.id==='tokyo-station' && (()=>{const data=document.getElementById('arena').getContext('2d').getImageData(0,390,960,27).data;let gold=0;for(let i=0;i<data.length;i+=4)if(data[i]>150&&data[i+1]>110&&data[i+2]<95)gold++;return gold>550;})()");
+    if(process.env.HVL_TOKYO_SCREENSHOT){
+        const image=await js("document.getElementById('arena').toDataURL('image/png')");
+        const {writeFile}=await import('node:fs/promises');
+        await writeFile(process.env.HVL_TOKYO_SCREENSHOT,Buffer.from(image.split(',')[1],'base64'));
+    }
+    await js("hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+55;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));");
+    await when("window.tokyoCheerPlayed===true");
+    await js("window.Audio=NativeAudio;tokyoFighter.value='guy';tokyoFighter.dispatchEvent(new Event('change'));stagePicker.value='guy-dojo';stagePicker.dispatchEvent(new Event('change'));");
+
     await js("const stockMode=document.getElementById('mode');stockMode.value='team';stockMode.dispatchEvent(new Event('change'));");
     assert.equal(await js("hvl.match.state.fighters[1].spec.id"),'pulseforge-reactor');
     await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyF'}));");
