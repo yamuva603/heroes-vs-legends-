@@ -30,7 +30,7 @@
         <label><input id="bot2" type="checkbox"> Player 2 adaptive bot</label>
         <label>Stage<select id="playStage"></select></label>
         <label>Dummy<select id="dummy"><option value="idle">Idle</option><option value="block">Retreat and block low</option><option value="stand-guard">Standing guard drill</option><option value="crouch-guard">Crouch guard drill</option><option value="jump">Jump</option><option value="crouch">Crouch</option><option value="spar">Basic spar</option><option value="smart-spar">Adaptive spar</option><option value="playback">Project input tape</option></select></label>
-        <label><input id="health" type="checkbox" checked> Infinite dummy health</label>
+        <label><input id="health" type="checkbox" checked> Infinite training health (both in CPU vs CPU)</label>
         <label><input id="meter" type="checkbox"> Infinite meter</label>
         <label><input id="quickWake" type="checkbox"> Quick dummy get-up</label>
         <label><input id="debug" type="checkbox"> Show collision boxes</label>
@@ -53,6 +53,7 @@
           <summary>Guy's directional moves</summary>
           <p><b>Standing</b> I Straight Jab · O Axe Kick (overhead) · J Close Knee · K High Side Kick · P Crossbow Bolt</p>
           <p><b>Direction + O</b> Toward Advancing Cut · Away Retreating Cut · Down Rising Uppercut (launcher)</p>
+          <p><b>Ground combo</b> I → J → Toward+O → P. Advance after the knee hits.</p>
           <p><b>Crouching</b> S+I Low Blade · S+J Low Kick · S+K Low Sweep (knockdown)</p>
           <p><b>Airborne</b> I Air Stab · O Falling Arc · J Air Knee · K Air Side Kick (knockdown) · S+O Plunging Blade · S+K Dive Kick</p>
           <p><b>Throws</b> L or Toward+L Forward Throw · Away+L Reverse Throw · Airborne: Toward/Away+L Air Throw</p>

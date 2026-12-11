@@ -1,7 +1,7 @@
 import {onGround} from './movement.mjs';
 
 // CPU fighters send player inputs through the same command and collision system.
-export function smartSparInput(dummy,opponent,state,side=1){
+export function smartSparInput(dummy,opponent,state,side=1,careful=false){
     const distance=Math.abs(dummy.x-opponent.x);
     const toward=opponent.x>=dummy.x?{right:true}:{left:true};
     const away=toward.right?{left:true}:{right:true};
@@ -28,6 +28,8 @@ export function smartSparInput(dummy,opponent,state,side=1){
         else if(['air-lk','air-hp'].includes(dummy.state))return press('hk');
         return {};
     }
+    const protectedTarget=opponent.throwMotion||['knockdown','rise','recovery-roll'].includes(opponent.state);
+    if(careful&&protectedTarget)return {};
     if(!onGround(dummy)){
         if(!onGround(opponent)&&distance<112&&Math.abs(dummy.y-opponent.y)<58)return press('lp',toward);
         if((guy||pulse)&&distance<95&&dummy.y<-32&&dummy.vy>2)return press('hk',{...toward,down:true});
@@ -44,7 +46,7 @@ export function smartSparInput(dummy,opponent,state,side=1){
     if(!onGround(opponent)&&distance<85&&opponent.y<-12)return press('hp',{down:true});
     if(!onGround(opponent)||distance>100)return toward;
     if(opponent.stun>0&&['knockdown','rise','block','block-low'].includes(opponent.state))return {};
-    if(distance<69&&phase<12)return press('throw');
+    if(distance<69&&phase<12&&(!careful||!threat||opponent.age>=threat.startup+threat.active))return press('throw');
     if(guy&&opponent.state==='crouch'&&phase>=76)return press('arcade-heavy');
     if(phase<40)return press('lk',{down:true});
     if(guy&&phase<51)return press('lp',{down:true});

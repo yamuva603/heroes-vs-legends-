@@ -126,6 +126,9 @@ try{
         tapHVL('KeyS');tapHVL('KeyY');stepHVL();tapHVL('KeyW');stepHVL(12);
         tapHVL('KeyU');stepHVL();tapHVL('KeyJ');stepHVL(20);`);
     assert.match(await js("document.getElementById('lessonProgress').textContent"),/Complete/);
+    await js("stockMode.value='training';stockMode.dispatchEvent(new Event('change'));sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));document.getElementById('pause').click();hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+64;tapHVL('KeyI');stepHVL(5);tapHVL('KeyJ');stepHVL(10);window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));tapHVL('KeyO');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));stepHVL(10);tapHVL('KeyP');stepHVL(15);");
+    assert.equal(await js("hvl.match.state.fighters[0].combo"),4);
+    assert.equal(await js("hvl.match.state.fighters[0].comboDamage"),222);
     await js(`const legacyMode=document.getElementById('mode');legacyMode.value='training';legacyMode.dispatchEvent(new Event('change'));
         for(const [id,value] of [['p1','pulseforge'],['p2','velastrike'],['playStage','skyline-dock']]){
             const input=document.getElementById(id);input.value=value;input.dispatchEvent(new Event('change'));

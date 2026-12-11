@@ -62,6 +62,7 @@ export function validate(game,behaviors={}) {
             number(level.camera[key],level.id+' '+key,.01,8000);
         for(const key of ['margin','verticalTracking','verticalLimit','shake','smoothing','zoomSmoothing'])if(level.camera?.[key]!==undefined)
             number(level.camera[key],level.id+' '+key,0,['smoothing','zoomSmoothing'].includes(key)?1:8000);
+        if(level.camera?.edgePadding!==undefined)number(level.camera.edgePadding,'Camera edge padding',0,300);
         if(level.camera?.minZoom!==undefined&&level.camera.minZoom>(level.camera.maxZoom??1))throw Error('Camera minimum exceeds maximum');
         if(level.palette&&(!Array.isArray(level.palette)||level.palette.length!==4||
             level.palette.some(color=>typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color))))throw Error('Stage palette requires four hex colors');
@@ -207,6 +208,8 @@ export function validate(game,behaviors={}) {
                 number(m.projectile.speed,'Projectile speed',.1,80);number(m.projectile.life,'Projectile life',1,600);
                 for(const key of ['vy','acceleration','gravity'])if(m.projectile[key]!==undefined)
                     number(m.projectile[key],id+' projectile '+key,-80,80);
+                if(m.projectile.checkMuzzle!==undefined&&typeof m.projectile.checkMuzzle!=='boolean')
+                    throw Error(id+' projectile checkMuzzle must be boolean');
                 if(m.projectile.visual)validateClips({[id]:m.projectile.visual},false);
             }
         }
@@ -681,7 +684,7 @@ export function createMatch(config,options={}) {
             if(b.spec.defense?.pushblock)delete b.pushblockUsed;
         }
         if(m.cancelRules&&a.spec.moves[a.state]===m)a.attackOutcome=guard?'block':'hit';
-        if(training.enabled&&training.infiniteHealth&&target===1)b.life=b.spec.life;
+        if(training.enabled&&training.infiniteHealth&&(target===1||training.infiniteBoth))b.life=b.spec.life;
         b.stun=guard?m.block:m.stun;b.pending.length=0;
         if(!guard&&m.knockdown&&onGround(b))b.stun=wakeTiming(target,b.stun);
         delete b.mobilityAction;
@@ -762,7 +765,7 @@ export function createMatch(config,options={}) {
                     second=tape[config.training?.loop&&tape.length?frame%tape.length:frame]??blank;
                     break;
                 }
-                case 'smart-spar':second=smartSparInput(dummy,s.fighters[0],s);break;
+                case 'smart-spar':second=smartSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu);break;
                 case 'spar':{
                     const opponent=s.fighters[0],profile=dummy.spec.ai??{};
                     const distance=Math.abs(dummy.x-opponent.x),cadence=profile.cadence??24,range=profile.range??80;
@@ -776,7 +779,7 @@ export function createMatch(config,options={}) {
         }
         const actors=s.fighters;
         const inputs=[first,second].map((input,side)=>normalizeDirections(
-            options.bots?.[side]?smartSparInput(actors[side],actors[1-side],s,side):input,config.input?.opposites));
+            options.bots?.[side]?smartSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu):input,config.input?.opposites));
         if(s.freeze===0)actors.forEach((actor,side)=>{
             if(refined(actor)&&!actor.stun&&!actor.spec.moves[actor.state]&&!actor.mobilityAction&&!actor.customState)
                 actor.facing=actor.x<=actors[1-side].x?1:-1;
@@ -831,8 +834,10 @@ export function createMatch(config,options={}) {
             }
         });
         s.projectiles=s.projectiles.filter(p=>{
-            p.x+=p.vx??p.facing*p.spec.speed;p.age++;
-            if(p.vx!==undefined){
+            const atMuzzle=p.spec.checkMuzzle&&p.age===0;
+            p.age++;
+            if(!atMuzzle)p.x+=p.vx??p.facing*p.spec.speed;
+            if(!atMuzzle&&p.vx!==undefined){
                 p.y+=p.vy;
                 p.vx=clamp(p.vx+p.facing*(p.spec.acceleration??0),-120,120);
                 p.vy=clamp(p.vy+(p.spec.gravity??0),-120,120);

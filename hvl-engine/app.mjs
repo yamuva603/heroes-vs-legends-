@@ -183,7 +183,7 @@ function reset(){
         stageId:practice?'combat-lab':$('playStage').value,
         bots:[!practice&&$('bot1').checked,!practice&&$('bot2').checked],
         training:{enabled:practice||$('mode').value==='training',dummy:practice?'idle':$('dummy').value,
-            infiniteHealth:$('health').checked,infiniteMeter:$('meter').checked,
+            infiniteHealth:$('health').checked,infiniteBoth:!practice&&$('bot1').checked&&$('bot2').checked,infiniteMeter:$('meter').checked,
             quickWake:$('quickWake').checked}};
     if($('mode').value==='team'&&project.teamMode)Object.assign(matchSettings,{teamPlay:true,teams:project.teamMode.rosters});
     match=createMatch(matchProject,matchSettings);
@@ -752,7 +752,7 @@ function render(now){
             (1+team.reserves.filter(reserve=>reserve?.life>0).length)+' alive · '+team.tagCooldown+'f tag · '+
             team.assistCooldown+'f assist').join(' / '):null;
         $('matchStatus').textContent=replay?'Replay · Tick '+display.tick:paused?'Paused':display.phase==='finish'?'Round complete · Restart to rematch':(botStatus&&teamStatus?[botStatus,teamStatus].join(' · '):botStatus??teamStatus)??($('mode').value==='practice'?'Combo practice':$('mode').value==='training'?'Training':'Local versus');
-        const counters=display.fighters.flatMap((actor,side)=>actor.lastDamage!==undefined?
+        const counters=display.fighters.flatMap((actor,side)=>actor.lastDamage!==undefined&&display.tick<=actor.comboUntil?
             ['P'+(side+1)+' · Hit '+actor.lastDamage+' · Combo '+actor.comboDamage+
                 ' ('+actor.combo+' '+(actor.combo===1?'hit':'hits')+')']:[]);
         $('combo').textContent=counters.length?counters.join(' / '):
@@ -760,7 +760,8 @@ function render(now){
         const dummy=display.fighters[1],recovery=targetRecovery(dummy);
         const recoveryText=recovery==='thrown'?'In throw animation':
             recovery==='knockdown'?'Down · '+dummy.stun+'f until getting up':
-            recovery==='rise'?'Getting up · '+dummy.stun+'f remaining':null;
+            recovery==='rise'?'Getting up · '+dummy.stun+'f remaining':
+            recovery==='rolling'?'Recovery roll':null;
         $('targetStatus').textContent=recoveryText?
             'P2 · '+recoveryText+' · protected':
             dummy.reaction?.clip==='reaction-fall'?'P2 · Falling · can be hit':

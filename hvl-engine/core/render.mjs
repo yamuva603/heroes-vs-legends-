@@ -75,6 +75,16 @@ export function drawVisual(ctx,spec,state,age,facing,x,y,zoom,cache,view=visualP
     for(const layer of frame?.layers??[])sprite(ctx,layer,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites);
 }
 
+export function fightCameraCenter(stageWidth,half,pad,left,right,previous,smoothing){
+    const stageMin=half-pad,stageMax=stageWidth-stageMin;
+    if(stageMin>=stageMax)return stageWidth/2;
+    const target=clamp((left+right)/2,stageMin,stageMax);
+    const tracked=previous===undefined?target:previous+(target-previous)*smoothing;
+    const safeMin=Math.max(stageMin,right-half+pad);
+    const safeMax=Math.min(stageMax,left+half-pad);
+    return safeMin<=safeMax?clamp(tracked,safeMin,safeMax):clamp(tracked,stageMin,stageMax);
+}
+
 export function renderGame(canvas, cache){
     const c=canvas.getContext('2d');
     const W=canvas.width,H=canvas.height;
@@ -106,8 +116,8 @@ export function renderGame(canvas, cache){
         if(state.tick<tick){camera=undefined;particles=[];shock=0;zoom=targetZoom;}
         zoom+= (targetZoom-zoom)*(cam.zoomSmoothing??.14);
         const half=W/(2*zoom);
-        const target=stage.width<=half*2?stage.width/2:clamp((fighters[0].x+fighters[1].x)/2,half,stage.width-half);
-        camera=camera===undefined?target:camera+(target-camera)*(cam.smoothing??.14);
+        const left=Math.min(fighters[0].x,fighters[1].x),right=Math.max(fighters[0].x,fighters[1].x);
+        camera=fightCameraCenter(stage.width,half,cam.edgePadding??0,left,right,camera,cam.smoothing??.14);
         const above=clamp(-(fighters[0].y+fighters[1].y)*(cam.verticalTracking??.15),0,cam.verticalLimit??48);
         const floor=stage.ground+above;
         if(tick!==state.tick){
@@ -237,3 +247,4 @@ export function renderGame(canvas, cache){
         return particles.length;
     };
 }
+

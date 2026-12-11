@@ -22,3 +22,5 @@ Move with A and D, crouch with S, and jump with W. Toward and away follow Guy's 
 
 Try I → S+O → W → air I → air J → air K for a close-range hit confirm into Air Side Kick knockdown. S+O → W → I → J → S+O still gives Guy a Plunging Blade route at suitable spacing. From farther away, try Toward+O → P on contact. In training, select **Crouch guard drill** to see the neutral overhead connect.
 
+For a grounded four-hit combo, try **I → J → Toward+O → P** up close. Tap the next input on contact. Close Knee now cancels into Advancing Cut on hit.
+
