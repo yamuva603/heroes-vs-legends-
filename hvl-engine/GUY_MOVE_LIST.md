@@ -24,3 +24,4 @@ Try I → S+O → W → air I → air J → air K for a close-range hit confirm 
 
 For a grounded four-hit combo, try **I → J → Toward+O → P** up close. Tap the next input on contact. Close Knee now cancels into Advancing Cut on hit.
 
+**B — Smoke Veil.** Use left or right+B to reposition. Costs 30 meter and leaves Guy vulnerable during the effect.

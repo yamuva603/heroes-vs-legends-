@@ -8,6 +8,8 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false){
     const guy=dummy.spec.id==='guy';
     const pulse=dummy.spec.id==='pulseforge-reactor';
     const own=dummy.spec.moves[dummy.state],threat=opponent.spec.moves[opponent.state];
+    const signature=dummy.spec.signature,ability=dummy.spec.moves[signature];
+    const signatureReady=ability&&dummy.meter>=(ability.cost??0)&&(dummy.moveReady?.[signature]??0)<=state.tick;
     const phase=(state.tick+side*29)%89;
     const press=(button,held={})=>({...held,press:[button]});
     const canCancel=action=>own.cancelRules?.some(rule=>rule.to===action&&rule.on==='hit');
@@ -19,7 +21,9 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false){
         if(dummy.attackOutcome!=='hit'||dummy.pending.length)return {};
         if(own.followJump)return press('jump',{up:true});
         if(onGround(dummy)){
+            if(pulse&&signatureReady&&phase<30&&distance<104&&canCancel('hp')&&onGround(opponent))return press('hp');
             if((guy||pulse)&&canCancel('hp')&&distance<108&&onGround(opponent))return press('hp',{down:true});
+            if(signatureReady&&canCancel(signature)&&onGround(opponent))return press('signature');
             if(pulse&&dummy.state==='hp'&&canCancel('hk')&&distance<115)return press('hk');
             if(canCancel('special')&&onGround(opponent))return press('special');
         }else if(dummy.state==='air-lp')return press(pulse?'hp':'lk');
@@ -36,10 +40,17 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false){
         return toward;
     }
     // Give visible attacks a short reaction window so pressure can still catch the bot.
-    if(threat&&threat.level!=='throw'&&opponent.age>=(phase<48?4:6)&&distance<120&&
+    const threatRange=threat?.effect?.kind==='beam'?threat.box.x+threat.box.w:120;
+    if(threat&&threat.level!=='throw'&&opponent.age>=(phase<48?4:6)&&distance<threatRange&&
         opponent.age<threat.startup+threat.active){
         const overhead=['high','overhead'].includes(threat.level)||!onGround(opponent);
         return {...away,down:!overhead};
+    }
+    if(signatureReady&&onGround(opponent)){
+        if(pulse&&distance>=180&&distance<=375&&(phase<21||threat&&opponent.age>=threat.startup+threat.active))
+            return press('signature');
+        if(guy&&distance<95&&threat&&opponent.age>=threat.startup+threat.active&&phase<32)
+            return press('signature',away);
     }
     if(distance>230&&pulse&&!state.projectiles.some(p=>p.owner===side)&&phase<18)return press('special');
     if(distance>140)return dummy.mobilityAction?toward:press('dash',toward);
@@ -52,4 +63,3 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false){
     if(guy&&phase<51)return press('lp',{down:true});
     return press('lp');
 }
-

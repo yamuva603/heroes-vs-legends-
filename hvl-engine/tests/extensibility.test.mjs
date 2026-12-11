@@ -12,7 +12,7 @@ const heavy='pulseforge-heavy',courier='sky-courier';
 
 test('default fighters agree with approved Engine 001 across scripted inputs',
     {skip:!process.env.HVL_BASELINE_ENGINE},async()=>{
-        const baseline=(await import(process.env.HVL_BASELINE_ENGINE)).createMatch(original);
+        const baseline=(await import(process.env.HVL_BASELINE_ENGINE)).createMatch({...original,characters:original.characters.slice(0,2)});
         const match=createMatch(original);
         const steps=[{right:true},{left:true},{down:true},{down:true,right:true},
             {right:true,press:['lp']},{press:['jump']},{press:['dash']},{press:['hp']},

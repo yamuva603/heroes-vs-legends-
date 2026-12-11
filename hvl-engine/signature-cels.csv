@@ -1,0 +1,17 @@
+sheet,fighter,id,x,y,w,h,anchorX,anchorY,scale
+guy-veil,guy,detail-veil-load,26,131,459,551,251,667,0.273
+guy-veil,guy,detail-veil-step,533,198,583,490,815,667,0.273
+guy-veil,guy,detail-veil-settle,1156,116,459,566,1374,667,0.273
+guy-veil,guy,detail-idle-b,1718,78,381,604,1891,667,0.273
+pulse-beam,pulseforge-reactor,beam-load,45,135,425,524,280,644,0.305
+pulse-beam,pulseforge-reactor,beam-fire,510,132,583,527,807,644,0.305
+pulse-beam,pulseforge-reactor,beam-settle,1114,128,503,533,1385,644,0.305
+pulse-beam,pulseforge-reactor,idle-b,1683,118,442,540,1913,644,0.305
+guy-move,guy,detail-step-pass-a,115,75,342,623,293,683,0.267
+guy-move,guy,detail-step-pass-b,673,75,325,625,833,685,0.267
+guy-move,guy,detail-jump-rise,1206,10,321,650,1362,675,0.267
+guy-move,guy,detail-land-soft,1698,161,404,537,1904,687,0.267
+pulse-move,pulseforge-reactor,walk-pass-a,116,112,292,530,275,626,0.305
+pulse-move,pulseforge-reactor,walk-pass-b,657,111,296,530,825,626,0.305
+pulse-move,pulseforge-reactor,jump-rise,1190,50,326,563,1368,624,0.305
+pulse-move,pulseforge-reactor,land-soft,1699,196,363,450,1900,626,0.305

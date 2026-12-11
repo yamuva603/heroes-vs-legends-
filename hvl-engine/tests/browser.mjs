@@ -166,6 +166,18 @@ try{
     await js("stockMode.value='training';stockMode.dispatchEvent(new Event('change'));sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));document.getElementById('pause').click();hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+64;tapHVL('KeyI');stepHVL(5);tapHVL('KeyJ');stepHVL(10);window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));tapHVL('KeyO');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));stepHVL(10);tapHVL('KeyP');stepHVL(15);");
     assert.equal(await js("hvl.match.state.fighters[0].combo"),4);
     assert.equal(await js("hvl.match.state.fighters[0].comboDamage"),222);
+    await js("document.getElementById('restart').click();document.getElementById('pause').click();hvl.match.state.fighters[0].meter=80;window.signatureStart=hvl.match.state.fighters[0].x;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyA'}));tapHVL('KeyB');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyA'}));stepHVL(8);");
+    assert(await js("hvl.match.state.fighters[0].state==='smoke-veil'&&hvl.match.state.fighters[0].x<signatureStart&&hvl.match.state.fighters[0].meter===50"));
+    await js("sparSlot.value='guy';sparSlot.dispatchEvent(new Event('change'));document.getElementById('debug').checked=false;const signatureSlot=document.getElementById('p1');signatureSlot.value='pulseforge-reactor';signatureSlot.dispatchEvent(new Event('change'));document.getElementById('pause').click();hvl.match.state.fighters[0].meter=80;hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+220;tapHVL('KeyB');stepHVL(17);");
+    await when("(()=>{const ctx=document.getElementById('arena').getContext('2d');const data=ctx.getImageData(0,240,960,165).data;let cyan=0;for(let k=0;k<data.length;k+=4)if(data[k]<130&&data[k+1]>195&&data[k+2]>205)cyan++;return cyan>700;})()");
+    if(process.env.HVL_BEAM_SCREENSHOT){
+        const picture=await js("document.getElementById('arena').toDataURL('image/png')");
+        const {writeFile}=await import('node:fs/promises');
+        await writeFile(process.env.HVL_BEAM_SCREENSHOT,Buffer.from(picture.split(',')[1],'base64'));
+    }
+    await js("stepHVL(23);");
+    assert(await js("hvl.match.state.fighters[0].state==='pulse-beam'&&hvl.match.state.fighters[0].combo===3&&hvl.match.state.fighters[0].meter===40"));
+    assert.match(await js("document.getElementById('signatures').textContent"),/Pulse Beam/);
     await js(`const legacyMode=document.getElementById('mode');legacyMode.value='training';legacyMode.dispatchEvent(new Event('change'));
         for(const [id,value] of [['p1','pulseforge'],['p2','velastrike'],['playStage','skyline-dock']]){
             const input=document.getElementById(id);input.value=value;input.dispatchEvent(new Event('change'));
@@ -279,4 +291,3 @@ try{
 }finally{
     ws?.close();edge.kill();server.kill();
 }
-

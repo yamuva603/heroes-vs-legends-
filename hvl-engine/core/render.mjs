@@ -101,6 +101,56 @@ export function audiencePose(person,stage,tick,cheer){
     return {x,frame,bob:Math.round(Math.sin(phase/12)*1.5)};
 }
 
+function timedMoveEffect(actor){
+    const move=actor.spec.moves[actor.state],effect=move?.effect;
+    return effect&&actor.age>=effect.from&&actor.age<effect.until?{move,effect}:null;
+}
+function drawMoveEffect(c,actor,x,y,zoom,tick,visual){
+    const {move,effect}=visual;
+    c.save();c.translate(x,y);c.scale(actor.facing*zoom,zoom);
+    if(effect.kind==='veil'){
+        const envelope=Math.sin(Math.PI*(actor.age-effect.from+1)/(effect.until-effect.from+1));
+        c.fillStyle=effect.color;
+        for(let i=0;i<7;i++){
+            const drift=Math.sin(tick*.19+i*1.7);
+            c.globalAlpha=envelope*(.18+(i%3)*.045);
+            c.beginPath();c.ellipse((i-3)*13+drift*9,-35-(i%4)*18,28+i*3,14+i*1.4,drift*.3,0,Math.PI*2);c.fill();
+        }
+        c.globalAlpha=envelope*.46;c.strokeStyle='#cadceb';c.lineWidth=1.4;
+        c.beginPath();c.ellipse(-5,-45,49,23,0,0,Math.PI*2);c.stroke();
+    }else{
+        const {x:origin,y:top,w:reach,h}=move.box;
+        const center=top+h/2;
+        const firing=actor.age>=move.startup&&actor.age<move.startup+move.active;
+        c.globalCompositeOperation='lighter';
+        c.fillStyle=effect.color;
+        const pulse=1+Math.sin(tick*.84)*.12;
+        if(firing){
+            const corona=h*pulse;
+            c.globalAlpha=.25;c.fillRect(origin,center-corona,reach,corona*2);
+            c.globalAlpha=.66;c.fillRect(origin,center-corona*.5,reach,corona);
+            const core=c.createLinearGradient(origin,center,origin+reach,center);
+            core.addColorStop(0,'#ffffff');core.addColorStop(.76,'#e5ffff');core.addColorStop(1,'#a0efff');
+            c.fillStyle=core;c.globalAlpha=.92;c.fillRect(origin,center-corona*.19,reach,corona*.38);
+            c.fillStyle='#ffffff';c.globalAlpha=.63;c.beginPath();
+            c.ellipse(origin+2,center,8+pulse*5,8+pulse*5,0,0,Math.PI*2);c.fill();
+            c.fillStyle=effect.color;c.globalAlpha=.75;
+            for(let i=0;i<10;i++){
+                const offset=(tick*23+i*37)%reach;
+                c.fillRect(origin+offset,center+Math.sin(i*4+tick)*corona*.72,7+(i%3)*4,2);
+            }
+        }else{
+            const radius=(5+Math.min(1,actor.age/Math.max(1,move.startup))*12)*pulse;
+            for(const [cx,cy] of [[origin-4,center],[5,-110]]){
+                const glow=c.createRadialGradient(cx,cy,1,cx,cy,radius*1.65);
+                glow.addColorStop(0,'#efffff');glow.addColorStop(.25,effect.color);glow.addColorStop(1,'#00dfff00');
+                c.globalAlpha=.8;c.fillStyle=glow;c.beginPath();c.arc(cx,cy,radius*1.65,0,Math.PI*2);c.fill();
+            }
+        }
+    }
+    c.restore();
+}
+
 export function renderGame(canvas, cache){
     const c=canvas.getContext('2d');
     const W=canvas.width,H=canvas.height;
@@ -211,8 +261,10 @@ export function renderGame(canvas, cache){
                 screenX(assist.x),screenY(assist.y),zoom,cache);
         }
         for(const [side,a] of fighters.entries()){
+            const visualEffect=timedMoveEffect(a);
             const x=screenX(a.x),y=screenY(a.y);
             c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(x,floor+3,a.spec.push*zoom,5,0,0,Math.PI*2);c.fill();
+            if(visualEffect?.effect.kind==='veil')drawMoveEffect(c,a,x,y,zoom,state.tick,visualEffect);
             if(a.spec.trainingRig)drawTrainingRig(c,a,x,y,zoom);
             else{
                 const smoothing=c.imageSmoothingEnabled;
@@ -222,7 +274,13 @@ export function renderGame(canvas, cache){
                 const view=readyVisual(requested,previousReady.get(a),cache);
                 if(view){
                     if(view===requested&&view.sample)previousReady.set(a,view);
+                    c.save();
+                    if(visualEffect?.effect.kind==='veil'){
+                        const {from,until,opacity=.55}=visualEffect.effect;
+                        c.globalAlpha=1-(1-opacity)*Math.sin(Math.PI*(a.age-from+1)/(until-from+1));
+                    }
                     drawVisual(c,a.spec,stateName,age,a.facing,x,y,zoom,cache,view);
+                    c.restore();
                 }
                 c.imageSmoothingEnabled=smoothing;
             }
@@ -249,6 +307,10 @@ export function renderGame(canvas, cache){
                     c.strokeRect(screenX(b.x),screenY(b.y),b.w*zoom,b.h*zoom);
                 }
             }
+        }
+        for(const actor of fighters){
+            const visual=timedMoveEffect(actor);
+            if(visual?.effect.kind==='beam')drawMoveEffect(c,actor,screenX(actor.x),screenY(actor.y),zoom,state.tick,visual);
         }
         if(debug)for(const event of events)if(event.contact){
             for(const [box,color] of [[event.contact.hitbox,'#fff3a8'],[event.contact.hurtbox,'#a8ffdd']]){
@@ -295,4 +357,3 @@ export function renderGame(canvas, cache){
         return particles.length;
     };
 }
-

@@ -37,6 +37,25 @@ function load(){
             }
         }
         saved.teamMode??=structuredClone(defaults.teamMode);
+        for(const fighter of saved.characters){
+            const template=defaults.characters.find(character=>character.id===fighter.id);
+            const id=template?.signature;
+            if(!id||fighter.signature||fighter.moves[id])continue;
+            fighter.signature=id;
+            fighter.moves[id]=structuredClone(template.moves[id]);
+            fighter.animations[id]=structuredClone(template.animations[id]);
+            fighter.animationRequirements??={};
+            fighter.animationRequirements[id]=structuredClone(template.animationRequirements[id]);
+            fighter.commands??=[];
+            if(!fighter.commands.some(command=>command.buttons.includes('signature')))
+                fighter.commands.push(structuredClone(template.commands.find(command=>command.action===id)));
+            for(const [key,move] of Object.entries(template.moves)){
+                const rule=move.cancelRules?.find(rule=>rule.to===id);
+                const savedMove=fighter.moves[key];
+                if(rule&&savedMove?.cancelRules&&!savedMove.cancelRules.some(rule=>rule.to===id))
+                    savedMove.cancelRules.push(structuredClone(rule));
+            }
+        }
         const tokyo=defaults.stages.find(item=>item.id==='tokyo-station');
         if(tokyo&&saved.stage.id!==tokyo.id&&!saved.stages?.some(item=>item.id===tokyo.id))
             saved.stages=[...(saved.stages??[]),structuredClone(tokyo)];
@@ -67,11 +86,11 @@ const renderEvents=[];
 let lessonProgress=0;
 const defaultKeys=[
     {KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyI:'lp',KeyO:'arcade-heavy',KeyP:'special',
-        KeyJ:'lk',KeyK:'hk',KeyL:'throw',KeyM:'pushblock',KeyF:'assist',Semicolon:'tag',
+        KeyB:'signature',KeyJ:'lk',KeyK:'hk',KeyL:'throw',KeyM:'pushblock',KeyF:'assist',Semicolon:'tag',
         KeyU:'lp',KeyY:'hp',KeyH:'special',KeyG:'throw',ShiftLeft:'dash'},
-    {ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'hp',Numpad1:'lk',Numpad2:'hk',Numpad3:'dash',Numpad6:'special',Numpad0:'throw',Numpad7:'tag',Numpad8:'assist',Numpad9:'pushblock'},
+    {ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'hp',Numpad1:'lk',Numpad2:'hk',Numpad3:'dash',Numpad6:'special',Numpad0:'throw',Numpad7:'tag',Numpad8:'assist',Numpad9:'pushblock',NumpadDecimal:'signature'},
 ];
-const defaultPad={0:'lk',1:'hk',2:'lp',3:'hp',4:'throw',5:'special',6:'pushblock',7:'dash',12:'jump',13:'down',14:'left',15:'right'};
+const defaultPad={0:'lk',1:'hk',2:'lp',3:'hp',4:'throw',5:'special',6:'pushblock',7:'dash',8:'signature',12:'jump',13:'down',14:'left',15:'right'};
 const playInput=()=>$('mode').value==='practice'?{}:project.input??{};
 const keyBindings=side=>playInput().keyboard?.[side]??defaultKeys[side];
 const directions=['left','right','down'];
@@ -783,6 +802,12 @@ function render(now){
             (1+team.reserves.filter(reserve=>reserve?.life>0).length)+' alive · '+team.tagCooldown+'f tag · '+
             team.assistCooldown+'f assist').join(' / '):null;
         $('matchStatus').textContent=replay?'Replay · Tick '+display.tick:paused?'Paused':display.phase==='finish'?'Round complete · Restart to rematch':(botStatus&&teamStatus?[botStatus,teamStatus].join(' · '):botStatus??teamStatus)??($('mode').value==='practice'?'Combo practice':$('mode').value==='training'?'Training':'Local versus');
+        $('signatures').textContent=display.fighters.flatMap((actor,side)=>{
+            const id=actor.spec.signature,move=actor.spec.moves[id];
+            if(!move)return [];
+            const remaining=Math.max(0,(actor.moveReady?.[id]??0)-display.tick);
+            return ['P'+(side+1)+' '+move.name+' · '+(remaining?Math.ceil(remaining/6)/10+'s':actor.meter>=(move.cost??0)?'Ready':Math.ceil(move.cost-actor.meter)+' meter needed')];
+        }).join(' / ');
         const counters=display.fighters.flatMap((actor,side)=>actor.lastDamage!==undefined&&display.tick<=actor.comboUntil?
             ['P'+(side+1)+' · Hit '+actor.lastDamage+' · Combo '+actor.comboDamage+
                 ' ('+actor.combo+' '+(actor.combo===1?'hit':'hits')+')']:[]);
@@ -807,4 +832,3 @@ function render(now){
 }
 requestAnimationFrame(render);
 window.hvl={get match(){return match;},get project(){return project;},get session(){return session;}};
-

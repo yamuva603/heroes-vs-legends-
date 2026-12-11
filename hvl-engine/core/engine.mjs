@@ -194,6 +194,8 @@ export function validate(game,behaviors={}) {
         if(c.hurtboxes!==undefined)boxList(c.hurtboxes,c.id+' hurtboxes');
         if(!c.animations?.idle?.frames?.length)throw Error(c.id+' requires an idle animation');
         if(!c.moves||typeof c.moves!=='object'||Array.isArray(c.moves))throw Error(c.id+' requires a move map');
+        if(c.signature!==undefined&&(!Object.hasOwn(c.moves,c.signature)||typeof c.signature!=='string'))
+            throw Error(c.id+' signature must name a move');
         if(c.assist!==undefined&&(!Object.hasOwn(c.moves,c.assist)||c.moves[c.assist]?.projectile))
             throw Error(c.id+' assist must name a melee move');
         if(c.defense?.reactionGravity!==undefined)number(c.defense.reactionGravity,c.id+' reaction gravity',.01,20);
@@ -213,6 +215,21 @@ export function validate(game,behaviors={}) {
             if(!['mid','low','overhead','high','throw'].includes(m.level))throw Error('Invalid attack level for '+id);
             if(m.advance!==undefined)number(m.advance,id+' advance',-80,80);
             if(m.movement!==undefined)validateMovement(m.movement,id);
+            for(const key of ['cost','cooldown','meterGain','blockMeterGain'])if(m[key]!==undefined)
+                number(m[key],id+' '+key,0,key==='cooldown'?3600:1000);
+            if(m.cooldown!==undefined&&!Number.isInteger(m.cooldown))throw Error(id+' invalid cooldown');
+            for(const key of ['noContact','brakeOnStart'])if(m[key]!==undefined&&typeof m[key]!=='boolean')
+                throw Error(id+' invalid '+key);
+            if(m.noContact&&(m.projectile||m.windows))throw Error(id+' non-contact move has offensive properties');
+            if(m.effect!==undefined){
+                const effect=m.effect;
+                if(!effect||!['beam','veil'].includes(effect.kind)||!/^#[0-9a-f]{6}$/i.test(effect.color)||
+                    !Number.isInteger(effect.from)||!Number.isInteger(effect.until)||effect.from<0||
+                    effect.until<=effect.from||effect.until>m.startup+m.active+m.recovery)
+                    throw Error(id+' invalid timed effect');
+                if(effect.opacity!==undefined)number(effect.opacity,id+' effect opacity',.25,1);
+                if(effect.kind==='beam'&&!m.box)throw Error(id+' beam effect requires an attack box');
+            }
             if(m.fallFinish!==undefined)number(m.fallFinish,id+' fall speed',1,32);
             if(m.airThrow!==undefined&&(typeof m.airThrow!=='boolean'||m.airThrow&&
                 (m.level!=='throw'||m.groundOnly)))throw Error(id+' invalid air throw');
@@ -234,10 +251,10 @@ export function validate(game,behaviors={}) {
                     !Number.isInteger(range[0])||!Number.isInteger(range[1])||range[0]<m.startup||
                     range[0]>=range[1]||range[1]>m.startup+m.active||i>0&&range[0]<m.windows[i-1][1])))
                 throw Error(id+' active windows must be ordered, disjoint and inside the active span');
-            if(!m.projectile){
+            if(!m.projectile&&!m.noContact){
                 if(m.hitboxes!==undefined)boxList(m.hitboxes,'Attack '+id);
                 else box(m.box,'Attack '+id);
-            }else{
+            }else if(m.projectile){
                 if(m.projectile.hitboxes!==undefined)boxList(m.projectile.hitboxes,'Projectile '+id);
                 else box(m.projectile.box,'Projectile '+id);
                 number(m.projectile.speed,'Projectile speed',.1,80);number(m.projectile.life,'Projectile life',1,600);
@@ -291,7 +308,7 @@ export function targetRecovery(actor){
 }
 function attackRegions(a){
     const m=a.spec.moves[a.state];
-    if(!m||m.projectile)return [];
+    if(!m||m.projectile||m.noContact)return [];
     const window=activeWindow(m,a.age);
     if(window<0||(m.windows?a.hitWindow===window:a.hit))return [];
     const frame=spriteOf(a)?.frame;
@@ -412,7 +429,9 @@ export function createMatch(config,options={}) {
         const incoming=createActor(spec,clamp(outgoing.x,spec.push,stage.width-spec.push),outgoing.facing);
         incoming.life=reserve.life;
         incoming.meter=teamRules.sharedMeter?Math.min(outgoing.meter,spec.meter):reserve.meter;
-        team.reserves[team.activeIndex]={life:outgoing.life,meter:outgoing.meter};
+        if(reserve.moveReady)incoming.moveReady={...reserve.moveReady};
+        team.reserves[team.activeIndex]={life:outgoing.life,meter:outgoing.meter,
+            ...(outgoing.moveReady?{moveReady:{...outgoing.moveReady}}:{})};
         team.reserves[next]=null;team.activeIndex=next;team.tagCooldown=teamRules.tagCooldown??180;
         s.fighters[side]=incoming;
         s.projectiles=s.projectiles.filter(projectile=>projectile.owner!==side);
@@ -534,7 +553,7 @@ export function createMatch(config,options={}) {
             if(a.stun===0&&!a.hardLanding)delete a.reaction;
         }else {
             if(current&&a.age>=current.startup+current.active+current.recovery){
-                enter(a,onGround(a)?'idle':'jump');locked=false;
+                enter(a,onGround(a)?'idle':'jump');delete a.moveDirection;locked=false;
             }
             let selected;
             const canAct=(p,command)=>{
@@ -558,7 +577,7 @@ export function createMatch(config,options={}) {
                 if(motion)return canMove(motion,a,moveId,s.tick)&&
                     (!locked||!!motion.cancel&&cancel());
                 if(action==='jump'||action==='dash')return onGround(a)&&(!locked||!!current?.cancelRules&&cancel());
-                const eligible=!!candidate&&!(candidate.groundOnly&&!onGround(a))&&!(candidate.airThrow&&onGround(a))&&a.meter>=(candidate.cost??0);
+                const eligible=!!candidate&&!(candidate.groundOnly&&!onGround(a))&&!(candidate.airThrow&&onGround(a))&&a.meter>=(candidate.cost??0)&&(a.moveReady?.[moveId]??0)<=s.tick;
                 const dashOpen=refined(a)&&['dash','backdash'].includes(a.mobilityAction?.key)&&a.age>=2;
                 const accepted=eligible&&(!locked||dashOpen||!!custom?.allowAttack||cancel());
                 if(observe&&locked&&current)observe({kind:'cancel',side:index,from:a.state,
@@ -578,6 +597,7 @@ export function createMatch(config,options={}) {
                 a.pending.splice(0,a.pending.indexOf(desired)+1);
                 if(selected.consume&&a.commandInput)a.commandInput.consumed=s.tick;
                 delete a.attackOutcome;
+                delete a.moveDirection;
                 const motion=ability(moveId);
                 const nextState=a.spec.states?.[moveId];
                 if(custom?.exitEvent)emit(custom.exitEvent,a.x,a.y,index);
@@ -598,7 +618,15 @@ export function createMatch(config,options={}) {
                 else{
                     enter(a,moveId);a.age=0;a.hit=false;locked=true;
                     delete a.hitWindow;
-                    a.meter-=a.spec.moves[a.state].cost??0;
+                    const move=a.spec.moves[a.state];
+                    a.meter-=move.cost??0;
+                    if(move.brakeOnStart)a.vx=0;
+                    if(move.cooldown){
+                        a.moveReady??={};
+                        a.moveReady[moveId]=s.tick+move.cooldown;
+                    }
+                    if(move.movement?.lockDirection)
+                        a.moveDirection=(input.right?1:0)-(input.left?1:0)||a.facing;
                 }
             }
             if(!locked&&onGround(a)&&a.state!=='dash'){
@@ -630,7 +658,8 @@ export function createMatch(config,options={}) {
         const moveMotion=special?.movement;
         const moveMotionActive=moveMotion&&a.age>=(moveMotion.start??0)&&
             a.age<(moveMotion.start??0)+(moveMotion.duration??1);
-        if(moveMotionActive)movementVelocity(a,input,moveMotion);
+        if(moveMotionActive)movementVelocity(a,a.moveDirection===undefined?input:{left:a.moveDirection<0,right:a.moveDirection>0},moveMotion);
+        else if(moveMotion?.stopAtEnd&&a.age===(moveMotion.start??0)+(moveMotion.duration??1))a.vx=0;
         if(special?.advance!==undefined&&activeWindow(special,a.age)>=0)a.vx=a.facing*special.advance;
         if(special?.behavior)behaviors[special.behavior]({actor:a,opponent:b,move:special,tick:s.tick,input});
         if(special?.projectile&&a.age===special.startup&&!a.hit){
@@ -724,6 +753,7 @@ export function createMatch(config,options={}) {
         if(!guard&&m.knockdown&&onGround(b))b.stun=wakeTiming(target,b.stun);
         delete b.mobilityAction;
         delete b.customState;
+        delete b.moveDirection;
         if(!guard&&m.throwArc){
             const releaseSide=a.facing*(m.throwSide==='back'?-1:1);
             const distance=m.throwSide==='back'?76:120;
@@ -739,7 +769,7 @@ export function createMatch(config,options={}) {
             b.facing=a.facing;
         }
         b.vx=a.facing*(m.throwSide==='back'?-1:1)*(guard?(m.push??4)*.45:(m.push??4));
-        a.meter=clamp(a.meter+(guard?5:12),0,a.spec.meter);
+        a.meter=clamp(a.meter+(guard?(m.blockMeterGain??5):(m.meterGain??12)),0,a.spec.meter);
         b.meter=clamp(b.meter+6,0,b.spec.meter);
         s.freeze=Math.max(s.freeze,m.stop);
         if(refined(a)&&contact?.hitbox&&contact.hurtbox){
@@ -921,5 +951,4 @@ export function createMatch(config,options={}) {
     }
     return {state:s,step,setObserver(callback){observe=callback;}};
 }
-
 

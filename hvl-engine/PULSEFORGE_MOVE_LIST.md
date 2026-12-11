@@ -30,3 +30,4 @@ The source sheets were generated with built-in ImageGen. The combat prompt reque
 
 Select Pulseforge as Player 2 in **Training** and choose **Adaptive spar**. The dummy uses ordinary game inputs to close distance, block visible attacks, punish jumps, and follow confirmed hits. To rerun the combo search, run `node analyze-pulseforge.mjs pulseforge-analysis.json` from the engine folder. The JSON lists exact button ticks and failure counts.
 
+**B — Pulse Beam.** A three-hit energy beam that costs 40 meter. On hit, press B after Piston Cross or Piston Rush.

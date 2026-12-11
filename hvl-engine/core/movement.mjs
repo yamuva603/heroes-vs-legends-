@@ -13,6 +13,8 @@ export function validateMovement(definition,label){
         if(value!==undefined&&(!Number.isFinite(value)||value<min||value>max||integer&&!Number.isInteger(value)))
             throw Error(label+' has invalid '+key);
     }
+    for(const key of ['lockDirection','stopAtEnd'])if(definition[key]!==undefined&&typeof definition[key]!=='boolean')
+        throw Error(label+' invalid '+key);
     if(definition.states!==undefined&&(!Array.isArray(definition.states)||definition.states.some(state=>typeof state!=='string')))
         throw Error(label+' has invalid state restrictions');
 }
