@@ -49,10 +49,16 @@ try{
     };
     await command('Runtime.enable');await command('Page.enable');
     await command('Page.navigate',{url:process.env.HVL_OFFLINE?pathToFileURL(path.resolve(process.env.HVL_OFFLINE)).href:'http://127.0.0.1:'+port});
-    await when("!!window.hvl && hvl.match.state.tick>0");
+    await when("!!window.hvl && !document.getElementById('intro').hidden");
+    await js("document.getElementById('introStart').click()");
+    await when("hvl.match.state.tick>0 && document.getElementById('game').hidden===false");
     assert(await js("hvl.match.state.fighters.every(actor=>actor.spec.id==='guy')"));
     assert.equal(await js('hvl.match.state.stage.id'),'guy-dojo');
     assert(await js("['p1','p2','editFighter'].every(id=>['pulseforge','velastrike'].every(value=>document.getElementById(id).querySelector('option[value='+value+']').hidden))"));
+    await js("document.getElementById('mainMenu').click();const menuMode=document.getElementById('introMode');menuMode.value='team-training';document.getElementById('introP1').value='astrid';document.getElementById('introP1Tag').value='guy';document.getElementById('introP2').value='pulseforge-reactor';document.getElementById('introP2Tag').value='guy';document.getElementById('introStart').click();");
+    await when("hvl.match.state.training&&hvl.match.state.teams[0].rosterIds[0]==='astrid'&&hvl.match.state.teams[0].rosterIds[1]==='guy'");
+    await js("document.getElementById('mainMenu').click();menuMode.value='versus';document.getElementById('introP1').value='guy';document.getElementById('introP2').value='guy';document.getElementById('introStart').click();");
+    await when("hvl.match.state.fighters.every(actor=>actor.spec.id==='guy')");
     await command('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,x:18,y:14});
     await command('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:18,y:14});
     await js("window.tokyoCheerPlayed=false;const NativeAudio=window.Audio;window.Audio=class extends NativeAudio{constructor(src){super(src);if(src.startsWith('data:audio/ogg'))window.tokyoCheerPlayed=true;}};const stagePicker=document.getElementById('playStage');stagePicker.value='tokyo-station';stagePicker.dispatchEvent(new Event('change'));const tokyoFighter=document.getElementById('p2');tokyoFighter.value='pulseforge-reactor';tokyoFighter.dispatchEvent(new Event('change'));");
@@ -262,6 +268,8 @@ try{
     await command('Page.reload');
     await when('window.hvl?.project.stage.width===1500');
     assert.equal(await js('hvl.project.characters[0].animations.idle.frames.at(-1).anchor[0]'),17);
+    await js("document.getElementById('introStart').click()");
+    await when("document.getElementById('game').hidden===false");
     await js("const setup=document.getElementById('playStage');setup.value='skyline-dock';setup.dispatchEvent(new Event('change'));");
     assert.equal(await js('hvl.match.state.stage.width'),1500);
     await js(`document.getElementById('studioTab').click();document.getElementById('loadDemo').click();
@@ -311,6 +319,8 @@ try{
         const input=document.getElementById('import');input.files=files.files;input.dispatchEvent(new Event('change'));
     })()`);
     await when("hvl.project.characters.some(actor=>actor.id==='dev-flight')");
+    await js("document.getElementById('introStart').click()");
+    await when("document.getElementById('game').hidden===false");
     await js(`document.getElementById('gameTab').click();const setupMode=document.getElementById('mode');
         setupMode.value='training';setupMode.dispatchEvent(new Event('change'));const fighter=document.getElementById('p1');
         fighter.value='dev-flight';fighter.dispatchEvent(new Event('change'));

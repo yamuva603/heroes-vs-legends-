@@ -12,7 +12,7 @@ In **Studio → Configuration editor**, select **Load examples**. Return to Play
 
 See [SCHEMAS.md](SCHEMAS.md), [EXTENSIONS.md](EXTENSIONS.md), and [CUSTOMIZATION_MATRIX.md](CUSTOMIZATION_MATRIX.md).
 
-Open the offline HTML build with Edge or Chrome. Select **Play** for training or local versus and **Studio** to import PNGs, review frames, and edit sprite anchors or stage placement. Use **Export JSON** for a portable project copy. Browser storage is scoped to the current origin or local file.
+Open the offline HTML build with Edge or Chrome. The arcade start screen lets you choose Versus, Practice, Team Practice or Team Versus, select both fighters and teammates, and choose a stage before entering the match. Use **Main menu** to return to setup, or **Studio** to import PNGs, review frames, and edit sprite anchors or stage placement. Use **Export JSON** for a portable project copy. Browser storage is scoped to the current origin or local file.
 
 ## Source workflow
 

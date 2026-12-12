@@ -86,6 +86,7 @@ function load(){
     catch{return structuredClone(defaults);}
 }
 let project=load(), match, matchProject, paused=false, editing=false, previewPlaying=false, previewAge=0;
+let matchStarted=false, teamRosterSelections=null;
 const embeddedAssets={};
 const loadTexture=assetCache();
 const assetSource=url=>resolveAsset(replay?session.project:editing?project:matchProject??project,url,embeddedAssets);
@@ -239,6 +240,16 @@ function setFighters(){
     fill('p1',entries,$('p1').value||project.defaultFighters?.[0]||entries[0][0]);
     fill('p2',entries,$('p2').value||project.defaultFighters?.[1]||entries[1][0]);
     fill('editFighter',entries,$('editFighter').value||project.defaultFighters?.[0]||entries[0][0]);
+    const defaultP1=project.defaultFighters?.[0]??entries[0][0];
+    const defaultP2=project.defaultFighters?.[1]??entries[1]?.[0]??entries[0][0];
+    const teamDefaults=project.teamMode?.rosters??[[defaultP1,defaultP2],[defaultP2,defaultP1]];
+    const rosterDefaults=[[defaultP1,teamDefaults[0]?.[1]??defaultP2],[defaultP2,teamDefaults[1]?.[1]??defaultP1]];
+    const introEntries=['introP1','introP1Tag','introP2','introP2Tag'];
+    const introValues=Object.fromEntries(introEntries.map(id=>[id,$(id).value]));
+    fill('introP1',entries,introValues.introP1||rosterDefaults[0][0]);
+    fill('introP1Tag',entries,introValues.introP1Tag||rosterDefaults[0][1]);
+    fill('introP2',entries,introValues.introP2||rosterDefaults[1][0]);
+    fill('introP2Tag',entries,introValues.introP2Tag||rosterDefaults[1][1]);
     for(const id of ['p1','p2','editFighter']){
         const select=$(id);
         for(const option of select.options)option.hidden=['pulseforge','velastrike'].includes(option.value);
@@ -247,8 +258,54 @@ function setFighters(){
     }
     fill('playStage',[project.stage,...(project.stages??[])].map(stage=>[stage.id,stage.name]),
         $('playStage').value||project.defaultTrainingStage);
+    fill('introStage',[project.stage,...(project.stages??[])].map(stage=>[stage.id,stage.name]),
+        $('introStage').value||project.defaultTrainingStage);
+    for(const id of introEntries){
+        const select=$(id);
+        for(const option of select.options)option.hidden=['pulseforge','velastrike'].includes(option.value);
+        if(select.selectedOptions[0]?.hidden)
+            select.value=[...select.options].find(option=>!option.hidden)?.value??'';
+    }
     for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
+    for(const value of ['team','team-training'])$('introMode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
+    if(!project.teamMode&&['team','team-training'].includes($('introMode').value))$('introMode').value='versus';
+    updateIntroMode();
+}
+function updateIntroMode(){
+    const team=['team','team-training'].includes($('introMode').value);
+    for(const id of ['introP1Tag','introP2Tag'])$(id).disabled=!team;
+    $('introTeamNote').textContent=team?
+        ($('introMode').value==='team-training'?'Team practice gives Player 1 control and leaves Player 2 as the training dummy.':'Both sides are playable; P tags and L calls the reserve assist.'):
+        'Choose a fighter for each side. Teammate slots are used when you select a team mode.';
+}
+function introTeam(){
+    const all=project.characters.map(character=>character.id);
+    const fallback=(primary,other)=>other!==primary&&all.includes(other)?other:all.find(id=>id!==primary)??primary;
+    const p1=$('introP1').value,p2=$('introP2').value;
+    return [[p1,fallback(p1,$('introP1Tag').value)],[p2,fallback(p2,$('introP2Tag').value)]];
+}
+function startIntro(){
+    const introMode=$('introMode').value;
+    const mode=introMode==='training'?'training':introMode;
+    $('mode').value=mode;
+    $('p1').value=$('introP1').value;
+    $('p2').value=$('introP2').value;
+    $('playStage').value=$('introStage').value;
+    teamRosterSelections=['team','team-training'].includes(introMode)?introTeam():null;
+    matchStarted=true;
+    reset();
+    $('intro').hidden=true;$('game').hidden=false;
+    document.querySelectorAll('#game button').forEach(button=>button.blur());
+}
+function showMenu(){
+    stopRecording('Returned to the main menu.');
+    leaveReplay();
+    clearInput();
+    matchStarted=false;
+    paused=false;
+    $('game').hidden=true;$('studio').hidden=true;$('intro').hidden=false;
+    $('gameTab').classList.add('active');$('studioTab').classList.remove('active');
 }
 function reset(){
     clearCrowd();
@@ -267,7 +324,10 @@ function reset(){
         training:{enabled:practice||trainingMode,dummy:practice?'idle':$('dummy').value,
             infiniteHealth:$('health').checked,infiniteBoth:!practice&&$('bot1').checked&&$('bot2').checked,infiniteMeter:$('meter').checked,
             quickWake:$('quickWake').checked,...(trainingSpacing===undefined?{}:{spacing:trainingSpacing})}};
-    if(teamMode&&project.teamMode)Object.assign(matchSettings,{teamPlay:true,teams:project.teamMode.rosters});
+    if(teamMode&&project.teamMode)Object.assign(matchSettings,{
+        teamPlay:true,
+        teams:teamRosterSelections??project.teamMode.rosters,
+    });
     match=createMatch(matchProject,matchSettings);
     const fighters=matchSettings.teams?.flat()??matchSettings.ids;
     for(const id of new Set(fighters))preloadFighter(matchProject.characters.find(character=>character.id===id),cache);
@@ -332,6 +392,10 @@ function advance(){
     sound(match.state.events);
 }
 const clock=fixedClock(advance);
+$('introStart').onclick=startIntro;
+$('introMode').onchange=updateIntroMode;
+$('introStudio').onclick=()=>tab(true);
+$('mainMenu').onclick=showMenu;
 $('pause').onclick=()=>{togglePause();$('pause').blur();};
 $('step').onclick=()=>{if(!paused)togglePause();advance();$('step').blur();};
 $('restart').onclick=reset;
@@ -359,9 +423,11 @@ const status=message=>$('editorStatus').textContent=message;
 function tab(studio){
     if(studio){stopRecording('Opened Studio.');leaveReplay();}
     editing=studio;clearInput();
-    $('game').hidden=studio;$('studio').hidden=!studio;
+    $('intro').hidden=studio||matchStarted;
+    $('game').hidden=studio||!matchStarted;
+    $('studio').hidden=!studio;
     $('studioTab').classList.toggle('active',studio);$('gameTab').classList.toggle('active',!studio);
-    if(!studio)reset();
+    if(!studio&&matchStarted)reset();
 }
 $('gameTab').onclick=()=>tab(false);$('studioTab').onclick=()=>tab(true);
 $('editFighter').onchange=setEditor;$('animation').onchange=()=>setFrames();$('frame').onchange=setAnchor;

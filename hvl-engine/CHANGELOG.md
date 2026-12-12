@@ -1,5 +1,11 @@
 # Changelog
 
+# Arcade start screen
+
+- Added a navigable start screen before gameplay with Versus, Practice, Team Practice and Team Versus choices.
+- Added Player 1/2 fighter and teammate selectors plus stage selection; selected rosters are passed into the existing team engine without changing combat rules.
+- Added Main menu and Studio navigation so the match setup remains reachable after a fight starts.
+
 # Team practice and partner controls
 
 - Added a **Team practice (2v2)** mode that keeps team rosters, tag entry protection, assists and reserve state active while using training health/meter, dummy behavior and no round timer.
