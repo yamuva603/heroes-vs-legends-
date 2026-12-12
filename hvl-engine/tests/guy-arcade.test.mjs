@@ -48,4 +48,3 @@ test('pushblock input cannot activate from idle or hitstun',()=>{
     assert(!events.some(event=>event.kind==='pushblock'));
     assert.equal(match.state.fighters[0].state,'hit');
 });
-

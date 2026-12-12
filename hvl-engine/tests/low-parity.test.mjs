@@ -56,4 +56,3 @@ test('one uppercut gives either defender the same airborne path without changing
     assert.deepEqual(paths[0],paths[1]);
     assert.notEqual(project.characters.find(c=>c.id===roster[0]).gravity,project.characters.find(c=>c.id===roster[1]).gravity);
 });
-

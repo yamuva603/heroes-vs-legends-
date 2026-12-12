@@ -27,4 +27,3 @@ At 65, removing the new Arc Kick cancel falls back to I → O → P for 204 dama
 4. **Finish the stance art.** Add two subtle idle cels, a distinct attack anticipation pose and more walk and landing frames on the shared footline. Keep the guard silhouette distinct so the opponent can read it.
 
 **Adaptive spar** is a deterministic practice opponent with spacing, delayed reactions and hit-confirmed chains. The separate search runs trial matches and compares route outcomes. It currently studies Pulseforge against Guy at fixed starting distances, with idle and guard drills. It does not establish matchup balance or learn from live players.
-

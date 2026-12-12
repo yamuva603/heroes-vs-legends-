@@ -62,4 +62,3 @@ test('blocked attacks report zero damage and do not raise combo damage',()=>{
     assert.equal(results[0]?.damage,0);
     assert.equal(match.state.fighters[0].comboDamage,undefined);
 });
-

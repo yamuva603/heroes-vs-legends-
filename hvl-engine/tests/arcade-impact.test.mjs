@@ -128,4 +128,3 @@ test('crossbow no longer cancels its own recovery on hit',()=>{
     for(let tick=0;tick<15;tick++)match.step();
     assert.equal(events.filter(event=>event.kind==='action'&&event.move==='special').length,1);
 });
-

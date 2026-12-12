@@ -36,4 +36,3 @@ test('the audience is portable and presentation-only',()=>{
     const {stage:artB,...stateB}=b.state;
     assert.deepEqual(stateA,stateB);
 });
-

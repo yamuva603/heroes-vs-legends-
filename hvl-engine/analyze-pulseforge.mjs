@@ -89,4 +89,3 @@ if(process.argv[1]?.endsWith('analyze-pulseforge.mjs')){
     await writeFile(process.argv[2]??'pulseforge-analysis.json',JSON.stringify(report,null,2));
     for(const {distance,routes} of current)console.log(distance,routes[0]);
 }
-

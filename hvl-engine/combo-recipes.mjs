@@ -77,4 +77,19 @@ export const comboRecipes=[
     {fighter:'vera-strike',name:'Jump-in Violet Dive',gap:78,steps:[
         jump,air('air-lk','lk','LK'),air('violet-dive','hk','Down+HK',{down:true}),
     ]},
+    {fighter:'astrid',name:'Spearline Confirm',gap:92,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'astrid',name:'Runic Sweep Launch',gap:58,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hp','hp','Down+HP',{down:true}),
+    ]},
+    {fighter:'astrid',name:'Ascension Wing Route',gap:58,meter:40,steps:[
+        ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'astrid',name:'Defensive Halo',gap:48,steps:[
+        ground('crouch-hk','hk','Down+HK',{down:true}),
+    ]},
+    {fighter:'astrid',name:'Celestial Air Control',gap:58,meter:40,steps:[
+        ground('special','lp','236+LP',{motion:'236'}),
+    ]},
 ];

@@ -123,4 +123,3 @@ test('Pulseforge retains a neutral ground throw and cannot neutral throw in the 
         if(!air)until(match,()=>!!guy.throwMotion);
     }
 });
-

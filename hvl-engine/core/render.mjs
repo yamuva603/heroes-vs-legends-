@@ -163,9 +163,30 @@ function drawMoveEffect(c,actor,x,y,zoom,tick,visual){
     c.restore();
 }
 
+function drawFlightWings(c,x,y,zoom,facing,color,tick){
+    c.save();
+    c.translate(x,y);c.scale(facing*zoom,zoom);
+    c.globalCompositeOperation='lighter';
+    c.strokeStyle=color;c.fillStyle=color;c.lineWidth=1.5;
+    const beat=Math.sin(tick*.19)*9;
+    for(const [offset,alpha] of [[9,.24],[-3,.37]]){
+        c.globalAlpha=alpha;
+        c.beginPath();c.moveTo(offset,-109);
+        c.quadraticCurveTo(-37,-152-beat,-94,-159-beat);
+        for(let feather=0;feather<6;feather++){
+            const x=-93+feather*12,y=-151+feather*6-beat;
+            c.quadraticCurveTo(x+10,y+9,x+2,y+20);
+        }
+        c.quadraticCurveTo(-25,-104,offset,-109);c.closePath();c.fill();
+        c.globalAlpha=alpha+.15;c.stroke();
+    }
+    c.restore();
+}
+
 export function signatureReadout(actor,tick){
     const id=actor.spec.signature,move=actor.spec.moves[id];
     if(!move)return null;
+    if(actor.flightUntil>tick)return {phase:'active',text:move.name+' · Flight '+Math.ceil((actor.flightUntil-tick)/6)/10+'s'};
     const remaining=Math.max(0,(actor.moveReady?.[id]??0)-tick);
     const missing=Math.max(0,Math.ceil((move.cost??0)-actor.meter));
     const phase=actor.state===id?'active':remaining?'cooldown':missing?'meter':'ready';
@@ -287,6 +308,7 @@ export function renderGame(canvas, cache){
             const visualEffect=timedMoveEffect(a);
             const x=screenX(a.x),y=screenY(a.y);
             c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(x,floor+3,a.spec.push*zoom,5,0,0,Math.PI*2);c.fill();
+            if(a.flightUntil>state.tick)drawFlightWings(c,x,y,zoom,a.facing,a.spec.color,state.tick);
             if(['veil','rush'].includes(visualEffect?.effect.kind))drawMoveEffect(c,a,x,y,zoom,state.tick,visualEffect);
             if(a.spec.trainingRig)drawTrainingRig(c,a,x,y,zoom);
             else{

@@ -9,7 +9,7 @@ const root=new URL('./',import.meta.url);
 const project=JSON.parse(await readFile(new URL('project.json',root),'utf8'));
 const fighter=project.characters.find(spec=>spec.id===id);
 if(!fighter)throw Error('Unknown fighter '+id);
-const mime={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',ogg:'audio/ogg',wav:'audio/wav',mp3:'audio/mpeg'};
+const mime={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',ogg:'audio/ogg',wav:'audio/wav',mp3:'audio/mpeg'};
 const bundle=await portablePackage(project,'character',fighter,async source=>{
     const url=new URL(source,root);
     if(url.protocol!=='file:'||!url.href.startsWith(root.href))throw Error('Expected project-local asset '+source);

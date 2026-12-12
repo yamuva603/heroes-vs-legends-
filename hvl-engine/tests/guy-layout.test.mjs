@@ -163,4 +163,3 @@ test('recovery roll moves in either current input direction, then returns contro
         assert.equal(victim.state,'lp');
     }
 });
-

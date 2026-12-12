@@ -13,11 +13,12 @@ test('fixed simulation clock is invariant across render cadence',()=>{
 test('different fighters retain their own moves, physics and assets',async()=>{
     validate(config);assert.notEqual(config.characters[0].speed,config.characters[1].speed);
     for(const c of config.characters){
-        assert.equal(Object.keys(c.moves).length,c.id==='guy'?23:c.id==='pulseforge-reactor'?20:c.id==='vera-strike'?19:14);
+        assert.equal(Object.keys(c.moves).length,c.id==='guy'?23:c.id==='pulseforge-reactor'?20:c.id==='vera-strike'?19:c.id==='astrid'?19:14);
         for(const a of Object.values(c.animations))for(const f of a.frames){
             const png=await readFile(new URL('../'+f.image,import.meta.url));
-            assert.equal(png.toString('ascii',12,16),'IHDR');
-            if(f.crop)assert.ok(f.crop[0]+f.crop[2]<=png.readUInt32BE(16)&&f.crop[1]+f.crop[3]<=png.readUInt32BE(20));
+            if(f.image.endsWith('.svg')){assert.match(png.toString('utf8'),/<svg[^>]+width="288"[^>]+height="256"/);}
+            else {assert.equal(png.toString('ascii',12,16),'IHDR');
+                if(f.crop)assert.ok(f.crop[0]+f.crop[2]<=png.readUInt32BE(16)&&f.crop[1]+f.crop[3]<=png.readUInt32BE(20));}
         }
     }
 });

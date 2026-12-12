@@ -25,4 +25,3 @@ These are deterministic spot checks. At long range Pulseforge tagged Guy with Re
 ## Pulseforge art cleanup
 
 New cuts show a grounded shin-hit flinch, low kick chamber, and low sweep recovery. Both fighters still use grounded recoil for light lows and knockdown for the heavy sweep. Pulseforge's move timings and active hitboxes are preserved. The three-cut transparent source was generated with the built-in ImageGen tool using his existing reaction sheet as a reference. The prompt specified a right-facing grounded shin flinch, crouching knee chamber and low kneeling sweep recovery, with no shadows, backgrounds or external energy. The new source file is `low-pass.png` beside the combat and reaction sheets used by the cutter.
-

@@ -186,7 +186,7 @@ try{
     await js("spacingPicker.value='64';spacingPicker.dispatchEvent(new Event('change'));");
     assert.equal(await js("hvl.match.state.fighters[1].x-hvl.match.state.fighters[0].x"),64);
     await js("spacingPicker.value='';spacingPicker.dispatchEvent(new Event('change'));");
-    assert.equal(await js("document.querySelectorAll('#comboRecipes li').length"),17);
+    assert.equal(await js("document.querySelectorAll('#comboRecipes li').length"),22);
     await js("document.getElementById('restart').click();document.getElementById('pause').click();hvl.match.state.fighters[0].meter=80;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyS'}));stepHVL();window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyS'}));tapHVL('KeyO');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));");
     assert(await js("hvl.match.state.fighters[0].state==='pulse-beam'&&hvl.match.state.fighters[0].meter===40"));
     await js("signatureSlot.value='vera-strike';signatureSlot.dispatchEvent(new Event('change'));document.getElementById('pause').click();hvl.match.state.fighters[0].meter=60;tapHVL('KeyB');stepHVL(10);");

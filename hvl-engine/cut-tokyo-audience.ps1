@@ -30,4 +30,3 @@ try{
     }
     $atlas.Save((Join-Path $target 'tokyo-audience.png'),[Drawing.Imaging.ImageFormat]::Png)
 }finally{$canvas.Dispose();$atlas.Dispose();$source.Dispose()}
-

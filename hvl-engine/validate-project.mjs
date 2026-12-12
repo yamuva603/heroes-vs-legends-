@@ -17,8 +17,9 @@ for(const fighter of data.characters){
                 if(relative.startsWith('..')||path.isAbsolute(relative))throw Error('Art reference escapes project '+name);
                 bytes=await fs.readFile(file);
             }
-            if(bytes.length<24||bytes.toString('ascii',12,16)!=='IHDR')throw Error('Invalid PNG '+name);
-            stored.set(name,[bytes.readUInt32BE(16),bytes.readUInt32BE(20)]);
+            if(name.toLowerCase().endsWith('.svg'))stored.set(name,[Infinity,Infinity]);
+            else { if(bytes.length<24||bytes.toString('ascii',12,16)!=='IHDR')throw Error('Invalid PNG '+name);
+                stored.set(name,[bytes.readUInt32BE(16),bytes.readUInt32BE(20)]); }
         }
         const [w,h]=stored.get(name);
         if(frame.crop&&(frame.crop[0]+frame.crop[2]>w||frame.crop[1]+frame.crop[3]>h))

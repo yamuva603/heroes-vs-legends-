@@ -12,4 +12,3 @@ The supplied CPU training session covers 11,561 ticks. Its usual air routes reac
 Press **I → J → Toward+O → P** as each hit connects. The route is **Straight Jab → Close Knee → Advancing Cut → Crossbow Bolt**. It hits four times for 222 damage against Guy and Pulseforge at the tested close spacing. The knee-to-cut cancel is hit-only. The crossbow checks its muzzle position before moving forward so it can connect when Guy is already close.
 
 At an initial 64-unit gap, the tested input ticks were 1, 6, 16 and 27. Contact occurred at ticks 5, 15, 26 and 41. The test repeats the route for both player sides. Guy's uppercut route remains available when an aerial knockdown is useful.
-
