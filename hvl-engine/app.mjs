@@ -132,7 +132,7 @@ function sound(events){
     const crowd=stageState.stage.id==='tokyo-station'?null:stageState.stage.crowd;
     const activeCrowd=crowdVoice&&!crowdVoice.paused&&!crowdVoice.ended;
     if(crowd&&latestAudio?.state==='running'&&!activeCrowd&&stageState.tick-lastCrowdTick>=crowd.cooldown&&
-        events.some(event=>['ground-impact','tag','replacement'].includes(event.kind)||event.kind==='hit'&&
+        events.some(event=>['ground-impact','tag','tag-entry','replacement'].includes(event.kind)||event.kind==='hit'&&
             stageState.fighters.some(fighter=>fighter.combo>=3&&fighter.comboUntil>=stageState.tick))){
         const source=assetSource(crowd.src);
         if(source){

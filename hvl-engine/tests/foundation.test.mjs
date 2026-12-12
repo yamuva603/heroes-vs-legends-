@@ -112,6 +112,28 @@ test('configured 3v3 tags and replaces defeated fighters, including replay from 
     assert.equal(match.state.winner,1);
 });
 
+test('tag entry is readable, stage-safe and briefly protected',()=>{
+    const config=makeDemo(project),trace=[];
+    const settings={teamPlay:true,teams:config.teamMode.rosters};
+    const match=createMatch(config,{...settings,observe:event=>trace.push(event)});
+    const outgoing=match.state.fighters[0];
+    outgoing.x=620;
+    match.step({press:['tag']});
+    const incoming=match.state.fighters[0];
+    assert.equal(incoming.spec.id,'pulseforge-heavy');
+    assert.equal(incoming.state,'tag-in');
+    assert(incoming.tagMotion);
+    assert(incoming.tagMotion.fromX!==incoming.tagMotion.toX);
+    assert.equal(incoming.tagInvulnerableUntil,match.state.tick+Math.max(config.teamMode.tagEntryDuration,config.teamMode.tagInvulnerability));
+    const tagEvent=match.state.events.find(event=>event.kind==='tag');
+    assert.deepEqual([tagEvent.from,tagEvent.to],[outgoing.spec.id,incoming.spec.id]);
+    let completed=false;
+    for(let i=0;i<config.teamMode.tagEntryDuration;i++){match.step();completed ||= match.state.events.some(event=>event.kind==='tag-entry');}
+    assert.equal(incoming.state,'idle');
+    assert.equal(incoming.tagMotion,undefined);
+    assert(completed);
+});
+
 test('invalid imported controls and movement settings are rejected',()=>{
     assert.throws(()=>validate({...project,input:{deadZoneX:1.1}}),/deadZoneX/);
     assert.throws(()=>validate({...project,input:{controller:{7:'dash'}}}),/remapping/);

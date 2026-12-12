@@ -1,5 +1,12 @@
 # Changelog
 
+# Team combat pass
+
+- Added readable tag-in transitions with configurable entry distance and duration.
+- Added tag-entry protection that lasts through the complete incoming animation.
+- Cleared outgoing projectiles and assists on tag, kept reserve recovery and KO replacement deterministic, and added tag transition metadata to diagnostics.
+- Reused each fighter's authored dash silhouette for tag-in until dedicated tag cels are supplied.
+
 ## Engine 004 combat refinement
 
 - Added Bolt and Cinder with collision-driven practice poses and two playable combo lessons.

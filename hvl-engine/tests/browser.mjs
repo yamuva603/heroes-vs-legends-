@@ -97,10 +97,12 @@ try{
     await when("hvl.match.state.assists[0]?.id==='pulseforge-reactor'");
     await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Semicolon'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'Semicolon'}));");
     await when("hvl.match.state.fighters[0].spec.id==='pulseforge-reactor'");
+    await when("hvl.match.state.fighters[0].state==='idle'&&!hvl.match.state.fighters[0].tagMotion");
     await js("hvl.match.state.fighters[1].x+=120;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyP'}));");
     await when("hvl.match.state.projectiles.some(p=>p.move.name==='Reactor Burst')");
     await js("document.getElementById('restart').click();window.dispatchEvent(new KeyboardEvent('keydown',{code:'Semicolon'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'Semicolon'}));");
     await when("hvl.match.state.fighters[0].spec.id==='pulseforge-reactor'");
+    await when("hvl.match.state.fighters[0].state==='idle'&&!hvl.match.state.fighters[0].tagMotion");
     await js("hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+55;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyA'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));");
     await when("hvl.match.state.fighters[1].throwMotion?.releaseSide===-1");
     await js("window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyA'}));");

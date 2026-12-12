@@ -106,7 +106,8 @@ export function validate(game,behaviors={}) {
         if(game.rules?.[key]!==undefined)number(game.rules[key],'Rule '+key,min,max);
     if(game.rules?.juggleLimit!==undefined&&!Number.isInteger(game.rules.juggleLimit))throw Error('Juggle limit must be an integer');
     if(game.teamMode!==undefined){
-        const {rosters,tagCooldown,assistCooldown,reserveRecovery,sharedMeter}=game.teamMode??{};
+        const {rosters,tagCooldown,assistCooldown,reserveRecovery,sharedMeter,
+            tagEntryDuration,tagEntryDistance,tagInvulnerability}=game.teamMode??{};
         if(!Array.isArray(rosters)||rosters.length!==2||rosters.some(roster=>
             !Array.isArray(roster)||roster.length<1||roster.length>3||roster.some(id=>!characters.some(c=>c.id===id))))
             throw Error('Team mode needs two rosters with one to three known fighters each');
@@ -115,6 +116,11 @@ export function validate(game,behaviors={}) {
         if(assistCooldown!==undefined&&(!Number.isInteger(assistCooldown)||assistCooldown<0||assistCooldown>3600))
             throw Error('Invalid assist cooldown');
         if(reserveRecovery!==undefined)number(reserveRecovery,'Reserve recovery',0,10);
+        if(tagEntryDuration!==undefined&&(!Number.isInteger(tagEntryDuration)||tagEntryDuration<1||tagEntryDuration>60))
+            throw Error('Invalid tag entry duration');
+        if(tagEntryDistance!==undefined)number(tagEntryDistance,'Tag entry distance',0,300);
+        if(tagInvulnerability!==undefined&&(!Number.isInteger(tagInvulnerability)||tagInvulnerability<0||tagInvulnerability>60))
+            throw Error('Invalid tag invulnerability');
         if(sharedMeter!==undefined&&typeof sharedMeter!=='boolean')throw Error('Invalid shared meter setting');
     }
     const box=(b,label)=>{
@@ -428,7 +434,7 @@ export function createMatch(config,options={}) {
     function tag(side,forced){
         const team=s.teams[side],outgoing=s.fighters[side];
         if(!forced&&(team.tagCooldown||outgoing.stun||!onGround(outgoing)||outgoing.spec.moves[outgoing.state]||
-            outgoing.mobilityAction||outgoing.customState))return false;
+            outgoing.mobilityAction||outgoing.customState||outgoing.tagMotion))return false;
         let next=-1;
         for(let offset=1;offset<team.rosterIds.length;offset++){
             const index=(team.activeIndex+offset)%team.rosterIds.length;
@@ -436,7 +442,10 @@ export function createMatch(config,options={}) {
         }
         if(next<0)return false;
         const reserve=team.reserves[next],spec=config.characters.find(c=>c.id===team.rosterIds[next]);
-        const incoming=createActor(spec,clamp(outgoing.x,spec.push,stage.width-spec.push),outgoing.facing);
+        const targetX=clamp(outgoing.x,spec.push,stage.width-spec.push);
+        const entryDistance=teamRules.tagEntryDistance??90;
+        const startX=clamp(targetX+outgoing.facing*entryDistance,spec.push,stage.width-spec.push);
+        const incoming=createActor(spec,startX,outgoing.facing);
         incoming.life=reserve.life;
         incoming.meter=teamRules.sharedMeter?Math.min(outgoing.meter,spec.meter):reserve.meter;
         if(reserve.moveReady)incoming.moveReady={...reserve.moveReady};
@@ -444,14 +453,22 @@ export function createMatch(config,options={}) {
             ...(outgoing.moveReady?{moveReady:{...outgoing.moveReady}}:{})};
         team.reserves[next]=null;team.activeIndex=next;team.tagCooldown=teamRules.tagCooldown??180;
         s.fighters[side]=incoming;
+        incoming.state='tag-in';
+        incoming.tagMotion={fromX:startX,toX:targetX,age:0,duration:teamRules.tagEntryDuration??10};
+        const entryProtection=Math.max(incoming.tagMotion.duration,teamRules.tagInvulnerability??8);
+        incoming.tagInvulnerableUntil=s.tick+entryProtection;
         s.projectiles=s.projectiles.filter(projectile=>projectile.owner!==side);
         s.assists=s.assists.filter(assist=>assist.owner!==side);
         emit(forced?'replacement':'tag',incoming.x,incoming.y,side);
+        const transition=s.events.at(-1);
+        if(transition)Object.assign(transition,{from:outgoing.spec.id,to:incoming.spec.id,
+            entry:{fromX:startX,toX:targetX,duration:incoming.tagMotion.duration,
+                invulnerability:entryProtection}});
         return true;
     }
     function callAssist(side){
         const team=s.teams[side],actor=s.fighters[side];
-        if(team.assistCooldown||actor.stun||s.assists.some(assist=>assist.owner===side))return;
+        if(team.assistCooldown||actor.stun||actor.tagMotion||s.assists.some(assist=>assist.owner===side))return;
         for(let offset=1;offset<team.rosterIds.length;offset++){
             const slot=(team.activeIndex+offset)%team.rosterIds.length;
             if(!(team.reserves[slot]?.life>0))continue;
@@ -494,6 +511,19 @@ export function createMatch(config,options={}) {
         enter(victim,'knockdown');victim.age=0;
         emit('ground-impact',victim.x,0,index);
     }
+    function updateTagMotion(actor,index){
+        const motion=actor.tagMotion;
+        const previous=actor.x;
+        motion.age++;
+        const t=clamp(motion.age/Math.max(1,motion.duration),0,1);
+        const eased=t*t*(3-2*t);
+        actor.x=clamp(motion.fromX+(motion.toX-motion.fromX)*eased,actor.spec.push,stage.width-actor.spec.push);
+        actor.y=0;actor.vx=actor.x-previous;actor.vy=0;actor.age=motion.age;
+        if(t<1)return;
+        delete actor.tagMotion;
+        actor.state='idle';actor.age=0;actor.vx=0;
+        emit('tag-entry',actor.x,actor.y,index);
+    }
     function wakeTiming(side,duration){
         return training.enabled&&training.quickWake&&side===1?Math.min(duration,4):duration;
     }
@@ -532,6 +562,7 @@ export function createMatch(config,options={}) {
     function move(a,b,input,index){
         applyRecovery(a,b,index);
         if(a.throwMotion){updateThrow(a,b,index);return;}
+        if(a.tagMotion){updateTagMotion(a,index);return;}
         const mobility=a.spec.mobility??{};
         const ability=key=>Object.hasOwn(mobility.abilities??{},key)?mobility.abilities[key]:null;
         if(mobility.crouchDashBrake&&input.down&&['dash','backdash'].includes(a.mobilityAction?.key)){
@@ -822,6 +853,7 @@ export function createMatch(config,options={}) {
     const guarding=actor=>actor.stun>0&&['block','block-low','block-air'].includes(actor.state);
     const recovering=new Set();
     const canHit=(defender,move)=>{
+        if((defender.tagInvulnerableUntil??0)>s.tick)return false;
         const recovery=targetRecovery(defender);
         if(move.level==='throw'&&(onGround(defender)===!!move.airThrow||defender.stun>0))return false;
         return recovery===null||(recovery!=='thrown'&&recovery!=='rolling'&&!!move.otg);

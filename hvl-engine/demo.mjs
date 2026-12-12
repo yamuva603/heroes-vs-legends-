@@ -43,7 +43,8 @@ export function makeDemo(base){
     courier.assist='charge-strike';
     project.characters.push(heavy,courier);
     project.teamMode={rosters:[[original.id,heavy.id,courier.id],[vela.id,courier.id,original.id]],
-        tagCooldown:150,assistCooldown:280,reserveRecovery:.15,sharedMeter:false};
+        tagCooldown:150,assistCooldown:280,reserveRecovery:.15,sharedMeter:false,
+        tagEntryDuration:10,tagEntryDistance:90,tagInvulnerability:8};
     project.effects={tag:{color:'#86dfff',scale:1.5,life:23,shake:0},
         'focus-pulse':{color:'#a6f6ce',scale:2,life:20,shake:2}};
     project.stages=[...(project.stages??[]),{

@@ -37,6 +37,9 @@ export function sprite(ctx, frame, x, y, facing, scale, cache, color='#74ded8',s
 }
 
 export function visualPose(spec,state,age,facing){
+    // Tag entry is a simulation state, but uses the fighter's authored dash
+    // silhouette until dedicated tag cels are supplied.
+    state=state==='tag-in'?'dash':state==='tag-out'?'back-walk':state;
     state=spec.states?.[state]?.animation??state;
     const model=spec.visualModels?.[spec.visualModel];
     const directed=(facing===-1?model?.left:model?.right)?.[state];
@@ -232,7 +235,7 @@ export function renderGame(canvas, cache){
         const floor=stage.ground+above;
         if(tick!==state.tick){
             for(const e of events){
-                if(stage.audience&&(['ground-impact','tag','replacement'].includes(e.kind)||
+                if(stage.audience&&(['ground-impact','tag','tag-entry','replacement'].includes(e.kind)||
                     e.kind==='hit'&&fighters.some(fighter=>fighter.combo>=3&&fighter.comboUntil>=state.tick))&&
                     (!cheer||state.tick-cheer.tick>=51))cheer={tick:state.tick,x:e.x};
                 const style=Object.hasOwn(effects,e.kind)?effects[e.kind]:null;
