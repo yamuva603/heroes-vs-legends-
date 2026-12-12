@@ -11,7 +11,9 @@ function clean(file){const {w,h,p}=readPng(file);const halo=(r,g,b)=>r>145&&b>14
   const mask=new Uint8Array(w*h),seen=new Uint8Array(w*h),parts=[];for(let i=0;i<w*h;i++)if(p[i*4+3])mask[i]=1;
   for(let s=0;s<mask.length;s++){if(!mask[s]||seen[s])continue;const q=[s];seen[s]=1;for(let k=0;k<q.length;k++){const i=q[k],x=i%w,y=(i/w)|0;for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){if(!ox&&!oy)continue;const nx=x+ox,ny=y+oy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const n=ny*w+nx;if(mask[n]&&!seen[n]){seen[n]=1;q.push(n);}}}parts.push(q);}
   parts.sort((a,b)=>b.length-a.length);const keep=new Set(parts[0]??[]);for(let i=0;i<w*h;i++)if(!keep.has(i))p[i*4+3]=0;
-  if(path.basename(file)==='down.png')for(let y=205;y<h;y++)for(let x=118;x<216;x++)p[(y*w+x)*4+3]=0;
+  if(path.basename(file)==='down.png'){
+    for(let y=211;y<h;y++)for(let x=0;x<w;x++)p[(y*w+x)*4+3]=0;
+  }
   fs.writeFileSync(file,writePng(w,h,p));return parts.length;
 }
-for(const name of fs.readdirSync(root).filter(name=>name.endsWith('.png')))console.log(name+' components='+clean(path.join(root,name)));
+for(const name of fs.readdirSync(root).filter(name=>name.endsWith('.png')&&!name.includes('clean-check')))console.log(name+' components='+clean(path.join(root,name)));
