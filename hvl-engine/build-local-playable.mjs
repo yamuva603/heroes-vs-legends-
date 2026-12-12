@@ -14,8 +14,11 @@ const run=(script,args)=>{
   process.stdout.write(result.stdout||'');
 };
 
-run('pack-offline.mjs',[path.join(outputs,'HVL-Latest-Play.html')]);
+const stable=path.join(outputs,'HVL-Latest-Play.html');
+run('pack-offline.mjs',[stable]);
+const versioned=path.join(outputs,'HVL-Latest-Play-'+new Date().toISOString().replace(/[-:TZ.]/g,'').slice(0,14)+'.html');
+await copyFile(stable,versioned);
 run('pack-character.mjs',['astrid',path.join(outputs,'HVL-Astrid-Portable.json')]);
 await writeFile(path.join(outputs,'HVL-Latest-Play.txt'),
-  'Open HVL-Latest-Play.html in a browser to play the latest offline build.\n');
-console.log('Local playable build: '+path.join(outputs,'HVL-Latest-Play.html'));
+  'Open '+path.basename(versioned)+' in a browser to play the latest offline build.\n');
+console.log('Local playable build: '+versioned);
