@@ -54,7 +54,7 @@ try{
     await when("hvl.match.state.tick>0 && document.getElementById('game').hidden===false");
     assert(await js("hvl.match.state.fighters.every(actor=>actor.spec.id==='guy')"));
     assert.equal(await js('hvl.match.state.stage.id'),'guy-dojo');
-    assert(await js("['p1','p2','editFighter'].every(id=>['pulseforge','velastrike'].every(value=>document.getElementById(id).querySelector('option[value='+value+']').hidden))"));
+    assert(await js("['p1','p2','editFighter','introP1','introP1Tag','introP2','introP2Tag'].every(id=>['pulseforge','velastrike'].every(value=>!document.getElementById(id).querySelector('option[value='+value+']')))"));
     await js("document.getElementById('mainMenu').click();const menuMode=document.getElementById('introMode');menuMode.value='team-training';document.getElementById('introP1').value='astrid';document.getElementById('introP1Tag').value='guy';document.getElementById('introP2').value='pulseforge-reactor';document.getElementById('introP2Tag').value='guy';document.getElementById('introStart').click();");
     await when("hvl.match.state.training&&hvl.match.state.teams[0].rosterIds[0]==='astrid'&&hvl.match.state.teams[0].rosterIds[1]==='guy'");
     await js("document.getElementById('mainMenu').click();menuMode.value='versus';document.getElementById('introP1').value='guy';document.getElementById('introP2').value='guy';document.getElementById('introStart').click();");
@@ -216,7 +216,7 @@ try{
     assert(await js("hvl.match.state.fighters[0].state==='violet-dive'&&hvl.match.state.fighters[0].vy>0"));
 
     await js(`const legacyMode=document.getElementById('mode');legacyMode.value='training';legacyMode.dispatchEvent(new Event('change'));
-        for(const [id,value] of [['p1','pulseforge'],['p2','velastrike'],['playStage','skyline-dock']]){
+        for(const [id,value] of [['p1','pulseforge-reactor'],['p2','vera-strike'],['playStage','skyline-dock']]){
             const input=document.getElementById(id);input.value=value;input.dispatchEvent(new Event('change'));
         }`);
     await js("document.getElementById('health').click();hvl.match.state.fighters[0].x=600;hvl.match.state.fighters[1].x=657;");
@@ -258,33 +258,33 @@ try{
         const {writeFile}=await import('node:fs/promises');
         await writeFile(process.argv[3],Buffer.from(screenshot.data,'base64'));
     }
-    await js("document.getElementById('studioTab').click();const fighter=document.getElementById('editFighter');fighter.value='pulseforge';fighter.dispatchEvent(new Event('change'));");
+    await js("document.getElementById('studioTab').click();const fighter=document.getElementById('editFighter');fighter.value='pulseforge-reactor';fighter.dispatchEvent(new Event('change'));");
     await when("!document.getElementById('studio').hidden");
-    const sample=await readFile(new URL('../assets/pulseforge.png',import.meta.url));
+    const sample=await readFile(new URL('../assets/pulseforge-reactor/air-jab.png',import.meta.url));
     await js(`(()=>{const t=new DataTransfer(), p=Uint8Array.from(atob('${sample.toString('base64')}'),x=>x.charCodeAt(0));t.items.add(new File([p],'added.png',{type:'image/png'}));const input=document.getElementById('png');input.files=t.files;input.dispatchEvent(new Event('change'));return true;})()`);
     await when("document.getElementById('editorStatus').textContent.includes('1 PNG')");
     await js("document.getElementById('anchorX').value=17;document.getElementById('applyFrame').click();document.getElementById('stageWidth').value=1500;document.getElementById('applyStage').click();document.getElementById('save').click();");
     await when("document.getElementById('editorStatus').textContent.includes('saved')");
     await command('Page.reload');
     await when('window.hvl?.project.stage.width===1500');
-    assert.equal(await js('hvl.project.characters[0].animations.idle.frames.at(-1).anchor[0]'),17);
+    assert.equal(await js("hvl.project.characters.find(character=>character.id==='pulseforge-reactor').animations.idle.frames.at(-1).anchor[0]"),17);
     await js("document.getElementById('introStart').click()");
     await when("document.getElementById('game').hidden===false");
     await js("const setup=document.getElementById('playStage');setup.value='skyline-dock';setup.dispatchEvent(new Event('change'));");
     assert.equal(await js('hvl.match.state.stage.width'),1500);
     await js(`document.getElementById('studioTab').click();document.getElementById('loadDemo').click();
-        const editorFighter=document.getElementById('editFighter');editorFighter.value='pulseforge';editorFighter.dispatchEvent(new Event('change'));
+        const editorFighter=document.getElementById('editFighter');editorFighter.value='pulseforge-reactor';editorFighter.dispatchEvent(new Event('change'));
         const editor=document.getElementById('configJson'), config=JSON.parse(editor.value);
         config.name='Edited Pulseforge';editor.value=JSON.stringify(config);
         document.getElementById('applyConfig').click();`);
-    assert.equal(await js('hvl.project.characters[0].name'),'Edited Pulseforge');
+    assert.equal(await js("hvl.project.characters.find(character=>character.id==='pulseforge-reactor').name"),'Edited Pulseforge');
     await js("document.getElementById('undoConfig').click()");
-    assert.notEqual(await js('hvl.project.characters[0].name'),'Edited Pulseforge');
+    assert.notEqual(await js("hvl.project.characters.find(character=>character.id==='pulseforge-reactor').name"),'Edited Pulseforge');
     await js(`window.downloads=[];const captureURL=URL.createObjectURL;
         URL.createObjectURL=blob=>{downloads.push(blob);return captureURL.call(URL,blob);};
         HTMLAnchorElement.prototype.click=function(){};
         document.getElementById('redoConfig').click();document.getElementById('export').click();`);
-    assert.equal(await js("(async()=>JSON.parse(await downloads.at(-1).text()).characters[0].name)()"),'Edited Pulseforge');
+    assert.equal(await js("(async()=>JSON.parse(await downloads.at(-1).text()).characters.find(character=>character.id==='pulseforge-reactor').name)()"),'Edited Pulseforge');
     await js("document.getElementById('save').click();document.getElementById('gameTab').click()");
     await js(`const stage=document.getElementById('playStage');stage.value='hangar';stage.dispatchEvent(new Event('change'));
         const p1=document.getElementById('p1');p1.value='pulseforge-heavy';p1.dispatchEvent(new Event('change'));`);
@@ -299,7 +299,7 @@ try{
         window.dispatchEvent(new KeyboardEvent('keyup',{code:'Semicolon'}));`);
     await when('hvl.match.state.teams[0].activeIndex===1');
     await command('Page.reload');
-    await when("window.hvl?.project.characters[0].name==='Edited Pulseforge' && hvl.project.stages.some(stage=>stage.id==='hangar')");
+    await when("window.hvl?.project.characters.find(character=>character.id==='pulseforge-reactor').name==='Edited Pulseforge' && hvl.project.stages.some(stage=>stage.id==='hangar')");
     await js(`document.getElementById('studioTab').click();
         document.getElementById('revisionName').value='Approved snapshot';
         document.getElementById('saveRevision').click();

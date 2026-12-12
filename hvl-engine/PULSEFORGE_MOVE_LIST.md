@@ -1,6 +1,6 @@
 # Pulseforge
 
-Pulseforge is a mobile armored rushdown fighter with a short jump-cancelable uppercut, a forward step-in punch and a separate reactor projectile. The legacy sprite version stays available as Pulseforge (Legacy).
+Pulseforge is a mobile armored rushdown fighter with a short jump-cancelable uppercut, a forward step-in punch and a separate reactor projectile. The retired legacy sprite version is no longer available in the live roster.
 
 | Key | Stand | Crouch | Air |
 | --- | --- | --- | --- |

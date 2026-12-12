@@ -8,7 +8,15 @@ import {makeDemo} from './demo.mjs';
 const output=process.argv[2];
 if(!output)throw Error('Usage: node pack-project.mjs output.json [--examples]');
 const root=fileURLToPath(new URL('./',import.meta.url));
-const stock=JSON.parse(await readFile(path.join(root,'project.json'),'utf8'));
+const raw=JSON.parse(await readFile(path.join(root,'project.json'),'utf8'));
+const retiredCharacterIds=new Set(['pulseforge','velastrike']);
+const stock={...raw,
+    characters:raw.characters.filter(character=>!retiredCharacterIds.has(character.id)),
+    teamMode:raw.teamMode?{
+        ...raw.teamMode,
+        rosters:raw.teamMode.rosters.map(team=>team.filter(id=>!retiredCharacterIds.has(id))),
+    }:raw.teamMode,
+};
 const project=validate(process.argv.includes('--examples')?makeDemo(stock):stock);
 const mime={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp',
     '.wav':'audio/wav','.ogg':'audio/ogg','.mp3':'audio/mpeg','.woff':'font/woff','.woff2':'font/woff2'};

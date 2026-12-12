@@ -1,6 +1,6 @@
 # Pulseforge production reference
 
-The modern character ID is `pulseforge-reactor`. `pulseforge` remains the legacy build. The current Pulseforge ships with 39 individual pose PNGs and 20 moves. Start the next fighter in a separate ID and asset folder, and use shared engine functions for collision, input, reactions, signature costs and tags.
+The modern character ID is `pulseforge-reactor`. The retired `pulseforge` build is filtered from the live game and offline package. The current Pulseforge ships with 39 individual pose PNGs and 20 moves. Start the next fighter in a separate ID and asset folder, and use shared engine functions for collision, input, reactions, signature costs and tags.
 
 | Pass | Required output |
 | --- | --- |

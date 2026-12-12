@@ -7,7 +7,16 @@ import {auditAssets,mergePackageAssets,portablePackage,renameAsset,resolveAsset}
 import {animationChecklist,animationRequirements,createFighterTemplate,qualityReport} from './core/content-tools.mjs';
 import {labLessons,makeCombatLab} from './combat-lab.mjs';
 const $=id=>document.getElementById(id);
-const defaults=validate(await (await fetch('./project.json')).json());
+const retiredCharacterIds=new Set(['pulseforge','velastrike']);
+const rawDefaults=await (await fetch('./project.json')).json();
+const defaults=validate({
+    ...rawDefaults,
+    characters:rawDefaults.characters.filter(character=>!retiredCharacterIds.has(character.id)),
+    teamMode:rawDefaults.teamMode?{
+        ...rawDefaults.teamMode,
+        rosters:rawDefaults.teamMode.rosters.map(team=>team.filter(id=>!retiredCharacterIds.has(id))),
+    }:rawDefaults.teamMode,
+});
 for(const fighterId of [...new Set(comboRecipes.map(route=>route.fighter))]){
     const title=document.createElement('h3');
     title.textContent=defaults.characters.find(character=>character.id===fighterId).name;
@@ -25,13 +34,12 @@ function load(){
     try{
         const saved=JSON.parse(localStorage.getItem(storageKey)??localStorage.getItem('hvl-engine-002-extensibility')??
             localStorage.getItem('hvl-engine-001'))??structuredClone(defaults);
+        saved.characters=saved.characters.filter(character=>!retiredCharacterIds.has(character.id));
         if(!saved.characters.some(character=>character.id==='guy')){
             saved.characters.push(structuredClone(defaults.characters.find(character=>character.id==='guy')));
         }
         const reactor=defaults.characters.find(character=>character.id==='pulseforge-reactor');
         if(reactor&&!saved.characters.some(character=>character.id===reactor.id)){
-            const legacy=saved.characters.find(character=>character.id==='pulseforge');
-            if(legacy?.name==='Pulseforge')legacy.name='Pulseforge (Legacy)';
             saved.characters.push(structuredClone(reactor));
         }
         const savedReactor=saved.characters.find(character=>character.id==='pulseforge-reactor');
@@ -50,6 +58,9 @@ function load(){
             }
         }
         saved.teamMode??=structuredClone(defaults.teamMode);
+        const validIds=new Set(saved.characters.map(character=>character.id));
+        const savedRosters=saved.teamMode.rosters?.map(team=>team.filter(id=>validIds.has(id))).filter(team=>team.length);
+        saved.teamMode.rosters=savedRosters?.length===2?savedRosters:structuredClone(defaults.teamMode.rosters);
         for(const fighter of saved.characters){
             const template=defaults.characters.find(character=>character.id===fighter.id);
             const id=template?.signature;

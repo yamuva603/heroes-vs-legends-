@@ -1,5 +1,10 @@
 # Changelog
 
+# Retire legacy fighter designs
+
+- Removed the old Pulseforge and Vela Strike IDs from the live application roster, intro screen, Studio selectors and offline package.
+- Existing local projects are migrated by filtering retired IDs and repairing team rosters to use current fighters. The maintained IDs are `pulseforge-reactor` and `vera-strike`.
+
 # Arcade start screen
 
 - Added a navigable start screen before gameplay with Versus, Practice, Team Practice and Team Versus choices.

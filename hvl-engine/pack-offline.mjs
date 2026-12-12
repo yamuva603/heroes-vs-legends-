@@ -6,7 +6,16 @@ const root=path.dirname(fileURLToPath(import.meta.url));
 const output=process.argv[2];
 if(!output)throw Error('Usage: node pack-offline.mjs output.html');
 const read=name=>fs.readFile(path.join(root,name),'utf8');
-const config=JSON.parse(await read('project.json')),embedded=new Map();
+const retiredCharacterIds=new Set(['pulseforge','velastrike']);
+const rawConfig=JSON.parse(await read('project.json'));
+const config={...rawConfig,
+    characters:rawConfig.characters.filter(character=>!retiredCharacterIds.has(character.id)),
+    teamMode:rawConfig.teamMode?{
+        ...rawConfig.teamMode,
+        rosters:rawConfig.teamMode.rosters.map(team=>team.filter(id=>!retiredCharacterIds.has(id))),
+    }:rawConfig.teamMode,
+};
+const embedded=new Map();
 const types={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml',
     '.wav':'audio/wav','.ogg':'audio/ogg','.mp3':'audio/mpeg','.woff':'font/woff','.woff2':'font/woff2'};
 for(const source of new Set(assetReferences(config).map(ref=>resolveAsset(config,ref.source)))){
