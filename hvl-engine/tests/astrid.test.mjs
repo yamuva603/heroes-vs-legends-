@@ -51,3 +51,16 @@ test('a clean opponent hit ends Ascension',()=>{
     wait(match,()=>astrid.state==='hit');
     assert.equal(astrid.flightUntil,undefined);
 });
+
+test('Celestial Spear Throw launches a visible spear projectile',()=>{
+    const match=createMatch(project,setup),[astrid,target]=match.state.fighters;
+    target.x=astrid.x+240;
+    match.step({down:true});
+    match.step({down:true,right:true});
+    match.step({right:true,press:['lp']});
+    wait(match,()=>match.state.projectiles.length===1,40);
+    assert.equal(astrid.spec.moves.special.name,'Celestial Spear Throw');
+    assert.equal(match.state.projectiles[0].spec.visual.frames[0].image,'assets/astrid/spear-projectile.png');
+    wait(match,()=>match.state.projectiles.length===0,80);
+    assert(target.life<target.spec.life);
+});
