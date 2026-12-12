@@ -382,7 +382,11 @@ export function createMatch(config,options={}) {
         const center=clamp((stage.spawn[0]+stage.spawn[1])/2,left.spec.push+gap/2,stage.width-right.spec.push-gap/2);
         left.x=center-gap/2;right.x=center+gap/2;
     }
-    const teamPlay=!!options.teamPlay&&!training.enabled;
+    // Team state is independent from the training rules. This lets a
+    // two-character roster be practiced without disabling tags, assists or
+    // reserve recovery. Training still suppresses the round timer and
+    // applies its dummy/infinite-resource rules below.
+    const teamPlay=!!options.teamPlay;
     const teamRules=config.teamMode??{};
     if(teamPlay){
         s.assists=[];

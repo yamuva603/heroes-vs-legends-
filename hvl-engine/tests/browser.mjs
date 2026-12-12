@@ -91,19 +91,29 @@ try{
     }
     await js("window.Audio=NativeAudio;tokyoFighter.value='guy';tokyoFighter.dispatchEvent(new Event('change'));stagePicker.value='guy-dojo';stagePicker.dispatchEvent(new Event('change'));");
 
-    await js("const stockMode=document.getElementById('mode');stockMode.value='team';stockMode.dispatchEvent(new Event('change'));");
+    await js("const stockMode=document.getElementById('mode');stockMode.value='team-training';stockMode.dispatchEvent(new Event('change'));");
     assert.equal(await js("hvl.match.state.fighters[1].spec.id"),'pulseforge-reactor');
+    assert.equal(await js("hvl.match.state.training"),true);
+    assert.equal(await js("hvl.match.state.teams[0].rosterIds.length"),2);
+    await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyP'}));");
+    await when("hvl.match.state.teams[0].activeIndex===1");
+    await when("hvl.match.state.fighters[0].state==='idle'&&!hvl.match.state.fighters[0].tagMotion");
+    await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));");
+    await when("hvl.match.state.assists[0]?.id==='guy'");
+    await js("stockMode.value='team';stockMode.dispatchEvent(new Event('change'));");
+    assert.equal(await js("hvl.match.state.training"),false);
+    assert.equal(await js("hvl.match.state.fighters[0].spec.id"),'guy');
     await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyF'}));");
     await when("hvl.match.state.assists[0]?.id==='pulseforge-reactor'");
     await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Semicolon'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'Semicolon'}));");
     await when("hvl.match.state.fighters[0].spec.id==='pulseforge-reactor'");
     await when("hvl.match.state.fighters[0].state==='idle'&&!hvl.match.state.fighters[0].tagMotion");
-    await js("hvl.match.state.fighters[1].x+=120;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyP'}));");
+    await js("hvl.match.state.fighters[1].x+=120;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyH'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyH'}));");
     await when("hvl.match.state.projectiles.some(p=>p.move.name==='Reactor Burst')");
     await js("document.getElementById('restart').click();window.dispatchEvent(new KeyboardEvent('keydown',{code:'Semicolon'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'Semicolon'}));");
     await when("hvl.match.state.fighters[0].spec.id==='pulseforge-reactor'");
     await when("hvl.match.state.fighters[0].state==='idle'&&!hvl.match.state.fighters[0].tagMotion");
-    await js("hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+55;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyA'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyL'}));");
+    await js("hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+55;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyA'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyG'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyG'}));");
     await when("hvl.match.state.fighters[1].throwMotion?.releaseSide===-1");
     await js("window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyA'}));");
     await js("stockMode.value='training';stockMode.dispatchEvent(new Event('change'));");

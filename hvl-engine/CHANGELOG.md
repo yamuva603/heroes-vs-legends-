@@ -1,5 +1,11 @@
 # Changelog
 
+# Team practice and partner controls
+
+- Added a **Team practice (2v2)** mode that keeps team rosters, tag entry protection, assists and reserve state active while using training health/meter, dummy behavior and no round timer.
+- Added contextual MVC-style P (tag) and L (assist) partner buttons in team modes. Semicolon/F and NumPad 7/8 remain compatibility aliases; regular 1v1 P/L special and throw inputs are unchanged.
+- Kept team bindings configurable: explicit project.input.keyboard entries override the contextual defaults.
+
 # Team combat pass
 
 - Added readable tag-in transitions with configurable entry distance and duration.

@@ -1,6 +1,8 @@
 # Team system
 
-Load Studio examples and select **Team versus** to try the two rosters in `demo.mjs`. L and NumPad 7 tag. F and NumPad 8 call a reserve assist. A knockout advances to the next living reserve.
+Load Studio examples and select **Team versus** to try the two rosters in `demo.mjs`. **Team practice (2v2)** uses the same two-character rosters with training health/meter and the selected dummy behavior, so tags and assists can be rehearsed without a round timer. In team modes P and ;/NumPad 7 tag; L and F/NumPad 8 call a reserve assist. A knockout advances to the next living reserve.
+
+P/L are contextual partner buttons: regular 1v1 keeps P as the character special and L as throw. An explicit project.input.keyboard remap always takes precedence, so teams can choose different buttons in Studio.
 
 `core/engine.mjs` reads settings such as `"teamMode":{"rosters":[["pulseforge"],["velastrike"]],"tagCooldown":150,"assistCooldown":280}`. Use IDs present in your project and add more IDs to each roster for tag and assist play.
 

@@ -105,7 +105,16 @@ const defaultKeys=[
 ];
 const defaultPad={0:'lk',1:'hk',2:'lp',3:'hp',4:'throw',5:'special',6:'pushblock',7:'dash',8:'signature',12:'jump',13:'down',14:'left',15:'right'};
 const playInput=()=>$('mode').value==='practice'?{}:project.input??{};
-const keyBindings=side=>playInput().keyboard?.[side]??defaultKeys[side];
+const teamModeActive=()=>['team','team-training'].includes($('mode').value);
+const keyBindings=side=>{
+    const configured=playInput().keyboard?.[side];
+    const keys=configured??defaultKeys[side];
+    // Marvel-style partner buttons are contextual: P/L become tag and assist
+    // in team modes, while the regular 1v1 move list keeps its legacy P/L
+    // special/throw bindings. Explicit project remaps always win.
+    if(side!==0||!teamModeActive()||configured?.KeyP!==undefined||configured?.KeyL!==undefined)return keys;
+    return {...keys,KeyP:'tag',KeyL:'assist'};
+};
 const directions=['left','right','down'];
 const history=[[],[]];
 let latestAudio;
@@ -171,7 +180,7 @@ window.addEventListener('keydown',event=>{
     if(event.code==='Escape'&&!event.repeat){togglePause();return;}
     if(replay)return;
     const side=keyboardSide(event.code);
-    if(side<0||side===1&&['training','practice'].includes($('mode').value))return;
+    if(side<0||side===1&&['training','practice','team-training'].includes($('mode').value))return;
     event.preventDefault();
     const action=keyCommand(event.code,side);
     if(!held.has(event.code)){
@@ -238,30 +247,34 @@ function setFighters(){
     }
     fill('playStage',[project.stage,...(project.stages??[])].map(stage=>[stage.id,stage.name]),
         $('playStage').value||project.defaultTrainingStage);
-    $('mode').querySelector('[value="team"]').disabled=!project.teamMode;
-    if(!project.teamMode&&$('mode').value==='team')$('mode').value='training';
+    for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
+    if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
 }
 function reset(){
     clearCrowd();
     stopRecording('Match setup changed.');
     leaveReplay();
-    const practice=$('mode').value==='practice';
+    const mode=$('mode').value;
+    const practice=mode==='practice';
+    const teamTraining=mode==='team-training';
+    const trainingMode=mode==='training'||teamTraining;
+    const teamMode=mode==='team'||teamTraining;
     matchProject=practice?makeCombatLab(project):project;
-    const trainingSpacing=$('mode').value==='training'?Number($('spacing').value)||undefined:undefined;
+    const trainingSpacing=trainingMode?Number($('spacing').value)||undefined:undefined;
     matchSettings={ids:practice?['lab-bolt','lab-cinder']:[$('p1').value,$('p2').value],
         stageId:practice?'combat-lab':$('playStage').value,
         bots:[!practice&&$('bot1').checked,!practice&&$('bot2').checked],
-        training:{enabled:practice||$('mode').value==='training',dummy:practice?'idle':$('dummy').value,
+        training:{enabled:practice||trainingMode,dummy:practice?'idle':$('dummy').value,
             infiniteHealth:$('health').checked,infiniteBoth:!practice&&$('bot1').checked&&$('bot2').checked,infiniteMeter:$('meter').checked,
             quickWake:$('quickWake').checked,...(trainingSpacing===undefined?{}:{spacing:trainingSpacing})}};
-    if($('mode').value==='team'&&project.teamMode)Object.assign(matchSettings,{teamPlay:true,teams:project.teamMode.rosters});
+    if(teamMode&&project.teamMode)Object.assign(matchSettings,{teamPlay:true,teams:project.teamMode.rosters});
     match=createMatch(matchProject,matchSettings);
     const fighters=matchSettings.teams?.flat()??matchSettings.ids;
     for(const id of new Set(fighters))preloadFighter(matchProject.characters.find(character=>character.id===id),cache);
     for(const id of ['p1','p2'])$(id).disabled=practice||matchSettings.teamPlay===true;
     for(const id of ['playStage','bot1','bot2'])$(id).disabled=practice;
     $('dummy').disabled=!matchSettings.training.enabled||practice||matchSettings.bots[1];
-    for(const id of ['spacing','whiffFeedback'])$(id).disabled=$('mode').value!=='training';
+    for(const id of ['spacing','whiffFeedback'])$(id).disabled=!trainingMode;
     $('quickWake').disabled=!matchSettings.training.enabled;
     $('practice').hidden=!practice;
     lessonProgress=0;refreshLesson();

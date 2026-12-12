@@ -134,6 +134,25 @@ test('tag entry is readable, stage-safe and briefly protected',()=>{
     assert(completed);
 });
 
+test('two-man team practice keeps tags and assists active under training rules',()=>{
+    const config=makeDemo(project),settings={
+        teamPlay:true,teams:config.teamMode.rosters,
+        training:{enabled:true,dummy:'idle',infiniteHealth:true,infiniteMeter:true},
+    };
+    const match=createMatch(config,settings);
+    assert.equal(match.state.training,true);
+    assert.equal(match.state.phase,'fight');
+    assert.ok(match.state.assists,'team practice should expose reserve assists');
+    assert.equal(match.state.roundTime,99*60,'training leaves the round timer untouched');
+    match.step({press:['assist']});
+    assert.equal(match.state.assists[0]?.owner,0);
+    for(let i=0;i<config.teamMode.assistCooldown;i++)match.step();
+    match.step({press:['tag']});
+    assert.equal(match.state.teams[0].activeIndex,1);
+    assert.equal(match.state.fighters[0].state,'tag-in');
+    assert.equal(match.state.phase,'fight');
+});
+
 test('invalid imported controls and movement settings are rejected',()=>{
     assert.throws(()=>validate({...project,input:{deadZoneX:1.1}}),/deadZoneX/);
     assert.throws(()=>validate({...project,input:{controller:{7:'dash'}}}),/remapping/);
