@@ -7,10 +7,16 @@ const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)
 const setup={ids:['astrid','pulseforge-reactor'],stageId:'guy-dojo'};
 const wait=(match,predicate,limit=160)=>{for(let i=0;i<limit&&!predicate();i++)match.step();assert(predicate());};
 
-test('Astrid presentation uses a stable idle and calibrated shared anchor',()=>{
+test('Astrid presentation uses the refreshed idle set and calibrated shared anchor',()=>{
     const astrid=project.characters.find(character=>character.id==='astrid');
     assert.equal(astrid.scale,.84);
-    assert.equal(astrid.animations.idle.frames.length,1);
+    assert.equal(astrid.animations.idle.frames.length,4);
+    assert.deepEqual(astrid.animations.idle.frames.map(frame=>frame.image),[
+        'assets/astrid/ready-alt.png',
+        'assets/astrid/idle-b.png',
+        'assets/astrid/idle-c.png',
+        'assets/astrid/idle-d.png',
+    ]);
     assert.deepEqual(astrid.animations.idle.frames[0].anchor,[144,236]);
     assert.equal(astrid.moves['crouch-hk'].name,'Spear Sweep');
     for(const clip of Object.values(astrid.animations))for(const frame of clip.frames)
