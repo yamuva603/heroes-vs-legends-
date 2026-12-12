@@ -7,6 +7,16 @@ const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)
 const setup={ids:['astrid','pulseforge-reactor'],stageId:'guy-dojo'};
 const wait=(match,predicate,limit=160)=>{for(let i=0;i<limit&&!predicate();i++)match.step();assert(predicate());};
 
+test('Astrid presentation uses a stable idle and calibrated shared anchor',()=>{
+    const astrid=project.characters.find(character=>character.id==='astrid');
+    assert.equal(astrid.scale,.84);
+    assert.equal(astrid.animations.idle.frames.length,1);
+    assert.deepEqual(astrid.animations.idle.frames[0].anchor,[144,236]);
+    assert.equal(astrid.moves['crouch-hk'].name,'Spear Sweep');
+    for(const clip of Object.values(astrid.animations))for(const frame of clip.frames)
+        assert.deepEqual(frame.anchor,[144,236]);
+});
+
 test('Ascension spends meter, allows steering and ends on a timer',()=>{
     const match=createMatch(project,setup),[astrid,target]=match.state.fighters;
     match.step({press:['signature']});
