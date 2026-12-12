@@ -7,16 +7,11 @@ import {auditAssets,mergePackageAssets,portablePackage,renameAsset,resolveAsset}
 import {animationChecklist,animationRequirements,createFighterTemplate,qualityReport} from './core/content-tools.mjs';
 import {labLessons,makeCombatLab} from './combat-lab.mjs';
 const $=id=>document.getElementById(id);
+const defaults=validate(await (await fetch('./project.json')).json());
 const retiredCharacterIds=new Set(['pulseforge','velastrike']);
-const rawDefaults=await (await fetch('./project.json')).json();
-const defaults=validate({
-    ...rawDefaults,
-    characters:rawDefaults.characters.filter(character=>!retiredCharacterIds.has(character.id)),
-    teamMode:rawDefaults.teamMode?{
-        ...rawDefaults.teamMode,
-        rosters:rawDefaults.teamMode.rosters.map(team=>team.filter(id=>!retiredCharacterIds.has(id))),
-    }:rawDefaults.teamMode,
-});
+defaults.characters=defaults.characters.filter(character=>!retiredCharacterIds.has(character.id));
+if(defaults.teamMode)defaults.teamMode.rosters=defaults.teamMode.rosters.map(team=>
+    team.filter(id=>!retiredCharacterIds.has(id)));
 for(const fighterId of [...new Set(comboRecipes.map(route=>route.fighter))]){
     const title=document.createElement('h3');
     title.textContent=defaults.characters.find(character=>character.id===fighterId).name;
