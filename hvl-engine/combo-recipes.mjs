@@ -92,4 +92,11 @@ export const comboRecipes=[
     {fighter:'astrid',name:'Celestial Air Control',gap:58,meter:40,steps:[
         ground('special','lp','236+LP',{motion:'236'}),
     ]},
+    {fighter:'astrid',name:'Spear Throw Pressure',gap:76,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'astrid',name:'Skyline Spear Route',gap:72,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hp','hp','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-hp','hp','HP'),
+    ]},
 ];
