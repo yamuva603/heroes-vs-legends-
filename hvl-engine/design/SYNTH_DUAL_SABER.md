@@ -5,6 +5,8 @@
 
 **Working ID:** `synth-dual-saber`
 
+**Current display name:** Ronin-7
+
 **Public game:** Myths & Mayhem  
 **Internal engine:** HVL
 
@@ -12,10 +14,16 @@
 
 ![Concept reference](references/synth-dual-saber-concept-v1.png)
 
+![Approved stance reference](references/synth-dual-saber-stance-v2.png)
+
 The image is a generated concept reference, not final game art. It establishes
 the silhouette, materials, cloak treatment, helmet coverage, and weapon color.
 Artists and AI tools should preserve the written constraints below even if the
 reference is later replaced.
+
+The second reference establishes the approved neutral stance: a low assassin
+crouch with one saber raised overhead and the other angled down beside the
+lead leg. Use it for selection-card art and the idle/ready animation.
 
 ## Core identity
 
@@ -72,6 +80,15 @@ or a permanent energy aura.
 - Use clear anticipation, active extension, and recovery silhouettes for every
   attack. Avoid reusing the idle pose as an attack frame.
 
+### Neutral stance
+
+- Feet wide enough to show a stable, spring-loaded base.
+- Torso leans slightly forward with visibly bent knees.
+- Rear-hand saber is high and angled outward above the helmet.
+- Lead-hand saber points down and forward, ready for a rising cut.
+- The cloak falls from one shoulder and trails behind without covering either
+  blade.
+
 ## Color variants
 
 Variants change palette only. They do not change hitboxes, frame timing, body
@@ -107,6 +124,10 @@ When generating or editing frames, describe this character as the
 hood, full-face smooth visor, chest armor, shoulder gun, cape-like superhero
 silhouette, cyan reactor, or extra weapon unless this brief is explicitly
 updated first.
+
+Move definitions, frame timings, hitboxes, CPU routes, and combat balance are
+owned by the gameplay implementation pass. This brief is the visual source of
+truth; do not rewrite move data while adjusting the character's appearance.
 
 The concept is ready for an animation sheet pass, not yet ready for `project.json`
 or a Roblox asset upload.
