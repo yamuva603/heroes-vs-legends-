@@ -2,6 +2,11 @@
 
 Open the offline build to start **Combo practice**. See [COMBAT_REFINEMENT.md](COMBAT_REFINEMENT.md) for lesson inputs, mechanical changes, and verification.
 
+For contributors and AI agents, start with [AGENTS.md](AGENTS.md), then read
+[AI_CONTEXT.md](AI_CONTEXT.md) and [CONTRIBUTING.md](CONTRIBUTING.md). The
+[repository guide](docs/REPOSITORY_GUIDE.md) maps the source, tests, data, and
+build tools without requiring a directory reorganization.
+
 See [FOUNDATION.md](FOUNDATION.md) for the Engine 003 controls, configuration fields and examples.
 
 The Studio continuation adds portable asset packages, named project snapshots, development fighter templates, artwork checklists and a performance overlay. See [STUDIO_GUIDE.md](STUDIO_GUIDE.md), [ASSET_MANAGEMENT.md](ASSET_MANAGEMENT.md) and [ENGINE_ACCEPTANCE.md](ENGINE_ACCEPTANCE.md).
@@ -31,6 +36,11 @@ Use Node.js 22 or newer. There are no dependency installs.
     node pack-offline.mjs HVL-Engine-003-Foundation-Play.html
 
 Open http://127.0.0.1:8080 for the source development server. Its embedded offline counterpart runs without Node. The game shows the current controls. WASD and U/Y/J/K are player one. Arrow keys and NumPad are player two. Optional controller input uses common standard-layout gamepads.
+
+If Node.js is unavailable, run `powershell -ExecutionPolicy Bypass -File
+serve.ps1` and open `/tests/web/` for the browser test runner or `/` for the
+source game. The runner is intentionally separate from the generated offline
+build so it can report individual test failures.
 
 ## Architecture
 

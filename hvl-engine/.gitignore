@@ -1,0 +1,22 @@
+# Local editor and operating-system files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Node and test output
+node_modules/
+coverage/
+*.log
+
+# Local delivery/build output. Keep source and project data tracked.
+dist/
+outputs/
+build/
+.tmp/
+tmp/
+
+# Temporary inspection and generated asset staging
+_astrid_import_inspect/
+_asset_inspect/
+*.bundle

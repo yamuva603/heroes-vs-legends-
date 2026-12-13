@@ -1,0 +1,49 @@
+# HVL AI Context
+
+Use this file as the short handoff for an AI agent or contributor joining the
+repository. `AGENTS.md` remains the binding repository instruction file.
+
+## Project identity
+
+- Product: Heroes vs Legends (HVL), a 2D arcade tag-team fighting engine.
+- Runtime: native browser ES modules and Canvas 2D; no bundler is required.
+- Simulation: deterministic 60 Hz ticks, one stage coordinate system, positive
+  Y downward, rendering-only camera movement.
+- Current integration line: `hvl-engine-004-team-combat`.
+- Commit convention: `HVL: <change>`; generated packages use `HVL-` names.
+
+## Source of truth
+
+| Area | Canonical files |
+| --- | --- |
+| Simulation and collision | `core/engine.mjs`, `core/movement.mjs` |
+| Rendering and camera | `core/render.mjs`, `style.css` |
+| Input and commands | `core/commands.mjs`, `core/content-tools.mjs` |
+| Team, tag and assist behavior | `core/team-ai.mjs`, `core/engine.mjs`, `app.mjs` |
+| CPU behavior | `core/smart-spar.mjs` |
+| Training and diagnostics | `core/training-rig.mjs`, `core/diagnostics.mjs` |
+| Fighter and stage data | `project.json`, `templates/` |
+| Browser shell and setup UI | `index.html`, `app.mjs`, `style.css` |
+| Regression coverage | `tests/` |
+
+Do not replace these files with an older handoff or standalone HTML artifact.
+The offline HTML is a generated delivery build, not the authoring source.
+
+## Working sequence
+
+1. Inspect the relevant source, data, tests, and recent git history.
+2. Make the smallest compatible change.
+3. Add a focused regression test.
+4. Run project validation, unit tests, browser checks, and the local build as
+   appropriate to the change.
+5. Update the nearest documentation and changelog.
+6. Summarize changed files, tests, limitations, and the resulting commit.
+
+## Common pitfalls
+
+- Sprite anchors, collision boxes, and rendered poses must be changed together.
+- Facing mirrors render offsets and collision rectangles; do not hardcode a
+  right-facing-only hitbox.
+- Keep DOM work in `app.mjs`; core simulation modules must remain reusable.
+- Retired legacy roster IDs must not silently reappear in selectors or packs.
+- Do not claim Roblox Studio or native Ikemen testing for this browser engine.

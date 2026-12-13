@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HVL engine tests (browser)</title>
+<!-- Runs the node --test suites in a browser for machines without Node.js.
+     Serve hvl-engine/ (serve.ps1) and open /tests/web/  ·  ?only=bot-match,vera filters files. -->
+<script type="importmap">
+{"imports":{
+    "node:test":"./node-test.mjs",
+    "node:assert/strict":"./node-assert.mjs",
+    "node:assert":"./node-assert.mjs",
+    "node:fs":"./node-fs.mjs",
+    "node:fs/promises":"./node-fs-promises.mjs"
+}}
+</script>
+<style>
+body{font:14px/1.45 system-ui,sans-serif;background:#0d1422;color:#dfe8f5;margin:24px}
+.pass{color:#7be3b1}.fail{color:#ff8a8a}.skip{color:#9aa8bd}
+pre{white-space:pre-wrap;margin:2px 0 8px 22px;color:#ffb3b3}
+</style>
+</head>
+<body>
+<h1>HVL engine tests</h1>
+<p id="summary">Loading…</p>
+<div id="out"></div>
+<script type="module">
+import {registered,currentFile} from './shims.mjs';
+const files=['arcade-combos','arcade-impact','arcade-polish','astrid','bot-match','combat-lab','diagnostics','engine',
+    'extensibility','foundation','guy','guy-arcade','guy-consistent','guy-directional','guy-finishers',
+    'guy-guard-physics','guy-layout','guy-reactions','low-parity','projectile-duck','pulseforge-reactor',
+    'signature','studio','tokyo-audience','training-polish','vera'];
+const only=new URLSearchParams(location.search).get('only')?.split(',');
+const out=document.getElementById('out'),results=[];
+const line=(cls,text,detail)=>{const p=document.createElement('div');p.className=cls;p.textContent=text;out.append(p);
+    if(detail){const pre=document.createElement('pre');pre.textContent=detail;out.append(pre);}};
+for(const file of files.filter(name=>!only||only.includes(name))){
+    currentFile.name=file;
+    try{await import('../'+file+'.test.mjs');}
+    catch(error){results.push({file,name:'(load)',ok:false,error:error.message});line('fail','✗ '+file+' failed to load',error.message);}
+}
+for(const entry of registered){
+    if(entry.skip){results.push({...entry,ok:true,skipped:true});line('skip','– '+entry.file+' › '+entry.name);continue;}
+    try{await entry.fn({skip(){},diagnostic(){}});results.push({file:entry.file,name:entry.name,ok:true});line('pass','✓ '+entry.file+' › '+entry.name);}
+    catch(error){results.push({file:entry.file,name:entry.name,ok:false,error:error?.message});
+        line('fail','✗ '+entry.file+' › '+entry.name,error?.message);}
+    await new Promise(resolve=>setTimeout(resolve));
+}
+const failed=results.filter(r=>!r.ok);
+document.getElementById('summary').textContent=(results.length-failed.length)+' passed · '+failed.length+' failed';
+window.testResults={passed:results.length-failed.length,failed:failed.map(r=>r.file+' › '+r.name+' — '+r.error),done:true};
+</script>
+</body>
+</html>

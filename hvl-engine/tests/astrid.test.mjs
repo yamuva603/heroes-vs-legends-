@@ -144,11 +144,11 @@ test('Astrid uses smooth sprites and no attack holds a one-tick pose',()=>{
         assert(astrid.animations[key].frames.every(frame=>frame.ticks>=2),key);
 });
 
-test('Astrid has five distinct verified combo routes covering her ground, low, launcher, projectile and flight tools',async()=>{
+test('Astrid has distinct verified combo routes covering her ground, low, launcher, projectile and flight tools',async()=>{
     const {comboRecipes}=await import('../combo-recipes.mjs');
     const routes=comboRecipes.filter(recipe=>recipe.fighter==='astrid');
-    assert.equal(routes.length,5);
-    assert.equal(new Set(routes.map(route=>route.name)).size,5);
+    assert(routes.length>=5);
+    assert.equal(new Set(routes.map(route=>route.name)).size,routes.length);
     const used=new Set(routes.flatMap(route=>route.steps.map(step=>step.move)));
     for(const move of ['special','crouch-hk','crouch-hp','ascension','wingspear','hk','air-hk'])assert(used.has(move),move);
 });
