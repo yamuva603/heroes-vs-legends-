@@ -41,7 +41,7 @@ Then add the pose line from the table below.
 
 | File | Used by | Pose |
 | --- | --- | --- |
-| ready.png, ready-b.png | idle, rise, settle | Low wide stance, front fist at chest height with blade straight up, rear fist by the hip with blade pointing down; b = breathing variant |
+| ready.png, ready-b.png | idle, rise, settle | **Done: hand-drawn art from `source/ronin-7-stance-pixel-v1.webp`.** Approved stance (see `stance-v2` reference): low wide bent-knee stance, rear saber raised high over the helmet, lead saber angled down and forward beside the lead leg; b = breathing variant |
 | walk-a … walk-d.png | walk, back-walk | Four-step walk cycle in the low stance, blades held as in ready |
 | dash.png | dash | Forward run, body leaning hard, both blades reversed along the forearms trailing back, cloak flaring |
 | backdash.png | backdash | Small hop backward, guard stance |
@@ -54,8 +54,8 @@ Then add the pose line from the table below.
 | hit.png | hit | Rocked backward, head snapped back |
 | low-hit.png | reaction-low-hit | Doubled over forward |
 | air-hit.png | reaction-launch | Launched, body arched backward, limbs flung |
-| fall.png | reaction-fall | Falling horizontally on his back |
-| down.png | knockdown | Lying flat on the ground |
+| fall.png | reaction-fall | Falling horizontally on his back; **blades switched off**, hilts still in his fists |
+| down.png | knockdown | Lying flat on the ground; **blades switched off** |
 | rise.png | rise | Kneeling, getting up |
 | roll.png | recovery-roll | Tucked roll |
 | jab-load.png, jab.png | LP Saber Jab | Front blade pulled back, then a quick forward slash at shoulder height |

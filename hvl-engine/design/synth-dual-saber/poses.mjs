@@ -9,15 +9,17 @@
 // blade low, bent elbows, and slashes that whip the blades through an arc.
 
 const AIR=-92;
-const stance={lean:16,fl:{t:42,s:2},bl:{t:-40,s:-22}};
-const guardArms={fa:{u:55,f:150,s:172},ba:{u:-25,f:30,s:-8}};
+const stance={lean:14,fl:{t:50,s:-4},bl:{t:-50,s:-26}};
+// Approved stance (stance-v2 reference): rear saber high over the helmet, lead
+// saber angled down and forward beside the lead leg.
+const guardArms={fa:{u:38,f:30,s:22},ba:{u:-165,f:125,s:104}};
 const crouch={lean:24,fl:{t:78,s:-12},bl:{t:12,s:-82},fa:{u:60,f:140,s:168},ba:{u:-20,f:20,s:-70}};
 const jumpLegs={y:AIR,fl:{t:70,s:-20},bl:{t:30,s:-60}};
 const airArms={fa:{u:90,f:150,s:172},ba:{u:-60,f:-20,s:-20}};
 
 export const POSES={
     'ready':{...stance,...guardArms},
-    'ready-b':{...stance,lean:17,flare:.22,fl:{t:44,s:3},bl:{t:-42,s:-22},fa:{u:57,f:146,s:168},ba:{u:-27,f:28,s:-4}},
+    'ready-b':{...stance,lean:15,flare:.22,fl:{t:52,s:-3},bl:{t:-52,s:-26},fa:{u:40,f:32,s:25},ba:{u:-162,f:128,s:100}},
     'walk-a':{...guardArms,lean:16,flare:.3,fl:{t:46,s:12},bl:{t:-40,s:-26}},
     'walk-b':{...guardArms,lean:16,flare:.3,fl:{t:22,s:-18},bl:{t:-14,s:-4}},
     'walk-c':{...guardArms,lean:16,flare:.3,fl:{t:2,s:-8},bl:{t:30,s:8}},
@@ -34,8 +36,9 @@ export const POSES={
     'hit':{lean:-20,tilt:-15,flare:.5,fl:{t:14,s:2},bl:{t:-26,s:-22},fa:{u:-20,f:20,r:180},ba:{u:-55,f:-80,r:180}},
     'low-hit':{lean:34,tilt:20,fl:{t:50,s:-5},bl:{t:-10,s:-50},fa:{u:10,f:40,r:180},ba:{u:-20,f:10,r:180}},
     'air-hit':{y:-96,lean:-50,tilt:-20,flare:.9,fl:{t:60,s:40},bl:{t:30,s:10},fa:{u:-120,f:-150,r:180},ba:{u:-100,f:-130,r:180}},
-    'fall':{y:-50,lean:-85,tilt:-10,flare:.8,fl:{t:100,s:95},bl:{t:85,s:70},fa:{u:-140,f:-170,r:180},ba:{u:-120,f:-150,r:180}},
-    'down':{y:-24,x:20,lean:-90,tilt:-5,flare:.9,fl:{t:92,s:90},bl:{t:96,s:96},fa:{u:-10,f:30,r:180},ba:{u:-30,f:0,r:180}},
+    // Knocked off his feet: both blades switch off until he rises.
+    'fall':{y:-50,lean:-85,tilt:-10,flare:.8,fl:{t:100,s:95},bl:{t:85,s:70},fa:{u:-140,f:-170,r:180,lit:false},ba:{u:-120,f:-150,r:180,lit:false}},
+    'down':{y:-24,x:20,lean:-90,tilt:-5,flare:.9,fl:{t:92,s:90},bl:{t:96,s:96},fa:{u:-10,f:30,r:180,lit:false},ba:{u:-30,f:0,r:180,lit:false}},
     'rise':{lean:18,fl:{t:85,s:0},bl:{t:5,s:-90},fa:{u:60,f:140,s:168},ba:{u:-20,f:20,s:-70}},
     'roll':{y:-62,lean:80,tilt:30,flare:.3,fl:{t:120,s:-10},bl:{t:100,s:-30},fa:{u:120,f:200,r:180},ba:{u:100,f:180,r:180}},
     // standing attacks: blades whip through an arc on bent arms

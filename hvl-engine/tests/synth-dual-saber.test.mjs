@@ -73,3 +73,15 @@ test('Ronin-7 has verified combo routes using every special',()=>{
     const used=new Set(routes.flatMap(recipe=>recipe.steps.map(step=>step.move)));
     for(const move of ['twin-fang-rush','fang-drop','special','twin-thrust','saber-throw','crouch-hp'])assert.ok(used.has(move),move);
 });
+
+test('Ronin-7 idle uses the hand-drawn stance and the generator leaves it alone',()=>{
+    const ronin=project.characters.find(c=>c.id==='synth-dual-saber');
+    assert.equal(ronin.animationRequirements.idle.placeholder,false);
+    assert.ok(existsSync(new URL('../design/synth-dual-saber/source/ronin-7-stance-pixel-v1.webp',import.meta.url)));
+    const generator=readFileSync(new URL('../design/synth-dual-saber/generate.html',import.meta.url),'utf8');
+    const handDrawn=generator.match(/HAND_DRAWN=new Set\(\[([^\]]*)\]\)/)?.[1]??'';
+    for(const frame of ronin.animations.idle.frames){
+        const name=frame.image.split('/').pop().replace('.png','');
+        assert.ok(handDrawn.includes(`'${name}'`),`${name} must be skipped by generate.html`);
+    }
+});

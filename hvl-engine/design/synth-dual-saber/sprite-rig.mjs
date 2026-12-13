@@ -40,7 +40,7 @@ function skeleton(p){
     const fwd=n[0]<0?mul(n,-1):n;
     const N=add(H,mul(u,52));
     const sF=add(N,mul(fwd,16),mul(u,-4)),sB=add(N,mul(fwd,-14),mul(u,-3));
-    const arm=(s,a)=>{const e=add(s,vec(a.u,28)),w=add(e,vec(a.f,26)),ang=a.s??a.f+(a.r??180);return {s,e,w,dir:vec(ang,1),ang,on:a.saber!==false};};
+    const arm=(s,a)=>{const e=add(s,vec(a.u,28)),w=add(e,vec(a.f,26)),ang=a.s??a.f+(a.r??180);return {s,e,w,dir:vec(ang,1),ang,on:a.saber!==false,lit:a.lit!==false};};
     const leg=(h,l)=>{const k=add(h,vec(l.t,44)),a=add(k,vec(l.s,42)),fa=l.foot??l.s+90;return {h,k,a,toe:add(a,vec(fa,15)),fa};};
     const C=add(N,mul(vec(180-p.lean-p.tilt,1),19));
     return {H,N,u,fwd,C,sF,sB,
@@ -53,7 +53,7 @@ export function poseGeometry(pose){
     const low=Math.max(k.fl.a[1]+7,k.fl.toe[1]+5,k.bl.a[1]+7,k.bl.toe[1]+5);
     const off=[p.x,p.y==null?-low:p.y];
     const at=q=>add(q,off);
-    const blade=a=>a.on?[at(add(a.w,mul(a.dir,9))),at(add(a.w,mul(a.dir,9+BLADE)))]:null;
+    const blade=a=>a.on&&a.lit?[at(add(a.w,mul(a.dir,9))),at(add(a.w,mul(a.dir,9+BLADE)))]:null;
     return {p,k,off,at,blades:{front:blade(k.fa),back:blade(k.ba)},
         feet:{front:at(k.fl.toe),back:at(k.bl.toe)},hands:{front:at(k.fa.w),back:at(k.ba.w)},head:at(k.C)};
 }
@@ -79,12 +79,14 @@ function poly(ctx,pts,fill,stroke=FIXED.out,w=1.3){
 function saber(ctx,a,pal,glowScale){
     if(!a.on)return;
     const h0=add(a.w,mul(a.dir,-7)),h1=add(a.w,mul(a.dir,9)),t=add(h1,mul(a.dir,BLADE));
+    if(a.lit){
     ctx.save();ctx.lineCap='round';
     ctx.shadowColor=pal.glow;ctx.shadowBlur=14*glowScale;
     ctx.strokeStyle=pal.glow;ctx.globalAlpha=.55;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(...h1);ctx.lineTo(...t);ctx.stroke();
     ctx.globalAlpha=1;ctx.shadowBlur=6*glowScale;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(...h1);ctx.lineTo(...t);ctx.stroke();
     ctx.shadowBlur=0;ctx.strokeStyle=pal.core;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(...add(h1,mul(a.dir,1)));ctx.lineTo(...add(t,mul(a.dir,-1.5)));ctx.stroke();
     ctx.restore();
+    }   // lit:false retracts the blade and leaves the hilt in his fist
     limb(ctx,h0,h1,2.3,2.6,FIXED.metalLo,FIXED.metal,FIXED.metalHi);
     band(ctx,h0,h1,.35,3,FIXED.metalLo);band(ctx,h0,h1,.95,3.4,FIXED.metalHi);
 }
