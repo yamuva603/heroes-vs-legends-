@@ -2,12 +2,18 @@ import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {drawTrainingRig} from './training-rig.mjs';
 
 export function assetCache(request=()=>new Image()) {
-    const images=new Map();
+    const images=new Map(),failures=new Map();
     const lookup=url=>{
-        if(!images.has(url)){
-            const image=request();image.src=url;images.set(url,image);
+        let image=images.get(url);
+        // A cel that failed to load (file briefly missing while being rebuilt,
+        // a decode hiccup) is retried a few times rather than staying blank
+        // for the rest of the session.
+        if(image?.complete&&!image.naturalWidth){
+            const now=performance.now(),record=failures.get(url)??{tries:0,at:now};
+            failures.set(url,record);
+            if(record.tries<4&&now-record.at>1500){record.tries++;record.at=now;image=null;}
         }
-        const image=images.get(url);
+        if(!image){image=request();image.src=url;images.set(url,image);}
         return image.complete&&image.naturalWidth ? image : null;
     };
     lookup.status=url=>{
@@ -334,7 +340,11 @@ export function renderGame(canvas, cache){
                 if(a.spec.smoothSprites)c.imageSmoothingEnabled=true;
                 const stateName=a.reaction?.clip??a.state,age=a.reaction?.age??a.age;
                 const requested=visualPose(a.spec,stateName,age,a.facing);
-                const view=readyVisual(requested,previousReady.get(a),cache);
+                // If this pose's cels aren't available and nothing was drawn
+                // before (fresh tag-in, failed image), stand in with the idle
+                // pose so the fighter never disappears from the screen.
+                const view=readyVisual(requested,previousReady.get(a),cache)??
+                    readyVisual(visualPose(a.spec,'idle',0,a.facing),null,cache);
                 if(view){
                     if(view===requested&&view.sample)previousReady.set(a,view);
                     c.save();
