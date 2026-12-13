@@ -14,6 +14,13 @@ See [SCHEMAS.md](SCHEMAS.md), [EXTENSIONS.md](EXTENSIONS.md), and [CUSTOMIZATION
 
 Open the offline HTML build with Edge or Chrome. The arcade start screen lets you choose Versus, Practice, Team Practice or Team Versus, select both fighters and teammates, and choose a stage before entering the match. Use **Main menu** to return to setup, or **Studio** to import PNGs, review frames, and edit sprite anchors or stage placement. Use **Export JSON** for a portable project copy. Browser storage is scoped to the current origin or local file.
 
+## HVL branch naming
+
+The active integration branch is `hvl-engine-004-team-combat`. New commits for
+this project use the `HVL:` prefix, and generated builds use `HVL-` filenames.
+The old Astrid-named branch is retained as history; use the HVL branch for
+future pushes and pull requests.
+
 ## Source workflow
 
 Use Node.js 22 or newer. There are no dependency installs.

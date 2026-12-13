@@ -4,9 +4,9 @@ This pass keeps the 60 Hz simulation and authored move data intact while
 bringing team play closer to the readable, fast arcade presentation we are
 targeting:
 
-- The in-match speed control now offers `110% Arcade` as the first option,
-  while 100%, 50% and 25% remain available for standard play and frame
-  practice.
+- The in-match speed control now offers `110% Arcade` alongside 100%, 50% and
+  25%; 100% remains the deterministic default while Arcade is available when
+  you want a faster MVC-style pace.
 - Team matches show active fighter health, reserve health, active/dead
   indicators, and tag/assist cooldowns over the arena instead of hiding that
   information in the setup panel.
