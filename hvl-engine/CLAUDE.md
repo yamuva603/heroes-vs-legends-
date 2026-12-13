@@ -1,7 +1,8 @@
 # Claude handoff for HVL
 
-Claude is a collaborating contributor on the Heroes vs Legends browser
-engine. Use the same source branch and repository rules as every other agent.
+Claude is a collaborating contributor on the Myths & Mayhem browser engine
+(internal codename HVL). Use the same source branch and repository rules as
+every other agent.
 
 1. Read [`AGENTS.md`](AGENTS.md) first.
 2. Read [`AI_CONTEXT.md`](AI_CONTEXT.md) for canonical files and architecture.

@@ -1,7 +1,8 @@
 # Contributing to Heroes vs Legends
 
-This repository contains the browser-based HVL fighting engine. Keep changes
-small, reversible, and compatible with the current playable build.
+This repository contains the browser-based Myths & Mayhem fighting engine.
+`HVL` is the internal codename. Keep changes small, reversible, and compatible
+with the current playable build.
 
 ## Start here
 

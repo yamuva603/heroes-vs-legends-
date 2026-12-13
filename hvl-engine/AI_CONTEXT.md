@@ -5,7 +5,8 @@ repository. `AGENTS.md` remains the binding repository instruction file.
 
 ## Project identity
 
-- Product: Heroes vs Legends (HVL), a 2D arcade tag-team fighting engine.
+- Product: Myths & Mayhem (internal codename HVL), a 2D arcade tag-team
+  fighting engine.
 - Runtime: native browser ES modules and Canvas 2D; no bundler is required.
 - Simulation: deterministic 60 Hz ticks, one stage coordinate system, positive
   Y downward, rendering-only camera movement.

@@ -1,4 +1,7 @@
-# Heroes vs Legends Engine 004 Combat Refinement
+# Myths & Mayhem — HVL Engine 004 Combat Refinement
+
+**Myths & Mayhem** is the public game title. `HVL` remains the internal engine
+and repository codename.
 
 Open the offline build to start **Combo practice**. See [COMBAT_REFINEMENT.md](COMBAT_REFINEMENT.md) for lesson inputs, mechanical changes, and verification.
 
