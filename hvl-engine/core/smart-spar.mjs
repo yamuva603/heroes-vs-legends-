@@ -85,7 +85,9 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     const guy=dummy.spec.id==='guy';
     const pulse=dummy.spec.id==='pulseforge-reactor';
     const astrid=dummy.spec.id==='astrid';
-    const vera=dummy.spec.id==='vera-strike'&&dummy.spec.cpuAbilityRoutes;
+    const synth=dummy.spec.id==='synth-dual-saber';
+    const vera=(dummy.spec.id==='vera-strike'||synth)&&dummy.spec.cpuAbilityRoutes;
+    const dive=dummy.spec.cpuDiveMove??'violet-dive';
     const own=dummy.spec.moves[dummy.state],threat=opponent.spec.moves[opponent.state];
     const signature=dummy.spec.signature,ability=dummy.spec.moves[signature];
     const signatureReady=ability&&dummy.meter>=(ability.cost??0)&&(dummy.moveReady?.[signature]??0)<=state.tick;
@@ -106,7 +108,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         const style=dummy.comboStyle;
         if(vera){
             if(!onGround(dummy)){
-                if(dummy.state==='air-lk'&&onGround(opponent)&&distance<107&&dummy.y<-33&&canCancel('violet-dive'))
+                if(dummy.state==='air-lk'&&onGround(opponent)&&distance<107&&dummy.y<-33&&canCancel(dive))
                     return press('hk',{down:true});
             }else if(onGround(opponent)){
                 if(signatureReady&&canCancel(signature)&&distance<132&&(dummy.lastCpuFinish!==2||opponent.life<115))return press('signature');
@@ -188,6 +190,13 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     }
     if(astrid&&signatureReady&&onGround(opponent)&&
         (distance>=140&&distance<=340&&phase<30||distance>=72&&phase>=62&&phase<82))return press('signature');
+    if(synth&&onGround(opponent)&&!state.projectiles.some(p=>p.owner===side)){
+        const ready=move=>(dummy.moveReady?.[move]??0)<=state.tick;
+        // Lunge through the gap with Twin Saber Thrust, or throw the saber from range.
+        if(ready('twin-thrust')&&distance>=120&&distance<=220&&phase>=40&&phase<56)return press('special',toward);
+        if(ready('saber-throw')&&distance>=150&&distance<=300&&phase<16)return press('special',away);
+        if(distance>230&&phase>=20&&phase<34)return press('special');
+    }
     if(distance>230&&(pulse||astrid&&(state.tick>>6)%2===0)&&!state.projectiles.some(p=>p.owner===side)&&phase<18)return press('special');
     if(distance>140)return dummy.mobilityAction?toward:press('dash',toward);
     if(pulse&&distance>96&&distance<=142&&threat&&opponent.age>=threat.startup+threat.active&&

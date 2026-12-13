@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Synth dual-saber sprite generator</title>
+<style>
+body{margin:0;background:#3c424d;color:#eee;font:12px sans-serif}
+header{padding:8px 12px;display:flex;gap:12px;align-items:center}
+#sheet{display:flex;flex-wrap:wrap;gap:4px;padding:8px}
+figure{margin:0;background:#5d6573}
+figcaption{padding:2px 4px}
+canvas{display:block;width:240px;height:192px}
+</style>
+</head>
+<body>
+<header>
+    <b>Synth dual-saber frames</b>
+    <label>Palette <select id="palette"></select></label>
+    <span id="status"></span>
+</header>
+<div id="sheet"></div>
+<script type="module">
+// Renders every pose from poses.mjs. Open with ?upload=<url> to POST each frame
+// (base64 PNG body) to <url>/<pose>.png, e.g. a local receiver that writes
+// assets/synth-dual-saber/. Palette variants are previews only.
+import {renderFrame,PALETTES} from './sprite-rig.mjs';
+import {POSES} from './poses.mjs';
+const params=new URLSearchParams(location.search),sheet=document.getElementById('sheet'),select=document.getElementById('palette');
+for(const name of Object.keys(PALETTES))select.add(new Option(name,name));
+function draw(){
+    sheet.textContent='';
+    for(const [name,pose] of Object.entries(POSES)){
+        const {canvas}=renderFrame(pose,{palette:select.value});
+        const figure=document.createElement('figure'),caption=document.createElement('figcaption');
+        caption.textContent=name;figure.append(canvas,caption);sheet.append(figure);
+    }
+}
+select.onchange=draw;draw();
+const upload=params.get('upload');
+if(upload){
+    let sent=0;
+    for(const [name,pose] of Object.entries(POSES)){
+        const data=renderFrame(pose).canvas.toDataURL('image/png').split(',')[1];
+        await fetch(`${upload}/${name}.png`,{method:'POST',body:data});sent++;
+    }
+    document.getElementById('status').textContent=`uploaded ${sent} frames`;
+    window.uploaded=sent;
+}
+</script>
+</body>
+</html>

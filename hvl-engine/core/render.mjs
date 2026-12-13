@@ -578,6 +578,28 @@ export function renderGame(canvas, cache){
                     c.restore();
                 }
                 c.restore();
+            }else if(p.spec.appearance==='crimson-wave'){
+                // A standing crescent of red saber energy.
+                c.save();c.translate(screenX(p.x),screenY(p.y));c.scale(p.facing*zoom,zoom);
+                const pulse=1+Math.sin(p.age*.6)*.06;c.scale(pulse,pulse);
+                for(const [w,color,alpha,blur] of [[12,'#ef2638',.35,18],[6,'#ef2638',.9,8],[2.2,'#fff1f1',1,0]]){
+                    c.globalAlpha=alpha;c.strokeStyle=color;c.lineWidth=w;c.lineCap='round';c.shadowColor='#ef2638';c.shadowBlur=blur;
+                    c.beginPath();c.moveTo(-6,-30);c.quadraticCurveTo(22,0,-6,30);c.stroke();
+                }
+                c.shadowBlur=0;c.globalAlpha=.45;c.fillStyle='#ef2638';
+                for(let i=0;i<4;i++)c.fillRect(-14-(p.age*4+i*9)%28,-22+i*14,8,2);
+                c.restore();
+            }else if(p.spec.appearance==='spinning-saber'){
+                // The thrown saber, hilt and blade turning end over end.
+                c.save();c.translate(screenX(p.x),screenY(p.y));c.scale(p.facing*zoom,zoom);c.rotate(p.age*.55);
+                c.lineCap='round';
+                for(const [w,color,alpha,blur] of [[9,'#ef2638',.35,16],[4.5,'#ef2638',.95,6],[1.8,'#fff1f1',1,0]]){
+                    c.globalAlpha=alpha;c.strokeStyle=color;c.lineWidth=w;c.shadowColor='#ef2638';c.shadowBlur=blur;
+                    c.beginPath();c.moveTo(-4,0);c.lineTo(-30,0);c.stroke();
+                }
+                c.shadowBlur=0;c.globalAlpha=1;c.fillStyle='#6d6969';c.fillRect(-4,-2.5,14,5);
+                c.fillStyle='#2a2829';c.fillRect(2,-3,3,6);
+                c.restore();
             }else{
                 c.fillStyle=fighters[p.owner].spec.color;c.beginPath();
                 c.ellipse(screenX(p.x),screenY(p.y),17*zoom,7*zoom,0,0,Math.PI*2);c.fill();

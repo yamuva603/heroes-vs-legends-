@@ -1,5 +1,11 @@
 # Changelog
 
+## Ronin-7, the synthetic dual-saber fighter
+
+- New playable fighter `synth-dual-saber` (Ronin-7) from `design/SYNTH_DUAL_SABER.md`: 56 frames drawn by a procedural rig (`design/synth-dual-saber/`) with one ground anchor and a fixed blade length; palette variants stored as `paletteVariants` metadata.
+- Moves: Crimson Wave (P), Saber Throw (back+P or 214+LP, a returning projectile), Twin Saber Thrust (forward+P or 236+HP, dashing lunge, knockdown), Twin Fang Rush signature, Rising Fang launcher, Fang Drop air dive.
+- 18 verified combo routes; CPU uses the rush, dive, throw and thrust. Saved projects gain any built-in fighter they are missing.
+
 ## Free specials, Wing Shot and special-move combos
 
 - Smoke Veil, Pulse Beam, Violet Rush and Ascension cost no meter; their existing cooldowns limit them, and the HUD bar shows the recharge. Saved projects are migrated.

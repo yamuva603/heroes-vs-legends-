@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import {createMatch, validate} from '../core/engine.mjs';
+import {comboRecipes} from '../combo-recipes.mjs';
+
+const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
+const ronin=project.characters.find(character=>character.id==='synth-dual-saber');
+const start=()=>{
+    const match=createMatch(project,{ids:['synth-dual-saber','guy'],stageId:'guy-dojo'});
+    return {match,actor:match.state.fighters[0],target:match.state.fighters[1]};
+};
+const until=(match,done,limit=120)=>{for(let i=0;i<limit&&!done();i++)match.step();};
+
+test('Ronin-7 is a complete fighter built from his own frames',()=>{
+    validate(project);
+    assert.ok(ronin,'synth-dual-saber is in the roster');
+    for(const move of ['twin-fang-rush','fang-drop','special','saber-throw','twin-thrust','crouch-hp'])
+        assert.ok(ronin.moves[move],move);
+    assert.equal(ronin.signature,'twin-fang-rush');
+    assert.equal(ronin.moves['crouch-hp'].launch>0,true,'Rising Fang launches');
+    for(const [name,animation] of Object.entries(ronin.animations)){
+        assert.ok(ronin.moves[name]||!['lp','hp','lk','hk'].includes(name));
+        for(const frame of animation.frames){
+            assert.match(frame.image,/^assets\/synth-dual-saber\//,name);
+            assert.deepEqual(frame.anchor,[150,280],name+' shares one ground anchor');
+        }
+    }
+    for(const [name,move] of Object.entries(ronin.moves)){
+        const ticks=ronin.animations[name].frames.reduce((sum,frame)=>sum+frame.ticks,0);
+        assert.equal(ticks,move.startup+move.active+move.recovery,name+' animation matches its frame data');
+    }
+    assert.deepEqual(ronin.paletteVariants.map(variant=>variant.id),['default','ash','violet','gold']);
+    for(const frame of ronin.animations.idle.frames)
+        assert.ok(existsSync(new URL('../'+frame.image,import.meta.url)),frame.image);
+});
+
+test('P fires Crimson Wave, back+P throws a saber and forward+P lunges',()=>{
+    for(const [held,expected] of [[{},'special'],[{left:true},'saber-throw'],[{right:true},'twin-thrust']]){
+        const {match,actor}=start();
+        match.step({...held,press:['special']});
+        until(match,()=>actor.state===expected,4);
+        assert.equal(actor.state,expected,JSON.stringify(held));
+    }
+});
+
+test('the thrown saber flies out, turns around and comes back',()=>{
+    const {match,actor,target}=start();
+    target.x=actor.x+900;
+    match.step({left:true,press:['special']});
+    until(match,()=>match.state.projectiles.length>0);
+    const saber=match.state.projectiles[0],origin=saber.x;
+    assert.equal(saber.moveId,'saber-throw');
+    let furthest=origin;
+    until(match,()=>{furthest=Math.max(furthest,saber.x);return saber.x<furthest-60;},60);
+    assert.ok(furthest-origin>120,'travels out');
+    assert.ok(saber.x<furthest-60,'returns toward Ronin-7');
+});
+
+test('Twin Saber Thrust dashes into the opponent and knocks them down',()=>{
+    const {match,actor,target}=start();
+    target.x=actor.x+180;
+    const from=actor.x;let hit=false;
+    match.step({right:true,press:['special']});
+    until(match,()=>(hit=target.state==='hit'||target.state==='knockdown'||target.state==='reaction-fall'||target.stun>0),40);
+    assert.ok(hit,'thrust connects from dash range');
+    assert.ok(actor.x-from>80,'Ronin-7 lunges forward');
+});
+
+test('Ronin-7 has verified combo routes using every special',()=>{
+    const routes=comboRecipes.filter(recipe=>recipe.fighter==='synth-dual-saber');
+    assert.ok(routes.length>=15);
+    const used=new Set(routes.flatMap(recipe=>recipe.steps.map(step=>step.move)));
+    for(const move of ['twin-fang-rush','fang-drop','special','twin-thrust','saber-throw','crouch-hp'])assert.ok(used.has(move),move);
+});

@@ -247,4 +247,79 @@ export const comboRecipes=[
         ground('ascension','signature','Signature',{utility:true}),
         air('wing-shot','special','P',{wait:9}),air('wingspear','hp','HP'),
     ]},
+    {fighter:'synth-dual-saber',name:'Jab into Twin Fang',gap:65,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),
+        ground('twin-fang-rush','hk','236+HK',{motion:'236'}),ground('lk','lk','LK'),
+    ]},
+    {fighter:'synth-dual-saber',name:'Kick Fang Confirm',gap:67,steps:[
+        ground('lk','lk','LK'),ground('hp','hp','HP'),
+        ground('twin-fang-rush','hk','236+HK',{motion:'236'}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Rising Fang Route',gap:72,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hp','hp','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-hp','hp','HP'),air('air-hk','hk','HK'),
+    ]},
+    {fighter:'synth-dual-saber',name:'Shin Cut Reaper',gap:69,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('crouch-hk','hk','Down+HK',{down:true}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Cross into Crimson Wave',gap:66,steps:[
+        ground('lk','lk','LK'),ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+
+    {fighter:'synth-dual-saber',name:'Twin Fang Reaper',gap:65,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),
+        ground('twin-fang-rush','hk','236+HK',{motion:'236'}),
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hk','hk','Down+HK',{down:true}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Jump-in Fang Drop',gap:78,steps:[
+        jump,air('air-lk','lk','LK'),air('fang-drop','hk','Down+HK',{down:true}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Snap Kick Chain',gap:66,steps:[
+        ground('lp','lp','LP'),ground('lk','lk','LK'),ground('hk','hk','HK'),
+        ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Hook Heel Rush',gap:66,steps:[
+        ground('lk','lk','LK'),ground('hk','hk','HK'),
+        ground('twin-fang-rush','hk','236+HK',{motion:'236'}),ground('lk','lk','LK'),
+    ]},
+    {fighter:'synth-dual-saber',name:'Low Twin Fang',gap:66,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('hp','hp','HP'),ground('twin-fang-rush','hk','236+HK',{motion:'236'}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Low Crimson Wave',gap:66,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Rising Fang Cascade',gap:72,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hp','hp','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-lk','lk','LK'),air('air-hk','hk','HK'),
+    ]},
+    {fighter:'synth-dual-saber',name:'Fang Rush Thrust',gap:66,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),
+        ground('twin-fang-rush','hk','236+HK',{motion:'236'}),
+        ground('lk','lk','LK'),ground('hp','hp','HP'),ground('twin-thrust','special','Toward+P',{direction:'toward'}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Heel Rush Hook',gap:66,steps:[
+        ground('lk','lk','LK'),ground('hk','hk','HK'),
+        ground('twin-fang-rush','hk','236+HK',{motion:'236'}),
+        ground('lk','lk','LK'),ground('hk','hk','HK'),
+    ]},
+    {fighter:'synth-dual-saber',name:'Low Fang Kick',gap:66,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('hp','hp','HP'),
+        ground('twin-fang-rush','hk','236+HK',{motion:'236'}),
+        ground('lk','lk','LK'),ground('hk','hk','HK'),
+    ]},
+    {fighter:'synth-dual-saber',name:'Cross Thrust',gap:66,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),
+        ground('twin-thrust','special','Toward+P',{direction:'toward'}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Low Cross Thrust',gap:66,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('hp','hp','HP'),
+        ground('twin-thrust','special','Toward+P',{direction:'toward'}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Kick Saber Throw',gap:66,steps:[
+        ground('lp','lp','LP'),ground('lk','lk','LK'),
+        ground('saber-throw','special','Back+P',{direction:'away'}),
+    ]},
 ];

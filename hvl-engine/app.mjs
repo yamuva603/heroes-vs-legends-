@@ -47,6 +47,10 @@ function load(){
         if(!saved.characters.some(character=>character.id==='guy')){
             saved.characters.push(structuredClone(defaults.characters.find(character=>character.id==='guy')));
         }
+        // Fighters added after a project was saved (e.g. Ronin-7) join its roster.
+        for(const bundled of defaults.characters)
+            if(!retiredCharacterIds.has(bundled.id)&&!saved.characters.some(character=>character.id===bundled.id))
+                saved.characters.push(structuredClone(bundled));
         const reactor=defaults.characters.find(character=>character.id==='pulseforge-reactor');
         if(reactor&&!saved.characters.some(character=>character.id===reactor.id)){
             saved.characters.push(structuredClone(reactor));
