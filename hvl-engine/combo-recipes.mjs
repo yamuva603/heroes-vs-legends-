@@ -27,6 +27,38 @@ export const comboRecipes=[
         ground('retreating-cut','arcade-heavy','Away+HP',{direction:'away'}),
         ground('smoke-veil','lk','214+LK',{motion:'214',utility:true}),
     ]},
+    {fighter:'guy',name:'Kick Rush Crossbow',gap:66,steps:[
+        ground('lk','lk','LK'),
+        ground('advancing-cut','arcade-heavy','Toward+HP',{direction:'toward'}),
+        ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'guy',name:'Rising Blade Spike',gap:108,steps:[
+        ground('crouch-hp','arcade-heavy','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-lk','lk','LK'),air('air-hp','hp','HP'),
+        air('falling-slash','arcade-heavy','Down+HP',{down:true}),
+    ]},
+    {fighter:'guy',name:'Dive Kick Drop',gap:67,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('crouch-hp','arcade-heavy','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-lk','lk','LK'),air('dive-kick','hk','Down+HK',{down:true}),
+    ]},
+    {fighter:'guy',name:'Heel Rush Crossbow',gap:66,steps:[
+        ground('lp','lp','LP'),ground('hk','hk','HK'),
+        ground('advancing-cut','arcade-heavy','Toward+HP',{direction:'toward'}),
+        ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'guy',name:'Low Kick Launch',gap:64,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('crouch-hp','arcade-heavy','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-lk','lk','LK'),air('air-hk','hk','HK'),
+    ]},
+    {fighter:'guy',name:'Low Crossbow',gap:66,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'guy',name:'Overhead Crossbow',gap:70,steps:[
+        ground('overhead','arcade-heavy','HP'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
     {fighter:'pulseforge-reactor',name:'Reactor Ground Chain',gap:65,steps:[
         ground('lp','lp','LP'),ground('hp','hp','HP'),ground('hk','hk','HK'),
         ground('special','lp','236+LP',{motion:'236'}),
@@ -47,6 +79,31 @@ export const comboRecipes=[
         ground('crouch-lp','lp','Down+LP',{down:true}),
         ground('crouch-lk','lk','Down+LK',{down:true}),
         ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'pulseforge-reactor',name:'Jet Kick Cascade',gap:75,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('crouch-hp','hp','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-lk','lk','LK'),air('air-hk','hk','HK'),
+    ]},
+    {fighter:'pulseforge-reactor',name:'Piston Kick Burst',gap:66,steps:[
+        ground('lp','lp','LP'),ground('lk','lk','LK'),ground('hk','hk','HK'),
+        ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'pulseforge-reactor',name:'Jab Launcher',gap:66,steps:[
+        ground('lp','lp','LP'),ground('crouch-hp','hp','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-hp','hp','HP'),air('air-hk','hk','HK'),
+    ]},
+    {fighter:'pulseforge-reactor',name:'Jab Cross Beam',gap:65,meter:45,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),
+        ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),
+    ]},
+    {fighter:'pulseforge-reactor',name:'Shin Kick Beam',gap:70,meter:45,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),
+    ]},
+    {fighter:'pulseforge-reactor',name:'Low Cross Beam',gap:70,meter:45,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('hp','hp','HP'),
+        ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),
     ]},
 
     {fighter:'vera-strike',name:'Jab into Violet Rush',gap:65,meter:50,steps:[
@@ -77,6 +134,26 @@ export const comboRecipes=[
     {fighter:'vera-strike',name:'Jump-in Violet Dive',gap:78,steps:[
         jump,air('air-lk','lk','LK'),air('violet-dive','hk','Down+HK',{down:true}),
     ]},
+    {fighter:'vera-strike',name:'Crescent Knee Chain',gap:66,steps:[
+        ground('lp','lp','LP'),ground('lk','lk','LK'),ground('hk','hk','HK'),
+        ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'vera-strike',name:'Whip Kick Rush',gap:66,meter:50,steps:[
+        ground('lk','lk','LK'),ground('hk','hk','HK'),
+        ground('violet-rush','hk','236+HK',{motion:'236'}),ground('lk','lk','LK'),
+    ]},
+    {fighter:'vera-strike',name:'Low Violet Rush',gap:66,meter:50,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('hp','hp','HP'),ground('violet-rush','hk','236+HK',{motion:'236'}),
+    ]},
+    {fighter:'vera-strike',name:'Low Spark',gap:66,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'vera-strike',name:'Spring Knee Cascade',gap:72,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hp','hp','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-lk','lk','LK'),air('air-hk','hk','HK'),
+    ]},
     {fighter:'astrid',name:'Spearline Pressure',gap:70,steps:[
         ground('lp','lp','LP'),ground('lk','lk','LK'),ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
     ]},
@@ -94,5 +171,21 @@ export const comboRecipes=[
     {fighter:'astrid',name:'Ascension Wing Finish',gap:58,meter:40,steps:[
         ground('crouch-hp','hp','Down+HP',{down:true}),jump,air('air-lk','lk','LK'),
         ground('ascension','signature','Signature',{utility:true}),air('wingspear','hp','HP',{wait:9}),
+    ]},
+    {fighter:'astrid',name:'Spear Rush Throw',gap:62,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'astrid',name:'Low Lance Launch',gap:58,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('crouch-hp','hp','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-lk','lk','LK'),air('air-hk','hk','HK'),
+    ]},
+    {fighter:'astrid',name:'Lance Flurry',gap:62,steps:[
+        ground('lp','lp','LP'),ground('lk','lk','LK'),ground('hp','hp','HP'),ground('hk','hk','HK'),
+        ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'astrid',name:'Knee Lance Spear',gap:62,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('hk','hk','HK'),
+        ground('special','lp','236+LP',{motion:'236'}),
     ]},
 ];

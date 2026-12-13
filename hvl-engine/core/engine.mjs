@@ -1,4 +1,4 @@
-import {smartSparInput,chooseCpuCombo} from './smart-spar.mjs';
+import {smartSparInput,chooseCpuCombo,chooseCpuRoute} from './smart-spar.mjs';
 import {teamSparInput} from './team-ai.mjs';
 import {advancedCommands,compileCommands,directionCode,eligibleCommands,isAdvanced,matchCommands,normalizeDirections,resolveCommand,updateCommandInput,validateCommands} from './commands.mjs';
 import {beginMovement,canMove,movementVelocity,onGround,validateMovement} from './movement.mjs';
@@ -788,7 +788,11 @@ export function createMatch(config,options={}) {
             const cpu=options.bots?.[1-target]||target===0&&training.enabled&&training.dummy==='smart-spar';
             if(cpu&&m.level!=='throw'&&rules.variedCpuCombos){
                 if(rules.situationalCpuCombos){
-                    if(sequence===1)a.comboStyle=chooseCpuCombo(a,b,m,s);
+                    if(sequence===1){
+                        a.comboStyle=chooseCpuCombo(a,b,m,s);
+                        const route=chooseCpuRoute(a,b,s);
+                        if(route)a.cpuRoute=route;else delete a.cpuRoute;
+                    }
                     if(m.followJump)a.lastCpuFinish=0;
                     else if(m.projectile&&sequence>1)a.lastCpuFinish=1;
                     else if(m.effect?.kind==='beam'||a.spec.cpuAbilityRoutes&&a.state===a.spec.signature||m.knockdown&&onGround(a)||a.state==='retreating-cut'&&sequence>1)a.lastCpuFinish=2;

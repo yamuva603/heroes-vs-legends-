@@ -1,5 +1,53 @@
 import {onGround} from './movement.mjs';
+import {comboRecipes} from '../combo-recipes.mjs';
 
+// Route-following CPU combos. When a CPU's opening hit lands, it picks one of
+// the verified combo recipes that continues from that move and follows it
+// step by step, avoiding the routes it used most recently. Choices depend only
+// on match state, so replays stay deterministic. Fighters fall back to the
+// hand-tuned follow-ups below when no recipe fits.
+const ROUTE_MEMORY=4;
+const nameHash=name=>[...name].reduce((hash,char)=>(hash*31+char.charCodeAt(0))>>>0,7);
+export function chooseCpuRoute(actor,target,state){
+    if(!onGround(actor)||!onGround(target))return null;
+    const distance=Math.abs(actor.x-target.x),recent=actor.cpuRoutes??[];
+    const signature=actor.spec.signature;
+    const signatureReady=(actor.moveReady?.[signature]??0)<=state.tick;
+    let best=null;
+    for(const recipe of comboRecipes){
+        if(recipe.fighter!==actor.spec.id||recipe.steps.some(step=>step.utility||step.wait))continue;
+        const at=recipe.steps.findIndex(step=>!step.jump&&step.move===actor.state);
+        if(at<0||at>=recipe.steps.length-1)continue;
+        if(distance>(at===0?recipe.gap+28:150))continue;
+        if(recipe.meter&&(actor.meter+10<recipe.meter||!signatureReady))continue;
+        const used=recent.lastIndexOf(recipe.name);
+        let score=10+(recipe.steps.length-at)*.6;
+        if(used>=0)score-=8-(recent.length-1-used)*1.5;
+        if(target.life<=160&&recipe.steps.at(-1).move!=='jump')score+=recipe.meter?4:2;
+        if(recipe.meter&&actor.meter>=80)score+=2;
+        score+=((state.tick*7+nameHash(recipe.name))%9)/3;
+        if(!best||score>best.score)best={name:recipe.name,at,score};
+    }
+    if(!best)return null;
+    actor.cpuRoutes=[...recent,best.name].slice(-ROUTE_MEMORY);
+    return {name:best.name,at:best.at};
+}
+
+function routeInput(dummy,press,toward,away){
+    const recipe=comboRecipes.find(r=>r.fighter===dummy.spec.id&&r.name===dummy.cpuRoute.name);
+    if(!recipe){delete dummy.cpuRoute;return null;}
+    // Advance past steps already performed (the jump step leaves no move state).
+    const reached=recipe.steps.findIndex((step,i)=>i>dummy.cpuRoute.at&&i<=dummy.cpuRoute.at+2&&step.move===dummy.state);
+    if(reached>=0)dummy.cpuRoute.at=reached;
+    if(recipe.steps[dummy.cpuRoute.at].move!==dummy.state){delete dummy.cpuRoute;return null;}
+    const next=recipe.steps[dummy.cpuRoute.at+1];
+    if(!next){delete dummy.cpuRoute;return null;}
+    if(next.jump)return press('jump',{up:true});
+    if(next.move===dummy.spec.signature)return press('signature');
+    if(next.move==='special')return press('special');
+    const held={down:!!next.down,...(next.direction==='toward'?toward:next.direction==='away'?away:{})};
+    return press(next.button,held);
+}
 export function chooseCpuCombo(actor,target,move,state){
     const distance=Math.abs(actor.x-target.x);
     const cancels=action=>move.cancelRules?.some(rule=>rule.to===action&&rule.on==='hit');
@@ -48,6 +96,10 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     if(dummy.stun)return away;
     if(own){
         if(dummy.attackOutcome!=='hit'||dummy.pending.length)return {};
+        if(dummy.cpuRoute){
+            const routed=routeInput(dummy,press,toward,away);
+            if(routed)return routed;
+        }
         if(own.followJump)return press('jump',{up:true});
         const style=dummy.comboStyle;
         if(vera){
