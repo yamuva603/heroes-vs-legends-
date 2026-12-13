@@ -3,7 +3,7 @@ import {createMatch, validate, fixedClock, animationFrame,allBoxes,targetRecover
 import {assetCache, sprite, renderGame, visualPose,preloadFighter,signatureReadout} from './core/render.mjs';
 import {startSession, recordTick, replaySession, SESSION_LIMIT} from './core/diagnostics.mjs';
 import {makeDemo} from './demo.mjs';
-import {auditAssets,mergePackageAssets,portablePackage,renameAsset,resolveAsset} from './core/assets.mjs';
+import {assetReferences,auditAssets,mergePackageAssets,portablePackage,renameAsset,resolveAsset} from './core/assets.mjs';
 import {animationChecklist,animationRequirements,createFighterTemplate,qualityReport} from './core/content-tools.mjs';
 import {labLessons,makeCombatLab} from './combat-lab.mjs';
 const $=id=>document.getElementById(id);
@@ -30,6 +30,20 @@ function load(){
         const saved=JSON.parse(localStorage.getItem(storageKey)??localStorage.getItem('hvl-engine-002-extensibility')??
             localStorage.getItem('hvl-engine-001'))??structuredClone(defaults);
         saved.characters=saved.characters.filter(character=>!retiredCharacterIds.has(character.id));
+        // A project saved by an older build can point a built-in fighter at
+        // sprite files this build no longer ships (e.g. Astrid's original
+        // .svg cels). The renderer skips fighters whose cels never load, so
+        // the fighter turns invisible. Restore the bundled definition when a
+        // built-in fighter names a plain file path this build doesn't know;
+        // Studio imports (asset: ids and data: URLs) never trigger this.
+        const shippedArt=new Set([...assetReferences(defaults).map(ref=>ref.source),
+            ...Object.values(defaults.assets??{}).map(asset=>asset.source)]);
+        const staleArt=fighter=>assetReferences(fighter).some(({source})=>
+            !source.startsWith('data:')&&!source.startsWith('asset:')&&!shippedArt.has(source));
+        saved.characters=saved.characters.map(fighter=>{
+            const bundled=defaults.characters.find(character=>character.id===fighter.id);
+            return bundled&&staleArt(fighter)?structuredClone(bundled):fighter;
+        });
         if(!saved.characters.some(character=>character.id==='guy')){
             saved.characters.push(structuredClone(defaults.characters.find(character=>character.id==='guy')));
         }
