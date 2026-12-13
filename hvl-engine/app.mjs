@@ -370,7 +370,38 @@ function observeLesson(event){
 }
 $('lesson').onchange=reset;
 function togglePause(){paused=!paused;$('pause').textContent=paused?'Resume':'Pause';}
+// Smooth motion: the simulation stays a fixed 60 Hz, but the renderer draws
+// positions interpolated between the last two ticks so motion is even on
+// 120/144 Hz displays, at 110% Arcade speed and when frames arrive unevenly.
+// Purely presentational; open with ?smooth=0 to draw raw ticks.
+const smoothMotion=new URLSearchParams(location.search).get('smooth')!=='0';
+const MOTION_SNAP=160;
+let motionFrom=new WeakMap();
+function snapshotMotion(state){
+    motionFrom=new WeakMap();
+    for(const entity of [...state.fighters,...state.projectiles,...(state.assists??[])])
+        motionFrom.set(entity,{x:entity.x,y:entity.y});
+}
+function drawInterpolated(state,alpha,drawFrame){
+    const moved=[];
+    if(smoothMotion&&alpha<1){
+        for(const entity of [...state.fighters,...state.projectiles,...(state.assists??[])]){
+            const from=motionFrom.get(entity);
+            if(!from||Math.abs(entity.x-from.x)+Math.abs(entity.y-from.y)>MOTION_SNAP)continue;
+            moved.push([entity,entity.x,entity.y]);
+            entity.x=from.x+(entity.x-from.x)*alpha;entity.y=from.y+(entity.y-from.y)*alpha;
+        }
+    }
+    try{return drawFrame();}
+    finally{for(const [entity,x,y] of moved){entity.x=x;entity.y=y;}}
+}
+const shownText=new Map();
+function setText(id,text){
+    if(shownText.get(id)===text)return;
+    shownText.set(id,text);$(id).textContent=text;
+}
 function advance(){
+    snapshotMotion((replay?.match??match).state);
     if(replay){
         if(replay.done)return;
         try{
@@ -959,12 +990,20 @@ function render(now){
     if(editing)renderPreview(dt);
     else{
         if(!replay)scanControllers();
-        const advanced=!paused?clock(dt*Number($('speed').value)):0;
+        const speed=Number($('speed').value);
+        // A 60 Hz display's frame times wobble around 16.7 ms; snapping
+        // near-whole tick counts stops the clock from alternating 0 and 2
+        // steps per frame, which reads as a stutter.
+        let seconds=dt*speed;
+        const ticks=seconds*HZ,whole=Math.round(ticks);
+        if(whole>=1&&Math.abs(ticks-whole)<.06)seconds=whole/HZ;
+        const advanced=!paused?clock(seconds):0;
         const display=replay?.match.state??match.state;
         const presentation=renderEvents.splice(0);
         renderTeamHud(display,presentation);
-        const effects=draw(display,$('debug').checked,replay?session.project:matchProject,presentation,
-            !replay&&trainingHint?.until>=display.tick?trainingHint.text:'');
+        const effects=drawInterpolated(display,paused?1:clock.alpha,()=>
+            draw(display,$('debug').checked,replay?session.project:matchProject,presentation,
+                !replay&&trainingHint?.until>=display.tick?trainingHint.text:''));
         const result=presentation.findLast(event=>event.attackLevel);
         if(result)$('guardReadout').textContent=result.attackLevel.toUpperCase()+' · '+
             (result.kind==='block'?'BLOCKED':'HIT')+' · '+(result.holdingBack?result.guardMode+' guard':'No guard');
@@ -973,14 +1012,14 @@ function render(now){
             if(now-perfStart>=500){
                 const seconds=(now-perfStart)/1000;
                 const boxes=display.fighters.reduce((sum,actor)=>sum+Object.values(allBoxes(actor)).flat().length,0);
-                $('performanceStatus').textContent=(perfFrames/seconds).toFixed(1)+' FPS · '+
+                setText('performanceStatus',(perfFrames/seconds).toFixed(1)+' FPS · '+
                     (perfTicks/seconds).toFixed(1)+' scheduled steps/s · '+(elapsed).toFixed(1)+' ms\n'+
                     (2+display.projectiles.length+(display.assists?.length??0))+' entities · '+boxes+' fighter boxes · '+
-                    effects+' effects · '+loadTexture.count()+' textures';
+                    effects+' effects · '+loadTexture.count()+' textures');
                 perfStart=now;perfTicks=0;perfFrames=0;
             }
         }else{
-            perfStart=now;perfTicks=0;perfFrames=0;$('performanceStatus').textContent='';
+            perfStart=now;perfTicks=0;perfFrames=0;setText('performanceStatus','');
         }
         if(recording)recordPresentation(elapsed);
         const a=display.fighters[0],m=a.spec.moves[a.state];
@@ -989,30 +1028,30 @@ function render(now){
         const teamStatus=display.teams[0].reserves?display.teams.map(team=>
             (1+team.reserves.filter(reserve=>reserve?.life>0).length)+' alive · '+team.tagCooldown+'f tag · '+
             team.assistCooldown+'f assist').join(' / '):null;
-        $('matchStatus').textContent=replay?'Replay · Tick '+display.tick:paused?'Paused':display.phase==='finish'?'Round complete · Restart to rematch':(botStatus&&teamStatus?[botStatus,teamStatus].join(' · '):botStatus??teamStatus)??($('mode').value==='practice'?'Combo practice':$('mode').value==='training'?'Training':'Local versus');
-        $('signatures').textContent=display.fighters.flatMap((actor,side)=>{
+        setText('matchStatus',replay?'Replay · Tick '+display.tick:paused?'Paused':display.phase==='finish'?'Round complete · Restart to rematch':(botStatus&&teamStatus?[botStatus,teamStatus].join(' · '):botStatus??teamStatus)??($('mode').value==='practice'?'Combo practice':$('mode').value==='training'?'Training':'Local versus'));
+        setText('signatures',display.fighters.flatMap((actor,side)=>{
             const info=signatureReadout(actor,display.tick);
             return info?['P'+(side+1)+' '+info.text]:[];
-        }).join(' / ');
+        }).join(' / '));
         const counters=display.fighters.flatMap((actor,side)=>actor.lastDamage!==undefined&&display.tick<=actor.comboUntil?
             ['P'+(side+1)+' · Hit '+actor.lastDamage+' · Combo '+actor.comboDamage+
                 ' ('+actor.combo+' '+(actor.combo===1?'hit':'hits')+')']:[]);
-        $('combo').textContent=counters.length?counters.join(' / '):
-            a.combo>1&&display.tick<a.comboUntil?a.combo+' hits':'';
+        setText('combo',counters.length?counters.join(' / '):
+            a.combo>1&&display.tick<a.comboUntil?a.combo+' hits':'');
         const dummy=display.fighters[1],recovery=targetRecovery(dummy);
         const recoveryText=recovery==='thrown'?'In throw animation':
             recovery==='knockdown'?'Down · '+dummy.stun+'f until getting up':
             recovery==='rise'?'Getting up · '+dummy.stun+'f remaining':
             recovery==='rolling'?'Recovery roll':null;
-        $('targetStatus').textContent=!replay&&trainingHint?.until>=display.tick?trainingHint.text:recoveryText?
+        setText('targetStatus',!replay&&trainingHint?.until>=display.tick?trainingHint.text:recoveryText?
             'P2 · '+recoveryText+' · protected':
             dummy.reaction?.clip==='reaction-fall'?'P2 · Falling · can be hit':
-            'P2 · Can be hit · '+Math.round(Math.abs(dummy.x-a.x))+' px away';
-        $('telemetry').textContent=(m?.name??a.state)+' · '+a.age+'f'+(m?'\n'+m.startup+' / '+m.active+' / '+m.recovery+' S/A/R':'')+
+            'P2 · Can be hit · '+Math.round(Math.abs(dummy.x-a.x))+' px away');
+        setText('telemetry',(m?.name??a.state)+' · '+a.age+'f'+(m?'\n'+m.startup+' / '+m.active+' / '+m.recovery+' S/A/R':'')+
             ($('showInputs').checked?'\n'+(isBotSide(0)?'P1 CPU ':'')+'Input '+(history[0].slice(-5).join(' › ')||'—')+
             (isBotSide(1)?'\nP2 CPU Input '+(history[1].slice(-5).join(' › ')||'—'):'')+
             '\nDirections '+(a.history.slice(-6).map(entry=>entry.relative).join(' › ')||'—')+
-            '\nPending '+(a.pending.slice(-4).map(entry=>entry.action).join(' › ')||'—'):'');
+            '\nPending '+(a.pending.slice(-4).map(entry=>entry.action).join(' › ')||'—'):''));
     }
     requestAnimationFrame(render);
 }

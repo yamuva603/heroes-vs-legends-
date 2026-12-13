@@ -202,7 +202,7 @@ export function renderGame(canvas, cache){
     const c=canvas.getContext('2d');
     const W=canvas.width,H=canvas.height;
     const previousReady=new WeakMap();
-    let camera,zoom=1,tick=-1,shock=0,particles=[],cheer,stageId;
+    let camera,zoom=1,tick=-1,shock=0,particles=[],cheer,stageId,lastFrame;
     function drawLayers(stage,foreground){
         for(const layer of stage.layers??[]){
             if(Boolean(layer.foreground)!==foreground)continue;
@@ -232,10 +232,16 @@ export function renderGame(canvas, cache){
         const targetZoom=clamp((W-(cam.margin??140))/Math.max(distance,neutralDistance),
             cam.minZoom??Math.min(maxZoom,W/stage.width),maxZoom);
         if(state.tick<tick||stage.id!==stageId){camera=undefined;particles=[];shock=0;zoom=targetZoom;cheer=undefined;tick=-1;stageId=stage.id;}
-        zoom+= (targetZoom-zoom)*(cam.zoomSmoothing??.14);
+        // Camera easing factors are authored per 60 Hz frame; scale them by
+        // real elapsed time so the camera glides identically at any refresh
+        // rate and does not lurch after a late frame.
+        const now=performance.now();
+        const frames=lastFrame===undefined?1:clamp((now-lastFrame)*HZ/1000,0,4);lastFrame=now;
+        const ease=rate=>1-Math.pow(1-rate,frames);
+        zoom+= (targetZoom-zoom)*ease(cam.zoomSmoothing??.14);
         const half=W/(2*zoom);
         const left=Math.min(fighters[0].x,fighters[1].x),right=Math.max(fighters[0].x,fighters[1].x);
-        camera=fightCameraCenter(stage.width,half,cam.edgePadding??0,left,right,camera,cam.smoothing??.14);
+        camera=fightCameraCenter(stage.width,half,cam.edgePadding??0,left,right,camera,ease(cam.smoothing??.14));
         const above=clamp(-(fighters[0].y+fighters[1].y)*(cam.verticalTracking??.15),0,cam.verticalLimit??48);
         const floor=stage.ground+above;
         if(tick!==state.tick){

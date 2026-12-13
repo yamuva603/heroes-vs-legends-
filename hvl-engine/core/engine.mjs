@@ -13,12 +13,16 @@ const approach = (from,to,amount) => from < to ? Math.min(to,from+amount) : Math
 
 export function fixedClock(step) {
     let time=0;
-    return seconds => {
+    const run=seconds => {
         time+=clamp(seconds,0,.25)*HZ;
         let steps=0;
         while(time+1e-9>=1){time=Math.max(0,time-1);step();steps++;}
         return steps;
     };
+    // Fraction of the next simulation tick already elapsed. Renderers use it
+    // to interpolate between ticks; it never feeds back into the simulation.
+    Object.defineProperty(run,'alpha',{get:()=>clamp(time,0,1)});
+    return run;
 }
 export function validate(game,behaviors={}) {
     validateAssets(game);
