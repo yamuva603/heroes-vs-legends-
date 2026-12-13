@@ -99,6 +99,9 @@ function load(){
         }
         const stage=defaults.stages.find(item=>item.id===defaults.defaultTrainingStage);
         if(saved.stage.id!==stage.id&&!saved.stages?.some(item=>item.id===stage.id))saved.stages=[...(saved.stages??[]),structuredClone(stage)];
+        // New ruleset keys (such as the damage system) reach projects saved
+        // before they existed; rules the player already set are kept.
+        saved.rules={...structuredClone(defaults.rules??{}),...(saved.rules??{})};
         saved.defaultFighters??=defaults.defaultFighters;
         saved.defaultTrainingStage??=defaults.defaultTrainingStage;
         return validate(saved);

@@ -110,6 +110,10 @@ export function validate(game,behaviors={}) {
     for(const [key,min,max] of [['seconds',1,3600],['comboWindow',1,600],['damageMultiplier',0,10],['minimumComboScale',0,1],['comboDecay',0,1],['juggleLimit',0,99]])
         if(game.rules?.[key]!==undefined)number(game.rules[key],'Rule '+key,min,max);
     if(game.rules?.juggleLimit!==undefined&&!Number.isInteger(game.rules.juggleLimit))throw Error('Juggle limit must be an integer');
+    if(game.rules?.guts!==undefined){
+        if(!game.rules.guts||typeof game.rules.guts!=='object')throw Error('Rule guts must be an object');
+        number(game.rules.guts.below,'Rule guts.below',.01,1);number(game.rules.guts.floor,'Rule guts.floor',0,1);
+    }
     if(game.teamMode!==undefined){
         const {rosters,tagCooldown,assistCooldown,reserveRecovery,sharedMeter,
             tagEntryDuration,tagEntryDistance,tagInvulnerability}=game.teamMode??{};
@@ -759,6 +763,13 @@ export function createMatch(config,options={}) {
         }
         if(onGround(a))a.vx=approach(a.vx,0,locked?.38:.08);
     }
+    // Guts: below rules.guts.below of their life a fighter takes less damage,
+    // easing linearly down to rules.guts.floor at zero, so a losing fighter
+    // survives a few more hits and comebacks stay possible.
+    const gutsScale=fighter=>{
+        const guts=rules.guts,ratio=fighter.life/fighter.spec.life;
+        return guts&&ratio<guts.below?guts.floor+(1-guts.floor)*ratio/guts.below:1;
+    };
     const result=(a,b,m,input,position,target,contact)=>{
         const damageReadout=a.spec.damageReadout===true;
         const back=b.facing===1?input.left:input.right;
@@ -782,7 +793,7 @@ export function createMatch(config,options={}) {
                 (options.bots?.[1-target]||target===0&&training.enabled&&training.dummy==='smart-spar'))a.comboStyle=((a.comboStyle??-1)+1)%3;
             a.combo=sequence;a.comboUntil=s.tick+(rules.comboWindow??55);
             damage=Math.min(b.life,Math.max(1,Math.round(m.damage*(rules.damageMultiplier??1)*
-                Math.max(rules.minimumComboScale??.45,1-(sequence-1)*(rules.comboDecay??.12)))));
+                Math.max(rules.minimumComboScale??.45,1-(sequence-1)*(rules.comboDecay??.12))*gutsScale(b))));
             b.life-=damage;
             delete b.flightUntil;
             const cpu=options.bots?.[1-target]||target===0&&training.enabled&&training.dummy==='smart-spar';
