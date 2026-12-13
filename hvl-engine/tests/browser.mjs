@@ -57,6 +57,7 @@ try{
     assert(await js("['p1','p2','editFighter','introP1','introP1Tag','introP2','introP2Tag'].every(id=>['pulseforge','velastrike'].every(value=>!document.getElementById(id).querySelector('option[value='+value+']')))"));
     await js("document.getElementById('mainMenu').click();const menuMode=document.getElementById('introMode');menuMode.value='team-training';document.getElementById('introP1').value='astrid';document.getElementById('introP1Tag').value='guy';document.getElementById('introP2').value='pulseforge-reactor';document.getElementById('introP2Tag').value='guy';document.getElementById('introStart').click();");
     await when("hvl.match.state.training&&hvl.match.state.teams[0].rosterIds[0]==='astrid'&&hvl.match.state.teams[0].rosterIds[1]==='guy'");
+    await when("document.getElementById('teamHud').hidden===false&&document.getElementById('teamP1Reserve').textContent.includes('Guy')");
     await js("document.getElementById('mainMenu').click();menuMode.value='versus';document.getElementById('introP1').value='guy';document.getElementById('introP2').value='guy';document.getElementById('introStart').click();");
     await when("hvl.match.state.fighters.every(actor=>actor.spec.id==='guy')");
     await command('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,x:18,y:14});

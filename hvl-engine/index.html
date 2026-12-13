@@ -37,6 +37,21 @@
     <section id="game" class="workspace" hidden>
       <div class="arena">
         <canvas id="arena" width="960" height="540" aria-label="HVL fighting stage"></canvas>
+        <div id="teamHud" class="team-hud" hidden aria-label="Team status">
+          <section id="teamP1" class="team-card team-p1">
+            <div class="team-card-heading"><span id="teamP1Name">P1</span><span id="teamP1Role">ACTIVE</span></div>
+            <div class="team-life"><span id="teamP1LifeFill"></span></div>
+            <div class="team-card-meta"><span id="teamP1Life">—</span><span id="teamP1Cooldown">TAG READY · ASSIST READY</span></div>
+            <div id="teamP1Reserve" class="team-reserves"></div>
+          </section>
+          <div id="teamCallout" class="team-callout" aria-live="polite"></div>
+          <section id="teamP2" class="team-card team-p2">
+            <div class="team-card-heading"><span id="teamP2Role">ACTIVE</span><span id="teamP2Name">P2</span></div>
+            <div class="team-life"><span id="teamP2LifeFill"></span></div>
+            <div class="team-card-meta"><span id="teamP2Life">—</span><span id="teamP2Cooldown">TAG READY · ASSIST READY</span></div>
+            <div id="teamP2Reserve" class="team-reserves"></div>
+          </section>
+        </div>
         <div class="arena-footer"><span id="matchStatus" role="status"></span><span id="combo"></span><span id="signatures"></span></div>
       </div>
       <aside class="panel">
@@ -59,7 +74,7 @@
         <label><input id="quickWake" type="checkbox"> Quick dummy get-up</label>
         <label><input id="debug" type="checkbox"> Show collision boxes</label>
         <label><input id="showInputs" type="checkbox" checked> Show input history</label>
-        <label>Speed<select id="speed"><option value="1">100%</option><option value=".5">50%</option><option value=".25">25%</option></select></label>
+        <label>Speed<select id="speed"><option value="1.1">110% Arcade</option><option value="1">100% Standard</option><option value=".5">50% Slow motion</option><option value=".25">25% Frame practice</option></select></label>
         <div class="row"><button id="restart" class="primary">Restart</button><button id="pause">Pause</button><button id="step">Step</button></div>
         <h3>Frame data</h3><output id="telemetry" class="mono"></output>
         <label><input id="commandDebug" type="checkbox"> Command debugger</label>

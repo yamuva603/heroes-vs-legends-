@@ -1,4 +1,5 @@
 import {smartSparInput,chooseCpuCombo} from './smart-spar.mjs';
+import {teamSparInput} from './team-ai.mjs';
 import {advancedCommands,compileCommands,directionCode,eligibleCommands,isAdvanced,matchCommands,normalizeDirections,resolveCommand,updateCommandInput,validateCommands} from './commands.mjs';
 import {beginMovement,canMove,movementVelocity,onGround,validateMovement} from './movement.mjs';
 import {validateAssets} from './assets.mjs';
@@ -900,7 +901,9 @@ export function createMatch(config,options={}) {
                     second=tape[config.training?.loop&&tape.length?frame%tape.length:frame]??blank;
                     break;
                 }
-                case 'smart-spar':second=smartSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu,rules.situationalCpuCombos);break;
+                case 'smart-spar':second=teamPlay&&s.teams?.[1]?.rosterIds.length>1?
+                    teamSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu,rules.situationalCpuCombos):
+                    smartSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu,rules.situationalCpuCombos);break;
                 case 'spar':{
                     const opponent=s.fighters[0],profile=dummy.spec.ai??{};
                     const distance=Math.abs(dummy.x-opponent.x),cadence=profile.cadence??24,range=profile.range??80;
@@ -914,7 +917,9 @@ export function createMatch(config,options={}) {
         }
         const actors=s.fighters;
         const inputs=[first,second].map((input,side)=>normalizeDirections(
-            options.bots?.[side]?smartSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos):input,config.input?.opposites));
+            options.bots?.[side]?(teamPlay&&s.teams?.[side]?.rosterIds.length>1?
+                teamSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos):
+                smartSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos)):input,config.input?.opposites));
         if(s.freeze===0)actors.forEach((actor,side)=>{
             if(refined(actor)&&!actor.stun&&!actor.spec.moves[actor.state]&&!actor.mobilityAction&&!actor.customState)
                 actor.facing=actor.x<=actors[1-side].x?1:-1;

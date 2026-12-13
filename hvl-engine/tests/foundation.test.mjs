@@ -153,6 +153,19 @@ test('two-man team practice keeps tags and assists active under training rules',
     assert.equal(match.state.phase,'fight');
 });
 
+test('team CPU makes a deterministic safe tag at low health',()=>{
+    const config=makeDemo(project),settings={
+        teamPlay:true,teams:config.teamMode.rosters,bots:[true,true],
+        training:{enabled:true,infiniteHealth:false},
+    };
+    const match=createMatch(config,settings);
+    match.state.fighters[0].life=200;
+    match.step();
+    assert.equal(match.state.fighters[0].spec.id,'pulseforge-heavy');
+    assert.equal(match.state.fighters[0].state,'tag-in');
+    assert.equal(match.state.teams[0].activeIndex,1);
+});
+
 test('invalid imported controls and movement settings are rejected',()=>{
     assert.throws(()=>validate({...project,input:{deadZoneX:1.1}}),/deadZoneX/);
     assert.throws(()=>validate({...project,input:{controller:{7:'dash'}}}),/remapping/);

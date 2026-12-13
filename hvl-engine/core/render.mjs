@@ -223,8 +223,13 @@ export function renderGame(canvas, cache){
         const palette=stage.palette??['#101735','#273c65','#132138','#132735'];
         const distance=Math.abs(fighters[0].x-fighters[1].x);
         const cam=stage.camera??{};
-        const maxZoom=cam.maxZoom??1;
-        const targetZoom=clamp((W-(cam.margin??140))/Math.max(distance,cam.neutralDistance??550),
+        // MVC-style framing keeps the fighters readable at neutral. Projects
+        // can opt out with rules.arcadeFraming=false when a stage needs its
+        // original wide composition.
+        const arcadeFraming=project.rules?.arcadeFraming!==false;
+        const maxZoom=(cam.maxZoom??1)*(arcadeFraming?1.05:1);
+        const neutralDistance=(cam.neutralDistance??550)*(arcadeFraming?.94:1);
+        const targetZoom=clamp((W-(cam.margin??140))/Math.max(distance,neutralDistance),
             cam.minZoom??Math.min(maxZoom,W/stage.width),maxZoom);
         if(state.tick<tick||stage.id!==stageId){camera=undefined;particles=[];shock=0;zoom=targetZoom;cheer=undefined;tick=-1;stageId=stage.id;}
         zoom+= (targetZoom-zoom)*(cam.zoomSmoothing??.14);
@@ -238,7 +243,11 @@ export function renderGame(canvas, cache){
                 if(stage.audience&&(['ground-impact','tag','tag-entry','replacement'].includes(e.kind)||
                     e.kind==='hit'&&fighters.some(fighter=>fighter.combo>=3&&fighter.comboUntil>=state.tick))&&
                     (!cheer||state.tick-cheer.tick>=51))cheer={tick:state.tick,x:e.x};
-                const style=Object.hasOwn(effects,e.kind)?effects[e.kind]:null;
+                const style=Object.hasOwn(effects,e.kind)?effects[e.kind]:{
+                    'tag-entry':{color:'#b9f6ff',life:18,scale:1.8,shake:1},
+                    replacement:{color:'#ffd27d',life:22,scale:2.1,shake:2},
+                    assist:{color:'#8ecbff',life:16,scale:1.4,shake:0},
+                }[e.kind]??null;
                 if(e.kind==='hit'||e.kind==='block'||style?.shake!==undefined)
                     shock=(style?.shake??(e.kind==='hit'?6:3))*(cam.shake??1);
                 const duration=style?.life??14;

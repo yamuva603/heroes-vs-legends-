@@ -345,7 +345,7 @@ function reset(){
     $('practice').hidden=!practice;
     lessonProgress=0;refreshLesson();
     document.querySelectorAll('#game button').forEach(b=>b.blur());
-    history.forEach(entries=>entries.length=0);renderEvents.length=0;clearInput();commandLog.length=0;configureObserver();paused=false;$('pause').textContent='Pause';
+    history.forEach(entries=>entries.length=0);renderEvents.length=0;teamCallout.text='';teamCallout.until=0;clearInput();commandLog.length=0;configureObserver();paused=false;$('pause').textContent='Pause';
     $('guardReadout').textContent='';
     attackAttempt=null;trainingHint=null;
 }
@@ -712,7 +712,56 @@ function renderPreview(dt){
 let matchSettings, session, recording=false, trace, replay, livePaused;
 const commandLog=[];
 let attackAttempt,trainingHint;
+const teamCallout={text:'',until:0};
 const whiffFeedback=()=>$('mode').value==='training'&&$('whiffFeedback').checked;
+function teamSpec(id,display){
+    return display.fighters.find(actor=>actor.spec.id===id)?.spec||
+        matchProject?.characters?.find(character=>character.id===id)||
+        project.characters.find(character=>character.id===id);
+}
+function fighterInitials(spec){
+    return (spec?.name??'?').split(/\s+/).map(part=>part[0]).join('').slice(0,2).toUpperCase();
+}
+function renderTeamPanel(side,team,display){
+    const prefix='teamP'+(side+1),actor=display.fighters[side],spec=actor.spec;
+    const life=Math.max(0,Math.min(1,actor.life/Math.max(1,spec.life)));
+    $(prefix+'Name').textContent=spec.name;
+    $(prefix+'Role').textContent='ACTIVE';
+    $(prefix+'LifeFill').style.width=(life*100).toFixed(1)+'%';
+    $(prefix+'Life').textContent=Math.max(0,Math.ceil(actor.life))+' / '+spec.life;
+    const tag=team.tagCooldown>0?Math.ceil(team.tagCooldown/HZ*10)/10+'s':'TAG READY';
+    const assist=team.assistCooldown>0?Math.ceil(team.assistCooldown/HZ*10)/10+'s':'ASSIST READY';
+    $(prefix+'Cooldown').textContent=tag+' · '+assist;
+    const reserves=$(prefix+'Reserve');reserves.replaceChildren();
+    for(const [index,id] of team.rosterIds.entries()){
+        const reserve=team.reserves[index],reserveSpec=teamSpec(id,display),entry=document.createElement('div');
+        const active=index===team.activeIndex,lifeValue=active?actor.life:reserve?.life??0;
+        entry.className='team-reserve '+(active?'active':lifeValue>0?'ready':'dead');
+        const badge=document.createElement('span');badge.className='team-reserve-badge';badge.textContent=fighterInitials(reserveSpec);
+        const copy=document.createElement('span');
+        const name=document.createElement('b');name.textContent=reserveSpec?.name??id;
+        const health=document.createElement('small');health.className='team-reserve-life';health.textContent=lifeValue>0?Math.ceil(lifeValue)+' HP':'KO';
+        copy.append(name,health);
+        if(side===1)entry.append(copy,badge);else entry.append(badge,copy);
+        reserves.append(entry);
+    }
+}
+function renderTeamHud(display,presentation=[]){
+    const hud=$('teamHud'),teams=display.teams;
+    if(!hud||!teams?.[0]?.reserves){if(hud)hud.hidden=true;return;}
+    hud.hidden=false;
+    for(const event of presentation){
+        if(!['tag','replacement','assist','tag-entry'].includes(event.kind))continue;
+        const side=event.target??event.side??0, player='P'+(side+1);
+        if(event.kind==='assist')teamCallout.text=player+' ASSIST';
+        else if(event.kind==='replacement')teamCallout.text=player+' FORCED TAG';
+        else if(event.kind==='tag')teamCallout.text=player+' TAG IN';
+        else teamCallout.text=player+' READY';
+        teamCallout.until=display.tick+30;
+    }
+    $('teamCallout').textContent=teamCallout.until>=display.tick?teamCallout.text:'';
+    renderTeamPanel(0,teams[0],display);renderTeamPanel(1,teams[1],display);
+}
 function finishAttackAttempt(){
     const attempt=attackAttempt;
     attackAttempt=null;
@@ -913,6 +962,7 @@ function render(now){
         const advanced=!paused?clock(dt*Number($('speed').value)):0;
         const display=replay?.match.state??match.state;
         const presentation=renderEvents.splice(0);
+        renderTeamHud(display,presentation);
         const effects=draw(display,$('debug').checked,replay?session.project:matchProject,presentation,
             !replay&&trainingHint?.until>=display.tick?trainingHint.text:'');
         const result=presentation.findLast(event=>event.attackLevel);
