@@ -9,7 +9,7 @@ header{padding:8px 12px;display:flex;gap:12px;align-items:center}
 #sheet{display:flex;flex-wrap:wrap;gap:4px;padding:8px}
 figure{margin:0;background:#5d6573}
 figcaption{padding:2px 4px}
-canvas{display:block;width:240px;height:192px}
+canvas{display:block;width:255px;height:225px;image-rendering:pixelated}
 </style>
 </head>
 <body>
@@ -36,7 +36,29 @@ function draw(){
     }
 }
 select.onchange=draw;draw();
-const upload=params.get('upload');
+// ?sheet=1 builds a labelled reference sheet (every pose, anchor marked) for
+// artists; with ?upload it is posted as pose-reference.png.
+export function referenceSheet(){
+    const names=Object.keys(POSES),cols=8,cw=170,ch=150,top=16;
+    const sheetCanvas=document.createElement('canvas');sheetCanvas.width=cols*cw;sheetCanvas.height=Math.ceil(names.length/cols)*(ch+top);
+    const c=sheetCanvas.getContext('2d');c.fillStyle='#5d6573';c.fillRect(0,0,sheetCanvas.width,sheetCanvas.height);
+    c.imageSmoothingEnabled=false;c.font='bold 11px sans-serif';
+    names.forEach((name,i)=>{
+        const x=(i%cols)*cw,y=Math.floor(i/cols)*(ch+top);
+        c.drawImage(renderFrame(POSES[name]).canvas,x,y+top,cw,ch);
+        c.fillStyle='#fff';c.fillText(name+'.png',x+4,y+12);
+        const ax=x+150*cw/340,ay=y+top+280*ch/300;c.strokeStyle='#7dffb0';c.beginPath();c.moveTo(ax-6,ay);c.lineTo(ax+6,ay);c.moveTo(ax,ay-6);c.lineTo(ax,ay+2);c.stroke();
+        c.strokeStyle='#0005';c.strokeRect(x+.5,y+.5,cw-1,ch+top-1);
+    });
+    return sheetCanvas;
+}
+if(params.get('sheet')){
+    const sheetCanvas=referenceSheet();sheet.textContent='';sheet.append(sheetCanvas);
+    sheetCanvas.style.cssText='width:100%;height:auto;image-rendering:pixelated';
+    if(params.get('upload'))await fetch(`${params.get('upload')}/pose-reference.png`,{method:'POST',body:sheetCanvas.toDataURL('image/png').split(',')[1]});
+    window.sheetDone=true;
+}
+const upload=params.get('sheet')?null:params.get('upload');
 if(upload){
     let sent=0;
     for(const [name,pose] of Object.entries(POSES)){
