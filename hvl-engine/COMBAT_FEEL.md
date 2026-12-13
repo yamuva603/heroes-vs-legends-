@@ -19,6 +19,11 @@ targeting:
   knockdown rules remain shared by every character. Use the collision overlay
   (`Show collision boxes`) when tuning a new pose; no character-specific
   reaction path was introduced.
+- Astrid's art pass now uses a uniform body anchor, a four-cel breathing idle,
+  smooth sprite sampling, a real spear release animation, three spear projectile
+  cels, and a low spear sweep with a matched trail. Her movement and normal
+  timings are brought into the same responsive range as the other modern
+  fighters, with five verified combo routes and deterministic CPU routes.
 
 The 110% setting is presentation-only clock scaling. It does not change frame
 data, hitbox coordinates, damage, or replay determinism; recorded sessions

@@ -77,26 +77,22 @@ export const comboRecipes=[
     {fighter:'vera-strike',name:'Jump-in Violet Dive',gap:78,steps:[
         jump,air('air-lk','lk','LK'),air('violet-dive','hk','Down+HK',{down:true}),
     ]},
-    {fighter:'astrid',name:'Spearline Confirm',gap:92,steps:[
-        ground('lp','lp','LP'),ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
+    {fighter:'astrid',name:'Spearline Pressure',gap:70,steps:[
+        ground('lp','lp','LP'),ground('lk','lk','LK'),ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
     ]},
-    {fighter:'astrid',name:'Runic Sweep Launch',gap:58,steps:[
-        ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hp','hp','Down+HP',{down:true}),
-    ]},
-    {fighter:'astrid',name:'Ascension Wing Route',gap:58,meter:40,steps:[
-        ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
-    ]},
-    {fighter:'astrid',name:'Defensive Halo',gap:48,steps:[
+    {fighter:'astrid',name:'Low Spear Sweep Chain',gap:58,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
         ground('crouch-hk','hk','Down+HK',{down:true}),
     ]},
-    {fighter:'astrid',name:'Celestial Air Control',gap:58,meter:40,steps:[
-        ground('special','lp','236+LP',{motion:'236'}),
-    ]},
-    {fighter:'astrid',name:'Spear Throw Pressure',gap:76,steps:[
-        ground('lp','lp','LP'),ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
-    ]},
-    {fighter:'astrid',name:'Skyline Spear Route',gap:72,steps:[
+    {fighter:'astrid',name:'Sky Pillar Air Cascade',gap:58,steps:[
         ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hp','hp','Down+HP',{down:true}),jump,
-        air('air-lp','lp','LP'),air('air-hp','hp','HP'),
+        air('air-lp','lp','LP'),air('air-lk','lk','LK'),air('air-hk','hk','HK'),
+    ]},
+    {fighter:'astrid',name:'Long Reach Cancel',gap:62,steps:[
+        ground('lk','lk','LK'),ground('hk','hk','HK'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'astrid',name:'Ascension Wing Finish',gap:58,meter:40,steps:[
+        ground('crouch-hp','hp','Down+HP',{down:true}),jump,air('air-lk','lk','LK'),
+        ground('ascension','signature','Signature',{utility:true}),air('wingspear','hp','HP',{wait:9}),
     ]},
 ];

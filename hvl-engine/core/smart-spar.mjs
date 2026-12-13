@@ -3,7 +3,7 @@ import {onGround} from './movement.mjs';
 export function chooseCpuCombo(actor,target,move,state){
     const distance=Math.abs(actor.x-target.x);
     const cancels=action=>move.cancelRules?.some(rule=>rule.to===action&&rule.on==='hit');
-    if(!onGround(actor)||!onGround(target)||!['guy','pulseforge-reactor'].includes(actor.spec.id))return 0;
+    if(!onGround(actor)||!onGround(target)||!['guy','pulseforge-reactor','astrid'].includes(actor.spec.id))return 0;
     const routes=[];
     const push=(style,score)=>routes.push({style,score:score-(actor.lastCpuFinish===style?4:0)});
     const grounded=actor.state.startsWith('crouch-');
@@ -16,6 +16,9 @@ export function chooseCpuCombo(actor,target,move,state){
             cancels('special')&&distance>=80))push(1,target.life<130?9:5);
         if(grounded&&distance<=105&&(cancels('hk')||canSpend&&cancels('retreating-cut')))
             push(2,actor.x<125||actor.x>state.stage.width-125?8:5);
+    }else if(actor.spec.id==='astrid'){
+        if(cancels('hk')&&distance<=125)push(1,target.life<130?8:5);
+        if(grounded&&distance<=100&&cancels('hp'))push(2,actor.x<125||actor.x>state.stage.width-125?8:5);
     }else{
         if((cancels('hp')||cancels('hk'))&&distance<=119)push(1,5);
         if(canSpend&&(cancels('hp')||cancels(signature))&&distance<=135)
@@ -31,6 +34,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     const away=toward.right?{left:true}:{right:true};
     const guy=dummy.spec.id==='guy';
     const pulse=dummy.spec.id==='pulseforge-reactor';
+    const astrid=dummy.spec.id==='astrid';
     const vera=dummy.spec.id==='vera-strike'&&dummy.spec.cpuAbilityRoutes;
     const own=dummy.spec.moves[dummy.state],threat=opponent.spec.moves[opponent.state];
     const signature=dummy.spec.signature,ability=dummy.spec.moves[signature];
@@ -69,12 +73,18 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
                 if(pulse&&style!==0&&['lp','crouch-lp','crouch-lk','lk'].includes(dummy.state)&&
                     distance<=119&&canCancel('hp'))return press('hp');
                 if(pulse&&style===1&&canCancel('hk')&&distance<=115)return press('hk');
+            if(astrid&&onGround(opponent)){
+                if(style===2&&dummy.state.startsWith('crouch-')&&distance<=100&&canCancel('hp'))return press('hp',{down:true});
+                if(style===1&&dummy.state==='lp'&&distance<=90&&canCancel('lk'))return press('lk');
+                if(style===1&&canCancel('hk')&&distance<=125)return press('hk');
+                if(style!==1&&canCancel('hp')&&distance<=120)return press('hp');
+            }
             }
             if(pulse&&style===undefined&&signatureReady&&phase<30&&distance<104&&canCancel('hp')&&onGround(opponent))return press('hp');
             if((guy||pulse)&&canCancel('hp')&&distance<108&&onGround(opponent))return press('hp',{down:true});
             if(signatureReady&&canCancel(signature)&&onGround(opponent)&&(!situational||!pulse||style===2))return press('signature');
             if(pulse&&dummy.state==='hp'&&canCancel('hk')&&distance<115)return press('hk');
-            if(canCancel('special')&&onGround(opponent))return press('special');
+            if(canCancel('special')&&onGround(opponent)&&(!astrid||phase<30&&distance>=90))return press('special');
         }else if(dummy.state==='air-lp')return press(pulse&&style!==2?'hp':'lk');
         else if(guy&&dummy.state==='air-lk'&&distance<88)return press('hk');
         else if(guy&&['air-lk','air-hp'].includes(dummy.state))return press('hp',{down:true});
@@ -109,7 +119,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if(guy&&distance<95&&threat&&opponent.age>=threat.startup+threat.active&&phase<32)
             return press('signature',away);
     }
-    if(distance>230&&pulse&&!state.projectiles.some(p=>p.owner===side)&&phase<18)return press('special');
+    if(distance>230&&(pulse||astrid&&(state.tick>>6)%2===0)&&!state.projectiles.some(p=>p.owner===side)&&phase<18)return press('special');
     if(distance>140)return dummy.mobilityAction?toward:press('dash',toward);
     if(pulse&&distance>96&&distance<=142&&threat&&opponent.age>=threat.startup+threat.active&&
         onGround(opponent)&&phase<46&&dummy.spec.moves.special?.projectile?.duckable)return press('hp',toward);
@@ -119,6 +129,13 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     if(vera&&distance>=50&&distance<=85&&phase>=63)return press('jump',{up:true});
     if(distance<69&&phase<12&&(!careful||!threat||opponent.age>=threat.startup+threat.active))return press('throw');
     if(guy&&opponent.state==='crouch'&&phase>=76)return press('arcade-heavy');
+    if(astrid){
+        if(phase<16&&distance<=72)return press('hp',{down:true});
+        if(phase<34)return press('lp');
+        if(phase<52)return press('lk',{down:true});
+        if(phase<66)return press('hk');
+        return press('lp',{down:true});
+    }
     if(phase<40)return press('lk',{down:true});
     if(guy&&phase<51)return press('lp',{down:true});
     return press('lp');

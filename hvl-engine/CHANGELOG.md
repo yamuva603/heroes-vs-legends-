@@ -1,28 +1,26 @@
 # Changelog
 
-# Retire legacy fighter designs
+## Vera and Reactor ability polish
 
-- Removed the old Pulseforge and Vela Strike IDs from the live application roster, intro screen, Studio selectors and offline package.
-- Existing local projects are migrated by filtering retired IDs and repairing team rosters to use current fighters. The maintained IDs are `pulseforge-reactor` and `vera-strike`.
+- Swing trails on kicks, sweeps and heavy strikes; Reactor Burst firing pose is now readable (`abilities-polish-config.cjs`).
 
-# Arcade start screen
+## Astrid combo routes
 
-- Added a navigable start screen before gameplay with Versus, Practice, Team Practice and Team Versus choices.
-- Added Player 1/2 fighter and teammate selectors plus stage selection; selected rosters are passed into the existing team engine without changing combat rules.
-- Added Main menu and Studio navigation so the match setup remains reachable after a fight starts.
+- Five verified Astrid combos (ground chain, low sweep chain, launcher air cascade, long reach cancel, Ascension Wing Finish), air-hit cancel into Ascension, longer air knee stun, combo test `wait` field.
 
-# Team practice and partner controls
+## Astrid combat pass 1
 
-- Added a **Team practice (2v2)** mode that keeps team rosters, tag entry protection, assists and reserve state active while using training health/meter, dummy behavior and no round timer.
-- Added contextual MVC-style P (tag) and L (assist) partner buttons in team modes. Semicolon/F and NumPad 7/8 remain compatibility aliases; regular 1v1 P/L special and throw inputs are unchanged.
-- Kept team bindings configurable: explicit project.input.keyboard entries override the contextual defaults.
+- Recovered cropped spear art, new thrown spear sprite, real spear-throw animation, low spear sweep animation and trail, reach-matched hit boxes, smooth sprite rendering.
 
-# Team combat pass
+## Astrid art pass 1
 
-- Added readable tag-in transitions with configurable entry distance and duration.
-- Added tag-entry protection that lasts through the complete incoming animation.
-- Cleared outgoing projectiles and assists on tag, kept reserve recovery and KO replacement deterministic, and added tag transition metadata to diagnostics.
-- Reused each fighter's authored dash silhouette for tag-in until dedicated tag cels are supplied.
+- Re-cut Astrid frames at one uniform scale, body-anchored, feet on the ground line (`cut-astrid-uniform.py`).
+- Added a 4-frame breathing idle and made ground attacks start and end on the idle stance (`astrid-art-config.cjs`).
+
+## Astrid feel pass 1
+
+- Faster Astrid movement and normals with frame advantage preserved, chains, forward lunges and crouch hurtboxes (`astrid-feel-config.cjs`).
+- Added Astrid CPU routes to `smart-spar.mjs` so she no longer loops jab and crouching kick.
 
 ## Engine 004 combat refinement
 

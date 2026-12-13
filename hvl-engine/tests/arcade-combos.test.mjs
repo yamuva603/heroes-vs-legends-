@@ -23,6 +23,7 @@ for(const recipe of comboRecipes)test(recipe.fighter+' / '+recipe.name,()=>{
         let previousHits=0;
         for(const step of recipe.steps){
             const start=events.length;
+            for(let tick=0;tick<(step.wait??0);tick++)advance({});
             if(step.motion){
                 const direction=step.motion==='236'?toward:away;
                 advance({down:true});
