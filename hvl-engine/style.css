@@ -7,3 +7,8 @@ nav,.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}button,input,sel
 label{display:grid;gap:4px;color:var(--muted);font-size:13px}label:has(input[type=checkbox]){display:flex;align-items:center;gap:7px}input[type=checkbox]{accent-color:var(--cyan)}.row label{min-width:0;flex:1}.row input{width:100%}input[type=file]{width:100%;font-size:12px}.mono{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;color:var(--cyan)}.controls{grid-column:1/-1;color:var(--muted);font-size:13px}.controls b{color:var(--text);margin-right:9px}#editorStatus{color:var(--cyan);min-height:1.4em}
 @media(max-width:750px){.workspace{grid-template-columns:1fr}.intro-grid{grid-template-columns:1fr}header{padding-top:14px;padding-bottom:14px}.controls{grid-column:auto}.team-hud{gap:4px;padding:7px 8px}.team-card-meta{font-size:8px}.team-reserve{min-width:0;grid-template-columns:18px auto;font-size:8px}.team-p2 .team-reserve{grid-template-columns:auto 18px}.team-reserve-badge{width:18px;height:18px}.team-callout{min-width:55px;font-size:9px}}
 textarea {width:100%;font:inherit;font-family:monospace;resize:vertical;}
+/* Panels set display:grid, which would otherwise override [hidden] and leave
+   the start screen stacked above a running match. */
+[hidden]{display:none!important}
+/* Keep the whole 16:9 arena on screen next to the setup panel. */
+#game .arena{width:100%;max-width:max(560px,calc((100vh - 150px)*16/9));justify-self:center}

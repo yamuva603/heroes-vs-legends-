@@ -316,6 +316,7 @@ function startIntro(){
     matchStarted=true;
     reset();
     $('intro').hidden=true;$('game').hidden=false;
+    window.scrollTo(0,0);
     document.querySelectorAll('#game button').forEach(button=>button.blur());
 }
 function showMenu(){

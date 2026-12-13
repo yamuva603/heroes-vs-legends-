@@ -80,8 +80,8 @@ export function drawVisual(ctx,spec,state,age,facing,x,y,zoom,cache,view=visualP
     const [dx,dy]=view.offset;
     const scale=view.scale.map(s=>s*zoom);
     const frame=view.sample?.frame;
-    sprite(ctx,frame,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites);
-    for(const layer of frame?.layers??[])sprite(ctx,layer,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites);
+    sprite(ctx,frame,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites!==false);
+    for(const layer of frame?.layers??[])sprite(ctx,layer,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites!==false);
 }
 
 export function fightCameraCenter(stageWidth,half,pad,left,right,previous,smoothing){
@@ -192,6 +192,147 @@ function drawFlightWings(c,x,y,zoom,facing,color,tick){
     c.restore();
 }
 
+// Code-drawn contact effects used when a project supplies no effect art:
+// a hot starburst on hit, a cyan guard flash on block, a dust puff for
+// ground impacts and a soft ring for anything else. Drawn additively.
+function drawImpact(c,p,elapsed,x,y,scale,floorY){
+    const t=elapsed/p.duration,seed=p.seed??0;
+    c.save();c.translate(x,y);
+    if(p.kind==='hit'){
+        const reach=(18+elapsed*5.5)*scale,core=Math.max(0,(1-t*1.8))*15*scale;
+        c.rotate((seed%8)*.39);
+        c.fillStyle=p.style?.color??'#ffb24a';
+        for(let i=0;i<8;i++){
+            const length=reach*(i%2?.62:1)*(.85+((seed*7+i*13)%5)*.06),width=(i%2?3.5:6)*scale*(1-t*.6);
+            c.rotate(Math.PI/4);
+            c.beginPath();c.moveTo(core*.4,-width);c.lineTo(length,0);c.lineTo(core*.4,width);c.closePath();c.fill();
+        }
+        if(core>0){
+            const glow=c.createRadialGradient(0,0,0,0,0,core*1.6);
+            glow.addColorStop(0,'#ffffff');glow.addColorStop(.45,'#fff2b8');glow.addColorStop(1,'rgba(255,140,40,0)');
+            c.fillStyle=glow;c.beginPath();c.arc(0,0,core*1.6,0,Math.PI*2);c.fill();
+        }
+        c.strokeStyle='#ffe3a0';c.lineWidth=2*scale*(1-t);
+        c.beginPath();c.arc(0,0,(10+elapsed*7)*scale,0,Math.PI*2);c.stroke();
+    }else if(p.kind==='block'){
+        const radius=(14+elapsed*3)*scale;
+        c.strokeStyle=p.style?.color??'#7fdcff';c.lineWidth=5*scale*(1-t);
+        c.beginPath();c.arc(0,0,radius,-1.1,1.1);c.stroke();c.beginPath();c.arc(0,0,radius,Math.PI-1.1,Math.PI+1.1);c.stroke();
+        const glow=c.createRadialGradient(0,0,0,0,0,radius);
+        glow.addColorStop(0,'rgba(220,250,255,.9)');glow.addColorStop(1,'rgba(80,180,255,0)');
+        c.fillStyle=glow;c.globalAlpha*=Math.max(0,1-t*1.6);c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill();
+    }else if(p.kind==='ground-impact'){
+        c.translate(0,floorY-y);c.globalCompositeOperation='source-over';
+        c.fillStyle='rgba(205,195,175,.55)';
+        for(const side of [-1,1])for(let i=0;i<3;i++){
+            const r=(7+i*3)*scale*(.6+t),dx=side*(10+i*12+elapsed*2.2)*scale;
+            c.beginPath();c.ellipse(dx,-r*.45,r,r*.6,0,0,Math.PI*2);c.fill();
+        }
+    }else{
+        c.strokeStyle=p.style?.color??'#ffb56b';c.lineWidth=3*scale*(1-t);
+        c.beginPath();c.arc(0,0,(6+elapsed*2.6)*scale,0,Math.PI*2);c.stroke();
+    }
+    c.restore();
+}
+
+const HUD_FONT='"Arial Black","Segoe UI Black",Impact,system-ui,sans-serif';
+const HUD_GAP=46,HUD_EDGE=26;
+// Slanted bar outline: the inner end (by the timer) is cut at an angle.
+function hudBar(c,x,w,y,h,side){
+    const slant=h*.7;
+    c.beginPath();
+    if(side){c.moveTo(x,y);c.lineTo(x+w,y);c.lineTo(x+w,y+h);c.lineTo(x+slant,y+h);}
+    else{c.moveTo(x,y);c.lineTo(x+w,y);c.lineTo(x+w-slant,y+h);c.lineTo(x,y+h);}
+    c.closePath();
+}
+function drawLifeBar(c,a,side,trailLife,W,tick){
+    const w=W/2-HUD_GAP-HUD_EDGE,x=side?W/2+HUD_GAP:HUD_EDGE,y=24,h=22;
+    const ratio=clamp(a.life/a.spec.life,0,1),trailRatio=clamp(trailLife/a.spec.life,0,1);
+    c.save();
+    c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=8;c.shadowOffsetY=2;
+    hudBar(c,x-3,w+6,y-3,h+6,side);c.fillStyle='#0a1222';c.fill();
+    c.shadowColor='transparent';
+    hudBar(c,x,w,y,h,side);c.fillStyle='#2a0d14';c.fill();c.clip();
+    // Bars drain toward the timer, like an arcade cabinet.
+    const span=(r)=>side?[x+w*(1-r),w*r]:[x,w*r];
+    const [tx,tw]=span(trailRatio);c.fillStyle='#e8433a';c.fillRect(tx,y,tw,h);
+    const [lx,lw]=span(ratio);
+    const danger=ratio<.3,pulse=danger?.5+.5*Math.sin(tick*.25):0;
+    const life=c.createLinearGradient(0,y,0,y+h);
+    if(danger){life.addColorStop(0,'#ffd0a0');life.addColorStop(.45,'#ff8a3a');life.addColorStop(1,'#c4361c');}
+    else{life.addColorStop(0,'#fff6b0');life.addColorStop(.45,'#ffd23a');life.addColorStop(1,'#e48a12');}
+    c.fillStyle=life;c.fillRect(lx,y,lw,h);
+    if(pulse){c.fillStyle=`rgba(255,255,255,${(.25*pulse).toFixed(3)})`;c.fillRect(lx,y,lw,h);}
+    c.fillStyle='rgba(255,255,255,.35)';c.fillRect(lx,y+2,lw,3);
+    c.restore();
+    hudBar(c,x,w,y,h,side);c.lineWidth=2;c.strokeStyle='#d9e4f2';c.stroke();
+    c.save();
+    c.font='italic 900 17px '+HUD_FONT;c.textAlign=side?'right':'left';
+    c.lineWidth=4;c.strokeStyle='#071022';c.lineJoin='round';
+    const name=a.spec.name.toUpperCase(),nx=side?x+w-2:x+2;
+    c.strokeText(name,nx,y+h+21);c.fillStyle='#ffffff';c.fillText(name,nx,y+h+21);
+    c.restore();
+}
+function drawMeter(c,a,side,info,W,H,tick){
+    const w=230,h=12,y=H-28,x=side?W-HUD_EDGE-w:HUD_EDGE;
+    const ratio=clamp(a.meter/a.spec.meter,0,1);
+    const ready=info?.phase==='ready',active=info?.phase==='active';
+    c.save();
+    c.fillStyle='rgba(6,12,26,.82)';c.fillRect(x-3,y-3,w+6,h+6);
+    const fill=c.createLinearGradient(0,y,0,y+h);
+    fill.addColorStop(0,'#e9fbff');fill.addColorStop(.35,a.spec.color??'#66e8e3');fill.addColorStop(1,'#1b3c72');
+    c.fillStyle=fill;
+    const fw=w*ratio;c.fillRect(side?x+w-fw:x,y,fw,h);
+    if(ready||active){
+        c.globalAlpha=.25+.2*Math.sin(tick*.2);c.fillStyle='#ffffff';c.fillRect(side?x+w-fw:x,y,fw,h);c.globalAlpha=1;
+    }
+    c.fillStyle='rgba(6,12,26,.9)';
+    for(let i=1;i<4;i++)c.fillRect(Math.round(x+w*i/4)-1,y,2,h);
+    c.strokeStyle=ready?'#ffe58a':'#8fa6c4';c.lineWidth=1.5;c.strokeRect(x-.5,y-.5,w+1,h+1);
+    c.textAlign=side?'right':'left';c.lineJoin='round';c.lineWidth=3;c.strokeStyle='#071022';
+    c.font='900 15px '+HUD_FONT;
+    const amount=String(Math.floor(a.meter)),ax=side?x-8:x+w+8;
+    c.textAlign=side?'right':'left';c.strokeText(amount,ax,y+h);c.fillStyle='#ffffff';c.fillText(amount,ax,y+h);
+    if(info){
+        c.font='700 11px system-ui,sans-serif';c.textAlign=side?'right':'left';
+        const label=info.text.toUpperCase(),lx=side?x+w:x;
+        c.strokeText(label,lx,y-7);
+        c.fillStyle=ready?'#ffe58a':active?'#fff6c8':'#c6d6ea';c.fillText(label,lx,y-7);
+    }
+    c.restore();
+}
+function drawTimer(c,text,W){
+    c.save();
+    const x=W/2-36,y=14,w=72,h=50;
+    c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=8;c.shadowOffsetY=2;
+    const back=c.createLinearGradient(0,y,0,y+h);back.addColorStop(0,'#1b2846');back.addColorStop(1,'#070d1c');
+    c.fillStyle=back;c.beginPath();c.roundRect?c.roundRect(x,y,w,h,7):c.rect(x,y,w,h);c.fill();
+    c.shadowColor='transparent';c.lineWidth=2;c.strokeStyle='#d6b25a';c.stroke();
+    c.font='900 30px '+HUD_FONT;c.textAlign='center';c.lineJoin='round';
+    c.lineWidth=4;c.strokeStyle='#050a16';c.strokeText(text,W/2,y+38);
+    c.fillStyle='#fff3c4';c.fillText(text,W/2,y+38);
+    c.restore();
+}
+function drawFinish(c,state,fighters,W,H){
+    c.save();
+    const band=c.createLinearGradient(0,H/2-60,0,H/2+60);
+    band.addColorStop(0,'rgba(5,10,24,0)');band.addColorStop(.2,'rgba(5,10,24,.85)');
+    band.addColorStop(.8,'rgba(5,10,24,.85)');band.addColorStop(1,'rgba(5,10,24,0)');
+    c.fillStyle=band;c.fillRect(0,H/2-60,W,120);
+    const knockout=fighters.some(fighter=>fighter.life<=0);
+    const headline=state.winner===null?'DRAW':knockout?'K.O.':'TIME';
+    c.textAlign='center';c.lineJoin='round';
+    c.font='italic 900 54px '+HUD_FONT;c.lineWidth=7;c.strokeStyle='#3a0d0a';c.strokeText(headline,W/2,H/2+4);
+    const gold=c.createLinearGradient(0,H/2-40,0,H/2+6);gold.addColorStop(0,'#fff8c8');gold.addColorStop(1,'#ffb02a');
+    c.fillStyle=gold;c.fillText(headline,W/2,H/2+4);
+    if(state.winner!==null){
+        c.font='italic 900 20px '+HUD_FONT;c.lineWidth=4;c.strokeStyle='#071022';
+        const text=fighters[state.winner].spec.name.toUpperCase()+' WINS';
+        c.strokeText(text,W/2,H/2+36);c.fillStyle='#ffffff';c.fillText(text,W/2,H/2+36);
+    }
+    c.restore();
+}
+
 export function signatureReadout(actor,tick){
     const id=actor.spec.signature,move=actor.spec.moves[id];
     if(!move)return null;
@@ -209,6 +350,9 @@ export function renderGame(canvas, cache){
     const W=canvas.width,H=canvas.height;
     const previousReady=new WeakMap();
     let camera,zoom=1,tick=-1,shock=0,particles=[],cheer,stageId,lastFrame;
+    // HUD state: the red "damage trail" behind each life bar and the tick
+    // until which a freshly hit fighter flashes white.
+    let trail=[],trailHold=[],flash=[];
     function drawLayers(stage,foreground){
         for(const layer of stage.layers??[]){
             if(Boolean(layer.foreground)!==foreground)continue;
@@ -237,7 +381,7 @@ export function renderGame(canvas, cache){
         const neutralDistance=(cam.neutralDistance??550)*(arcadeFraming?.94:1);
         const targetZoom=clamp((W-(cam.margin??140))/Math.max(distance,neutralDistance),
             cam.minZoom??Math.min(maxZoom,W/stage.width),maxZoom);
-        if(state.tick<tick||stage.id!==stageId){camera=undefined;particles=[];shock=0;zoom=targetZoom;cheer=undefined;tick=-1;stageId=stage.id;}
+        if(state.tick<tick||stage.id!==stageId){camera=undefined;particles=[];shock=0;zoom=targetZoom;cheer=undefined;tick=-1;stageId=stage.id;trail=[];trailHold=[];flash=[];}
         // Camera easing factors are authored per 60 Hz frame; scale them by
         // real elapsed time so the camera glides identically at any refresh
         // rate and does not lurch after a late frame.
@@ -262,13 +406,23 @@ export function renderGame(canvas, cache){
                 }[e.kind]??null;
                 if(e.kind==='hit'||e.kind==='block'||style?.shake!==undefined)
                     shock=(style?.shake??(e.kind==='hit'?6:3))*(cam.shake??1);
-                const duration=style?.life??14;
-                particles.push({...e,style,duration,life:duration});
+                const duration=style?.life??(e.kind==='hit'?12:e.kind==='block'?10:14);
+                particles.push({...e,style,duration,life:duration,seed:particles.length+state.tick});
+                // Real time, so a pause or the frozen K.O. frame never leaves
+                // a fighter stuck white.
+                if(e.kind==='hit'&&e.target!=null)flash[e.target]=now+70;
             }
             for(const p of particles)p.life--;
             particles=particles.filter(p=>p.life>0);shock=Math.max(0,shock-.6);tick=state.tick;
             if(particles.length>150)particles=particles.slice(-150);
         }
+        fighters.forEach((a,i)=>{
+            // The red trail holds while a combo is still landing, then drains
+            // in real time (it also drains on the frozen K.O. frame).
+            if(trail[i]===undefined||a.life>=trail[i]){trail[i]=a.life;trailHold[i]=now+400;return;}
+            if(state.phase!=='finish'&&fighters[1-i].comboUntil>=state.tick)trailHold[i]=Math.max(trailHold[i],now+400);
+            if(now>trailHold[i])trail[i]=Math.max(a.life,trail[i]-a.spec.life*.012*frames);
+        });
         const screenX=x=>W/2+(x-camera)*zoom+Math.round(Math.sin(state.tick*2)*shock);
         const screenY=y=>floor+y*zoom;
         const backdrop=stage.backdrop,backdropImage=backdrop&&cache(backdrop.image);
@@ -337,7 +491,10 @@ export function renderGame(canvas, cache){
             if(a.spec.trainingRig)drawTrainingRig(c,a,x,y,zoom);
             else{
                 const smoothing=c.imageSmoothingEnabled;
-                if(a.spec.smoothSprites)c.imageSmoothingEnabled=true;
+                // Every fighter's painted cels are drawn at fractional zoom, so
+                // smooth them all by default for one consistent look; a fighter
+                // can still opt out with smoothSprites:false.
+                if(a.spec.smoothSprites!==false)c.imageSmoothingEnabled=true;
                 const stateName=a.reaction?.clip??a.state,age=a.reaction?.age??a.age;
                 const requested=visualPose(a.spec,stateName,age,a.facing);
                 // If this pose's cels aren't available and nothing was drawn
@@ -352,6 +509,7 @@ export function renderGame(canvas, cache){
                         const {from,until,opacity=.55}=visualEffect.effect;
                         c.globalAlpha=1-(1-opacity)*Math.sin(Math.PI*(a.age-from+1)/(until-from+1));
                     }
+                    if(flash[side]>=now)c.filter='brightness(2.6) saturate(.35)';
                     drawVisual(c,a.spec,stateName,age,a.facing,x,y,zoom,cache,view);
                     c.restore();
                 }
@@ -414,43 +572,25 @@ export function renderGame(canvas, cache){
             c.globalAlpha=(p.life/p.duration)*(p.style?.opacity??1);
             const image=animationFrame(p.style?.animation,elapsed);
             if(image)sprite(c,image.frame,x,y,1,p.style?.scale??1,cache);
-            else{
-                c.strokeStyle=p.style?.color??(p.kind==='block'?'#8adfff':'#ffb56b');
-                const size=(4+elapsed*1.4)*(p.style?.scale??1);
-                c.strokeRect(x-size,y-size,size*2,size*2);c.fillStyle=c.strokeStyle;
-                c.fillRect(x-size*1.5,y,3,3);c.fillRect(x+size,y+size,3,3);
-            }
+            else drawImpact(c,p,elapsed,x,y,zoom*(p.style?.scale??1),screenY(0));
         }
         c.globalAlpha=1;c.globalCompositeOperation='source-over';
         drawLayers(stage,true);
+        // Team modes draw their own life cards over the canvas, so only the
+        // timer and meters are painted here.
+        const teamHud=Boolean(state.teams?.[0]?.reserves);
         fighters.forEach((a,i)=>{
-            const x=i?W-384:34,w=350,fill=Math.round(w*a.life/a.spec.life);
-            c.fillStyle='#081423';c.fillRect(x,39,w,17);
-            c.fillStyle=a.spec.color;c.fillRect(i?x+w-fill:x,39,fill,17);
-            c.fillStyle='#526d9b';c.fillRect(x,61,w*a.meter/a.spec.meter,3);
-            c.fillStyle='#fff';c.font='bold 17px system-ui';c.textAlign=i?'right':'left';c.fillText(a.spec.name,i?x+w:x,32);
-            const info=signatureReadout(a,state.tick);
-            if(info){
-                c.font='bold 11px system-ui';
-                const signatureText=Math.floor(a.meter)+' / '+a.spec.meter+'  ·  '+info.text;
-                const width=Math.ceil(c.measureText(signatureText).width)+12;
-                c.fillStyle='#081423dd';c.fillRect(i?x+w-width:x,69,width,17);
-                c.fillStyle=info.phase==='ready'?'#85f2dd':info.phase==='active'?'#fff0a9':'#e0ecfb';
-                c.fillText(signatureText,i?x+w-6:x+6,81);
-            }
+            if(!teamHud)drawLifeBar(c,a,i,trail[i]??a.life,W,state.tick);
+            drawMeter(c,a,i,signatureReadout(a,state.tick),W,H,state.tick);
         });
         if(trainingHint){
             c.font='600 12px system-ui';c.textAlign='left';
             const width=Math.ceil(c.measureText(trainingHint).width)+14;
-            c.fillStyle='#081423e8';c.fillRect(34,93,width,21);
-            c.fillStyle='#f2dfb0';c.fillText(trainingHint,41,108);
+            c.fillStyle='#081423e8';c.fillRect(28,teamHud?100:78,width,21);
+            c.fillStyle='#f2dfb0';c.fillText(trainingHint,35,teamHud?115:93);
         }
-        c.fillStyle='#0b1526';c.fillRect(W/2-40,17,80,45);c.fillStyle='#e9f5ff';
-        c.textAlign='center';c.font='bold 25px monospace';c.fillText(state.training?'∞':String(Math.ceil(state.roundTime/HZ)),W/2,49);
-        if(state.phase==='finish'){
-            c.fillStyle='#071020dd';c.fillRect(0,H/2-51,W,102);c.fillStyle='#72e8e0';
-            c.font='bold 38px system-ui';c.fillText(state.winner===null?'Draw':fighters[state.winner].spec.name+' wins',W/2,H/2+13);
-        }
+        drawTimer(c,state.training?'∞':String(Math.ceil(state.roundTime/HZ)),W);
+        if(state.phase==='finish')drawFinish(c,state,fighters,W,H);
         return particles.length;
     };
 }
