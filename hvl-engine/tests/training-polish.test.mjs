@@ -17,17 +17,17 @@ test('training spacing preserves the stage defaults and clamps overlapping spawn
     assert.equal(versus.state.fighters[1].x-versus.state.fighters[0].x,108);
 });
 
-test('signature HUD distinguishes insufficient meter, a cast and remaining cooldown',()=>{
+test('signature HUD shows a free special as ready, casting, then cooling down',()=>{
     const match=createMatch(project,{ids,stageId});
     const actor=match.state.fighters[0];
-    assert.equal(signatureReadout(actor,match.state.tick).phase,'meter');
-    assert.match(signatureReadout(actor,match.state.tick).text,/Need 40 meter/);
-    actor.meter=60;
+    // Specials cost no meter: ready with an empty bar.
+    assert.equal(actor.meter,0);
     assert.equal(signatureReadout(actor,match.state.tick).phase,'ready');
     match.step({press:['signature']});
     assert.match(signatureReadout(actor,match.state.tick).text,/Starting/);
     for(let tick=0;tick<61;tick++)match.step();
     assert.match(signatureReadout(actor,match.state.tick).text,/cooldown/);
+    assert.equal(actor.meter,0);
     for(let tick=0;tick<140;tick++)match.step();
-    assert.match(signatureReadout(actor,match.state.tick).text,/Need 20 meter/);
+    assert.equal(signatureReadout(actor,match.state.tick).phase,'ready');
 });

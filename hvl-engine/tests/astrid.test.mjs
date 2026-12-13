@@ -19,13 +19,13 @@ test('Astrid presentation uses a breathing idle on one calibrated body anchor',(
         assert.deepEqual(frame.anchor,[120,236]);
 });
 
-test('Ascension spends meter, allows steering and ends on a timer',()=>{
+test('Ascension is free, allows steering and ends on a timer',()=>{
     const match=createMatch(project,setup),[astrid,target]=match.state.fighters;
+    target.x=astrid.x+400;
+    assert.equal(astrid.meter,0);
     match.step({press:['signature']});
-    assert.equal(astrid.state,'idle');
-    target.x=astrid.x+400;astrid.meter=80;
-    match.step({press:['signature']});
-    assert.equal(astrid.meter,40);
+    assert.equal(astrid.state,'ascension');
+    assert.equal(astrid.meter,0);
     wait(match,()=>astrid.flightUntil&&astrid.state==='jump');
     const origin=astrid.x,altitude=astrid.y;
     for(let tick=0;tick<12;tick++)match.step({right:true,up:true});

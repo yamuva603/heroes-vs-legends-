@@ -22,7 +22,7 @@ export const comboRecipes=[
         ground('crouch-lp','lp','Down+LP',{down:true}),
         ground('crouch-hk','hk','Down+HK',{down:true}),
     ]},
-    {fighter:'guy',name:'Retreat and Vanish',gap:70,meter:40,steps:[
+    {fighter:'guy',name:'Retreat and Vanish',gap:70,steps:[
         ground('crouch-lp','lp','Down+LP',{down:true}),
         ground('retreating-cut','arcade-heavy','Away+HP',{direction:'away'}),
         ground('smoke-veil','lk','214+LK',{motion:'214',utility:true}),
@@ -68,10 +68,10 @@ export const comboRecipes=[
         ground('crouch-hp','hp','Down+HP',{down:true}),jump,
         air('air-lp','lp','LP'),air('air-hp','hp','HP'),air('air-hk','hk','HK'),
     ]},
-    {fighter:'pulseforge-reactor',name:'Cross into Pulse Beam',gap:65,meter:45,steps:[
+    {fighter:'pulseforge-reactor',name:'Cross into Pulse Beam',gap:65,steps:[
         ground('hp','hp','HP'),ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),
     ]},
-    {fighter:'pulseforge-reactor',name:'Rush into Pulse Beam',gap:124,meter:45,steps:[
+    {fighter:'pulseforge-reactor',name:'Rush into Pulse Beam',gap:124,steps:[
         ground('piston-rush','hp','Toward+HP',{direction:'toward'}),
         ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),
     ]},
@@ -93,24 +93,24 @@ export const comboRecipes=[
         ground('lp','lp','LP'),ground('crouch-hp','hp','Down+HP',{down:true}),jump,
         air('air-lp','lp','LP'),air('air-hp','hp','HP'),air('air-hk','hk','HK'),
     ]},
-    {fighter:'pulseforge-reactor',name:'Jab Cross Beam',gap:65,meter:45,steps:[
+    {fighter:'pulseforge-reactor',name:'Jab Cross Beam',gap:65,steps:[
         ground('lp','lp','LP'),ground('hp','hp','HP'),
         ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),
     ]},
-    {fighter:'pulseforge-reactor',name:'Shin Kick Beam',gap:70,meter:45,steps:[
+    {fighter:'pulseforge-reactor',name:'Shin Kick Beam',gap:70,steps:[
         ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
         ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),
     ]},
-    {fighter:'pulseforge-reactor',name:'Low Cross Beam',gap:70,meter:45,steps:[
+    {fighter:'pulseforge-reactor',name:'Low Cross Beam',gap:70,steps:[
         ground('crouch-lp','lp','Down+LP',{down:true}),ground('hp','hp','HP'),
         ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),
     ]},
 
-    {fighter:'vera-strike',name:'Jab into Violet Rush',gap:65,meter:50,steps:[
+    {fighter:'vera-strike',name:'Jab into Violet Rush',gap:65,steps:[
         ground('lp','lp','LP'),ground('hp','hp','HP'),
         ground('violet-rush','hk','236+HK',{motion:'236'}),ground('lk','lk','LK'),
     ]},
-    {fighter:'vera-strike',name:'Knee Rush Confirm',gap:67,meter:50,steps:[
+    {fighter:'vera-strike',name:'Knee Rush Confirm',gap:67,steps:[
         ground('lk','lk','LK'),ground('hp','hp','HP'),
         ground('violet-rush','hk','236+HK',{motion:'236'}),
     ]},
@@ -126,7 +126,7 @@ export const comboRecipes=[
         ground('lk','lk','LK'),ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
     ]},
 
-    {fighter:'vera-strike',name:'Violet Rush Sweep',gap:65,meter:50,steps:[
+    {fighter:'vera-strike',name:'Violet Rush Sweep',gap:65,steps:[
         ground('lp','lp','LP'),ground('hp','hp','HP'),
         ground('violet-rush','hk','236+HK',{motion:'236'}),
         ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hk','hk','Down+HK',{down:true}),
@@ -138,11 +138,11 @@ export const comboRecipes=[
         ground('lp','lp','LP'),ground('lk','lk','LK'),ground('hk','hk','HK'),
         ground('special','lp','236+LP',{motion:'236'}),
     ]},
-    {fighter:'vera-strike',name:'Whip Kick Rush',gap:66,meter:50,steps:[
+    {fighter:'vera-strike',name:'Whip Kick Rush',gap:66,steps:[
         ground('lk','lk','LK'),ground('hk','hk','HK'),
         ground('violet-rush','hk','236+HK',{motion:'236'}),ground('lk','lk','LK'),
     ]},
-    {fighter:'vera-strike',name:'Low Violet Rush',gap:66,meter:50,steps:[
+    {fighter:'vera-strike',name:'Low Violet Rush',gap:66,steps:[
         ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
         ground('hp','hp','HP'),ground('violet-rush','hk','236+HK',{motion:'236'}),
     ]},
@@ -168,7 +168,7 @@ export const comboRecipes=[
     {fighter:'astrid',name:'Long Reach Cancel',gap:62,steps:[
         ground('lk','lk','LK'),ground('hk','hk','HK'),ground('special','lp','236+LP',{motion:'236'}),
     ]},
-    {fighter:'astrid',name:'Ascension Wing Finish',gap:58,meter:40,steps:[
+    {fighter:'astrid',name:'Ascension Wing Finish',gap:58,steps:[
         ground('crouch-hp','hp','Down+HP',{down:true}),jump,air('air-lk','lk','LK'),
         ground('ascension','signature','Signature',{utility:true}),air('wingspear','hp','HP',{wait:9}),
     ]},
@@ -187,5 +187,64 @@ export const comboRecipes=[
     {fighter:'astrid',name:'Knee Lance Spear',gap:62,steps:[
         ground('crouch-lk','lk','Down+LK',{down:true}),ground('hk','hk','HK'),
         ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+
+    // Special-move routes: specials no longer cost meter, so these lean on
+    // each fighter's signature tools.
+    {fighter:'guy',name:'Veil Rush',gap:130,steps:[
+        ground('smoke-veil','signature','Toward+Signature',{direction:'toward',utility:true}),
+        ground('lp','lp','LP',{wait:12}),ground('lk','lk','LK'),
+        ground('advancing-cut','arcade-heavy','Toward+HP',{direction:'toward'}),
+        ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'guy',name:'Jump-in Dive Kick',gap:78,steps:[
+        jump,air('air-lk','lk','LK'),air('dive-kick','hk','Down+HK',{down:true}),
+    ]},
+    {fighter:'guy',name:'Jump-in Plunge',gap:78,steps:[
+        jump,air('air-lk','lk','LK'),air('falling-slash','arcade-heavy','Down+HP',{down:true}),
+    ]},
+    {fighter:'guy',name:'Low Blade Rush',gap:66,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),
+        ground('advancing-cut','arcade-heavy','Toward+HP',{direction:'toward'}),
+        ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'pulseforge-reactor',name:'Piston Chain Beam',gap:70,steps:[
+        ground('lp','lp','LP'),ground('piston-rush','hp','Toward+HP',{direction:'toward'}),
+        ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),
+    ]},
+    {fighter:'pulseforge-reactor',name:'Kick Chain Beam',gap:66,steps:[
+        ground('lp','lp','LP'),ground('lk','lk','LK'),ground('hk','hk','HK'),
+        ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),
+    ]},
+    {fighter:'pulseforge-reactor',name:'Arc Kick Beam',gap:66,steps:[
+        ground('lk','lk','LK'),ground('hk','hk','HK'),
+        ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),
+    ]},
+    {fighter:'pulseforge-reactor',name:'Jump-in Reactor Stomp',gap:78,steps:[
+        jump,air('air-lk','lk','LK'),air('reactor-stomp','hk','Down+HK',{down:true}),
+    ]},
+    {fighter:'vera-strike',name:'Rush Spark',gap:66,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),
+        ground('violet-rush','hk','236+HK',{motion:'236'}),
+        ground('lk','lk','LK'),ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'vera-strike',name:'Whip Rush Spark',gap:66,steps:[
+        ground('lk','lk','LK'),ground('hk','hk','HK'),
+        ground('violet-rush','hk','236+HK',{motion:'236'}),
+        ground('lk','lk','LK'),ground('hk','hk','HK'),ground('special','lp','236+LP',{motion:'236'}),
+    ]},
+    {fighter:'vera-strike',name:'Low Rush Kick',gap:66,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('hp','hp','HP'),
+        ground('violet-rush','hk','236+HK',{motion:'236'}),
+        ground('lk','lk','LK'),ground('hk','hk','HK'),
+    ]},
+    {fighter:'astrid',name:'Wing Volley',gap:58,steps:[
+        ground('crouch-hp','hp','Down+HP',{down:true}),jump,air('air-lk','lk','LK'),
+        ground('ascension','signature','Signature',{utility:true}),
+        air('wing-shot','special','P',{wait:9}),
+    ]},
+    {fighter:'astrid',name:'Feather Lance Dive',gap:120,steps:[
+        ground('ascension','signature','Signature',{utility:true}),
+        air('wing-shot','special','P',{wait:9}),air('wingspear','hp','HP'),
     ]},
 ];

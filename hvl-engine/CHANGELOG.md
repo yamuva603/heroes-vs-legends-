@@ -1,5 +1,13 @@
 # Changelog
 
+## Free specials, Wing Shot and special-move combos
+
+- Smoke Veil, Pulse Beam, Violet Rush and Ascension cost no meter; their existing cooldowns limit them, and the HUD bar shows the recharge. Saved projects are migrated.
+- Astrid's new Wing Shot: in flight, P fires a downward feather volley (flight-only, 40-tick cooldown, cancels into Wingspear on hit).
+- Projectile hits now report the move that fired them instead of always `special`.
+- 13 new verified combos (57 total) built on the specials: Veil Rush, jump-in Dive Kick/Plunge, Piston/Kick Beam routes, jump-in Reactor Stomp, Violet Rush extensions into Violet Spark, Wing Volley and Feather Lance Dive. New cancels: Pulseforge air LP/LK → Reactor Stomp, HK → Pulse Beam, LP → Piston Rush; Reactor Stomp command priority raised so it wins over air HK.
+- CPU follows routes that include Ascension or Smoke Veil, flies and fires Wing Shots as Astrid, and dives with Violet Dive as Vera.
+
 ## Vera and Reactor ability polish
 
 - Swing trails on kicks, sweeps and heavy strikes; Reactor Burst firing pose is now readable (`abilities-polish-config.cjs`).

@@ -89,6 +89,33 @@ function load(){
                     savedMove.cancelRules.push(structuredClone(rule));
             }
         }
+        // Bring built-in fighters in older saves up to date: specials no
+        // longer spend meter, and moves added since (such as Astrid's Wing
+        // Shot) arrive with their animation, commands and cancel links.
+        for(const fighter of saved.characters){
+            const template=defaults.characters.find(character=>character.id===fighter.id);
+            if(!template)continue;
+            const signature=template.signature;
+            if(signature&&fighter.moves[signature]&&template.moves[signature])
+                fighter.moves[signature].cost=template.moves[signature].cost;
+            for(const [id,move] of Object.entries(template.moves)){
+                if(fighter.moves[id])continue;
+                fighter.moves[id]=structuredClone(move);
+                if(template.animations?.[id])fighter.animations[id]??=structuredClone(template.animations[id]);
+                if(template.animationRequirements?.[id]){
+                    fighter.animationRequirements??={};
+                    fighter.animationRequirements[id]??=structuredClone(template.animationRequirements[id]);
+                }
+                fighter.commands??=[];
+                for(const command of (template.commands??[]).filter(command=>command.action===id))
+                    fighter.commands.push(structuredClone(command));
+                for(const [key,source] of Object.entries(template.moves))for(const rule of source.cancelRules??[]){
+                    const target=fighter.moves[key];
+                    if(rule.to===id&&target?.cancelRules&&!target.cancelRules.some(existing=>existing.to===id))
+                        target.cancelRules.push(structuredClone(rule));
+                }
+            }
+        }
         const tokyo=defaults.stages.find(item=>item.id==='tokyo-station');
         if(tokyo&&saved.stage.id!==tokyo.id&&!saved.stages?.some(item=>item.id===tokyo.id))
             saved.stages=[...(saved.stages??[]),structuredClone(tokyo)];

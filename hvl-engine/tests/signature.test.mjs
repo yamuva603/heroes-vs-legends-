@@ -15,7 +15,7 @@ function setup(ids,observe,options={}){
     return createMatch(project,{ids,stageId,observe,...options});
 }
 
-test('Pulse Beam spends meter once and registers exactly three contacts in distinct windows',()=>{
+test('Pulse Beam is free and registers exactly three contacts in distinct windows',()=>{
     for(const block of [false,true]){
         const contacts=[];
         const match=setup([pulse,guy],e=>{if(e.side===0&&e.move==='pulse-beam'&&e.outcome)contacts.push(e);});
@@ -24,11 +24,11 @@ test('Pulse Beam spends meter once and registers exactly three contacts in disti
         const guard=block?{right:true,trainingHold:true}:{};
         match.step(fire,guard);
         assert.equal(actor.state,'pulse-beam');
-        assert.equal(actor.meter,20);
+        assert.equal(actor.meter,60);
         assert.equal(actor.moveReady['pulse-beam'],191);
         for(let tick=0;tick<58;tick++)match.step({},guard);
         assert.deepEqual(contacts.map(e=>[e.age,e.outcome]),[[15,block?'blocked':'hit'],[20,block?'blocked':'hit'],[25,block?'blocked':'hit']]);
-        assert.equal(actor.meter,20);
+        assert.equal(actor.meter,60);
         assert.equal(target.life<target.spec.life,!block);
         assert.equal(match.state.projectiles.length,0);
     }
@@ -52,7 +52,7 @@ test('Pulse Beam is a hit-only Cross finisher and can be interrupted during char
     actor.meter=50;target.x=actor.x+65;
     match.step(fire,{press:['lp']});
     until(match,()=>actor.state==='hit');
-    assert.equal(actor.meter,16,'spent 40 meter, then gained the normal 6 for being hit');
+    assert.equal(actor.meter,56,'spent nothing, then gained the normal 6 for being hit');
 });
 
 test('Smoke Veil moves once in the latched direction, has no hitbox, and stays punishable',()=>{
@@ -62,14 +62,14 @@ test('Smoke Veil moves once in the latched direction, has no hitbox, and stays p
         actor.meter=75;target.x=1000;
         const origin=actor.x;
         match.step({...fire,[direction<0?'left':'right']:true});
-        assert.equal(actor.meter,45);
+        assert.equal(actor.meter,75);
         for(let tick=0;tick<24;tick++)match.step({[direction<0?'right':'left']:tick<2});
         assert(Math.abs(actor.x-origin-direction*56)<.01);
         assert.equal(target.life,target.spec.life);
         assert.equal(actor.moveDirection,undefined);
         match.step(fire);
         assert.notEqual(actor.state,'smoke-veil');
-        assert.equal(actor.meter,45);
+        assert.equal(actor.meter,75);
     }
     const match=setup([guy,pulse]),[actor,target]=match.state.fighters;
     target.x=actor.x+61;actor.meter=60;
@@ -78,11 +78,11 @@ test('Smoke Veil moves once in the latched direction, has no hitbox, and stays p
     assert(actor.life<actor.spec.life);
 });
 
-test('signature conditions gate meter and air usage and saved cooldown survives a team tag',()=>{
+test('signatures are free on the ground, gated in the air, and saved cooldown survives a team tag',()=>{
     for(const id of [guy,pulse]){
         const match=setup([id,guy]),[actor]=match.state.fighters;
         match.step(fire);
-        assert.equal(actor.state,'idle');
+        assert.equal(actor.state,actor.spec.signature,'free with an empty meter');until(match,()=>actor.state==='idle');actor.moveReady={};
         actor.y=-60;actor.meter=100;match.step(fire);
         assert.notEqual(actor.state,actor.spec.signature);
     }

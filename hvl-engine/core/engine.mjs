@@ -726,7 +726,7 @@ export function createMatch(config,options={}) {
             a.hit=true;
             const projectile={owner:index,x:a.x+a.facing*(special.projectile.offsetX??24),
                 y:a.y+(special.projectile.offsetY??-55),facing:a.facing,
-                age:0,move:special,spec:special.projectile};
+                age:0,move:special,moveId:a.state,spec:special.projectile};
             if(['vy','acceleration','gravity'].some(key=>projectile.spec[key]!==undefined)){
                 projectile.vx=a.facing*projectile.spec.speed;
                 projectile.vy=projectile.spec.vy??0;
@@ -1006,7 +1006,7 @@ export function createMatch(config,options={}) {
             const pair=collision(hitboxes,hurtboxes);
             const ducked=p.spec.duckable&&onGround(b)&&crouching(b);
             const eligible=!ducked&&canHit(b,p.move);
-            const contact=observe?{kind:'contact',source:'projectile',side:p.owner,target,move:'special',
+            const contact=observe?{kind:'contact',source:'projectile',side:p.owner,target,move:p.moveId??'special',
                 age:p.age,...pair,hitboxes,hurtboxes,eligible,...(ducked?{ducked:true}:{})}:undefined;
             if(pair.allowed&&eligible){
                 contacts.push([actors[p.owner],b,p.move,inputs[target],p,target,contact]);return false;

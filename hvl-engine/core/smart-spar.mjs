@@ -15,8 +15,10 @@ export function chooseCpuRoute(actor,target,state){
     const signatureReady=(actor.moveReady?.[signature]??0)<=state.tick;
     let best=null;
     for(const recipe of comboRecipes){
-        if(recipe.fighter!==actor.spec.id||recipe.steps.some(step=>step.utility||step.wait))continue;
-        const at=recipe.steps.findIndex(step=>!step.jump&&step.move===actor.state);
+        if(recipe.fighter!==actor.spec.id)continue;
+        // Routes may contain utility steps (Ascension, Smoke Veil); the CPU
+        // just never starts a route from one.
+        const at=recipe.steps.findIndex(step=>!step.jump&&!step.utility&&step.move===actor.state);
         if(at<0||at>=recipe.steps.length-1)continue;
         if(distance>(at===0?recipe.gap+28:150))continue;
         if(recipe.meter&&(actor.meter+10<recipe.meter||!signatureReady))continue;
@@ -152,7 +154,20 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     }))return {down:true};
     const protectedTarget=opponent.throwMotion||['knockdown','rise','recovery-roll'].includes(opponent.state);
     if(careful&&protectedTarget)return {};
+    // Astrid in flight: rain Wing Shots from range, Wingspear up close.
+    if(astrid&&dummy.flightUntil>state.tick&&!dummy.stun){
+        const shotReady=(dummy.moveReady?.['wing-shot']??0)<=state.tick&&dummy.spec.moves['wing-shot'];
+        const rise=dummy.y>-90?{up:true}:{};
+        // Ascension leaves her standing; lift off first, since Wing Shot is air-only.
+        if(onGround(dummy))return {...toward,up:true};
+        const shooting=shotReady&&!state.projectiles.some(p=>p.owner===side);
+        if(shooting&&distance>=100&&distance<=360)return press('special',rise);
+        // Too close to shoot safely: climb and back off, or Wingspear from above.
+        if(distance<100&&dummy.y<-70)return press('hp',toward);
+        return {...(shooting||distance<100?away:toward),...rise};
+    }
     if(!onGround(dummy)){
+        if(vera&&onGround(opponent)&&distance<100&&dummy.y<-40&&dummy.vy>1&&phase%2===0)return press('hk',{...toward,down:true});
         if(vera&&onGround(opponent)&&distance<92&&dummy.y<-5&&dummy.y>-92)return press('lk');
         if(!onGround(opponent)&&distance<112&&Math.abs(dummy.y-opponent.y)<58)return press('lp',toward);
         if((guy||pulse)&&distance<95&&dummy.y<-32&&dummy.vy>2)return press('hk',{...toward,down:true});
@@ -171,6 +186,8 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if(guy&&distance<95&&threat&&opponent.age>=threat.startup+threat.active&&phase<32)
             return press('signature',away);
     }
+    if(astrid&&signatureReady&&onGround(opponent)&&
+        (distance>=140&&distance<=340&&phase<30||distance>=72&&phase>=62&&phase<82))return press('signature');
     if(distance>230&&(pulse||astrid&&(state.tick>>6)%2===0)&&!state.projectiles.some(p=>p.owner===side)&&phase<18)return press('special');
     if(distance>140)return dummy.mobilityAction?toward:press('dash',toward);
     if(pulse&&distance>96&&distance<=142&&threat&&opponent.age>=threat.startup+threat.active&&

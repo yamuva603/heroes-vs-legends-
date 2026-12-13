@@ -188,7 +188,7 @@ try{
     assert.equal(await js("hvl.match.state.fighters[0].combo"),4);
     assert.equal(await js("hvl.match.state.fighters[0].comboDamage"),85);
     await js("document.getElementById('restart').click();document.getElementById('pause').click();hvl.match.state.fighters[0].meter=80;window.signatureStart=hvl.match.state.fighters[0].x;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyA'}));tapHVL('KeyB');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyA'}));stepHVL(8);");
-    assert(await js("hvl.match.state.fighters[0].state==='smoke-veil'&&hvl.match.state.fighters[0].x<signatureStart&&hvl.match.state.fighters[0].meter===50"));
+    assert(await js("hvl.match.state.fighters[0].state==='smoke-veil'&&hvl.match.state.fighters[0].x<signatureStart&&hvl.match.state.fighters[0].meter===80"));
     await js("sparSlot.value='guy';sparSlot.dispatchEvent(new Event('change'));document.getElementById('debug').checked=false;const signatureSlot=document.getElementById('p1');signatureSlot.value='pulseforge-reactor';signatureSlot.dispatchEvent(new Event('change'));document.getElementById('pause').click();hvl.match.state.fighters[0].meter=80;hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+220;tapHVL('KeyB');stepHVL(17);");
     await when("(()=>{const ctx=document.getElementById('arena').getContext('2d');const data=ctx.getImageData(0,240,960,165).data;let cyan=0;for(let k=0;k<data.length;k+=4)if(data[k]<130&&data[k+1]>195&&data[k+2]>205)cyan++;return cyan>700;})()");
     if(process.env.HVL_BEAM_SCREENSHOT){
@@ -197,7 +197,7 @@ try{
         await writeFile(process.env.HVL_BEAM_SCREENSHOT,Buffer.from(picture.split(',')[1],'base64'));
     }
     await js("stepHVL(23);");
-    assert(await js("hvl.match.state.fighters[0].state==='pulse-beam'&&hvl.match.state.fighters[0].combo===3&&hvl.match.state.fighters[0].meter===40"));
+    assert(await js("hvl.match.state.fighters[0].state==='pulse-beam'&&hvl.match.state.fighters[0].combo===3&&hvl.match.state.fighters[0].meter===80"));
     assert.match(await js("document.getElementById('signatures').textContent"),/Pulse Beam/);
     await js("const spacingPicker=document.getElementById('spacing');spacingPicker.value='320';spacingPicker.dispatchEvent(new Event('change'));document.getElementById('pause').click();tapHVL('KeyI');stepHVL(20);");
     assert.equal(await js("hvl.match.state.fighters[1].x-hvl.match.state.fighters[0].x"),320);
@@ -205,11 +205,11 @@ try{
     await js("spacingPicker.value='64';spacingPicker.dispatchEvent(new Event('change'));");
     assert.equal(await js("hvl.match.state.fighters[1].x-hvl.match.state.fighters[0].x"),64);
     await js("spacingPicker.value='';spacingPicker.dispatchEvent(new Event('change'));");
-    assert.equal(await js("document.querySelectorAll('#comboRecipes li').length"),22);
+    assert.equal(await js("document.querySelectorAll('#comboRecipes li').length"),57);
     await js("document.getElementById('restart').click();document.getElementById('pause').click();hvl.match.state.fighters[0].meter=80;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyS'}));stepHVL();window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyS'}));tapHVL('KeyO');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));");
-    assert(await js("hvl.match.state.fighters[0].state==='pulse-beam'&&hvl.match.state.fighters[0].meter===40"));
+    assert(await js("hvl.match.state.fighters[0].state==='pulse-beam'&&hvl.match.state.fighters[0].meter===80"));
     await js("signatureSlot.value='vera-strike';signatureSlot.dispatchEvent(new Event('change'));document.getElementById('pause').click();hvl.match.state.fighters[0].meter=60;tapHVL('KeyB');stepHVL(10);");
-    assert(await js("hvl.match.state.fighters[0].state==='violet-rush'&&hvl.match.state.fighters[0].meter===30"));
+    assert(await js("hvl.match.state.fighters[0].state==='violet-rush'&&hvl.match.state.fighters[0].meter===60"));
     await when("document.getElementById('signatures').textContent.includes('Violet Rush')");
     await js("document.getElementById('restart').click();document.getElementById('pause').click();hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+230;tapHVL('KeyP');stepHVL(11);");
     assert(await js("hvl.match.state.projectiles.some(p=>p.spec.appearance==='violet-spark')"));

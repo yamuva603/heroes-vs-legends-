@@ -31,7 +31,7 @@ test('Violet Rush uses an arcade motion, closes distance and can extend a ground
     wait(match,()=>contacts.some(e=>hasHit(e,'hp')));
     match.step({down:true});match.step({down:true,right:true});match.step({right:true,press:['hk']});
     wait(match,()=>contacts.some(e=>hasHit(e,'violet-rush')));
-    assert.equal(vera.meter,44);
+    assert.equal(vera.meter,74);
     match.step({press:['lk']});
     wait(match,()=>contacts.some(e=>hasHit(e,'lk')));
     assert.deepEqual(contacts.filter(e=>e.outcome==='hit').map(e=>e.combo),[1,2,3,4]);
