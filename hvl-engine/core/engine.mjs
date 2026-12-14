@@ -1007,6 +1007,18 @@ export function createMatch(config,options={}) {
                 const contact=observe||refined(a)?{kind:'contact',source:'fighter',side:i,target:1-i,move:a.state,
                     age:a.age,...pair,hitboxes,hurtboxes,eligible}:undefined;
                 if(pair.allowed&&eligible){
+                    const stance=b.spec.moves[b.state];
+                    // Counter direct strikes during the guard window only. Throws bypass it.
+                    if(stance?.counter&&m.level!=='throw'&&b.age>=stance.startup&&b.age<stance.startup+stance.active){
+                        const reply=b.spec.moves[stance.counter];
+                        enter(b,stance.counter);b.age=reply.startup;
+                        b.hit=true;delete b.hitWindow;delete b.attackOutcome;
+                        a.hit=true;
+                        emit('counter',b.x,b.y-104,1-i);
+                        contacts.push([b,a,reply,inputs[i],{x:b.x+b.facing*42,y:b.y-110},i,
+                            {kind:'contact',source:'fighter',side:1-i,target:i,move:b.state,age:b.age}]);
+                        return;
+                    }
                     a.hit=true;
                     if(m.windows)a.hitWindow=activeWindow(m,a.age);
                     contacts.push([a,b,m,inputs[1-i],{x:hit.x+hit.w/2,y:hit.y+hit.h/2},1-i,contact]);
@@ -1017,20 +1029,33 @@ export function createMatch(config,options={}) {
             const atMuzzle=p.spec.checkMuzzle&&p.age===0;
             p.age++;
             if(!atMuzzle)p.x+=p.vx??p.facing*p.spec.speed;
-            if(!atMuzzle&&p.vx!==undefined){
+            if(p.burning&&p.age>=p.expires)return false;
+            if(!atMuzzle&&!p.burning&&p.vx!==undefined&&p.age>(p.spec.fallAfter??0)){
                 p.y+=p.vy;
                 p.vx=clamp(p.vx+p.facing*(p.spec.acceleration??0),-120,120);
                 p.vy=clamp(p.vy+(p.spec.gravity??0),-120,120);
+                if(p.spec.linger&&p.y>=-24){
+                    p.y=-24;p.vx=p.vy=0;p.burning=true;p.expires=p.age+p.spec.linger;
+                    p.spec={...p.spec,life:p.expires,box:{x:-35,y:-24,w:70,h:48}};
+                    p.move={...p.move,damage:Math.round(p.move.damage*.32),stun:7,stop:1,block:4,push:1};
+                }
             }
             const target=1-p.owner,b=actors[target];
             const hitboxes=worldRegions(p,p.spec.hitboxes??[p.spec.box]),hurtboxes=hurtRegions(b);
             const pair=collision(hitboxes,hurtboxes);
             const ducked=p.spec.duckable&&onGround(b)&&crouching(b);
-            const eligible=!ducked&&canHit(b,p.move);
+            const eligible=!ducked&&p.age>=(p.nextBurn??0)&&canHit(b,p.move);
             const contact=observe?{kind:'contact',source:'projectile',side:p.owner,target,move:p.moveId??'special',
                 age:p.age,...pair,hitboxes,hurtboxes,eligible,...(ducked?{ducked:true}:{})}:undefined;
             if(pair.allowed&&eligible){
-                contacts.push([actors[p.owner],b,p.move,inputs[target],p,target,contact]);return false;
+                contacts.push([actors[p.owner],b,p.move,inputs[target],p,target,contact]);
+                if(p.spec.linger){
+                    // A direct hit still drops to the floor before the first burn.
+                    p.nextBurn=p.age+18;
+                    if(!p.burning){p.vx=0;p.vy=13;}
+                    return true;
+                }
+                return false;
             }
             const remains=p.age<p.spec.life&&p.x>-100&&p.x<stage.width+100&&
                 (p.vy===undefined||p.y>-1500&&p.y<300);
