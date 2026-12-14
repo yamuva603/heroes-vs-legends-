@@ -136,6 +136,8 @@ test('B crouches by bending his legs, not by shrinking his whole body',async()=>
         assert.ok(pose.squat>0,name+' squats');
         assert.ok((pose.sy??1)>=.95,name+' keeps his head and chest full size');
     }
+    // The kicking leg is drawn at full length, not pressed flat with the trousers.
+    assert.ok(CUTOUT_POSES['crouch-kick'].legFree);
     // Blends into and out of the crouch carry the squat partway.
     assert.ok(CUTOUT_POSES['crouch-to-sweep-load'].squat>0);
 });

@@ -6,7 +6,7 @@
 //   sword   katana drawn in the lead hand, blade pointing this way
 // A segment left out keeps its rest angle relative to its parent.
 // Whole body: x/y offset and rot (lean) about the ground point, sx/sy squash.
-const C={squat:.24,squatWide:1.32,lean:5}; // crouch: wide horse stance, body keeps its size
+const C={squat:.17,squatWide:1.24,lean:4}; // crouch: wide horse stance, body keeps its size
 const AIR={sy:.95};
 const guardHigh={rU:60,rF:-80,lU:70,lF:-95};
 
@@ -22,7 +22,7 @@ export const CUTOUT_POSES={
     'walk-d':{leg:86,y:-6,rot:2},
     'dash':{rot:8,x:20,leg:62,rU:150,rF:170,lU:30,lF:-5},
     'backdash':{rot:-7,y:-24,leg:100,rU:70,rF:-80,lU:60,lF:-80},
-    'crouch':{...C,leg:72,rU:100,rF:-30,lU:38,lF:-40},
+    'crouch':{...C,leg:83,rU:100,rF:-30,lU:38,lF:-40},
     'land':{squat:.12,squatWide:1.04,leg:80,lU:45,lF:-35},
     'jump-rise':{...AIR,sx:.9,rot:-5,leg:55,rU:80,rF:-60,lU:20,lF:-70},
     'jump':{...AIR,sx:.9,sy:.9,rot:6,leg:25,rU:115,rF:-20,lU:65,lF:0},
@@ -50,7 +50,7 @@ export const CUTOUT_POSES={
     'snap-kick':{rot:-12,x:10,leg:-6,lU:28,lF:-66},
     'round-load':{rot:-12,sy:.97,leg:22,rU:120,lU:100,lF:-60},
     'round-kick':{rot:-20,x:10,leg:-30,rU:150,lU:120,lF:150},
-    'crouch-kick':{...C,rot:-3,leg:22,lU:38,lF:-40},
+    'crouch-kick':{...C,legFree:true,rot:-3,leg:32,lU:38,lF:-40},
     'sweep-load':{squat:.28,squatWide:1.1,leg:62,rU:120,lU:100,lF:150},
     'sweep':{sy:.66,sx:1.1,rot:8,leg:4,rU:150,lU:120,lF:170},
     // Rising cut (Down+HP launcher).

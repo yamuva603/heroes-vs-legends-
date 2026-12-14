@@ -164,13 +164,23 @@ export function renderCutout(parts,pose={}){
     if(pose.rearBehind)rearArm();
     draw(parts.base,new DOMMatrix());
     if(!drawn)draw(parts.hilt,new DOMMatrix());
-    draw(parts.leg,mats.leg);
+    // A leg kicked out (pose.legFree) is drawn after any squat at full length
+    // from the lowered hip, so it is not pressed flat with the trousers.
+    const freeLeg=pose.squat&&pose.legFree;
+    if(!freeLeg)draw(parts.leg,mats.leg);
     if(!pose.rearBehind)rearArm();
     if(drawn&&pose.swordBehind)sword();
     draw(parts.lU,mats.lU);draw(parts.lF,mats.lF);
     if(drawn&&!pose.swordBehind)sword();
     bx.setTransform(1,0,0,1,0,0);
-    if(pose.squat)squat(big,pose.squat,pose.squatWide??1,pose.lean??0);
+    if(pose.squat){
+        const moved=squat(big,pose.squat,pose.squatWide??1,pose.lean??0);
+        if(freeLeg){
+            const m=place.multiply(mats.leg),hip=m.transformPoint(new DOMPoint(...J.hip)),[hx,hy]=moved(hip.x,hip.y);
+            bx.setTransform(new DOMMatrix().translate(hx-hip.x,hy-hip.y).multiply(m));bx.drawImage(parts.leg,0,0);
+            bx.setTransform(1,0,0,1,0,0);
+        }
+    }
     const mid=document.createElement('canvas');mid.width=Math.round(W/2);mid.height=Math.round(H/2);
     const mx=mid.getContext('2d');mx.imageSmoothingQuality='high';mx.drawImage(big,0,0,mid.width,mid.height);
     const out=document.createElement('canvas');out.width=FRAME.width;out.height=FRAME.height;
@@ -184,23 +194,34 @@ export function renderCutout(parts,pose={}){
 }
 
 // A crouch that bends the legs instead of shrinking the whole fighter: above
-// the waist the art keeps its size and drops by `amount` of his height; the
-// legs and robe below the waist are pressed into the space left and widened
-// by `wide`, so it reads as a wide, bent-knee horse stance in baggy trousers. Works on the
-// half-size working canvas, where the ground sits at the frame anchor.
-export const WAIST=700;
+// the waist the art keeps its size and drops by `amount` of his height, and
+// the upper body tips forward by `lean` degrees. Only the baggy trousers
+// between waist and ankles are pressed into the space left and spread by
+// `wide`, so the cloth bunches as if the knees bent. The boots keep their
+// size and step outward to meet the spread trouser legs, which reads as a
+// wide horse stance. Works on the half-size working canvas, where the ground
+// sits at the frame anchor.
+export const WAIST=700,ANKLE=1110;
 function squat(big,amount,wide,lean){
     const half=big.width/(FRAME.width/SCALE);
     const ground=FRAME.anchor[1]/SCALE*half,centre=FRAME.anchor[0]/SCALE*half;
-    const waist=ground-(GROUND[1]-WAIST)*half,drop=amount*(GROUND[1]-11)*half;
+    const waist=ground-(GROUND[1]-WAIST)*half,ankle=ground-(GROUND[1]-ANKLE)*half;
+    const drop=amount*(GROUND[1]-11)*half;
     const copy=document.createElement('canvas');copy.width=big.width;copy.height=big.height;
     copy.getContext('2d').drawImage(big,0,0);
     const x=big.getContext('2d');x.clearRect(0,0,big.width,big.height);x.imageSmoothingQuality='high';
-    const legs=ground-waist,w=big.width*wide;
-    x.drawImage(copy,0,waist,big.width,legs,centre-centre*wide,waist+drop,w,legs-drop);
-    // The upper body tips forward about the waist by `lean` degrees.
+    // Boots: each half moves out as far as its trouser leg spread (boot
+    // centres sit about 155 drawing pixels either side of the ground point).
+    const shift=155*(wide-1)*half,boots=ground+4*half-ankle;
+    x.drawImage(copy,0,ankle,centre,boots,-shift,ankle,centre,boots);
+    x.drawImage(copy,centre,ankle,big.width-centre,boots,centre+shift,ankle,big.width-centre,boots);
+    // Trousers: waist to ankle, pressed down and spread about the centre.
+    x.drawImage(copy,0,waist,big.width,ankle-waist,centre-centre*wide,waist+drop,big.width*wide,ankle-waist-drop);
     x.save();x.translate(centre,waist+drop);x.rotate(lean*Math.PI/180);
     x.drawImage(copy,0,0,big.width,waist,-centre,-waist,big.width,waist);x.restore();
+    // Where a point of the trouser band lands after the squat.
+    const squeeze=(ankle-waist-drop)/(ankle-waist);
+    return (px,py)=>[centre+(px-centre)*wide,waist+drop+(py-waist)*squeeze];
 }
 
 // Remove detached specks (outline pixels left where a part swung away) so no
