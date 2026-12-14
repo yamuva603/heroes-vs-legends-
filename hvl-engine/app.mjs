@@ -12,7 +12,9 @@ import {createMenu} from './menu.mjs';
 import {createMatchFlow,createArcadeRun} from './core/match-flow.mjs';
 import {createMatchScreens} from './match-screens.mjs';
 const $=id=>document.getElementById(id);
-const defaults=validate(await (await fetch('./project.json')).json());
+const offlineData=$('hvl-data');
+const offline=offlineData?JSON.parse(offlineData.textContent):null;
+const defaults=validate(offline?.config??await (await fetch('./project.json')).json());
 const retiredCharacterIds=new Set(['pulseforge','velastrike']);
 defaults.characters=defaults.characters.filter(character=>!retiredCharacterIds.has(character.id));
 if(defaults.teamMode)defaults.teamMode.rosters=defaults.teamMode.rosters.map(team=>
@@ -146,7 +148,8 @@ function load(){
 }
 let project=load(), match, matchProject, paused=false, editing=false, previewPlaying=false, previewAge=0;
 let matchStarted=false, teamRosterSelections=null;
-const embeddedAssets={};
+const embeddedAssets=offline?.art??{};
+const menuAsset=url=>resolveAsset(project,url,embeddedAssets);
 const loadTexture=assetCache();
 const assetSource=url=>resolveAsset(replay?session.project:editing?project:matchProject??project,url,embeddedAssets);
 const cache=url=>{const source=assetSource(url);return source?loadTexture(source):null;};
@@ -302,7 +305,7 @@ function setFighters(){
     fill('playStage',playableStages().map(stage=>[stage.id,stage.name]),$('playStage').value||playableStages()[0]?.id);
     for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
-    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),onStart:startFromMenu,onStudio:()=>tab(true)});
+    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onStudio:()=>tab(true)});
 }
 // Players see Tokyo Station only; the other stages stay in project.json for
 // tests and Studio. Legacy fighters stay hidden from every roster.
@@ -322,7 +325,7 @@ function playableRoster(){
 let flow,lastChoice,arcade=null,cpuOverride=null;
 const screenRoot=Object.assign(document.createElement('section'),{className:'menu result-root',hidden:true});
 $('intro').after(screenRoot);
-const screens=createMatchScreens({root:screenRoot,project:()=>project});
+const screens=createMatchScreens({root:screenRoot,project:()=>project,asset:menuAsset});
 function startFromMenu(choice){
     lastChoice=choice;arcade=null;cpuOverride=null;
     if(choice.menu==='arcade'){

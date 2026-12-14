@@ -1,5 +1,12 @@
 # Changelog
 
+## Myths v Legends v2 · Local setup
+
+- Added Windows launchers, root test and build commands, and a playable-source README.
+- Fixed the offline package to include the current module graph, portraits, stage preview and alter sprites.
+- Updated browser checks for the live menu, Tokyo Station, tag controls and current combo data.
+- Kept the game rules and fighter data unchanged. Archived the old Native 008 handoff documents.
+
 ## Best-of-3 rounds, victory screens and the Arcade ladder
 
 - `core/match-flow.mjs` layers rounds above `createMatch`: Arcade, Versus, Team Versus and Team vs CPU are first to `rules.roundsToWin` (default 2); each round is a fresh match, draws award no round and the match is capped at five rounds. Training stays one endless round; engine single-round behaviour is unchanged.

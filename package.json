@@ -1,0 +1,10 @@
+{
+  "name": "myths-v-legends",
+  "private": true,
+  "engines": { "node": ">=22.3" },
+  "scripts": {
+    "start": "node hvl-engine/preview.mjs",
+    "test": "cd hvl-engine && node validate-project.mjs && node --test \"tests/*.test.mjs\"",
+    "build": "node hvl-engine/pack-offline.mjs HVL-Play.html"
+  }
+}

@@ -1,8 +1,8 @@
 # Repository Guide
 
-The root is intentionally kept flat so the browser source can be opened and
-served without a build system. Organize by responsibility rather than moving
-runtime files into new directories.
+Start at the [repository root](../../README.md) for Windows launchers and Node commands.
+The paths below are relative to `hvl-engine/`, the browser game's source folder.
+The historical [Native 008 archive](../../archive/native008/) is outside that folder.
 
 ## Directory map
 

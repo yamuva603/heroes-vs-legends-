@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {assetReferences,resolveAsset} from './core/assets.mjs';
+import {buildAlterSpec} from './core/alter-form.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const output=process.argv[2];
 if(!output)throw Error('Usage: node pack-offline.mjs output.html');
@@ -18,23 +19,42 @@ const config={...rawConfig,
 const embedded=new Map();
 const types={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml',
     '.wav':'audio/wav','.ogg':'audio/ogg','.mp3':'audio/mpeg','.woff':'font/woff','.woff2':'font/woff2'};
-for(const source of new Set(assetReferences(config).map(ref=>resolveAsset(config,ref.source)))){
+// The HUD and menu derive portraits by ID. Alter frames have a derived path too.
+const references=assetReferences(config);
+for(const fighter of config.characters){
+    references.push({source:'assets/portraits/'+fighter.id+'.png'});
+    if(fighter.alterForm)references.push(...assetReferences(buildAlterSpec(fighter)));
+}
+for(const source of new Set(references.map(ref=>resolveAsset(config,ref.source)))){
     if(!source||source.startsWith('data:'))continue;
     const file=path.resolve(root,source);
-    if(!file.startsWith(root)||!Object.hasOwn(types,path.extname(file).toLowerCase()))
+    if(!file.startsWith(root+path.sep)||!Object.hasOwn(types,path.extname(file).toLowerCase()))
         throw Error('Provide a supported local asset file: '+source);
     const mime=types[path.extname(file).toLowerCase()];
     embedded.set(source,'data:'+mime+';base64,'+(await fs.readFile(file)).toString('base64'));
 }
 const standalone=JSON.stringify({config,art:Object.fromEntries(embedded)}).replaceAll('<','\\u003c');
-const modules=[];
-for(const name of ['core/assets.mjs','core/content-tools.mjs','core/commands.mjs','core/movement.mjs','core/smart-spar.mjs','core/team-ai.mjs','core/engine.mjs','core/training-rig.mjs','core/render.mjs','core/diagnostics.mjs','demo.mjs','combat-lab.mjs','combo-recipes.mjs','app.mjs']){
-    modules.push((await read(name)).replace(/^import [^\n]+\n/gm,'').replace(/^export /gm,'')
-        .replace("const defaults=validate(await (await fetch('./project.json')).json());",
-            "const offline=JSON.parse(document.getElementById('hvl-data').textContent); const defaults=validate(offline.config);")
-        .replace("const embeddedAssets={};","const embeddedAssets=offline.art;"));
+// Walk local ES module imports, keeping module scope and exports intact.
+// Bare identifiers let the import map resolve dependencies inside data URLs.
+const imports={},pending=new Set(['app.mjs']);
+for(const name of pending){
+    const code=(await read(name)).replace(
+        /^(\s*(?:import|export)\b[^'"]*?)(['"])(\.\.?\/[^'"]+\.mjs)\2/gm,
+        (_,prefix,quote,relative)=>{
+            const ref=path.posix.join(path.posix.dirname(name),relative);
+            if(ref.startsWith('../')||ref.includes('\\'))throw Error('Module outside game: '+ref);
+            pending.add(ref);
+            return prefix+quote+'hvl/'+ref+quote;
+        });
+    imports['hvl/'+name]='data:text/javascript;base64,'+Buffer.from(code).toString('base64');
 }
-const html=(await read('index.html')).replace('<link rel="stylesheet" href="./style.css">','<style>'+await read('style.css')+'</style>')
-    .replace('<script type="module" src="./app.mjs"></script>',
-        ()=>'<script id="hvl-data" type="application/json">'+standalone+'</script>\n<script type="module">'+modules.join('\n')+'</script>');
+const htmlSource=await read('index.html'),css=await read('style.css');
+const styleTag='<link rel="stylesheet" href="./style.css">',entry='<script type="module" src="./app.mjs"></script>';
+if(!htmlSource.includes(styleTag)||!htmlSource.includes(entry))throw Error('Check the HTML stylesheet and app entry point');
+const html=htmlSource.replace(styleTag,()=>'<style>'+css+'</style>').replace(entry,()=>[
+    '<script id="hvl-data" type="application/json">'+standalone+'</script>',
+    '<script type="importmap">'+JSON.stringify({imports})+'</script>',
+    '<script type="module">import "hvl/app.mjs";</script>'
+].join('\n'));
 await fs.writeFile(output,html);
+console.log('Built '+output+' with '+pending.size+' modules and '+embedded.size+' assets.');

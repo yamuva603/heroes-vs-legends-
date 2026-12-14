@@ -14,10 +14,9 @@
 
 ### Verification
 
-- [ ] `node validate-project.mjs`
-- [ ] `node --test tests/*.test.mjs`
-- [ ] `node tests/browser.mjs "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"`
-- [ ] `node build-local-playable.mjs`
+- [ ] `node --run test` from the repository root
+- [ ] `node --run build` and open HVL-Play.html
+- [ ] `node hvl-engine/tests/browser.mjs "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"` or equivalent
 
 Test results and any skipped or unavailable checks:
 

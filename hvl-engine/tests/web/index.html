@@ -47,8 +47,9 @@ for(const entry of registered){
     await new Promise(resolve=>setTimeout(resolve));
 }
 const failed=results.filter(r=>!r.ok);
-document.getElementById('summary').textContent=(results.length-failed.length)+' passed · '+failed.length+' failed';
-window.testResults={passed:results.length-failed.length,failed:failed.map(r=>r.file+' › '+r.name+' — '+r.error),done:true};
+const skipped=results.filter(r=>r.skipped).length,passed=results.length-failed.length-skipped;
+document.getElementById('summary').textContent=passed+' passed · '+failed.length+' failed · '+skipped+' skipped';
+window.testResults={passed,skipped,failed:failed.map(r=>r.file+' › '+r.name+' — '+r.error),done:true};
 </script>
 </body>
 </html>

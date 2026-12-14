@@ -11,8 +11,11 @@ every other agent.
 4. Use [`docs/REPOSITORY_GUIDE.md`](docs/REPOSITORY_GUIDE.md) before adding or
    moving files.
 
-The shared integration branch is `hvl-engine-004-team-combat`. Use `HVL:`
+The shared integration branch is `myths-v-legends-v2`. Use `HVL:`
 commit prefixes and preserve existing uncommitted work after inspecting it.
 Keep gameplay source in `core/`, browser wiring in `app.mjs`, project data in
 `project.json`, and regression coverage in `tests/`. Do not replace the source
 with an older generated HTML handoff.
+
+Follow the [sprite standard](docs/SPRITE_STANDARD.md) for [incoming artwork](design/incoming/).
+For older clones, see [branch migration](CONTRIBUTING.md#existing-clones).

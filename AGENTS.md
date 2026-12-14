@@ -1,7 +1,10 @@
-# Heroes vs Legends
+# Myths v Legends · HVL
 
-Develop native Ikemen GO v1.0.0 first; Roblox port later. Preserve existing combat mechanics and engine licenses. Native 005C/005D are prior baselines, not yet committed. Use original arcade pixel art. Pulseforge: dark hair, silver/navy armor, cyan energy, blue sash. Vela Strike: approved dark dreadlocks with purple highlights, white trousers, purple sash and violet energy. Bastion Forge unchanged.
+This branch ships the browser game in [hvl-engine](hvl-engine/). Use the [root README](README.md) for local play, tests and controls. The integration branch is `myths-v-legends-v2`.
 
-Sprite Factory 003 is an offline HTML editor. Both fighters have 40-frame starter atlases and JSON manifests, not full KFM replacements. Keep source art separate from cleaned assets. Validate transparency, consistent scale, ground anchors, airborne offsets, and individual animation timing. Remove neighboring sprite fragments and gray background remnants. Do not bake opponents into throws or projectiles into body sprites. Preserve SFF sprite IDs, AIR collision boxes and loop markers. Map only verified poses; retain placeholders for missing poses. Pulseforge specials: Pulse Blast and Reactor Charge; Vela: Violet Crescent and Phantom Spin. Test on Windows before claiming gameplay success.
+- Start with [engine instructions](hvl-engine/AGENTS.md), [architecture](hvl-engine/AI_CONTEXT.md) and the [contributor guide](hvl-engine/CONTRIBUTING.md).
+- Read [the sprite standard](hvl-engine/docs/SPRITE_STANDARD.md) before handing frames to Claude.
+- Preserve concurrent edits. Keep generated builds and temporary files outside commits. Use `HVL:` for commit titles.
+- From this folder run `node --run test` and `node --run build`. For browser and offline checks see [the testing guide](hvl-engine/TESTING_GUIDE.md).
 
-Next: import the asset handoff bundle into this repository, build batch SFF/AIR conversion, validate references, test both fighters. Do not assume the binary assets or editor are already committed. Avoid repeated full engine ZIPs; use versioned patches and backups.
+The [old Native 008 instructions](archive/native008/) apply only to the archived project.

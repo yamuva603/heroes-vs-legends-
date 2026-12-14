@@ -27,7 +27,7 @@ export function hexLayout(count){
     return cells;
 }
 
-export function createMenu({root,project,roster,stages,onStart,onStudio}){
+export function createMenu({root,project,roster,stages,onStart,onStudio,asset=url=>url}){
     const fighters=roster.map(id=>project.characters.find(character=>character.id===id)).filter(Boolean);
     const RANDOM={id:'random',name:'Random',color:'#d6b25a'};
     const entries=[...fighters,RANDOM];
@@ -35,7 +35,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio}){
     let screen='title',choice=MENU_MODES[0],titleIndex=0,picks=[[],[]],cursor=0,stageIndex=0,animation=0;
 
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
-    const portrait=id=>'assets/portraits/'+id+'.png';
+    const portrait=id=>asset('assets/portraits/'+id+'.png');
     root.replaceChildren();
 
     // ---- Title screen -------------------------------------------------
@@ -98,7 +98,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio}){
         const card=el('button','menu-stage-card');
         const art=el('div','menu-stage-art');
         const image=item.backdrop?.image??item.layers?.find(layer=>layer.image)?.image;
-        if(image)art.style.backgroundImage='url("'+image+'")';
+        if(image)art.style.backgroundImage='url("'+asset(image)+'")';
         card.append(art,el('b','',item.name));
         card.onmouseenter=()=>{stageIndex=index;paintStage();};
         card.onclick=()=>{stageIndex=index;start();};
@@ -213,7 +213,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio}){
     }
     // Idle animation in each side panel, mirrored for P2.
     const images=new Map();
-    const image=src=>{let img=images.get(src);if(!img){img=new Image();img.src=src;images.set(src,img);}return img.complete&&img.naturalWidth?img:null;};
+    const image=src=>{let img=images.get(src);if(!img){img=new Image();img.src=asset(src);images.set(src,img);}return img.complete&&img.naturalWidth?img:null;};
     function loop(){
         cancelAnimationFrame(animation);
         const started=performance.now();

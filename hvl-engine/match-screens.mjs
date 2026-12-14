@@ -2,7 +2,7 @@
 // screen (Rematch / Character Select / Main Menu), Continue / Quit after an
 // Arcade loss and the Champion screen. DOM-only; app.mjs decides the flow.
 
-export function createMatchScreens({root,project}){
+export function createMatchScreens({root,project,asset=url=>url}){
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
     const spec=id=>project().characters.find(character=>character.id===id);
     const name=id=>spec(id)?.name??id;
@@ -10,7 +10,7 @@ export function createMatchScreens({root,project}){
     const portrait=(id,className='')=>{
         const frame=el('div','result-portrait '+className);
         frame.style.setProperty('--tint',spec(id)?.color??'#66e8e3');
-        const img=el('img');img.src='assets/portraits/'+id+'.png';img.alt=name(id);
+        const img=el('img');img.src=asset('assets/portraits/'+id+'.png');img.alt=name(id);
         frame.append(img);return frame;
     };
     function open(screen,{choices=[],pick,auto=0}){

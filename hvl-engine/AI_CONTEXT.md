@@ -10,7 +10,7 @@ repository. `AGENTS.md` remains the binding repository instruction file.
 - Runtime: native browser ES modules and Canvas 2D; no bundler is required.
 - Simulation: deterministic 60 Hz ticks, one stage coordinate system, positive
   Y downward, rendering-only camera movement.
-- Current integration line: `hvl-engine-004-team-combat`.
+- Current integration line: `myths-v-legends-v2`. Start at the [root README](../README.md).
 - Commit convention: `HVL: <change>`; generated packages use `HVL-` names.
 
 ## Source of truth

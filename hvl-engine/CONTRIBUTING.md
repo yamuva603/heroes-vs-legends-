@@ -1,4 +1,4 @@
-# Contributing to Heroes vs Legends
+# Contributing to Myths v Legends
 
 This repository contains the browser-based Myths & Mayhem fighting engine.
 `HVL` is the internal codename. Keep changes small, reversible, and compatible
@@ -12,6 +12,23 @@ with the current playable build.
 3. Read [`docs/REPOSITORY_GUIDE.md`](docs/REPOSITORY_GUIDE.md) before choosing
    files to edit.
 4. Run the validation commands below before opening a pull request.
+
+## Existing clones
+
+The shared branch and pull request base is `myths-v-legends-v2`. New downloads
+already use it. If `git branch --show-current` still prints
+`hvl-engine-004-team-combat`, save any edits and run the following from that checkout.
+
+```sh
+git branch -m myths-v-legends-v2
+git fetch origin refs/heads/myths-v-legends-v2:refs/remotes/origin/myths-v-legends-v2
+git branch --set-upstream-to=origin/myths-v-legends-v2
+git remote set-head origin -a
+git pull --ff-only
+```
+
+For an older single-branch clone, run `git remote set-branches --add origin myths-v-legends-v2`
+before the fetch. If a fast-forward fails, compare your local work before merging.
 
 ## Branch and commit names
 
@@ -37,13 +54,12 @@ Astrid is a fighter inside the HVL project, not a separate product.
 
 ## Validation
 
-Run from the repository root:
+From the repository root, use Node.js 22.3+ and your browser's executable path.
 
-```text
-node validate-project.mjs
-node --test tests/*.test.mjs
-node tests/browser.mjs "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
-node build-local-playable.mjs
+```sh
+node --run test
+node --run build
+node hvl-engine/tests/browser.mjs "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 ```
 
 If the browser suite cannot run on the current machine, report the exact
@@ -53,7 +69,7 @@ command and failure instead of claiming a browser pass.
 
 - [ ] The change is scoped and existing gameplay is preserved.
 - [ ] Relevant tests were added or updated.
-- [ ] `node validate-project.mjs` passes.
+- [ ] Project validation passes as part of `node --run test`.
 - [ ] Unit tests pass, with any skip explained.
 - [ ] Browser checks were run or the blocker is documented.
 - [ ] Docs, controls, move lists, and changelog entries are updated when
