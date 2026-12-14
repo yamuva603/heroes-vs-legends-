@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drawn key poses</title>
+<style>
+    body{margin:0;background:#1b1f27;color:#dfe5ee;font:12px sans-serif}
+    header{padding:8px 12px}
+    #sheet{display:flex;flex-wrap:wrap;gap:4px;padding:4px}
+    figure{margin:0;background:#5d6573;position:relative}
+    figure canvas{width:330px;height:255px;image-rendering:pixelated;display:block}
+    figcaption{position:absolute;left:4px;bottom:2px;font-weight:bold;text-shadow:0 1px 2px #000}
+</style>
+</head>
+<body>
+<header>Drawn key poses beside the frames they replace · <span id="status">loading…</span></header>
+<div id="sheet"></div>
+<script type="module">
+// Cuts every pose in keyposes.mjs and shows it next to the frame it replaces,
+// with the ground line and anchor marked. B's poses also get the red alter
+// recolour. ?upload=<url> posts <folder>--<name>.png for each frame
+// (alter frames as b--alter-<name>.png).
+import {SHEETS,cutPose,FRAME} from './keyposes.mjs';
+import {recolourAlter} from './b/cutout-rig.mjs';
+const upload=new URLSearchParams(location.search).get('upload');
+const sheetEl=document.getElementById('sheet'),frames={};
+const load=async src=>{const image=new Image();image.src='../'+src;await image.decode();return image;};
+function show(name,canvas,reference){
+    const f=document.createElement('figure'),view=document.createElement('canvas');
+    view.width=FRAME.width;view.height=FRAME.height;const x=view.getContext('2d');
+    if(reference){x.globalAlpha=.3;x.drawImage(reference,0,0);x.globalAlpha=1;}
+    x.drawImage(canvas,0,0);
+    x.fillStyle='#ffd35a';x.fillRect(0,FRAME.anchor[1],FRAME.width,1);x.fillRect(FRAME.anchor[0],FRAME.anchor[1]-6,1,12);
+    const cap=document.createElement('figcaption');cap.textContent=name;f.append(view,cap);sheetEl.append(f);
+}
+for(const sheet of Object.values(SHEETS)){
+    const image=await load(sheet.source);
+    for(const pose of sheet.poses){
+        const frame=cutPose(image,pose,sheet.scale);
+        const reference=await load(`assets/${sheet.folder}/${pose.replaces}.png`).catch(()=>null);
+        frames[`${sheet.folder}--${pose.name}`]=frame;show(`${pose.name} (over ${pose.replaces})`,frame,reference);
+        if(sheet.alter){const alter=recolourAlter(frame);frames[`${sheet.folder}--alter-${pose.name}`]=alter;show('alter '+pose.name,alter);}
+    }
+}
+let sent=0;
+if(upload)for(const [name,canvas] of Object.entries(frames)){
+    await fetch(`${upload}/${name}.png`,{method:'POST',body:canvas.toDataURL('image/png').split(',')[1]});sent++;
+}
+document.getElementById('status').textContent=`${Object.keys(frames).length} frames`+(upload?` · uploaded ${sent}`:'');
+window.keyposesDone=Object.keys(frames).length;
+</script>
+</body>
+</html>

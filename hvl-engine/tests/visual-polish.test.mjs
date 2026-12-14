@@ -109,3 +109,22 @@ test('the crisp display falls back to plain drawing without a page',()=>{
     const draw=()=>7;
     assert.equal(presentArena(draw,null),draw);
 });
+
+test('B and Ronin-7 attacks use the hand-drawn key poses',()=>{
+    const uses={
+        'arcane-katana-mage':{lp:'palm',special:'palm',hp:'draw-slash','crouch-hk':'sweep','crescent-iai':'iai-dash','arcane-lance':'beam-fire','crimson-cataclysm':'beam-fire'},
+        'synth-dual-saber':{hp:'cross','storm-fang':'storm-b','twin-thrust':'thrust','crouch-hp':'rising-fang','twin-fang-rush':'rush'},
+    };
+    for(const [id,moves] of Object.entries(uses)){
+        const spec=fighter(id),folder=id==='arcane-katana-mage'?'b':id;
+        for(const [move,pose] of Object.entries(moves)){
+            const image=`assets/${folder}/${pose}-drawn.png`;
+            assert.ok(spec.animations[move].frames.some(frame=>frame.image===image),id+' '+move);
+            assert.ok(existsSync(new URL('../'+image,import.meta.url)),image);
+            if(folder==='b')assert.ok(existsSync(new URL(`../assets/b/alter/${pose}-drawn.png`,import.meta.url)),'alter '+pose);
+        }
+    }
+    // The pose sheets stay as source art beside the cut frames.
+    for(const sheet of ['design/b/source/b-keyposes-v1.webp','design/synth-dual-saber/source/ronin-7-keyposes-v1.webp'])
+        assert.ok(existsSync(new URL('../'+sheet,import.meta.url)),sheet);
+});
