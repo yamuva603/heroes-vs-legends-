@@ -78,7 +78,7 @@ export function chooseCpuCombo(actor,target,move,state){
 }
 
 // CPU fighters send player inputs through the same command and collision system.
-export function smartSparInput(dummy,opponent,state,side=1,careful=false,situational=false){
+export function smartSparInput(dummy,opponent,state,side=1,careful=false,situational=false,lively=false){
     const distance=Math.abs(dummy.x-opponent.x);
     const toward=opponent.x>=dummy.x?{right:true}:{left:true};
     const away=toward.right?{left:true}:{right:true};
@@ -182,15 +182,18 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         const overhead=['high','overhead'].includes(threat.level)||!onGround(opponent);
         return {...away,down:!overhead};
     }
-    if(signatureReady&&onGround(opponent)){
+    // In lively mode abilities come out only during plans that allow them.
+    const plan=lively&&onGround(opponent)?currentPlan(dummy,opponent,state,side,distance):null;
+    const abilities=!plan||plan.ability;
+    if(abilities&&signatureReady&&onGround(opponent)){
         if(pulse&&distance>=180&&distance<=375&&(phase<21||threat&&opponent.age>=threat.startup+threat.active))
             return press('signature');
         if(guy&&distance<95&&threat&&opponent.age>=threat.startup+threat.active&&phase<32)
             return press('signature',away);
     }
-    if(astrid&&signatureReady&&onGround(opponent)&&
+    if(abilities&&astrid&&signatureReady&&onGround(opponent)&&
         (distance>=140&&distance<=340&&phase<30||distance>=72&&phase>=62&&phase<82))return press('signature');
-    if(synth&&onGround(opponent)&&!state.projectiles.some(p=>p.owner===side)){
+    if(abilities&&synth&&onGround(opponent)&&!state.projectiles.some(p=>p.owner===side)){
         const ready=move=>(dummy.moveReady?.[move]??0)<=state.tick;
         // Lunge through the gap with Twin Saber Thrust, or throw the saber from range.
         if(ready('twin-thrust')&&distance>=120&&distance<=220&&phase>=40&&phase<56)return press('special',toward);
@@ -199,6 +202,15 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if(ready('saber-throw')&&distance>=150&&distance<=300&&phase<16)return press('special',away);
         if(distance>230&&phase>=20&&phase<34)return press('special');
     }
+    if(lively){
+        const planned=livelyNeutral(dummy,opponent,state,side,distance,plan,{press,toward,away,threat});
+        if(planned)return planned;
+        const pressed=closeRange();
+        if(pressed.press)dummy.cpuLastPress=state.tick;
+        return pressed;
+    }
+    return closeRange();
+    function closeRange(){
     if(distance>230&&(pulse||astrid&&(state.tick>>6)%2===0)&&!state.projectiles.some(p=>p.owner===side)&&phase<18)return press('special');
     if(distance>140)return dummy.mobilityAction?toward:press('dash',toward);
     if(pulse&&distance>96&&distance<=142&&threat&&opponent.age>=threat.startup+threat.active&&
@@ -219,4 +231,90 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     if(phase<40)return press('lk',{down:true});
     if(guy&&phase<51)return press('lp',{down:true});
     return press('lp');
+    }
+}
+
+// Lively neutral game. Instead of pressing a button on almost every tick up
+// close, the CPU commits to a short plan — walk in, back off, hold its guard,
+// poke at the edge of its reach, jump in, zone with a special, or a burst of
+// pressure with gaps between attacks — picked from spacing, health and each
+// fighter's temperament. Rolls hash the tick, so replays stay deterministic.
+const TEMPER={
+    guy:{aggro:.5,zone:.3},
+    'pulseforge-reactor':{aggro:.4,zone:.65},
+    'vera-strike':{aggro:.66,zone:.15},
+    astrid:{aggro:.42,zone:.6},
+    'synth-dual-saber':{aggro:.55,zone:.45},
+};
+const roll=(state,side,salt)=>(Math.imul((state.tick+salt*977)^(side*0x9e37+salt),2654435761)>>>0)%1000/1000;
+function choosePlan(dummy,opponent,state,side,distance){
+    const temper=TEMPER[dummy.spec.id]??{aggro:.5,zone:.3};
+    const health=dummy.life/dummy.spec.life,theirs=opponent.life/opponent.spec.life;
+    // Press a lead and finish a weak opponent; turtle a little when losing badly.
+    const aggro=Math.min(.9,Math.max(.15,temper.aggro+(health-theirs)*.25+(theirs<.25?.2:0)-(health<.25?.12:0)));
+    const cornered=Math.min(dummy.x,state.stage.width-dummy.x)<120;
+    const options=[];
+    const add=(kind,weight,min,max)=>{if(weight>0)options.push({kind,weight,min,max});};
+    if(distance>230){
+        add('approach',2,30,60);add('dash-in',aggro*1.2,1,1);
+        add('hold',1.1*(1-aggro),18,36);add('zone',temper.zone*2.4,1,1);
+    }else if(distance>120){
+        add('approach',1.2,18,36);add('poke',1.3,1,1);add('jump-in',aggro*.8,1,1);
+        add('hold',1.4*(1.1-aggro),16,32);add('space',cornered?0:1.1*(1-aggro)+.2,18,34);add('zone',temper.zone*1.4,1,1);
+    }else{
+        add('pressure',aggro*1.5,16,34);add('poke',.7,1,1);add('hold',1.6*(1.15-aggro),16,30);
+        add('space',cornered?0:2*(1-aggro)+.3,16,32);add('jump-in',aggro*.3,1,1);
+    }
+    const total=options.reduce((sum,option)=>sum+option.weight,0);
+    let pick=roll(state,side,3)*total;
+    const option=options.find(item=>(pick-=item.weight)<0)??options.at(-1);
+    return {kind:option.kind,until:state.tick+Math.round(option.min+(option.max-option.min)*roll(state,side,5)),
+        low:roll(state,side,11)<.55,ability:roll(state,side,19)<.2+temper.zone*.45,gap:6+Math.round(roll(state,side,13)*14),poke:Math.floor(roll(state,side,17)*3)};
+}
+function currentPlan(dummy,opponent,state,side,distance){
+    // A new plan when the old one runs out or the CPU just took damage.
+    if(!dummy.cpuPlan||state.tick>=dummy.cpuPlan.until||dummy.cpuPlanLife!==dummy.life){
+        dummy.cpuPlan=choosePlan(dummy,opponent,state,side,distance);
+        dummy.cpuPlanLife=dummy.life;
+    }
+    return dummy.cpuPlan;
+}
+function livelyNeutral(dummy,opponent,state,side,distance,plan,{press,toward,away,threat}){
+    // Punish an attack that whiffed or was guarded while it recovers.
+    if(threat&&onGround(opponent)&&distance<100&&opponent.attackOutcome!=='hit'&&
+        opponent.age>=threat.startup+threat.active&&roll(state,side,7)<.4)return press(distance<82?'lp':'lk');
+    if(!plan)return null;
+    const end=()=>{plan.until=state.tick;};
+    const ownShot=state.projectiles.some(projectile=>projectile.owner===side);
+    switch(plan.kind){
+        case 'approach':
+            if(distance<125)end();
+            return toward;
+        case 'dash-in':end();return dummy.mobilityAction?toward:press('dash',toward);
+        case 'hold':
+            // Guard stance: crouch-guard or stand ready; visible attacks are blocked above.
+            return distance<170?(plan.low?{...away,down:true}:{}):{};
+        case 'space':
+            if(distance>280||Math.min(dummy.x,state.stage.width-dummy.x)<90)end();
+            return away;
+        case 'jump-in':end();return press('jump',{...toward,up:true});
+        case 'zone':{
+            end();
+            if(ownShot)return {};
+            const ready=move=>dummy.spec.moves[move]&&(dummy.moveReady?.[move]??0)<=state.tick;
+            if(dummy.spec.id==='synth-dual-saber'&&ready('saber-throw')&&distance<=320)return press('special',away);
+            if(ready('special')&&dummy.spec.moves.special.projectile)return press('special');
+            return {};
+        }
+        case 'poke':{
+            if(distance>125)return toward;
+            end();
+            return plan.poke===0?press('hk'):plan.poke===1?press('lk',{down:true}):press('hk',{down:true});
+        }
+        case 'pressure':
+            // A short breath between attacks, guarding, so strings are not endless.
+            if(state.tick-(dummy.cpuLastPress??-99)<plan.gap)return {...away,down:true};
+            return null;
+    }
+    return null;
 }

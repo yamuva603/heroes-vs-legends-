@@ -104,7 +104,7 @@ test('Astrid CPU mixes pokes, chains, launchers and spear throws without infinit
             cur.push(e.move);moves.add(e.move);longest=Math.max(longest,e.combo);
             if(e.combo>=2)routes.add(cur.slice(0,2).join('>'));
         }});
-    for(let tick=0;tick<1200;tick++)match.step({}, {});
+    for(let tick=0;tick<2400;tick++)match.step({}, {});
     assert(moves.size>=6,[...moves].join(', '));
     assert(routes.size>=3,[...routes].join(', '));
     assert(moves.has('special'));

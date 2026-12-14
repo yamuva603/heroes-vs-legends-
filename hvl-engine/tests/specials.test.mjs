@@ -62,7 +62,7 @@ test('CPU fighters use Wing Shot, Violet Dive and their free specials',()=>{
         const match=createMatch(project,{ids:[a,b],stageId:'guy-dojo',bots:[true,true],
             training:{enabled:true,infiniteHealth:true,infiniteBoth:true},
             observe:e=>{if(e.kind==='action')seen[e.move]=(seen[e.move]??0)+1;}});
-        for(let tick=0;tick<3600;tick++)match.step();
+        for(let tick=0;tick<5400;tick++)match.step();
     }
     for(const move of ['wing-shot','ascension','violet-dive','violet-rush','pulse-beam','smoke-veil'])
         assert.ok(seen[move]>0,move+' used: '+JSON.stringify(seen));

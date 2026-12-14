@@ -61,7 +61,8 @@ test('careful CPU waits through protected wake-up and avoids panic throws into a
 test('two CPU fighters can spar with full health on both sides in training',()=>{
     const match=createMatch(project,{ids:opponentIds,stageId:'guy-dojo',bots:[true,true],
         training:{enabled:true,infiniteHealth:true,infiniteBoth:true}});
-    for(let tick=0;tick<300;tick++)match.step();
+    // Lively CPUs space out and guard, so give the opening exchanges time.
+    for(let tick=0;tick<1200;tick++)match.step();
     assert(match.state.fighters.every(actor=>actor.life===actor.spec.life));
     assert(match.state.fighters.every(actor=>actor.lastDamage>0));
 });

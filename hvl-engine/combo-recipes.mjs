@@ -322,4 +322,34 @@ export const comboRecipes=[
         ground('lp','lp','LP'),ground('lk','lk','LK'),
         ground('saber-throw','special','Back+P',{direction:'away'}),
     ]},
+    // Force Saber Dash enders cut through and leave Ronin-7 behind the opponent.
+    {fighter:'synth-dual-saber',name:'Cross Force Dash',gap:66,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),
+        ground('force-dash','special','Down+P',{down:true}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Heel Force Dash',gap:66,steps:[
+        ground('lk','lk','LK'),ground('hk','hk','HK'),
+        ground('force-dash','special','Down+P',{down:true}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Low Force Dash',gap:66,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('hp','hp','HP'),ground('force-dash','special','Down+P',{down:true}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Fang Rush Force Dash',gap:66,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),
+        ground('twin-fang-rush','hk','236+HK',{motion:'236'}),
+        ground('lk','lk','LK'),ground('hp','hp','HP'),ground('force-dash','special','Down+P',{down:true}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Rising Fang Drop',gap:72,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hp','hp','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-lk','lk','LK'),air('fang-drop','hk','Down+HK',{down:true}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Low Saber Throw',gap:66,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('lk','lk','LK'),
+        ground('saber-throw','special','Back+P',{direction:'away'}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Low Heel Wave',gap:66,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('hk','hk','HK'),
+        ground('special','lp','236+LP',{motion:'236'}),
+    ]},
 ];
