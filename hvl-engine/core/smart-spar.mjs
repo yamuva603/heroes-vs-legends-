@@ -127,6 +127,9 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
                     return press('hk',{down:true});
             }else if(onGround(opponent)){
                 if(signatureReady&&canCancel(signature)&&distance<132&&(dummy.lastCpuFinish!==2||opponent.life<115))return press('signature');
+                // Vera: Whip Kick into Phantom Spin while Violet Rush recharges.
+                if(dummy.spec.id==='vera-strike'&&dummy.state==='hk'&&canCancel('phantom-spin')&&distance<125&&
+                    (dummy.moveReady?.['phantom-spin']??0)<=state.tick)return press('special',toward);
                 if(dummy.state===signature&&canCancel('lk')&&distance<80)return press('lk',{down:phase<57});
                 if(dummy.state==='crouch-lk'&&canCancel('hk')&&distance<105)return press('hk',{down:true});
                 if(canCancel('hp')&&distance<110)return press('hp',{down:dummy.state==='crouch-lp'&&phase<25});
@@ -195,7 +198,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         return toward;
     }
     // Anti-airs against a jump-in: Guy's invincible Skyward Cut, Pulseforge's Pulse Blast.
-    const antiAir=guy?'rising-slash':pulse?'pulse-blast':null;
+    const antiAir=guy?'rising-slash':pulse?'pulse-blast':dummy.spec.id==='vera-strike'?'violet-crescent':null;
     if(antiAir&&dummy.spec.moves[antiAir]&&!onGround(opponent)&&!opponent.stun&&!(opponent.flightUntil>state.tick)&&
         distance<112&&opponent.y<-35&&opponent.y>-170&&opponent.vy>0&&(skill.punish>=.4?phase%3===0:phase%5===0))
         return press('special',{...toward,down:true});
@@ -225,6 +228,11 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         return press('special',toward);
     if(abilities&&astrid&&signatureReady&&onGround(opponent)&&
         (distance>=140&&distance<=340&&phase<30||distance>=72&&phase>=62&&phase<82))return press('signature');
+    // Vera whiff-punishes from just outside poke range with Phantom Spin.
+    if(dummy.spec.id==='vera-strike'&&onGround(opponent)&&dummy.spec.moves['phantom-spin']&&
+        (dummy.moveReady?.['phantom-spin']??0)<=state.tick&&distance>=90&&distance<=170&&threat&&
+        opponent.attackOutcome!=='hit'&&opponent.age>=threat.startup+threat.active&&roll(state,side,41)<skill.punish+.35)
+        return press('special',toward);
     if(abilities&&synth&&onGround(opponent)&&!state.projectiles.some(p=>p.owner===side)){
         const ready=move=>(dummy.moveReady?.[move]??0)<=state.tick;
         // Lunge through the gap with Twin Saber Thrust, or throw the saber from range.

@@ -134,6 +134,14 @@ export const comboRecipes=[
     {fighter:'vera-strike',name:'Jump-in Violet Dive',gap:78,steps:[
         jump,air('air-lk','lk','LK'),air('violet-dive','hk','Down+HK',{down:true}),
     ]},
+    {fighter:'vera-strike',name:'Whip Phantom Spin',gap:64,steps:[
+        ground('lk','lk','LK'),ground('hk','hk','HK'),
+        ground('phantom-spin','special','Toward+Special',{direction:'toward',hits:3}),
+    ]},
+    {fighter:'vera-strike',name:'Low Violet Crescent',gap:60,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('violet-crescent','special','Down-Toward+Special',{down:true,direction:'toward'}),
+    ]},
     {fighter:'vera-strike',name:'Crescent Knee Chain',gap:66,steps:[
         ground('lp','lp','LP'),ground('lk','lk','LK'),ground('hk','hk','HK'),
         ground('special','lp','236+LP',{motion:'236'}),

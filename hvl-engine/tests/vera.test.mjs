@@ -88,3 +88,57 @@ test('Vera CPU lands Rush, Spark and Dive as combo follow-ups',()=>{
         for(const move of ['violet-rush','special','violet-dive'])assert(hits.has(move),move+' on P'+(side+1));
     }
 });
+
+const veraSpec=project.characters.find(character=>character.id==='vera-strike');
+test('Violet Crescent: 623+HK or Down-Toward+Special flips up into a knockdown anti-air',()=>{
+    for(const inputs of [[{right:true},{down:true},{down:true,right:true,press:['hk']}],[{down:true,right:true,press:['special']}]]){
+        const match=createMatch(project,{ids,stageId}),[vera]=match.state.fighters;
+        for(const input of inputs)match.step(input);
+        assert.equal(vera.state,'violet-crescent');
+    }
+    const events=[];
+    const match=createMatch(project,{ids,stageId,training:{enabled:true,infiniteHealth:true},observe:e=>events.push(e)});
+    const [vera,pulse]=match.state.fighters;
+    pulse.x=vera.x+70;pulse.y=-95;pulse.vy=2;pulse.state='jump';
+    match.step({down:true,right:true,press:['special']});
+    wait(match,()=>events.some(e=>hasHit(e,'violet-crescent')));
+    assert.equal(pulse.state,'knockdown');
+    assert.ok(veraSpec.animations['violet-crescent'].frames.some(frame=>frame.rotation),'the crescent tilts her kick cel');
+});
+
+test('Phantom Spin: 214+HK or Toward+Special travels forward for three hits; Away+Special stays Violet Spark',()=>{
+    for(const inputs of [[{down:true},{down:true,left:true},{left:true,press:['hk']}],[{right:true,press:['special']}]]){
+        const match=createMatch(project,{ids,stageId}),[vera]=match.state.fighters;
+        for(const input of inputs)match.step(input);
+        assert.equal(vera.state,'phantom-spin');
+    }
+    {
+        const match=createMatch(project,{ids,stageId}),[vera]=match.state.fighters;
+        match.step({left:true,press:['special']});
+        assert.equal(vera.state,'special','back+Special is still Violet Spark');
+    }
+    const events=[];
+    const match=createMatch(project,{ids,stageId,training:{enabled:true,infiniteHealth:true},observe:e=>events.push(e)});
+    const [vera,pulse]=match.state.fighters;
+    pulse.x=vera.x+110;
+    const start=vera.x;
+    match.step({right:true,press:['special']});
+    wait(match,()=>vera.state!=='phantom-spin');
+    assert.equal(events.filter(e=>hasHit(e,'phantom-spin')).length,3);
+    assert.ok(vera.x-start>50,'the spin travels');
+    assert.ok(veraSpec.animations['phantom-spin'].frames.some(frame=>frame.flipX),'mirrored cels show her back mid-spin');
+});
+
+test('every Vera move clip lasts exactly its frame data and the CPU uses Crescent and Phantom Spin',()=>{
+    for(const [move,data] of Object.entries(veraSpec.moves))
+        assert.equal(veraSpec.animations[move].frames.reduce((sum,frame)=>sum+frame.ticks,0),data.startup+data.active+data.recovery,move);
+    const seen={};
+    for(const pair of [['vera-strike','guy'],['pulseforge-reactor','vera-strike'],['vera-strike','astrid']]){
+        const side=pair.indexOf('vera-strike');
+        const match=createMatch(project,{ids:pair,stageId,bots:[true,true],
+            training:{enabled:true,infiniteHealth:true,infiniteBoth:true},
+            observe:e=>{if(e.kind==='action'&&e.side===side)seen[e.move]=(seen[e.move]??0)+1;}});
+        for(let tick=0;tick<3600;tick++)match.step();
+    }
+    assert.ok(seen['violet-crescent']>0&&seen['phantom-spin']>0,JSON.stringify(seen));
+});

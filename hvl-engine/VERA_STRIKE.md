@@ -27,3 +27,8 @@ Provisional clips include idle and walk, air guard, low guard, backdash, land, r
 **P or 236+LP** fires **Violet Spark**. Its distinct windup, palm release and recovery replace the reused rush pose. The violet projectile stays separate from the sprite and can still be ducked. **B or 236+HK** remains Violet Rush.
 
 The sharper idle, three Spark cels, and two Dive poses were generated with built-in ImageGen using Vera as the character reference and Pulseforge only as the pixel-art reference. The final prompt called for six right-facing transparent cels, with discrete hard-edged pixel shading and no baked-in effects. Cut the sheet with the existing Vera cutter and sharp-crops.csv. Older normal, walk and reaction sprites have not been redrawn in this pass.
+
+## Violet Crescent and Phantom Spin
+
+- **Violet Crescent — 623+HK, or Down-Toward+Special.** A rising crescent flip kick for anti-air (4/6/21) that knocks down. Low Feint Jab and Ankle Tap cancel into it on hit.
+- **Phantom Spin — 214+HK, or Toward+Special.** A forward-travelling three-hit spinning kick (7/15/14, 70-tick cooldown). Whip Kick cancels into it on hit. Back+Special is still Violet Spark.
