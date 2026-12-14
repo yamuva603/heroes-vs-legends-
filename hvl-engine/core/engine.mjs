@@ -4,9 +4,10 @@ import {advancedCommands,compileCommands,directionCode,eligibleCommands,isAdvanc
 import {beginMovement,canMove,movementVelocity,onGround,validateMovement} from './movement.mjs';
 import {validateAssets} from './assets.mjs';
 import {buildAlterSpec,updateAlterForm} from './alter-form.mjs';
+import {withMediumNormals} from './medium-normals.mjs';
 
 export const HZ = 60;
-export const BUTTONS = ['lp','hp','lk','hk','special','throw','dash'];
+export const BUTTONS = ['lp','mp','hp','lk','mk','hk','special','throw','dash'];
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const overlap = (a,b) => a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
 export const boxAt = (actor,b) => ({x:actor.x+(actor.facing===1?b.x:-b.x-b.w),y:actor.y+b.y,w:b.w,h:b.h});
@@ -367,6 +368,8 @@ function createActor(spec,x,facing) {
 }
 const blank={};
 export function createMatch(config,options={}) {
+    // Six-button layout: fighters without drawn medium attacks get them built from their light and heavy ones.
+    config=withMediumNormals(config);
     const behaviors=options.behaviors??{};
     validate(config,behaviors);
     const stage=options.stageId?(config.stages??[]).find(stage=>stage.id===options.stageId)??(config.stage.id===options.stageId?config.stage:null):config.stage;

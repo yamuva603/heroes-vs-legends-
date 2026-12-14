@@ -4,16 +4,17 @@ import {readFileSync} from 'node:fs';
 import {buildMoveList,controlsList,controlsTable,gamepadList,inputNotation,stepNotation,routeNotation,
     directionSymbol,keyName,SECTION_ORDER} from '../pause.mjs';
 import {comboRecipes} from '../combo-recipes.mjs';
+import {withMediumNormals} from '../core/medium-normals.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const app=readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const hidden=['pulseforge','velastrike'];
 const roster=project.characters.filter(character=>!hidden.includes(character.id));
-const p1Keys={KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyI:'lp',KeyO:'arcade-heavy',KeyP:'tag',
-    KeyB:'signature',KeyJ:'lk',KeyK:'hk',KeyL:'assist',KeyU:'lp',KeyY:'hp',KeyH:'special',KeyG:'throw',ShiftLeft:'dash'};
-const p2Keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'hp',
-    Numpad1:'lk',Numpad2:'hk',Numpad6:'special',NumpadDecimal:'signature'};
+const p1Keys={KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyU:'lp',KeyI:'mp',KeyO:'arcade-heavy',
+    KeyH:'lk',KeyJ:'mk',KeyK:'hk',KeyY:'special',KeyG:'throw',KeyB:'signature',ShiftLeft:'dash',KeyP:'tag',KeyL:'assist'};
+const p2Keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'mp',Numpad6:'hp',
+    Numpad1:'lk',Numpad2:'mk',Numpad3:'hk',NumpadAdd:'special',NumpadDecimal:'signature'};
 
 test('input notation reads motions, directions and buttons',()=>{
     assert.equal(inputNotation({direction:'6',motion:['2','3'],buttons:['lp']}),'↓↘→ + LP');
@@ -94,21 +95,27 @@ test('combo routes come from combo-recipes in readable notation',()=>{
 test('keys column shows the bound keys; O sends HP for fighters without the arcade heavy button',()=>{
     const reactor=roster.find(character=>!character.commands?.some(command=>command.buttons?.includes('arcade-heavy')));
     const hp=buildMoveList(reactor,{bindings:p1Keys}).sections.find(section=>section.title==='Normals').entries.find(entry=>entry.id==='hp');
-    assert.equal(hp.keys,'O / Y');
+    assert.equal(hp.keys,'O');
     const lp=buildMoveList(reactor,{bindings:p1Keys}).sections.find(section=>section.title==='Normals').entries.find(entry=>entry.id==='lp');
-    assert.equal(lp.keys,'I / U');
+    assert.equal(lp.keys,'U');
+    // The fight's roster (withMediumNormals) gives every fighter medium punch and kick.
+    const sixButton=withMediumNormals(project).characters.find(character=>character.id===reactor.id);
+    const normals=buildMoveList(sixButton,{bindings:p1Keys}).sections.find(section=>section.title==='Normals').entries;
+    for(const [id,keys] of [['mp','I'],['mk','J'],['lk','H'],['hk','K'],['crouch-mp','S + I'],['crouch-mk','S + J']])
+        assert.equal(normals.find(entry=>entry.id===id)?.keys,keys,id);
 });
 
 test('controls list reads both sides\' key bindings and the gamepad map',()=>{
     const p1=controlsList(p1Keys);
-    assert.deepEqual(p1.find(row=>row.action==='lp').keys,['I','U']);
+    assert.deepEqual(p1.find(row=>row.action==='lp').keys,['U']);
+    assert.deepEqual(p1.slice(4,10).map(row=>row.action),['lp','mp','arcade-heavy','lk','mk','hk']);
     assert.equal(p1[0].action,'left');
     assert.ok(p1.find(row=>row.action==='dash').keys.includes('Left Shift'));
     const table=controlsTable(p1Keys,p2Keys);
     const signature=table.find(row=>row.action==='signature');
     assert.deepEqual([signature.p1,signature.p2],[['B'],['Num .']]);
     assert.deepEqual(table.find(row=>row.action==='throw').p2,[]);
-    const pad=gamepadList({0:'lk',1:'hk',2:'lp',3:'hp',4:'throw',5:'special',7:'dash',8:'signature'});
+    const pad=gamepadList({2:'lp',3:'mp',5:'hp',0:'lk',1:'mk',7:'hk',4:'special',6:'throw',8:'signature',10:'dash'});
     assert.deepEqual(pad.find(row=>row.action==='lp').keys,['X']);
     assert.ok(pad.some(row=>row.action==='pause'&&row.keys[0].includes('Start')));
 });
@@ -121,7 +128,8 @@ test('the fight view and pause menu are wired into the page',()=>{
     assert.match(app,/recipes:comboRecipes/);
     // P and L are the partner buttons in every mode; they never start a move.
     assert.match(app,/KeyP:'tag'/);assert.match(app,/KeyL:'assist'/);
-    assert.match(app,/KeyH:'special'/);assert.match(app,/KeyG:'throw'/);
+    // Six buttons: punches U I O, kicks H J K.
+    assert.match(app,/KeyU:'lp',KeyI:'mp',KeyO:'arcade-heavy',\s*KeyH:'lk',KeyJ:'mk',KeyK:'hk',KeyY:'special',KeyG:'throw'/);
     // Esc opens the menu, never a fight button such as P.
     assert.ok(!/KeyP[^\n]*pauseMenu/.test(app));
 });
@@ -130,8 +138,8 @@ test('keys column spells out the whole input, directions included, and combo rou
     const b=roster.find(character=>character.id==='arcane-katana-mage');
     const list=buildMoveList(b,{recipes:comboRecipes,bindings:p1Keys});
     const entry=id=>list.sections.flatMap(section=>section.entries).find(item=>item.id===id);
-    assert.equal(entry('special').keys,'S, S+D, D + I / U');
-    assert.equal(entry('violet-flurry').keys,'S, S+A, A + I / U');
+    assert.equal(entry('special').keys,'S, S+D, D + U');
+    assert.equal(entry('violet-flurry').keys,'S, S+A, A + U');
     assert.equal(entry('dash').keys,'D, D');
     assert.equal(entry('super-jump').keys,'S, W');
     assert.equal(list.sections.find(section=>section.title==='Throws').entries[0].id,'throw');

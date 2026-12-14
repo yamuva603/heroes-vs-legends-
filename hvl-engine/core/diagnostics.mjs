@@ -1,5 +1,6 @@
 import {createMatch, activeWindow, boxes, HZ} from './engine.mjs';
 import {visualPose} from './render.mjs';
+import {withMediumNormals} from './medium-normals.mjs';
 
 export const SESSION_LIMIT = 18000;
 const format = 'hvl-gameplay-session';
@@ -78,7 +79,7 @@ export function replaySession(session) {
     const initial = copy(session.initial);
     const specs=match.state.fighters.map((actor,i)=>{
         const team=initial.teams?.[i];
-        return session.project.characters.find(spec=>spec.id===team?.rosterIds[team.activeIndex])??actor.spec;
+        return withMediumNormals(session.project).characters.find(spec=>spec.id===team?.rosterIds[team.activeIndex])??actor.spec;
     });
     Object.assign(match.state, initial, {fighters: initial.fighters.map((actor, i) => ({...actor, spec: specs[i]}))});
     let index = 0;

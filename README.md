@@ -33,14 +33,14 @@ Navigate with **W/S** or the arrow keys. **Enter** confirms a selection. During 
 | Action | Player 1 | Player 2 |
 | --- | --- | --- |
 | Move, jump, crouch | W A S D | Arrow keys |
-| Light / heavy punch | I / O | Numpad 4 / 5 |
-| Light / heavy kick | J / K | Numpad 1 / 2 |
-| Dash / throw | Left Shift / G | Numpad 3 / 0 |
-| Special / signature | H / B | Numpad 6 / decimal |
+| Light / medium / heavy punch | U / I / O | Numpad 4 / 5 / 6 |
+| Light / medium / heavy kick | H / J / K | Numpad 1 / 2 / 3 |
+| Dash / throw | Left Shift / G | Numpad - / 0 |
+| Special / signature | Y / B | Numpad + / decimal |
 | Tag / assist in team modes | P / L | Numpad 7 / 8 |
 | Pushblock | M | Numpad 9 |
 
-Guy uses **O** for his overhead. **Y** is the alternate heavy punch key. Specials also have fighter-specific motion inputs.
+Guy uses **O** for his overhead. Every fighter has medium attacks; until they get their own drawings, they reuse the heavy attack's drawings on faster timing. Specials also have fighter-specific motion inputs.
 
 ## Run the tests
 

@@ -6,13 +6,13 @@
 
 // Numpad notation, drawn for a fighter facing right (6 = toward, 4 = away).
 export const ARROWS={1:'↙',2:'↓',3:'↘',4:'←',5:'',6:'→',7:'↖',8:'↑',9:'↗'};
-export const BUTTON_LABELS={lp:'LP',hp:'HP','arcade-heavy':'HP',lk:'LK',hk:'HK',special:'SP',signature:'SIG',
+export const BUTTON_LABELS={lp:'LP',mp:'MP',hp:'HP',mk:'MK','arcade-heavy':'HP',lk:'LK',hk:'HK',special:'SP',signature:'SIG',
     throw:'THROW',dash:'DASH',jump:'↑',tag:'TAG',assist:'ASSIST',pushblock:'PUSHBLOCK'};
 export const ACTION_LABELS={left:'Left (walk / guard)',right:'Right (walk / guard)',down:'Crouch',jump:'Jump',
-    lp:'Light punch (LP)','arcade-heavy':'Heavy punch (HP, arcade layout)',hp:'Heavy punch (HP)',lk:'Light kick (LK)',
-    hk:'Heavy kick (HK)',special:'Special (SP)',signature:'Signature (SIG)',throw:'Throw',dash:'Dash',
+    lp:'Light punch (LP)',mp:'Medium punch (MP)','arcade-heavy':'Heavy punch (HP)',hp:'Heavy punch (HP)',lk:'Light kick (LK)',
+    mk:'Medium kick (MK)',hk:'Heavy kick (HK)',special:'Special (SP)',signature:'Signature (SIG)',throw:'Throw',dash:'Dash',
     pushblock:'Pushblock',tag:'Tag partner',assist:'Call assist'};
-const ACTION_ORDER=['left','right','down','jump','lp','arcade-heavy','hp','lk','hk','special','signature','throw','dash','pushblock','tag','assist'];
+const ACTION_ORDER=['left','right','down','jump','lp','mp','arcade-heavy','hp','lk','mk','hk','special','signature','throw','dash','pushblock','tag','assist'];
 const MOVEMENT={dash:'Dash',backdash:'Back dash','super-jump':'Super jump','air-boost':'Air dash'};
 export const SECTION_ORDER=['Specials','Signature','Command normals','Normals','Throws','Movement'];
 const DIRECTION_GROUPS=[['123','↓'],['789','↑'],['147','←'],['369','→']];
@@ -139,7 +139,7 @@ export function buildMoveList(fighter,{recipes=[],bindings=null}={}){
     const hasMotion=new Set(commands.filter(command=>!shortcut(command)).map(command=>command.move??command.action));
     // Fighters without their own special command use the engine default: quarter circle forward and any attack.
     if(moves.special&&!hasMotion.has('special')){
-        add('Specials','special','↓↘→ + LP / HP / LK / HK',[],'ground');
+        add('Specials','special','↓↘→ + any punch or kick',[],'ground');
         const entry=sections.get('Specials').at(-1);
         if(bindings)entry.keys=directionKeys(bindings,entry.input)+' + any attack key';
     }
@@ -156,7 +156,7 @@ export function buildMoveList(fighter,{recipes=[],bindings=null}={}){
     }
     for(const {command,moveId,directions} of groups.values())
         add(categorize(fighter,command,moveId),moveId,inputNotation(command,directions),command.buttons??[],command.posture);
-    for(const button of ['lp','hp','lk','hk']){
+    for(const button of ['lp','mp','hp','lk','mk','hk']){
         const pressed=usesArcadeHeavy&&button==='hp'?'hp':button;
         if(moves[button])add('Normals',button,buttonLabel(button),[pressed],'ground');
         if(moves['crouch-'+button])add('Normals','crouch-'+button,'↓ + '+buttonLabel(button),[pressed],'ground');

@@ -11,6 +11,7 @@ import {labLessons,makeCombatLab} from './combat-lab.mjs';
 import {createMenu} from './menu.mjs';
 import {createMatchFlow,createArcadeRun} from './core/match-flow.mjs';
 import {createMatchScreens} from './match-screens.mjs';
+import {withMediumNormals} from './core/medium-normals.mjs';
 const $=id=>document.getElementById(id);
 const offlineData=$('hvl-data');
 const offline=offlineData?JSON.parse(offlineData.textContent):null;
@@ -162,12 +163,13 @@ const directionTaps=[{},{}];
 const renderEvents=[];
 let lessonProgress=0;
 const defaultKeys=[
-    {KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyI:'lp',KeyO:'arcade-heavy',KeyP:'tag',
-        KeyB:'signature',KeyJ:'lk',KeyK:'hk',KeyL:'assist',KeyM:'pushblock',KeyF:'assist',Semicolon:'tag',
-        KeyU:'lp',KeyY:'hp',KeyH:'special',KeyG:'throw',ShiftLeft:'dash'},
-    {ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'hp',Numpad1:'lk',Numpad2:'hk',Numpad3:'dash',Numpad6:'special',Numpad0:'throw',Numpad7:'tag',Numpad8:'assist',Numpad9:'pushblock',NumpadDecimal:'signature'},
+    // Six buttons: punches U I O (light, medium, heavy), kicks H J K. O is HP and also Guy's arcade heavy.
+    {KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyU:'lp',KeyI:'mp',KeyO:'arcade-heavy',
+        KeyH:'lk',KeyJ:'mk',KeyK:'hk',KeyY:'special',KeyG:'throw',KeyB:'signature',ShiftLeft:'dash',
+        KeyM:'pushblock',KeyP:'tag',KeyL:'assist',KeyF:'assist',Semicolon:'tag'},
+    {ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'mp',Numpad6:'hp',Numpad1:'lk',Numpad2:'mk',Numpad3:'hk',NumpadAdd:'special',NumpadSubtract:'dash',Numpad0:'throw',Numpad7:'tag',Numpad8:'assist',Numpad9:'pushblock',NumpadDecimal:'signature'},
 ];
-const defaultPad={0:'lk',1:'hk',2:'lp',3:'hp',4:'throw',5:'special',6:'pushblock',7:'dash',8:'signature',12:'jump',13:'down',14:'left',15:'right'};
+const defaultPad={2:'lp',3:'mp',5:'hp',0:'lk',1:'mk',7:'hk',4:'special',6:'throw',8:'signature',10:'dash',11:'pushblock',12:'jump',13:'down',14:'left',15:'right'};
 const playInput=()=>$('mode').value==='practice'?{}:project.input??{};
 const keyBindings=side=>playInput().keyboard?.[side]??defaultKeys[side];
 const directions=['left','right','down'];
@@ -404,7 +406,7 @@ function reset(){
     const teamTraining=mode==='team-training';
     const trainingMode=mode==='training'||teamTraining;
     const teamMode=mode==='team'||teamTraining;
-    matchProject=practice?makeCombatLab(project):project;
+    matchProject=withMediumNormals(practice?makeCombatLab(project):project);
     const trainingSpacing=trainingMode?Number($('spacing').value)||undefined:undefined;
     matchSettings={ids:practice?['lab-bolt','lab-cinder']:[$('p1').value,$('p2').value],
         stageId:practice?'combat-lab':$('playStage').value,

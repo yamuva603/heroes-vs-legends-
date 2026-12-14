@@ -1,6 +1,6 @@
 import {onGround} from './movement.mjs';
 
-const attackButtons = ['lp','hp','lk','hk'];
+const attackButtons = ['lp','mp','hp','lk','mk','hk'];
 export const defaultCommands = [
     {buttons:attackButtons, anyButton:true, direction:'6', motion:['2','3'], resetOnStart:true, exclusive:true, window:30, priority:20, action:'special'},
     ...['jump','dash','throw','special'].map(action=>({buttons:[action],action})),

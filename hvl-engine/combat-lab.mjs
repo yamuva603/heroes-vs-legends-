@@ -1,8 +1,8 @@
 import {defaultCommands} from './core/commands.mjs';
 
 export const labLessons={
-    ground:{steps:['lp','lk','hp'],label:'Ground chain',guide:'U → J → Y · press each after the previous hit'},
-    air:{steps:['crouch-hp','jump','air-lp','air-lk'],label:'Launcher and air chain',guide:'Hold S + tap Y → release S, tap W → U → J'},
+    ground:{steps:['lp','lk','hp'],label:'Ground chain',guide:'U → H → O · press each after the previous hit'},
+    air:{steps:['crouch-hp','jump','air-lp','air-lk'],label:'Launcher and air chain',guide:'Hold S + tap O → release S, tap W → U → H'},
 };
 
 export function makeCombatLab(project){
