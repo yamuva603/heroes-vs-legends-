@@ -1,8 +1,11 @@
 # Ronin-7 art request
 
-Ronin-7 (`synth-dual-saber`) is playable, but his frames are procedural
-placeholders drawn by [`sprite-rig.mjs`](sprite-rig.mjs). This sheet lists the
-real art needed to replace them. Character design: [`../SYNTH_DUAL_SABER.md`](../SYNTH_DUAL_SABER.md).
+Ronin-7 (`synth-dual-saber`) is playable. His idle is the hand-drawn stance in
+[`source/`](source/); every other frame is a cut-out stand-in posed from that one
+drawing by [`cutout.html`](cutout.html) (arms, sabers and lead leg rotated at
+their joints). This sheet lists the full drawings needed to replace them. To
+change a stand-in pose, edit [`cutout-poses.mjs`](cutout-poses.mjs) and run
+`cutout.html?upload=<receiver>`. Character design: [`../SYNTH_DUAL_SABER.md`](../SYNTH_DUAL_SABER.md).
 Pose guide: [`pose-reference.png`](pose-reference.png) (green cross = ground anchor).
 
 ## Drop-in rules
@@ -11,9 +14,9 @@ Every file replaces the placeholder of the same name in
 `assets/synth-dual-saber/`. Nothing else has to change: moves, inputs,
 combos and the CPU already point at these names.
 
-- Transparent PNG, **340 × 300** canvas, no background, border, label or effects.
-- Ground anchor at pixel **(150, 280)**: on grounded frames the feet rest on
-  y = 280 and the body is centred near x = 150. Airborne frames keep the hip at
+- Transparent PNG, **440 × 340** canvas, no background, border, label or effects.
+- Ground anchor at pixel **(220, 280)**: on grounded frames the feet rest on
+  y = 280 and the body is centred near x = 220. Airborne frames keep the hip at
   roughly the standing height; the engine moves the whole frame.
 - Facing right. Same scale in every frame (standing height about 165 px to the
   top of the helmet, slightly taller than Vera Strike).

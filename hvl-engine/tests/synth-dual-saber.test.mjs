@@ -23,7 +23,7 @@ test('Ronin-7 is a complete fighter built from his own frames',()=>{
         assert.ok(ronin.moves[name]||!['lp','hp','lk','hk'].includes(name));
         for(const frame of animation.frames){
             assert.match(frame.image,/^assets\/synth-dual-saber\//,name);
-            assert.deepEqual(frame.anchor,[150,280],name+' shares one ground anchor');
+            assert.deepEqual(frame.anchor,[220,280],name+' shares one ground anchor');
         }
     }
     for(const [name,move] of Object.entries(ronin.moves)){
@@ -74,14 +74,17 @@ test('Ronin-7 has verified combo routes using every special',()=>{
     for(const move of ['twin-fang-rush','fang-drop','special','twin-thrust','saber-throw','crouch-hp'])assert.ok(used.has(move),move);
 });
 
-test('Ronin-7 idle uses the hand-drawn stance and the generator leaves it alone',()=>{
+test('Ronin-7 frames are built from the hand-drawn stance and never overwritten',async()=>{
     const ronin=project.characters.find(c=>c.id==='synth-dual-saber');
     assert.equal(ronin.animationRequirements.idle.placeholder,false);
     assert.ok(existsSync(new URL('../design/synth-dual-saber/source/ronin-7-stance-pixel-v1.webp',import.meta.url)));
-    const generator=readFileSync(new URL('../design/synth-dual-saber/generate.html',import.meta.url),'utf8');
-    const handDrawn=generator.match(/HAND_DRAWN=new Set\(\[([^\]]*)\]\)/)?.[1]??'';
-    for(const frame of ronin.animations.idle.frames){
+    const {CUTOUT_POSES}=await import('../design/synth-dual-saber/cutout-poses.mjs');
+    for(const anim of Object.values(ronin.animations))for(const frame of anim.frames){
         const name=frame.image.split('/').pop().replace('.png','');
-        assert.ok(handDrawn.includes(`'${name}'`),`${name} must be skipped by generate.html`);
+        assert.ok(CUTOUT_POSES[name],name+' has a cut-out pose');
     }
+    // The procedural generator must skip every frame the cut-out set provides.
+    const generator=readFileSync(new URL('../design/synth-dual-saber/generate.html',import.meta.url),'utf8');
+    assert.ok(generator.includes('HAND_DRAWN=new Set(Object.keys(CUTOUT_POSES))'));
+    assert.ok(generator.includes('if(HAND_DRAWN.has(name))continue;'));
 });

@@ -25,6 +25,7 @@ canvas{display:block;width:255px;height:225px;image-rendering:pixelated}
 // assets/synth-dual-saber/. Palette variants are previews only.
 import {renderFrame,PALETTES} from './sprite-rig.mjs';
 import {POSES} from './poses.mjs';
+import {CUTOUT_POSES} from './cutout-poses.mjs';
 const params=new URLSearchParams(location.search),sheet=document.getElementById('sheet'),select=document.getElementById('palette');
 for(const name of Object.keys(PALETTES))select.add(new Option(name,name));
 function draw(){
@@ -58,9 +59,9 @@ if(params.get('sheet')){
     if(params.get('upload'))await fetch(`${params.get('upload')}/pose-reference.png`,{method:'POST',body:sheetCanvas.toDataURL('image/png').split(',')[1]});
     window.sheetDone=true;
 }
-// Frames that now have real art (see source/ and ART_REQUEST.md). The generator
-// never overwrites them; their procedural pose stays only for the reference sheet.
-const HAND_DRAWN=new Set(['ready','ready-b']);
+// Frames built from the hand-drawn art (cutout.html) are never overwritten here;
+// their procedural pose stays only for the reference sheet.
+const HAND_DRAWN=new Set(Object.keys(CUTOUT_POSES));
 const upload=params.get('sheet')?null:params.get('upload');
 if(upload){
     let sent=0;

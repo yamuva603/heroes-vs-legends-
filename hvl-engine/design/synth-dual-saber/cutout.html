@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ronin-7 cut-out frames</title>
+<style>
+    body{margin:0;background:#1b1f27;color:#dfe5ee;font:12px sans-serif}
+    header{padding:8px 12px}
+    #sheet{display:flex;flex-wrap:wrap;gap:4px;padding:4px}
+    figure{margin:0;background:#5d6573;position:relative}
+    figure canvas{width:220px;height:170px;image-rendering:pixelated;display:block}
+    figcaption{position:absolute;left:4px;bottom:2px;font-weight:bold;text-shadow:0 1px 2px #000}
+</style>
+</head>
+<body>
+<header>Ronin-7 frames posed from the hand-drawn stance · <span id="status">building parts…</span></header>
+<div id="sheet"></div>
+<script type="module">
+// Renders every pose in cutout-poses.mjs from the hand-drawn source.
+// ?upload=<url> posts each frame as <name>.png; ?only=a,b limits the set.
+import {SOURCE,buildParts,renderCutout} from './cutout-rig.mjs';
+import {CUTOUT_POSES} from './cutout-poses.mjs';
+const params=new URLSearchParams(location.search);
+const only=params.get('only')?.split(',');
+const img=new Image();img.src=SOURCE;await img.decode();
+const parts=buildParts(img);window.cutoutParts=parts;
+const sheet=document.getElementById('sheet'),frames={};
+for(const [name,pose] of Object.entries(CUTOUT_POSES)){
+    if(only&&!only.includes(name))continue;
+    const canvas=renderCutout(parts,pose);frames[name]=canvas;
+    const f=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=name;
+    f.append(canvas,cap);sheet.append(f);
+}
+window.cutoutFrames=frames;
+const upload=params.get('upload');let sent=0;
+if(upload)for(const [name,canvas] of Object.entries(frames)){
+    await fetch(`${upload}/${name}.png`,{method:'POST',body:canvas.toDataURL('image/png').split(',')[1]});sent++;
+}
+document.getElementById('status').textContent=`${Object.keys(frames).length} frames`+(upload?` · uploaded ${sent}`:'');
+window.cutoutDone=Object.keys(frames).length;
+</script>
+</body>
+</html>
