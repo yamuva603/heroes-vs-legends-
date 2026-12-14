@@ -88,8 +88,8 @@ export const CUTOUT_POSES={
 // In-betweens for the idle and walk loops, so they move in twice as many
 // steps (ready-ab sits halfway between ready and ready-b, and so on).
 import {addCycleInbetweens} from '../cutout-inbetween.mjs';
-// Exact rest angles as cutout-rig.mjs measures them from the joints.
-const RIG={rest:{rU:94.338,rF:-38.865,lU:39.611,lF:-51.751,leg:84.443},parents:{rF:'rU',lF:'lU'}};
+import {POSE_REST} from './cutout-rig.mjs';
+const RIG={rest:POSE_REST,parents:{rF:'rU',lF:'lU'}};
 addCycleInbetweens(CUTOUT_POSES,['ready','ready-b','ready-c','ready-d'],RIG);
 addCycleInbetweens(CUTOUT_POSES,['walk-a','walk-b','walk-c','walk-d'],RIG);
 

@@ -146,19 +146,31 @@ test('B crouches by bending his legs, not by shrinking his whole body',async()=>
     assert.ok(CUTOUT_POSES['crouch-to-sweep-load'].squat>0);
 });
 
-test('B uses the two-style frames delivered through the sprite intake',()=>{
+test('B\'s two styles are posed on the purple stance rig, one katana at the hip',async()=>{
     const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url),'utf8'));
     const b=project.characters.find(c=>c.id==='arcane-katana-mage');
-    const incoming=name=>new URL('../design/incoming/arcane-katana-mage/styles/'+name,import.meta.url);
+    // design/b/B_REFERENCE_REBUILD.md: the rig is measured on the purple stance, never the crossed-swords sheet.
+    const rig=readFileSync(new URL('../design/b/cutout-rig.mjs',import.meta.url),'utf8');
+    assert.match(rig,/export const SOURCE='source\/b-stance-purple-v1\.webp'/);
+    const {VIOLET,CRIMSON}=await import('../design/b/style-frames.mjs');
     for(const [state,animation] of Object.entries(b.animations)){
         for(const frame of animation.frames){
             const name=frame.image.slice('assets/b/'.length);
-            // Every frame is a delivered drawing named by state, kept as source art beside its asset copy.
+            // Every frame is named by state and posed for both styles; the painted delivery stays in design/incoming as source art.
             assert.match(name,new RegExp(`^${state}-(\\d+|startup|contact|recovery)(-\\d)?\\.png$`),state+' '+name);
-            assert.ok(existsSync(incoming(name)),'source '+name);
-            assert.ok(existsSync(incoming('alter/'+name)),'alter source '+name);
+            const pose=name.replace(/\.png$/,'');
+            assert.ok(VIOLET[pose]&&CRIMSON[pose],'posed '+pose);
+            assert.ok(existsSync(new URL('../assets/b/'+name,import.meta.url)),'frame '+name);
+            assert.ok(existsSync(new URL('../assets/b/alter/'+name,import.meta.url)),'alter frame '+name);
         }
     }
+    // Violet keeps the katana sheathed for his normals; Crimson draws it for every normal.
+    for(const id of ['lp','hp','lk','hk','crouch-lp','crouch-hp','crouch-lk','crouch-hk','air-lp','air-hp','air-lk','air-hk']){
+        assert.equal(VIOLET[id+'-contact'].sword,undefined,'Violet '+id+' is unarmed');
+        assert.equal(typeof CRIMSON[id+'-contact'].sword,'number','Crimson '+id+' cuts');
+    }
+    // Both styles draw the katana for Crescent Iai.
+    assert.equal(typeof VIOLET['crescent-iai-contact'].sword,'number');
     // Attacks have a startup, a contact and a recovery drawing, and the hit lands on a contact drawing.
     for(const [id,move] of Object.entries(b.moves)){
         const frames=b.animations[id].frames.map(frame=>frame.image);

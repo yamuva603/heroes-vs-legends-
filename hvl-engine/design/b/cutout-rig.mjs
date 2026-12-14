@@ -1,49 +1,43 @@
-// Cut-out animation for B (working ID arcane-katana-mage), built from the
-// front stance on his model sheet (source/b-model-sheet-v3.png: crossed
-// sword tubes on his back), the same sheet as his drawn crouch and knockdown,
-// so every rigged frame matches them. loadStance() clears the sheet's flat
-// background and lifts that pose into the drawing space below. The drawing is
-// split into both arms (upper arm, forearm with hand), the front leg, and the
-// end of the tube over his rear shoulder; each part rotates about its joint.
+// Cut-out animation for B (working ID arcane-katana-mage), built from his
+// approved purple stance (source/b-stance-purple-v1.webp: one katana sheathed
+// at his left hip, open lead palm, rear hand guarding the chest), as
+// B_REFERENCE_REBUILD.md requires. Every joint and part below is measured on
+// that drawing, and loadStance() refuses any other source, so the rig cannot
+// fall back to the old crossed-swords model sheet. The drawing is split into
+// both arms (upper arm, forearm with hand), the front leg with its robe panel,
+// and the katana's hilt at the hip; each part rotates about its joint.
 // Pixels a part covered are filled from the surrounding art so nothing shows
 // through when it moves.
 //
-// When a pose draws the sword, that tube end goes to his lead hand as the
-// grip and a plain steel blade is drawn out of it.
+// When a pose draws the sword, the hilt leaves the sheath (which stays at the
+// hip, empty) for his lead hand and a plain steel blade is drawn out of it.
 // Magic is never baked into these frames; the engine draws it as effects.
 //
 // The alter ego uses the same frames recoloured (recolourAlter), so both forms
 // keep one silhouette and the same ground anchor.
-import {clearBackground} from '../keyposes.mjs';
 
-export const SOURCE='source/b-model-sheet-v3.png';
-export const SHEET_BACKGROUND=[28,26,33];
-// The front stance's crop on the sheet and where it lands in drawing pixels:
-// rear ankle (389,426) on the sheet goes to (425,1236), scaled so his height
-// matches the first stance (1225 drawing pixels).
-const STANCE_CROP=[340,0,240,440],STANCE_SCALE=1225/417;
+export const SOURCE='source/b-stance-purple-v1.webp';
+// Used as drawn: 1254 x 1254, transparent, boots on y 1236.
+const SOURCE_SIZE=[1254,1254];
 export async function loadStance(base=''){
-    const sheet=new Image();sheet.src=base+SOURCE;await sheet.decode();
-    const [sx,sy,w,h]=STANCE_CROP,k=STANCE_SCALE;
-    const crop=document.createElement('canvas');crop.width=w;crop.height=h;
-    crop.getContext('2d',{willReadFrequently:true}).drawImage(sheet,sx,sy,w,h,0,0,w,h);
-    clearBackground(crop,SHEET_BACKGROUND);
-    const c=document.createElement('canvas');c.width=1254;c.height=1254;
-    const x=c.getContext('2d');x.imageSmoothingQuality='high';
-    x.drawImage(crop,(sx-389)*k+425,(sy-426)*k+1236,w*k,h*k);
+    const art=new Image();art.src=base+SOURCE;await art.decode();
+    if(art.width!==SOURCE_SIZE[0]||art.height!==SOURCE_SIZE[1])
+        throw Error(`B rig is measured on ${SOURCE} at ${SOURCE_SIZE.join('x')}, not ${art.width}x${art.height}`);
+    const c=document.createElement('canvas');c.width=SOURCE_SIZE[0];c.height=SOURCE_SIZE[1];
+    c.getContext('2d').drawImage(art,0,0);
     return c;
 }
 export const FRAME={width:440,height:340,anchor:[220,280]};
 // Ground point between the boots in the drawing and its scale to game size.
-export const GROUND=[570,1236];
-export const SCALE=165/(1236-11);
+export const GROUND=[585,1236];
+export const SCALE=165/(1236-12);
 
 // Joints in drawing pixels. Angles are screen angles: 0 = right, 90 = down.
 export const JOINTS={
-    rearShoulder:[480,360],rearElbow:[405,515],rearHand:[629,488],
-    leadShoulder:[725,361],leadElbow:[810,531],leadHand:[900,377],leadGrip:[879,446],
-    hip:[770,640],frontBoot:[775,1200],
-    pommel:[364,255],guard:[449,329],
+    rearShoulder:[465,299],rearElbow:[465,431],rearHand:[631,325],
+    leadShoulder:[711,303],leadElbow:[783,373],leadHand:[889,278],leadGrip:[880,318],
+    hip:[650,640],frontBoot:[760,1200],
+    pommel:[745,431],guard:[681,545],
 };
 const ang=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
 const J=JOINTS;
@@ -51,19 +45,19 @@ const BAND=(a,b,w)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),nx=-dy/
 
 // Parts in claim order: a pixel belongs to the first part whose shape holds it.
 export const PARTS=[
-    {id:'hilt',parent:null,pivot:J.pommel,end:J.guard,poly:BAND([348,240],[458,338],24)},
+    // Hilt from pommel to guard; the sheath below the guard stays on the body.
+    {id:'hilt',parent:null,pivot:J.pommel,end:J.guard,poly:BAND([752,420],[679,552],27)},
     {id:'rF',parent:'rU',pivot:J.rearElbow,end:J.rearHand,
-        poly:[[385,499],[459,478],[555,478],[608,446],[661,456],[672,510],[640,541],[565,541],[459,563],[396,563]]},
+        poly:[[474,401],[542,392],[580,384],[592,363],[608,312],[622,276],[644,280],[655,320],[651,356],[618,397],[605,431],[550,443],[491,466],[470,440]]},
     {id:'lF',parent:'lU',pivot:J.leadElbow,end:J.leadHand,
-        poly:[[794,467],[836,425],[836,350],[856,282],[906,270],[946,300],[952,382],[942,440],[918,492],[862,534],[826,568],[790,548]]},
+        poly:[[787,326],[848,309],[853,262],[874,198],[900,192],[927,216],[931,290],[925,330],[905,355],[875,363],[815,401],[790,406],[781,366]]},
     {id:'rU',parent:null,pivot:J.rearShoulder,end:J.rearElbow,
-        poly:[[427,340],[512,318],[549,361],[539,446],[512,488],[470,499],[417,563],[374,552],[376,467],[396,393]]},
+        poly:[[431,255],[486,249],[512,276],[508,346],[499,397],[486,443],[457,471],[421,462],[412,405],[407,346],[417,284]]},
     {id:'lU',parent:null,pivot:J.leadShoulder,end:J.leadElbow,
-        poly:[[709,329],[756,340],[788,403],[825,467],[836,535],[802,568],[760,562],[710,528],[704,440],[730,410],[714,370]]},
-    // Front trouser leg and boot with the front half of the sash panel, which
-    // joins the leg to the hip when it swings.
+        poly:[[683,268],[721,262],[746,285],[765,318],[801,326],[805,366],[789,402],[762,406],[736,389],[711,377],[684,352],[681,315]]},
+    // Front robe panel, trouser leg and boot, which swing together from the hip.
     {id:'leg',parent:null,pivot:J.hip,end:J.frontBoot,fillHoles:true,
-        poly:[[640,602],[756,602],[810,719],[841,910],[836,1006],[799,1091],[810,1133],[882,1186],[884,1245],[672,1245],[672,1144],[656,1091],[608,1038],[592,995],[640,980]]},
+        poly:[[640,585],[706,572],[760,690],[816,880],[814,1000],[792,1078],[780,1110],[800,1150],[850,1196],[846,1246],[655,1246],[660,1160],[640,1110],[600,1072],[586,1010],[598,945],[640,930]]},
 ];
 for(const p of PARTS){p.rest=ang(p.pivot,p.end);}
 
@@ -165,13 +159,13 @@ function drawBlade(x,length=560){
     x.restore();
 }
 
-// Pose angles are screen angles measured on B's first stance drawing, where
-// the limbs rested at POSE_REST; each pose turns a part by its difference from
-// that rest, so the drawing in use keeps its own resting limbs exactly as
-// drawn. A joint left out keeps its rest angle relative to its parent.
+// Pose angles are screen angles. The limbs rest at POSE_REST in the stance
+// drawing; each pose turns a part by its difference from that rest, so the
+// drawing keeps its own resting limbs exactly as drawn. A joint left out keeps
+// its rest angle relative to its parent.
 // pose.sword (degrees) draws the katana in the lead hand pointing that way;
-// without it the tube stays on his back.
-export const POSE_REST={rU:94.338,rF:-38.865,lU:39.611,lF:-51.751,leg:84.443};
+// without it the katana stays sheathed at his hip.
+export const POSE_REST=Object.fromEntries(PARTS.map(p=>[p.id,p.rest]));
 const REAR_ARM=new Set(['rU','rF']);
 export function renderCutout(parts,pose={}){
     const mats={},deltas={};
@@ -206,11 +200,12 @@ export function renderCutout(parts,pose={}){
     const rearArm=()=>{draw(parts.rU,mats.rU);draw(parts.rF,mats.rF);};
     if(pose.rearBehind)rearArm();
     draw(parts.base,new DOMMatrix());
-    if(!drawn)draw(parts.hilt,new DOMMatrix());
     // A leg kicked out (pose.legFree) is drawn after any squat at full length
     // from the lowered hip, so it is not pressed flat with the trousers.
     const freeLeg=pose.squat&&pose.legFree;
     if(!freeLeg)draw(parts.leg,mats.leg);
+    // The sheathed hilt sits in front of the sash and robe at his hip.
+    if(!drawn)draw(parts.hilt,new DOMMatrix());
     if(!pose.rearBehind)rearArm();
     if(drawn&&pose.swordBehind)sword();
     draw(parts.lU,mats.lU);draw(parts.lF,mats.lF);
@@ -244,7 +239,7 @@ export function renderCutout(parts,pose={}){
 // size and step outward to meet the spread trouser legs, which reads as a
 // wide horse stance. Works on the half-size working canvas, where the ground
 // sits at the frame anchor.
-export const WAIST=700,ANKLE=1110;
+export const WAIST=600,ANKLE=1100;
 function squat(big,amount,wide,lean){
     const half=big.width/(FRAME.width/SCALE);
     const ground=FRAME.anchor[1]/SCALE*half,centre=FRAME.anchor[0]/SCALE*half;
@@ -254,8 +249,8 @@ function squat(big,amount,wide,lean){
     copy.getContext('2d').drawImage(big,0,0);
     const x=big.getContext('2d');x.clearRect(0,0,big.width,big.height);x.imageSmoothingQuality='high';
     // Boots: each half moves out as far as its trouser leg spread (boot
-    // centres sit about 155 drawing pixels either side of the ground point).
-    const shift=155*(wide-1)*half,boots=ground+4*half-ankle;
+    // centres sit about 168 drawing pixels either side of the ground point).
+    const shift=168*(wide-1)*half,boots=ground+4*half-ankle;
     x.drawImage(copy,0,ankle,centre,boots,-shift,ankle,centre,boots);
     x.drawImage(copy,centre,ankle,big.width-centre,boots,centre+shift,ankle,big.width-centre,boots);
     // Trousers: waist to ankle, pressed down and spread about the centre.

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>B style frames</title>
+<style>
+    body{margin:0;background:#1b1f27;color:#dfe5ee;font:12px sans-serif}
+    header{padding:8px 12px}
+    #sheet{display:flex;flex-wrap:wrap;gap:4px;padding:4px}
+    figure{margin:0;background:#5d6573;position:relative}
+    figure canvas{width:176px;height:136px;image-rendering:pixelated;display:block}
+    figcaption{position:absolute;left:4px;bottom:2px;font-weight:bold;text-shadow:0 1px 2px #000}
+</style>
+</head>
+<body>
+<header>B's two styles posed on the purple stance rig · <span id="status">building parts…</span></header>
+<div id="sheet"></div>
+<script type="module">
+// Renders every frame in style-frames.mjs: Violet as <name>, Crimson recoloured.
+// ?upload=<url> posts each as v-<name>.png and c-<name>.png (copy them to
+// assets/b/<name>.png and assets/b/alter/<name>.png); ?only=a,b limits the set.
+import {loadStance,buildParts,renderCutout,recolourAlter} from './cutout-rig.mjs';
+import {VIOLET,CRIMSON} from './style-frames.mjs';
+const params=new URLSearchParams(location.search);
+const only=params.get('only')?.split(',');
+const parts=buildParts(await loadStance());
+const sheet=document.getElementById('sheet'),frames={};
+const show=(name,canvas)=>{const f=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=name;f.append(canvas,cap);sheet.append(f);};
+for(const [prefix,set,alter] of [['v-',VIOLET,false],['c-',CRIMSON,true]])
+    for(const [name,pose] of Object.entries(set)){
+        if(only&&!only.includes(name))continue;
+        const plain=renderCutout(parts,pose),canvas=alter?recolourAlter(plain):plain;
+        frames[prefix+name]=canvas;show(prefix+name,canvas);
+    }
+window.styleFrames=frames;
+const upload=params.get('upload');let sent=0;
+if(upload)for(const [name,canvas] of Object.entries(frames)){
+    await fetch(`${upload}/${name}.png`,{method:'POST',body:canvas.toDataURL('image/png').split(',')[1]});sent++;
+}
+document.getElementById('status').textContent=`${Object.keys(frames).length} frames`+(upload?` · uploaded ${sent}`:'');
+window.styleDone=Object.keys(frames).length;
+</script>
+</body>
+</html>
