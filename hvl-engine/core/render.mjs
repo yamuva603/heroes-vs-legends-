@@ -44,6 +44,14 @@ export function sprite(ctx, frame, x, y, facing, scale, cache, color='#74ded8',s
     ctx.restore();
 }
 
+// Reserve three ticks at either end for takeoff and upright landing.
+export function jumpSpin(actor){
+    if(!actor.jumpFlip || actor.state!=='jump' || actor.reaction)return 0;
+    const {direction,flight}=actor.jumpFlip;
+    const t=clamp((actor.age-3)/Math.max(1,flight-6),0,1);
+    return direction*2*Math.PI*t*t*(3-2*t);
+}
+
 export function visualPose(spec,state,age,facing){
     // Tag entry is a simulation state, but uses the fighter's authored dash
     // silhouette until dedicated tag cels are supplied.
@@ -658,7 +666,10 @@ export function renderGame(canvas, cache){
                 // can still opt out with smoothSprites:false.
                 if(a.spec.smoothSprites!==false)c.imageSmoothingEnabled=true;
                 const stateName=a.reaction?.clip??a.state,age=a.reaction?.age??a.age;
-                const requested=visualPose(a.spec,stateName,age,a.facing);
+                const spin=jumpSpin(a);
+                const tucked=Math.abs(spin)>.55 && Math.abs(spin)<2*Math.PI-.55;
+                // Use the knees-up jump cel for the rotation, then open out.
+                const requested=visualPose(a.spec,stateName,tucked?12:age,a.facing);
                 // If this pose's cels aren't available and nothing was drawn
                 // before (fresh tag-in, failed image), stand in with the idle
                 // pose so the fighter never disappears from the screen.
@@ -671,6 +682,12 @@ export function renderGame(canvas, cache){
                         if(readyVisual(ghost,null,cache)===ghost)drawVisual(ctx,a.spec,r.state,r.age,r.facing,screenX(r.x),screenY(r.y),zoom,cache,ghost);
                     });
                     c.save();
+                    if(spin && view===requested){
+                        const pivot=y-(tucked?62:74)*zoom;
+                        c.translate(x,pivot);
+                        c.rotate(spin);
+                        c.translate(-x,-pivot);
+                    }
                     if(visualEffect?.effect.kind==='veil'){
                         const {from,until,opacity=.55}=visualEffect.effect;
                         c.globalAlpha=1-(1-opacity)*Math.sin(Math.PI*(a.age-from+1)/(until-from+1));

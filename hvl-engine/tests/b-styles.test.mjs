@@ -55,3 +55,34 @@ test('Crimson sword chain cancels into magic',()=>{
  }
  assert.ok(actor.combo>=3)
 })
+
+import {jumpSpin} from '../core/render.mjs';
+
+test('B flips once in the launch direction in either form and lands upright',()=>{
+    for(const red of [false,true])for(const direction of [-1,0,1]){
+        const {match,actor}=start();
+        if(red)awaken(match,actor);
+        match.step({press:['jump'],left:direction<0,right:direction>0});
+        assert.equal(actor.state,'jump');
+        let peak=0;
+        for(let tick=0;tick<50 && actor.y<0;tick++){
+            const angle=jumpSpin(actor);
+            if(direction)assert.ok(angle*direction>=peak);
+            peak=Math.max(peak,Math.abs(angle));
+            match.step();
+        }
+        assert.equal(actor.y,0);
+        assert.ok(Math.abs(peak-Math.abs(direction)*2*Math.PI)<1e-6);
+        assert.equal(jumpSpin(actor),0);
+    }
+});
+
+test('an air attack interrupts the flip',()=>{
+    const {match,actor}=start();
+    match.step({press:['jump'],right:true});
+    for(let i=0;i<8;i++)match.step();
+    assert.ok(jumpSpin(actor)>0);
+    match.step({press:['lp']});
+    assert.equal(actor.state,'air-lp');
+    assert.equal(jumpSpin(actor),0);
+});
