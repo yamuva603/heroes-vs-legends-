@@ -146,17 +146,20 @@ test('B crouches by bending his legs, not by shrinking his whole body',async()=>
     assert.ok(CUTOUT_POSES['crouch-to-sweep-load'].squat>0);
 });
 
-test('B uses the two-style frames delivered through the sprite intake',()=>{
+test('B uses the frames cut from his original 40-sequence reference sheets',()=>{
     const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url),'utf8'));
     const b=project.characters.find(c=>c.id==='arcane-katana-mage');
-    const incoming=name=>new URL('../design/incoming/arcane-katana-mage/styles/'+name,import.meta.url);
+    // The source art is the pair of delivered sheets; design/b/sheet-frames.html cuts every frame from them.
+    for(const sheet of ['B-violet.png','B-crimson.png'])
+        assert.ok(existsSync(new URL('../docs/character-sheets/'+sheet,import.meta.url)),'sheet '+sheet);
+    assert.ok(existsSync(new URL('../design/b/sheet-frames.html',import.meta.url)));
     for(const [state,animation] of Object.entries(b.animations)){
         for(const frame of animation.frames){
             const name=frame.image.slice('assets/b/'.length);
-            // Every frame is a delivered drawing named by state, kept as source art beside its asset copy.
+            // Every frame is named by state, with a Crimson copy in the alter folder.
             assert.match(name,new RegExp(`^${state}-(\\d+|startup|contact|recovery)(-\\d)?\\.png$`),state+' '+name);
-            assert.ok(existsSync(incoming(name)),'source '+name);
-            assert.ok(existsSync(incoming('alter/'+name)),'alter source '+name);
+            assert.ok(existsSync(new URL('../assets/b/'+name,import.meta.url)),'frame '+name);
+            assert.ok(existsSync(new URL('../assets/b/alter/'+name,import.meta.url)),'alter frame '+name);
         }
     }
     // Attacks have a startup, a contact and a recovery drawing, and the hit lands on a contact drawing.

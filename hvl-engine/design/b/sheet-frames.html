@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>B frames cut from the reference sheets</title>
+<style>
+    body{margin:0;background:#1b1f27;color:#dfe5ee;font:12px sans-serif}
+    header{padding:8px 12px}
+    #sheet{display:flex;flex-wrap:wrap;gap:4px;padding:4px}
+    figure{margin:0;background:#6b7280;position:relative}
+    figure canvas{width:176px;height:136px;display:block}
+    figcaption{position:absolute;left:4px;bottom:2px;font-weight:bold;text-shadow:0 1px 2px #000}
+</style>
+</head>
+<body>
+<header>B's frames cut from docs/character-sheets/B-violet.png and B-crimson.png · <span id="status">cutting…</span></header>
+<div id="sheet"></div>
+<script type="module">
+// Kbakinbode's 40-sequence sheets draw every frame of B at 45% of its
+// 440 x 340 size, with a green pivot line behind the figure, a coral floor
+// line and red contact boxes over it. This page cuts each frame out by its
+// pivot and floor, clears the panel background and the guide lines (filling
+// box lines that cross the figure from the pixels beside them), and scales it
+// back to 440 x 340 with the same anchor. Violet frames go to assets/b,
+// Crimson to assets/b/alter.
+// ?upload=<url> posts each frame as v-<name>.png and c-<name>.png.
+const SCALE=.45,CELL=[198,153],ANCHOR=[99,126];
+// Sequences on each sheet row, left panel then right panel.
+const ROWS=[['idle','walk'],['back-walk','dash'],['backdash','crouch'],['jump','land'],['block','block-low'],
+    ['block-air','hit'],['reaction-low-hit','reaction-launch'],['reaction-fall','knockdown'],['rise','recovery-roll'],
+    ['lp','hp'],['lk','hk'],['crouch-lp','crouch-lk'],['crouch-hp','crouch-hk'],['air-lp','air-lk'],['air-hp','air-hk'],
+    ['throw','reverse-throw'],['air-throw','reverse-air-throw'],['special','violet-flurry'],['arcane-lance','crescent-iai'],
+    ['alter-awakening','crimson-cataclysm']];
+// First pivot and floor on the sheet, and the steps between frames and rows.
+const PIVOT_X=[120,1720],FLOOR_Y=211,FRAME_STEP=198,ROW_STEP=180;
+const GUIDES=[[89,178,144],[214,116,118],[255,82,89]],GUTTER=[20,20,33];
+// Still Water is not on the sheets: a guard, then a palm (Violet) or a cut (Crimson).
+const BORROWED={'still-water-startup':['block-1','block-1'],'still-water-contact':['block-1','block-1'],
+    'still-water-recovery':['lp-contact','hp-contact']};
+
+const near=(r,g,b,c,t)=>Math.abs(r-c[0])<=t&&Math.abs(g-c[1])<=t&&Math.abs(b-c[2])<=t;
+async function loadSheet(name){
+    const img=new Image();img.src='../../docs/character-sheets/'+name;await img.decode();
+    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+    const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);
+    return {data:x.getImageData(0,0,c.width,c.height).data,width:c.width};
+}
+function cut(sheet,pivotX,floorY){
+    const {data:d,width:w}=sheet,[W,H]=CELL,x0=pivotX-ANCHOR[0],y0=floorY-ANCHOR[1];
+    const at=(x,y)=>((y0+y)*w+x0+x)*4;
+    let k=at(6,6);if(near(d[k],d[k+1],d[k+2],GUTTER,3))k=at(6,30);
+    const bg=[d[k],d[k+1],d[k+2]];
+    const out=new Uint8ClampedArray(W*H*4),guide=new Uint8Array(W*H);
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+        const s=at(x,y),t=(y*W+x)*4,r=d[s],g=d[s+1],b=d[s+2];
+        if(GUIDES.some(c=>near(r,g,b,c,22))){guide[y*W+x]=1;continue;}
+        if(near(r,g,b,GUTTER,3))continue;
+        const dist=Math.max(Math.abs(r-bg[0]),Math.abs(g-bg[1]),Math.abs(b-bg[2]));
+        if(dist<7)continue;
+        // Soft edges were blended over the panel: take the panel back out.
+        const a=Math.min(1,(dist-6)/34);
+        out[t]=bg[0]+(r-bg[0])/a;out[t+1]=bg[1]+(g-bg[1])/a;out[t+2]=bg[2]+(b-bg[2])/a;out[t+3]=a*255;
+    }
+    // Guide pixels with figure on both sides were drawn over the body: fill them.
+    const steps=[[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]];
+    for(let pass=0;pass<2;pass++)for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+        const t=(y*W+x)*4;if(!guide[y*W+x]||out[t+3])continue;
+        const nb=steps.map(([dx,dy])=>{const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)return null;const q=(yy*W+xx)*4;return out[q+3]>128?q:null;});
+        const across=(nb[0]!==null||nb[4]!==null)&&(nb[1]!==null||nb[5]!==null),down=(nb[2]!==null||nb[6]!==null)&&(nb[3]!==null||nb[7]!==null);
+        if(!across&&!down)continue;
+        const ks=nb.filter(q=>q!==null);for(let ch=0;ch<4;ch++)out[t+ch]=ks.reduce((sum,q)=>sum+out[q+ch],0)/ks.length;
+    }
+    const small=document.createElement('canvas');small.width=W;small.height=H;small.getContext('2d').putImageData(new ImageData(out,W,H),0,0);
+    const twice=document.createElement('canvas');twice.width=W*2;twice.height=H*2;
+    const tx=twice.getContext('2d');tx.imageSmoothingEnabled=false;tx.drawImage(small,0,0,W*2,H*2);
+    const frame=document.createElement('canvas');frame.width=Math.round(W/SCALE);frame.height=Math.round(H/SCALE);
+    const fx=frame.getContext('2d');fx.imageSmoothingQuality='high';fx.drawImage(twice,0,0,frame.width,frame.height);
+    return frame;
+}
+
+const project=await (await fetch('../../project.json')).json();
+const b=project.characters.find(c=>c.id==='arcane-katana-mage');
+const names=state=>b.animations[state].frames.map(f=>f.image.split('/').pop().replace(/\.png$/,''));
+const sheets={v:await loadSheet('B-violet.png'),c:await loadSheet('B-crimson.png')};
+const frames={},panel=document.getElementById('sheet');
+const show=(name,canvas)=>{const f=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=name;f.append(canvas,cap);panel.append(f);};
+ROWS.forEach((row,r)=>row.forEach((state,side)=>names(state).forEach((name,i)=>{
+    for(const form of ['v','c'])frames[form+'-'+name]=cut(sheets[form],PIVOT_X[side]+FRAME_STEP*i,FLOOR_Y+ROW_STEP*r);
+})));
+for(const [name,[violet,crimson]] of Object.entries(BORROWED)){frames['v-'+name]=frames['v-'+violet];frames['c-'+name]=frames['c-'+crimson];}
+const missing=Object.keys(b.animations).flatMap(names).filter(n=>!frames['v-'+n]||!frames['c-'+n]);
+for(const [name,canvas] of Object.entries(frames))show(name,canvas);
+const upload=new URLSearchParams(location.search).get('upload');let sent=0;
+if(upload)for(const [name,canvas] of Object.entries(frames)){
+    await fetch(`${upload}/${name}.png`,{method:'POST',body:canvas.toDataURL('image/png').split(',')[1]});sent++;
+}
+document.getElementById('status').textContent=`${Object.keys(frames).length} frames`+(missing.length?` · missing ${missing.join(', ')}`:'')+(upload?` · uploaded ${sent}`:'');
+window.sheetFrames=frames;window.sheetMissing=missing;window.sheetDone=true;
+</script>
+</body>
+</html>
