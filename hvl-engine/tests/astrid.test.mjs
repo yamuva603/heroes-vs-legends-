@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createMatch} from '../core/engine.mjs';
+import {preloadFighter} from '../core/render.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const setup={ids:['astrid','pulseforge-reactor'],stageId:'guy-dojo'};
@@ -202,4 +203,14 @@ test('Astrid CPU anti-airs with Seraph Pillar and dives in with Starfall Dive',(
     }
     assert(used.has('seraph-pillar'),[...used].join(', '));
     assert(used.has('starfall-dive'),[...used].join(', '));
+});
+
+test('the spear throw art loads with Astrid, so it never shows as a placeholder blob',()=>{
+    const astrid=project.characters.find(character=>character.id==='astrid');
+    const requested=new Set();
+    preloadFighter(astrid,url=>{requested.add(url);return null;});
+    for(const frame of astrid.moves.special.projectile.visual.frames)assert.ok(requested.has(frame.image),frame.image);
+    // A projectile frame whose image has not loaded is skipped, not drawn as a block.
+    const render=readFileSync(new URL('../core/render.mjs',import.meta.url),'utf8');
+    assert.match(render,/if\(sample\)\{if\(cache\(sample\.frame\.image\)\)sprite\(/);
 });

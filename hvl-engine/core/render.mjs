@@ -63,6 +63,8 @@ export function preloadFighter(spec,cache){
     const clips=[spec.animations];
     for(const model of Object.values(spec.visualModels??{}))
         clips.push(model.animations??{},model.left??{},model.right??{});
+    // Projectile art too, so a first throw never shows a placeholder.
+    for(const move of Object.values(spec.moves??{}))if(move.projectile?.visual)clips.push({projectile:move.projectile.visual});
     const assets=new Set();
     for(const collection of clips)for(const clip of Object.values(collection))for(const frame of clip.frames){
         assets.add(frame.image);
@@ -717,7 +719,9 @@ export function renderGame(canvas, cache){
         c.globalCompositeOperation='lighter';
         for(const p of state.projectiles){
             const sample=animationFrame(p.spec.visual,p.age);
-            if(sample)sprite(c,sample.frame,screenX(p.x),screenY(p.y),p.facing,zoom,cache);
+            // Drawn only once its image has loaded: the placeholder block would
+            // show as a glowing blob in additive blending.
+            if(sample){if(cache(sample.frame.image))sprite(c,sample.frame,screenX(p.x),screenY(p.y),p.facing,zoom,cache);}
             else if(p.spec.appearance==='violet-spark'){
                 c.save();c.translate(screenX(p.x),screenY(p.y));c.scale(p.facing*zoom,zoom);
                 c.fillStyle='#8541ff';c.globalAlpha=.39;c.fillRect(-33,-4,36,8);
