@@ -7,8 +7,17 @@ import {comboRecipes} from '../combo-recipes.mjs';
 // on match state, so replays stay deterministic. Fighters fall back to the
 // hand-tuned follow-ups below when no recipe fits.
 const ROUTE_MEMORY=4;
+// CPU difficulty. Normal is the reference behaviour; Easy reacts late, misses
+// guards, rarely punishes and drops combos early; Hard reacts fast, punishes
+// almost every whiff, holds its ground and favours the longest routes.
+export const CPU_LEVELS={
+    easy:{react:[10,13],guard:.45,punish:.1,maxCombo:3,routeLength:.2,hold:.45,approach:1.5,poke:.6,space:.6},
+    normal:{react:[4,6],guard:1,punish:.4,maxCombo:0,routeLength:.6,hold:1,approach:1,poke:1,space:1},
+    hard:{react:[3,4],guard:1,punish:.9,maxCombo:0,routeLength:1.6,hold:1.35,approach:.85,poke:1.4,space:1.1},
+};
+export const cpuProfile=level=>CPU_LEVELS[level]??CPU_LEVELS.normal;
 const nameHash=name=>[...name].reduce((hash,char)=>(hash*31+char.charCodeAt(0))>>>0,7);
-export function chooseCpuRoute(actor,target,state){
+export function chooseCpuRoute(actor,target,state,level='normal'){
     if(!onGround(actor)||!onGround(target))return null;
     const distance=Math.abs(actor.x-target.x),recent=actor.cpuRoutes??[];
     const signature=actor.spec.signature;
@@ -23,7 +32,7 @@ export function chooseCpuRoute(actor,target,state){
         if(distance>(at===0?recipe.gap+28:150))continue;
         if(recipe.meter&&(actor.meter+10<recipe.meter||!signatureReady))continue;
         const used=recent.lastIndexOf(recipe.name);
-        let score=10+(recipe.steps.length-at)*.6;
+        let score=10+(recipe.steps.length-at)*cpuProfile(level).routeLength;
         if(used>=0)score-=8-(recent.length-1-used)*1.5;
         if(target.life<=160&&recipe.steps.at(-1).move!=='jump')score+=recipe.meter?4:2;
         if(recipe.meter&&actor.meter>=80)score+=2;
@@ -78,7 +87,8 @@ export function chooseCpuCombo(actor,target,move,state){
 }
 
 // CPU fighters send player inputs through the same command and collision system.
-export function smartSparInput(dummy,opponent,state,side=1,careful=false,situational=false,lively=false){
+export function smartSparInput(dummy,opponent,state,side=1,careful=false,situational=false,lively=false,level='normal'){
+    const skill=cpuProfile(level);
     const distance=Math.abs(dummy.x-opponent.x);
     const toward=opponent.x>=dummy.x?{right:true}:{left:true};
     const away=toward.right?{left:true}:{right:true};
@@ -100,6 +110,8 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     if(dummy.stun)return away;
     if(own){
         if(dummy.attackOutcome!=='hit'||dummy.pending.length)return {};
+        // Easy CPUs drop their combos after a few hits.
+        if(skill.maxCombo&&state.tick<=dummy.comboUntil&&dummy.combo>=skill.maxCombo)return {};
         if(dummy.cpuRoute){
             const routed=routeInput(dummy,press,toward,away);
             if(routed)return routed;
@@ -177,13 +189,15 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     }
     // Give visible attacks a short reaction window so pressure can still catch the bot.
     const threatRange=threat?.effect?.kind==='beam'?threat.box.x+threat.box.w:120;
-    if(threat&&threat.level!=='throw'&&opponent.age>=(phase<48?4:6)&&distance<threatRange&&
+    // One guard roll per opposing attack; Normal and Hard always try to guard.
+    const guards=skill.guard>=1||roll({tick:state.tick-opponent.age},side,23)<skill.guard;
+    if(guards&&threat&&threat.level!=='throw'&&opponent.age>=(phase<48?skill.react[0]:skill.react[1])&&distance<threatRange&&
         opponent.age<threat.startup+threat.active){
         const overhead=['high','overhead'].includes(threat.level)||!onGround(opponent);
         return {...away,down:!overhead};
     }
     // In lively mode abilities come out only during plans that allow them.
-    const plan=lively&&onGround(opponent)?currentPlan(dummy,opponent,state,side,distance):null;
+    const plan=lively&&onGround(opponent)?currentPlan(dummy,opponent,state,side,distance,skill):null;
     const abilities=!plan||plan.ability;
     if(abilities&&signatureReady&&onGround(opponent)){
         if(pulse&&distance>=180&&distance<=375&&(phase<21||threat&&opponent.age>=threat.startup+threat.active))
@@ -203,7 +217,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if(distance>230&&phase>=20&&phase<34)return press('special');
     }
     if(lively){
-        const planned=livelyNeutral(dummy,opponent,state,side,distance,plan,{press,toward,away,threat});
+        const planned=livelyNeutral(dummy,opponent,state,side,distance,plan,{press,toward,away,threat},skill);
         if(planned)return planned;
         const pressed=closeRange();
         if(pressed.press)dummy.cpuLastPress=state.tick;
@@ -247,14 +261,14 @@ const TEMPER={
     'synth-dual-saber':{aggro:.55,zone:.45},
 };
 const roll=(state,side,salt)=>(Math.imul((state.tick+salt*977)^(side*0x9e37+salt),2654435761)>>>0)%1000/1000;
-function choosePlan(dummy,opponent,state,side,distance){
+function choosePlan(dummy,opponent,state,side,distance,skill=CPU_LEVELS.normal){
     const temper=TEMPER[dummy.spec.id]??{aggro:.5,zone:.3};
     const health=dummy.life/dummy.spec.life,theirs=opponent.life/opponent.spec.life;
     // Press a lead and finish a weak opponent; turtle a little when losing badly.
     const aggro=Math.min(.9,Math.max(.15,temper.aggro+(health-theirs)*.25+(theirs<.25?.2:0)-(health<.25?.12:0)));
     const cornered=Math.min(dummy.x,state.stage.width-dummy.x)<120;
     const options=[];
-    const add=(kind,weight,min,max)=>{if(weight>0)options.push({kind,weight,min,max});};
+    const add=(kind,weight,min,max)=>{weight*=skill[kind]??1;if(weight>0)options.push({kind,weight,min,max});};
     if(distance>230){
         add('approach',2,30,60);add('dash-in',aggro*1.2,1,1);
         add('hold',1.1*(1-aggro),18,36);add('zone',temper.zone*2.4,1,1);
@@ -271,18 +285,18 @@ function choosePlan(dummy,opponent,state,side,distance){
     return {kind:option.kind,until:state.tick+Math.round(option.min+(option.max-option.min)*roll(state,side,5)),
         low:roll(state,side,11)<.55,ability:roll(state,side,19)<.2+temper.zone*.45,gap:6+Math.round(roll(state,side,13)*14),poke:Math.floor(roll(state,side,17)*3)};
 }
-function currentPlan(dummy,opponent,state,side,distance){
+function currentPlan(dummy,opponent,state,side,distance,skill){
     // A new plan when the old one runs out or the CPU just took damage.
     if(!dummy.cpuPlan||state.tick>=dummy.cpuPlan.until||dummy.cpuPlanLife!==dummy.life){
-        dummy.cpuPlan=choosePlan(dummy,opponent,state,side,distance);
+        dummy.cpuPlan=choosePlan(dummy,opponent,state,side,distance,skill);
         dummy.cpuPlanLife=dummy.life;
     }
     return dummy.cpuPlan;
 }
-function livelyNeutral(dummy,opponent,state,side,distance,plan,{press,toward,away,threat}){
+function livelyNeutral(dummy,opponent,state,side,distance,plan,{press,toward,away,threat},skill=CPU_LEVELS.normal){
     // Punish an attack that whiffed or was guarded while it recovers.
     if(threat&&onGround(opponent)&&distance<100&&opponent.attackOutcome!=='hit'&&
-        opponent.age>=threat.startup+threat.active&&roll(state,side,7)<.4)return press(distance<82?'lp':'lk');
+        opponent.age>=threat.startup+threat.active&&roll(state,side,7)<skill.punish)return press(distance<82?'lp':'lk');
     if(!plan)return null;
     const end=()=>{plan.until=state.tick;};
     const ownShot=state.projectiles.some(projectile=>projectile.owner===side);

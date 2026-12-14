@@ -109,3 +109,51 @@ test('Ronin-7 CPU follows Force Saber Dash routes',()=>{
     assert.ok([...names].some(name=>/Force Dash/.test(name)),'routes: '+[...names].join(', '));
     assert.ok(dashes>0,'Ronin-7 never used Force Saber Dash');
 });
+
+test('CPU difficulty: Normal is the default and Hard beats Easy while guarding more',()=>{
+    const run=(cpuLevel,ticks)=>{
+        const match=createMatch(project,{ids:['vera-strike','synth-dual-saber'],stageId:'guy-dojo',bots:[true,true],
+            ...(cpuLevel?{cpuLevel}:{})});
+        for(let tick=0;tick<ticks;tick++)match.step();
+        return match.state.fighters.map(fighter=>[fighter.x,fighter.y,fighter.life,fighter.state].join('/')).join(' ');
+    };
+    assert.equal(run('normal',900),run(undefined,900),'normal matches the default CPU tick for tick');
+    assert.notEqual(run('hard',900),run('easy',900));
+
+    const wins={easy:0,hard:0};
+    for(const id of ['guy','synth-dual-saber'])for(const levels of [['hard','easy'],['easy','hard']]){
+        const match=createMatch(project,{ids:[id,id],stageId:'guy-dojo',bots:[true,true],cpuLevel:levels});
+        for(let tick=0;match.state.phase==='fight'&&tick<99*60;tick++)match.step();
+        const [a,b]=match.state.fighters;
+        if(a.life!==b.life)wins[a.life>b.life?levels[0]:levels[1]]++;
+    }
+    assert.ok(wins.hard>=3&&wins.hard>wins.easy,'mirror wins '+JSON.stringify(wins));
+
+    const guards=level=>{
+        const match=createMatch(project,{ids:['pulseforge-reactor','guy'],stageId:'guy-dojo',bots:[true,true],cpuLevel:[level,'normal'],
+            training:{enabled:true,infiniteHealth:true,infiniteBoth:true}});
+        let count=0,previous='';
+        for(let tick=0;tick<1800;tick++){
+            match.step();
+            const state=match.state.fighters[0].state;
+            if(state!==previous&&/^block/.test(state))count++;
+            previous=state;
+        }
+        return count;
+    };
+    const easy=guards('easy'),hard=guards('hard');
+    assert.ok(hard>easy,'hard guards '+hard+' vs easy '+easy);
+});
+
+test('CPU difficulty replays deterministically at every level',()=>{
+    for(const cpuLevel of ['easy','normal','hard']){
+        const settings={ids:['astrid','vera-strike'],stageId:'guy-dojo',bots:[true,true],cpuLevel};
+        const match=createMatch(project,settings);
+        const session=startSession(project,settings,match.state);
+        for(let tick=0;tick<600;tick++){match.step({}, {});recordTick(session,match,[{},{}],[]);}
+        const replay=replaySession(session);
+        while(!replay.done)replay.step();
+        assert.deepEqual(replay.match.state.fighters.map(f=>[f.x,f.y,f.life,f.state]),
+            match.state.fighters.map(f=>[f.x,f.y,f.life,f.state]),cpuLevel);
+    }
+});

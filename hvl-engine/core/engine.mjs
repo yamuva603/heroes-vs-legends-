@@ -362,6 +362,10 @@ export function createMatch(config,options={}) {
     const stage=options.stageId?(config.stages??[]).find(stage=>stage.id===options.stageId)??(config.stage.id===options.stageId?config.stage:null):config.stage;
     if(!stage)throw Error('Unknown stage '+options.stageId);
     const rules=config.rules??{};
+    // CPU difficulty: easy, normal (default) or hard, from the match options or project
+    // rules; a [p1,p2] pair sets each side separately.
+    const cpuSetting=options.cpuLevel??rules.cpuLevel??'normal';
+    const cpuLevel=side=>(Array.isArray(cpuSetting)?cpuSetting[side]:cpuSetting)??'normal';
     const refined=actor=>config.combatRefinement===true||actor.spec.refinedCombat===true;
     const teams=options.teams??(options.ids??config.characters.slice(0,2).map(c=>c.id)).map(id=>[id]);
     if(teams.length!==2||teams.some(team=>!Array.isArray(team)||team.length<1||team.length>3||
@@ -801,7 +805,7 @@ export function createMatch(config,options={}) {
                 if(rules.situationalCpuCombos){
                     if(sequence===1){
                         a.comboStyle=chooseCpuCombo(a,b,m,s);
-                        const route=chooseCpuRoute(a,b,s);
+                        const route=chooseCpuRoute(a,b,s,cpuLevel(1-target));
                         if(route)a.cpuRoute=route;else delete a.cpuRoute;
                     }
                     if(m.followJump)a.lastCpuFinish=0;
@@ -921,8 +925,8 @@ export function createMatch(config,options={}) {
                     break;
                 }
                 case 'smart-spar':second=teamPlay&&s.teams?.[1]?.rosterIds.length>1?
-                    teamSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu):
-                    smartSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu);break;
+                    teamSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu,cpuLevel(1)):
+                    smartSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu,cpuLevel(1));break;
                 case 'spar':{
                     const opponent=s.fighters[0],profile=dummy.spec.ai??{};
                     const distance=Math.abs(dummy.x-opponent.x),cadence=profile.cadence??24,range=profile.range??80;
@@ -937,8 +941,8 @@ export function createMatch(config,options={}) {
         const actors=s.fighters;
         const inputs=[first,second].map((input,side)=>normalizeDirections(
             options.bots?.[side]?(teamPlay&&s.teams?.[side]?.rosterIds.length>1?
-                teamSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu):
-                smartSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu)):input,config.input?.opposites));
+                teamSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu,cpuLevel(side)):
+                smartSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu,cpuLevel(side))):input,config.input?.opposites));
         if(s.freeze===0)actors.forEach((actor,side)=>{
             if(refined(actor)&&!actor.stun&&!actor.spec.moves[actor.state]&&!actor.mobilityAction&&!actor.customState)
                 actor.facing=actor.x<=actors[1-side].x?1:-1;

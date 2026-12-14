@@ -376,6 +376,7 @@ function reset(){
     matchSettings={ids:practice?['lab-bolt','lab-cinder']:[$('p1').value,$('p2').value],
         stageId:practice?'combat-lab':$('playStage').value,
         bots:[!practice&&$('bot1').checked,!practice&&$('bot2').checked],
+        cpuLevel:$('cpuLevel').value,
         training:{enabled:practice||trainingMode,dummy:practice?'idle':$('dummy').value,
             infiniteHealth:$('health').checked,infiniteBoth:!practice&&$('bot1').checked&&$('bot2').checked,infiniteMeter:$('meter').checked,
             quickWake:$('quickWake').checked,...(trainingSpacing===undefined?{}:{spacing:trainingSpacing})}};
@@ -387,7 +388,7 @@ function reset(){
     const fighters=matchSettings.teams?.flat()??matchSettings.ids;
     for(const id of new Set(fighters))preloadFighter(matchProject.characters.find(character=>character.id===id),cache);
     for(const id of ['p1','p2'])$(id).disabled=practice||matchSettings.teamPlay===true;
-    for(const id of ['playStage','bot1','bot2'])$(id).disabled=practice;
+    for(const id of ['playStage','bot1','bot2','cpuLevel'])$(id).disabled=practice;
     $('dummy').disabled=!matchSettings.training.enabled||practice||matchSettings.bots[1];
     for(const id of ['spacing','whiffFeedback'])$(id).disabled=!trainingMode;
     $('quickWake').disabled=!matchSettings.training.enabled;
@@ -485,7 +486,7 @@ $('mainMenu').onclick=showMenu;
 $('pause').onclick=()=>{togglePause();$('pause').blur();};
 $('step').onclick=()=>{if(!paused)togglePause();advance();$('step').blur();};
 $('restart').onclick=reset;
-for(const id of ['mode','p1','p2','bot1','bot2','dummy','health','meter','quickWake','spacing','playStage'])$(id).onchange=reset;
+for(const id of ['mode','p1','p2','bot1','bot2','cpuLevel','dummy','health','meter','quickWake','spacing','playStage'])$(id).onchange=reset;
 
 const char=()=>project.characters.find(c=>c.id===$('editFighter').value);
 const clip=()=>char().animations[$('animation').value];

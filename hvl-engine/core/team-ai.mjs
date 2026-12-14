@@ -4,8 +4,8 @@ import {smartSparInput} from './smart-spar.mjs';
 // Team decisions deliberately stay deterministic.  The same tick, roster and
 // fighter state always produce the same command, which keeps recordings and
 // replays reproducible while still varying the routes over a match.
-export function teamSparInput(actor, opponent, state, side=1, careful=false, situational=false, lively=false){
-    const base=smartSparInput(actor,opponent,state,side,careful,situational,lively);
+export function teamSparInput(actor, opponent, state, side=1, careful=false, situational=false, lively=false, level='normal'){
+    const base=smartSparInput(actor,opponent,state,side,careful,situational,lively,level);
     const team=state.teams?.[side];
     if(!team||!team.reserves||team.rosterIds.length<2)return base;
     const reserveAlive=team.reserves.some(reserve=>reserve?.life>0);

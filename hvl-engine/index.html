@@ -13,45 +13,14 @@
     <nav aria-label="Workspace"><button id="gameTab" class="active">Play</button><button id="studioTab">Studio</button></nav>
   </header>
   <main>
-    <section id="intro" class="intro panel">
-      <div class="intro-heading">
-        <span class="eyebrow">ARCADE START</span>
-        <h2>Choose your fight</h2>
-        <p>Select a mode, build your side, and start playing. Team modes use the P/L partner buttons.</p>
-      </div>
-      <div class="intro-grid">
-        <label>Mode<select id="introMode">
-          <option value="versus">Versus</option>
-          <option value="training">Practice</option>
-          <option value="team-training">Team practice (2v2)</option>
-          <option value="team">Team versus (2v2)</option>
-        </select></label>
-        <label>Player 1<select id="introP1"></select></label>
-        <label>Player 1 teammate<select id="introP1Tag"></select></label>
-        <label>Player 2<select id="introP2"></select></label>
-        <label>Player 2 teammate<select id="introP2Tag"></select></label>
-        <label>Stage<select id="introStage"></select></label>
-      </div>
-      <div id="introTeamNote" class="intro-note">Team practice gives Player 1 control and leaves Player 2 as the training dummy.</div>
-      <div class="row intro-actions"><button id="introStart" class="primary">Start Match</button><button id="introStudio">Open Studio</button></div>
-    </section>
+    <!-- Title menu, hexagon character select and stage select; built by menu.mjs. -->
+    <section id="intro" class="menu" aria-label="Main menu"></section>
     <section id="game" class="workspace" hidden>
       <div class="arena">
         <canvas id="arena" width="960" height="540" aria-label="HVL fighting stage"></canvas>
+        <!-- Team life bars are drawn on the canvas with the 1v1 bars; this only carries tag/assist callouts. -->
         <div id="teamHud" class="team-hud" hidden aria-label="Team status">
-          <section id="teamP1" class="team-card team-p1">
-            <div class="team-card-heading"><span id="teamP1Name">P1</span><span id="teamP1Role">ACTIVE</span></div>
-            <div class="team-life"><span id="teamP1LifeFill"></span></div>
-            <div class="team-card-meta"><span id="teamP1Life">—</span><span id="teamP1Cooldown">TAG READY · ASSIST READY</span></div>
-            <div id="teamP1Reserve" class="team-reserves"></div>
-          </section>
           <div id="teamCallout" class="team-callout" aria-live="polite"></div>
-          <section id="teamP2" class="team-card team-p2">
-            <div class="team-card-heading"><span id="teamP2Role">ACTIVE</span><span id="teamP2Name">P2</span></div>
-            <div class="team-life"><span id="teamP2LifeFill"></span></div>
-            <div class="team-card-meta"><span id="teamP2Life">—</span><span id="teamP2Cooldown">TAG READY · ASSIST READY</span></div>
-            <div id="teamP2Reserve" class="team-reserves"></div>
-          </section>
         </div>
         <div class="arena-footer"><span id="matchStatus" role="status"></span><span id="combo"></span><span id="signatures"></span></div>
       </div>
@@ -66,6 +35,7 @@
         <label>Player 1<select id="p1"></select></label><label>Player 2<select id="p2"></select></label>
         <label><input id="bot1" type="checkbox"> Player 1 adaptive bot</label>
         <label><input id="bot2" type="checkbox"> Player 2 adaptive bot</label>
+        <label>CPU difficulty<select id="cpuLevel"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
         <label>Stage<select id="playStage"></select></label>
         <label>Dummy<select id="dummy"><option value="idle">Idle</option><option value="block">Retreat and block low</option><option value="stand-guard">Standing guard drill</option><option value="crouch-guard">Crouch guard drill</option><option value="jump">Jump</option><option value="crouch">Crouch</option><option value="spar">Basic spar</option><option value="smart-spar">Adaptive spar</option><option value="playback">Project input tape</option></select></label>
         <label>Training spacing<select id="spacing"><option value="">Stage default</option><option value="64">Close</option><option value="130">Mid-range</option><option value="320">Projectile range</option></select></label>
