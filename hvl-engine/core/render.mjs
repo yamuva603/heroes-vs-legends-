@@ -245,8 +245,36 @@ function hudBar(c,x,w,y,h,side){
     else{c.moveTo(x,y);c.lineTo(x+w,y);c.lineTo(x+w-slant,y+h);c.lineTo(x,y+h);}
     c.closePath();
 }
-function drawLifeBar(c,a,side,trailLife,W,tick){
-    const w=W/2-HUD_GAP-HUD_EDGE,x=side?W/2+HUD_GAP:HUD_EDGE,y=24,h=22;
+// Head portrait in a slanted frame at the outer end of each life bar. Missing
+// portraits (Studio fighters, the combat lab) fall back to initials.
+const PORTRAIT=54;
+function drawPortrait(c,cache,spec,x,y,size,side,{dim=false,accent='#d9e4f2'}={}){
+    c.save();
+    c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=8;c.shadowOffsetY=2;
+    c.fillStyle='#0a1222';c.fillRect(x-3,y-3,size+6,size+6);
+    c.shadowColor='transparent';
+    const back=c.createLinearGradient(0,y,0,y+size);
+    back.addColorStop(0,spec?.color??'#66e8e3');back.addColorStop(1,'#0b1326');
+    c.globalAlpha=.55;c.fillStyle=back;c.fillRect(x,y,size,size);c.globalAlpha=1;
+    const image=spec&&cache?.('assets/portraits/'+spec.id+'.png');
+    if(dim)c.filter='grayscale(1) brightness(.55)';
+    if(image){
+        c.imageSmoothingEnabled=true;
+        // Portraits face right; P2's faces inward.
+        if(side){c.translate(x+size,y);c.scale(-1,1);c.drawImage(image,0,0,size,size);}
+        else c.drawImage(image,x,y,size,size);
+    }else{
+        c.font='900 '+Math.round(size*.4)+'px '+HUD_FONT;c.textAlign='center';c.fillStyle='#ffffff';
+        c.fillText((spec?.name??'?').split(/\s+/).map(part=>part[0]).join('').slice(0,2).toUpperCase(),x+size/2,y+size*.64);
+    }
+    c.restore();
+    c.save();c.lineWidth=2;c.strokeStyle=dim?'#4a5672':accent;c.strokeRect(x-1,y-1,size+2,size+2);c.restore();
+}
+function drawLifeBar(c,a,side,trailLife,W,tick,cache){
+    const px=side?W-HUD_EDGE-PORTRAIT:HUD_EDGE;
+    drawPortrait(c,cache,a.spec,px,14,PORTRAIT,side,{accent:'#ffd23a'});
+    const inner=HUD_EDGE+PORTRAIT+10;
+    const w=W/2-HUD_GAP-inner,x=side?W/2+HUD_GAP:inner,y=24,h=22;
     const ratio=clamp(a.life/a.spec.life,0,1),trailRatio=clamp(trailLife/a.spec.life,0,1);
     c.save();
     c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=8;c.shadowOffsetY=2;
@@ -271,6 +299,39 @@ function drawLifeBar(c,a,side,trailLife,W,tick){
     c.lineWidth=4;c.strokeStyle='#071022';c.lineJoin='round';
     const name=a.spec.name.toUpperCase(),nx=side?x+w-2:x+2;
     c.strokeText(name,nx,y+h+21);c.fillStyle='#ffffff';c.fillText(name,nx,y+h+21);
+    c.restore();
+}
+function drawReserves(c,team,side,W,tick,project,cache){
+    const reserves=team.rosterIds.map((id,index)=>({id,index})).filter(entry=>entry.index!==team.activeIndex);
+    const size=26,barW=132,barH=9,inner=HUD_EDGE+PORTRAIT+10;
+    reserves.forEach(({id,index},row)=>{
+        const spec=project?.characters?.find(character=>character.id===id);
+        const life=team.reserves[index]?.life??0,ratio=clamp(life/Math.max(1,spec?.life??1),0,1);
+        const y=76+row*(size+6),dead=life<=0;
+        const px=side?W-inner-size:inner;
+        drawPortrait(c,cache,spec,px,y,size,side,{dim:dead});
+        const bx=side?px-8-barW:px+size+8,by=y+4;
+        c.save();
+        hudBar(c,bx-2,barW+4,by-2,barH+4,side);c.fillStyle='#0a1222';c.fill();
+        hudBar(c,bx,barW,by,barH,side);c.fillStyle='#2a0d14';c.fill();c.clip();
+        const fill=c.createLinearGradient(0,by,0,by+barH);
+        fill.addColorStop(0,'#fff6b0');fill.addColorStop(1,'#e48a12');c.fillStyle=fill;
+        const lw=barW*ratio;c.fillRect(side?bx+barW-lw:bx,by,lw,barH);
+        c.restore();
+        hudBar(c,bx,barW,by,barH,side);c.lineWidth=1.5;c.strokeStyle='#d9e4f2';c.stroke();
+        c.save();
+        c.font='italic 900 11px '+HUD_FONT;c.textAlign=side?'right':'left';c.lineJoin='round';c.lineWidth=3;c.strokeStyle='#071022';
+        const name=(spec?.name??id).toUpperCase()+(dead?' · K.O.':''),nx=side?bx+barW:bx;
+        c.strokeText(name,nx,by+barH+12);c.fillStyle=dead?'#8b96ab':'#ffffff';c.fillText(name,nx,by+barH+12);
+        c.restore();
+    });
+    // Tag and assist readiness beside the reserve row.
+    const seconds=ticks=>Math.ceil(ticks/HZ*10)/10+'s';
+    const text=(team.tagCooldown>0?'TAG '+seconds(team.tagCooldown):'TAG ✓')+'   '+(team.assistCooldown>0?'ASSIST '+seconds(team.assistCooldown):'ASSIST ✓');
+    c.save();
+    c.font='700 11px system-ui,sans-serif';c.textAlign=side?'right':'left';c.lineJoin='round';c.lineWidth=3;c.strokeStyle='#071022';
+    const tx=side?W-inner-size-8-barW-14:inner+size+8+barW+14;
+    c.strokeText(text,tx,89);c.fillStyle=team.tagCooldown>0?'#c6d6ea':'#ffe58a';c.fillText(text,tx,89);
     c.restore();
 }
 function drawMeter(c,a,side,info,W,H,tick){
@@ -614,18 +675,19 @@ export function renderGame(canvas, cache){
         }
         c.globalAlpha=1;c.globalCompositeOperation='source-over';
         drawLayers(stage,true);
-        // Team modes draw their own life cards over the canvas, so only the
-        // timer and meters are painted here.
+        // Every mode uses the same life bar and portrait; team modes stack
+        // the reserve partner's bar underneath.
         const teamHud=Boolean(state.teams?.[0]?.reserves);
         fighters.forEach((a,i)=>{
-            if(!teamHud)drawLifeBar(c,a,i,trail[i]??a.life,W,state.tick);
+            drawLifeBar(c,a,i,trail[i]??a.life,W,state.tick,cache);
+            if(teamHud)drawReserves(c,state.teams[i],i,W,state.tick,project,cache);
             drawMeter(c,a,i,signatureReadout(a,state.tick),W,H,state.tick);
         });
         if(trainingHint){
             c.font='600 12px system-ui';c.textAlign='left';
             const width=Math.ceil(c.measureText(trainingHint).width)+14;
-            c.fillStyle='#081423e8';c.fillRect(28,teamHud?100:78,width,21);
-            c.fillStyle='#f2dfb0';c.fillText(trainingHint,35,teamHud?115:93);
+            c.fillStyle='#081423e8';c.fillRect(28,teamHud?122:86,width,21);
+            c.fillStyle='#f2dfb0';c.fillText(trainingHint,35,teamHud?137:101);
         }
         drawTimer(c,state.training?'∞':String(Math.ceil(state.roundTime/HZ)),W);
         if(state.phase==='finish')drawFinish(c,state,fighters,W,H);

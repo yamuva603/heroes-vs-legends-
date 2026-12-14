@@ -12,3 +12,80 @@ textarea {width:100%;font:inherit;font-family:monospace;resize:vertical;}
 [hidden]{display:none!important}
 /* Keep the whole 16:9 arena on screen next to the setup panel. */
 #game .arena{width:100%;max-width:max(560px,calc((100vh - 150px)*16/9));justify-self:center}
+/* ---- Arcade menu (menu.mjs): title, hexagon character select, stage select ---- */
+.menu{position:relative;min-height:min(720px,calc(100vh - 120px));border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 38%,#1f2f57 0,#0d152b 55%,#070b16 100%)}
+.menu::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.035) 0 2px,transparent 2px 4px)}
+.menu-screen{position:relative;height:100%;min-height:inherit;padding:26px clamp(14px,3vw,40px)}
+.menu-title{display:grid;place-items:center;align-content:center;gap:26px}
+.menu-logo{display:grid;justify-items:center;line-height:.86;font-family:"Arial Black","Segoe UI Black",Impact,sans-serif;font-style:italic;text-transform:uppercase}
+.menu-logo span{background:linear-gradient(#fff8c8,#ffb02a 60%,#c4561c);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 0 #3a0d0a) drop-shadow(0 0 18px rgba(255,160,40,.35))}
+.menu-logo-top,.menu-logo-bottom{font-size:clamp(44px,8vw,92px);letter-spacing:-.03em}
+.menu-logo-amp{font-size:clamp(28px,4vw,46px)}
+.menu-list{display:grid;gap:8px;width:min(420px,90%)}
+.menu-item{display:grid;gap:1px;text-align:left;padding:10px 18px;border-radius:4px;border:1px solid #2b3c62;
+  background:linear-gradient(90deg,rgba(20,31,58,.92),rgba(13,21,42,.6));clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);cursor:pointer;transition:transform .08s}
+.menu-item b{font:italic 900 19px "Arial Black","Segoe UI Black",Impact,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#e9f1ff}
+.menu-item small{color:var(--muted);font-size:12px}
+.menu-item.active,.menu-item:focus-visible{outline:none;transform:translateX(10px);border-color:#ffd23a;background:linear-gradient(90deg,#5a3a0c,#2a1c08 70%,rgba(13,21,42,.6))}
+.menu-item.active b{color:#fff3c4}
+.menu-help{color:var(--muted);font-size:12px;text-align:center}
+.menu-select{display:grid;grid-template-columns:minmax(140px,1fr) auto minmax(140px,1fr);grid-template-rows:auto 1fr auto;gap:10px 18px;align-items:center}
+.menu-head{grid-column:1/-1;display:grid;justify-items:center;gap:2px}
+.menu-mode{font:700 11px ui-monospace,monospace;letter-spacing:.2em;color:#ffd23a}
+.menu-prompt{font:italic 900 clamp(18px,2.4vw,26px) "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;text-align:center}
+.menu-side{display:grid;justify-items:center;gap:4px;align-self:stretch;align-content:end;padding:10px;border-radius:12px;opacity:.72;transition:opacity .15s}
+.menu-side.picking{opacity:1}
+.menu-side-tag{font:italic 900 22px "Arial Black",Impact,sans-serif;padding:0 14px;border-radius:4px;color:#071022;justify-self:start}
+.menu-side-p1 .menu-side-tag{background:#66e8e3}.menu-side-p2 .menu-side-tag{background:#ff5a6a;justify-self:end}
+.menu-side.picking .menu-side-tag{box-shadow:0 0 18px currentColor}
+.menu-preview{width:100%;max-width:320px;aspect-ratio:320/300;height:auto}
+.menu-side-name{font:italic 900 clamp(20px,2.6vw,30px) "Arial Black",Impact,sans-serif;text-transform:uppercase;color:#fff;letter-spacing:.01em;text-align:center}
+.menu-side-role{color:#ffd23a;font-size:12px;letter-spacing:.06em;text-transform:uppercase;text-align:center;min-height:1.3em}
+.menu-side-bio{color:var(--muted);font-size:12px;text-align:center;max-width:300px;min-height:3em}
+.menu-slots{display:flex;gap:8px;margin-top:4px}
+.menu-slot{width:54px;height:54px;border-radius:6px;border:1px dashed #3a4f78;display:grid;place-items:center;color:#56698f;font-weight:900;overflow:hidden;background:#0b1326}
+.menu-slot.filled{border:2px solid #ffd23a}.menu-slot img{width:100%;height:100%;object-fit:cover}
+.menu-hex{--hw:clamp(62px,7.4vw,112px);--hh:calc(var(--hw)*1.1547);position:relative;
+  width:calc(var(--cols)*var(--hw) + 12px);height:calc(var(--rows)*var(--hh)*.75 + var(--hh)*.25 + 12px)}
+.menu-cell{position:absolute;width:var(--hw);height:var(--hh);padding:0;border:0;cursor:pointer;
+  left:calc(50% + var(--x)*var(--hw) - var(--hw)/2);top:calc(50% + var(--y)*var(--hh) - var(--hh)/2);
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#3a4f78;transition:transform .1s,filter .1s}
+.menu-cell::before{content:"";position:absolute;inset:3px;clip-path:inherit;
+  background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--tint,#66e8e3) 45%,#0b1326),#0b1326 78%)}
+.menu-cell img{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);object-fit:cover;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.menu-cell-name{position:absolute;left:0;right:0;bottom:20%;font:italic 900 10px "Arial Black",Impact,sans-serif;text-transform:uppercase;
+  color:#fff;text-shadow:0 1px 0 #000,0 0 4px #000;letter-spacing:.04em}
+.menu-random{position:absolute;inset:0;display:grid;place-items:center;font:900 40px "Arial Black",Impact,sans-serif;color:#ffd23a}
+.menu-cell-emblem{cursor:default;background:#d6b25a}
+.menu-cell-emblem::before{background:radial-gradient(circle,#3a2108,#120a03 80%)}
+.menu-cell-emblem span{position:absolute;inset:0;display:grid;place-items:center;font:italic 900 26px "Arial Black",Impact,sans-serif;color:#ffd23a}
+.menu-cell.locked{cursor:default;background:#1c2742}.menu-cell.locked::before{background:#0d1428}
+.menu-cell.taken{filter:grayscale(1) brightness(.55)}
+.menu-cell.cursor-p1{background:#66e8e3;transform:scale(1.1);z-index:2;filter:drop-shadow(0 0 10px #66e8e3)}
+.menu-cell.cursor-p2{background:#ff5a6a;transform:scale(1.1);z-index:2;filter:drop-shadow(0 0 10px #ff5a6a)}
+.menu-foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.menu-back{min-width:90px}
+.menu-stage{display:grid;grid-template-rows:auto auto 1fr auto;gap:18px;justify-items:center}
+.menu-versus{display:flex;align-items:center;gap:22px;flex-wrap:wrap;justify-content:center}
+.menu-versus-team{display:flex;align-items:center;gap:6px}
+.menu-versus-team img{width:64px;height:64px;border-radius:8px;border:2px solid #66e8e3;background:#0b1326;object-fit:cover}
+.menu-versus-p2 img{border-color:#ff5a6a}
+.menu-versus-team b{font:italic 900 16px "Arial Black",Impact,sans-serif;text-transform:uppercase;margin:0 6px}
+.menu-versus-p2{flex-direction:row-reverse}
+.menu-versus-vs{font:italic 900 34px "Arial Black",Impact,sans-serif;color:#ffd23a}
+.menu-stages{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-self:center}
+.menu-stage-card{display:grid;gap:8px;padding:8px;width:min(520px,86vw);border-radius:10px;border:2px solid #2b3c62;background:#0b1326;cursor:pointer}
+.menu-stage-card.active{border-color:#ffd23a;box-shadow:0 0 24px rgba(255,210,58,.3)}
+.menu-stage-art{aspect-ratio:16/9;border-radius:6px;background:#132138 center/cover no-repeat;image-rendering:pixelated}
+.menu-stage-card b{font:italic 900 20px "Arial Black",Impact,sans-serif;text-transform:uppercase}
+.menu-fight{font:italic 900 20px "Arial Black",Impact,sans-serif;text-transform:uppercase;padding:10px 34px}
+.menu-stage .menu-foot{width:100%}
+@media(max-width:620px){.menu-select{grid-template-columns:1fr 1fr}.menu-hex{grid-column:1/-1;grid-row:2;justify-self:center}.menu-side{grid-row:3}}
+/* Menu buttons keep their own colours over the global button hover style. */
+.menu-stage-card,.menu-stage-card:hover{background:#0b1326;color:#fff}
+.menu-cell:hover{color:inherit}.menu-cell.locked:hover{background:#1c2742}
+.menu-item:hover{color:inherit}
+.menu-preview{background:none!important;border:0!important}

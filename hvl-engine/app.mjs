@@ -6,6 +6,7 @@ import {makeDemo} from './demo.mjs';
 import {assetReferences,auditAssets,mergePackageAssets,portablePackage,renameAsset,resolveAsset} from './core/assets.mjs';
 import {animationChecklist,animationRequirements,createFighterTemplate,qualityReport} from './core/content-tools.mjs';
 import {labLessons,makeCombatLab} from './combat-lab.mjs';
+import {createMenu} from './menu.mjs';
 const $=id=>document.getElementById(id);
 const defaults=validate(await (await fetch('./project.json')).json());
 const retiredCharacterIds=new Set(['pulseforge','velastrike']);
@@ -294,59 +295,38 @@ function setFighters(){
     fill('p1',entries,$('p1').value||project.defaultFighters?.[0]||entries[0][0]);
     fill('p2',entries,$('p2').value||project.defaultFighters?.[1]||entries[1][0]);
     fill('editFighter',entries,$('editFighter').value||project.defaultFighters?.[0]||entries[0][0]);
-    const defaultP1=project.defaultFighters?.[0]??entries[0][0];
-    const defaultP2=project.defaultFighters?.[1]??entries[1]?.[0]??entries[0][0];
-    const teamDefaults=project.teamMode?.rosters??[[defaultP1,defaultP2],[defaultP2,defaultP1]];
-    const rosterDefaults=[[defaultP1,teamDefaults[0]?.[1]??defaultP2],[defaultP2,teamDefaults[1]?.[1]??defaultP1]];
-    const introEntries=['introP1','introP1Tag','introP2','introP2Tag'];
-    const introValues=Object.fromEntries(introEntries.map(id=>[id,$(id).value]));
-    fill('introP1',entries,introValues.introP1||rosterDefaults[0][0]);
-    fill('introP1Tag',entries,introValues.introP1Tag||rosterDefaults[0][1]);
-    fill('introP2',entries,introValues.introP2||rosterDefaults[1][0]);
-    fill('introP2Tag',entries,introValues.introP2Tag||rosterDefaults[1][1]);
     for(const id of ['p1','p2','editFighter']){
         const select=$(id);
         for(const option of select.options)option.hidden=['pulseforge','velastrike'].includes(option.value);
         if(select.selectedOptions[0]?.hidden)
             select.value=[...select.options].find(option=>!option.hidden)?.value??'';
     }
-    fill('playStage',[project.stage,...(project.stages??[])].map(stage=>[stage.id,stage.name]),
-        $('playStage').value||project.defaultTrainingStage);
-    fill('introStage',[project.stage,...(project.stages??[])].map(stage=>[stage.id,stage.name]),
-        $('introStage').value||project.defaultTrainingStage);
-    for(const id of introEntries){
-        const select=$(id);
-        for(const option of select.options)option.hidden=['pulseforge','velastrike'].includes(option.value);
-        if(select.selectedOptions[0]?.hidden)
-            select.value=[...select.options].find(option=>!option.hidden)?.value??'';
-    }
+    fill('playStage',playableStages().map(stage=>[stage.id,stage.name]),$('playStage').value||playableStages()[0]?.id);
     for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
-    for(const value of ['team','team-training'])$('introMode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
-    if(!project.teamMode&&['team','team-training'].includes($('introMode').value))$('introMode').value='versus';
-    updateIntroMode();
+    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),onStart:startFromMenu,onStudio:()=>tab(true)});
 }
-function updateIntroMode(){
-    const team=['team','team-training'].includes($('introMode').value);
-    for(const id of ['introP1Tag','introP2Tag'])$(id).disabled=!team;
-    $('introTeamNote').textContent=team?
-        ($('introMode').value==='team-training'?'Team practice gives Player 1 control and leaves Player 2 as the training dummy.':'Both sides are playable; P tags and L calls the reserve assist.'):
-        'Choose a fighter for each side. Teammate slots are used when you select a team mode.';
+// Players see Tokyo Station only; the other stages stay in project.json for
+// tests and Studio. Legacy fighters stay hidden from every roster.
+const PLAYABLE_STAGES=['tokyo-station'];
+const HIDDEN_FIGHTERS=['pulseforge','velastrike'];
+let menu;
+function playableStages(){
+    const all=[project.stage,...(project.stages??[])];
+    const chosen=all.filter(stage=>PLAYABLE_STAGES.includes(stage?.id));
+    return chosen.length?chosen:all.slice(0,1);
 }
-function introTeam(){
-    const all=project.characters.map(character=>character.id);
-    const fallback=(primary,other)=>other!==primary&&all.includes(other)?other:all.find(id=>id!==primary)??primary;
-    const p1=$('introP1').value,p2=$('introP2').value;
-    return [[p1,fallback(p1,$('introP1Tag').value)],[p2,fallback(p2,$('introP2Tag').value)]];
+function playableRoster(){
+    return project.characters.map(character=>character.id).filter(id=>!HIDDEN_FIGHTERS.includes(id));
 }
-function startIntro(){
-    const introMode=$('introMode').value;
-    const mode=introMode==='training'?'training':introMode;
-    $('mode').value=mode;
-    $('p1').value=$('introP1').value;
-    $('p2').value=$('introP2').value;
-    $('playStage').value=$('introStage').value;
-    teamRosterSelections=['team','team-training'].includes(introMode)?introTeam():null;
+function startFromMenu({mode,cpu,ids,teams,stageId}){
+    $('mode').value=project.teamMode||!teams?mode:'versus';
+    $('p1').value=ids[0];
+    $('p2').value=ids[1];
+    $('playStage').value=stageId;
+    $('bot1').checked=false;
+    $('bot2').checked=!!cpu;
+    teamRosterSelections=teams&&project.teamMode?teams:null;
     matchStarted=true;
     reset();
     $('intro').hidden=true;$('game').hidden=false;
@@ -360,6 +340,7 @@ function showMenu(){
     matchStarted=false;
     paused=false;
     $('game').hidden=true;$('studio').hidden=true;$('intro').hidden=false;
+    menu?.show();
     $('gameTab').classList.add('active');$('studioTab').classList.remove('active');
 }
 function reset(){
@@ -479,9 +460,6 @@ function advance(){
     sound(match.state.events);
 }
 const clock=fixedClock(advance);
-$('introStart').onclick=startIntro;
-$('introMode').onchange=updateIntroMode;
-$('introStudio').onclick=()=>tab(true);
 $('mainMenu').onclick=showMenu;
 $('pause').onclick=()=>{togglePause();$('pause').blur();};
 $('step').onclick=()=>{if(!paused)togglePause();advance();$('step').blur();};
@@ -800,33 +778,6 @@ function teamSpec(id,display){
         matchProject?.characters?.find(character=>character.id===id)||
         project.characters.find(character=>character.id===id);
 }
-function fighterInitials(spec){
-    return (spec?.name??'?').split(/\s+/).map(part=>part[0]).join('').slice(0,2).toUpperCase();
-}
-function renderTeamPanel(side,team,display){
-    const prefix='teamP'+(side+1),actor=display.fighters[side],spec=actor.spec;
-    const life=Math.max(0,Math.min(1,actor.life/Math.max(1,spec.life)));
-    $(prefix+'Name').textContent=spec.name;
-    $(prefix+'Role').textContent='ACTIVE';
-    $(prefix+'LifeFill').style.width=(life*100).toFixed(1)+'%';
-    $(prefix+'Life').textContent=Math.max(0,Math.ceil(actor.life))+' / '+spec.life;
-    const tag=team.tagCooldown>0?Math.ceil(team.tagCooldown/HZ*10)/10+'s':'TAG READY';
-    const assist=team.assistCooldown>0?Math.ceil(team.assistCooldown/HZ*10)/10+'s':'ASSIST READY';
-    $(prefix+'Cooldown').textContent=tag+' · '+assist;
-    const reserves=$(prefix+'Reserve');reserves.replaceChildren();
-    for(const [index,id] of team.rosterIds.entries()){
-        const reserve=team.reserves[index],reserveSpec=teamSpec(id,display),entry=document.createElement('div');
-        const active=index===team.activeIndex,lifeValue=active?actor.life:reserve?.life??0;
-        entry.className='team-reserve '+(active?'active':lifeValue>0?'ready':'dead');
-        const badge=document.createElement('span');badge.className='team-reserve-badge';badge.textContent=fighterInitials(reserveSpec);
-        const copy=document.createElement('span');
-        const name=document.createElement('b');name.textContent=reserveSpec?.name??id;
-        const health=document.createElement('small');health.className='team-reserve-life';health.textContent=lifeValue>0?Math.ceil(lifeValue)+' HP':'KO';
-        copy.append(name,health);
-        if(side===1)entry.append(copy,badge);else entry.append(badge,copy);
-        reserves.append(entry);
-    }
-}
 function renderTeamHud(display,presentation=[]){
     const hud=$('teamHud'),teams=display.teams;
     if(!hud||!teams?.[0]?.reserves){if(hud)hud.hidden=true;return;}
@@ -841,7 +792,6 @@ function renderTeamHud(display,presentation=[]){
         teamCallout.until=display.tick+30;
     }
     $('teamCallout').textContent=teamCallout.until>=display.tick?teamCallout.text:'';
-    renderTeamPanel(0,teams[0],display);renderTeamPanel(1,teams[1],display);
 }
 function finishAttackAttempt(){
     const attempt=attackAttempt;

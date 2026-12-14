@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HVL portrait cropper</title>
+<style>
+body{background:#0b1222;color:#dfe8f5;font:13px system-ui;margin:16px}
+.row{display:flex;gap:18px;align-items:flex-end;margin-bottom:14px}
+canvas{image-rendering:pixelated;background:repeating-conic-gradient(#1a2440 0 25%,#141c33 0 50%) 0 0/16px 16px}
+.card{display:flex;flex-direction:column;gap:6px;align-items:center}
+</style>
+</head>
+<body>
+<h1>Portrait crops</h1>
+<p>Head portraits are cropped from each fighter's approved idle frame. The red box on the left is the crop; the right is the 128 px portrait.
+<code>?upload=&lt;url&gt;</code> posts each portrait as <code>&lt;id&gt;.png</code>.</p>
+<div id="out"></div>
+<script type="module">
+// Crop box per fighter, in source pixels of the idle frame: [left, top, size].
+// Boxes are chosen by eye from the idle frame so the face, hair and shoulders fill the square.
+export const CROPS={
+    guy:{image:'assets/guy/detail-ready.png',box:[136,64,46]},
+    'pulseforge-reactor':{image:'assets/pulseforge-reactor/ready.png',box:[116,72,50]},
+    'vera-strike':{image:'assets/vera-strike/ready-sharp.png',box:[116,80,50]},
+    astrid:{image:'assets/astrid/ready-alt.png',box:[96,24,54]},
+    'synth-dual-saber':{image:'assets/synth-dual-saber/ready.png',box:[205,128,46]},
+};
+const SIZE=128;
+const params=new URLSearchParams(location.search);
+const override=params.get('boxes')?JSON.parse(params.get('boxes')):{};
+const load=src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src='../../'+src;});
+// Auto box: top of the opaque silhouette, ignoring thin glowing blades.
+function autoBox(img){
+    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+    const g=c.getContext('2d');g.drawImage(img,0,0);
+    const d=g.getImageData(0,0,c.width,c.height).data;
+    let top=-1,bottom=0;
+    const rowCount=y=>{let n=0;for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4+3]>120)n++;return n;};
+    for(let y=0;y<c.height;y++){const n=rowCount(y);if(n>=10&&top<0)top=y;if(n)bottom=y;}
+    const size=Math.round((bottom-top)*.32);
+    let sum=0,count=0;
+    for(let y=top;y<top+size*.6;y++)for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4+3]>120){sum+=x;count++;}
+    const cx=sum/Math.max(1,count);
+    return [Math.round(cx-size/2),Math.max(0,top-Math.round(size*.08)),size];
+}
+window.portraits={};
+const out=document.getElementById('out');
+for(const [id,crop] of Object.entries(CROPS)){
+    const img=await load(crop.image);
+    const box=override[id]??(crop.box[2]?crop.box:autoBox(img));
+    const [bx,by,bs]=box;
+    const view=document.createElement('canvas');view.width=img.width;view.height=img.height;
+    const v=view.getContext('2d');v.drawImage(img,0,0);v.strokeStyle='#ff3048';v.lineWidth=2;v.strokeRect(bx,by,bs,bs);
+    const portrait=document.createElement('canvas');portrait.width=portrait.height=SIZE;
+    const p=portrait.getContext('2d');p.imageSmoothingEnabled=true;p.imageSmoothingQuality='high';
+    p.drawImage(img,bx,by,bs,bs,0,0,SIZE,SIZE);
+    const row=document.createElement('div');row.className='row';
+    const card=document.createElement('div');card.className='card';card.append(portrait,Object.assign(document.createElement('b'),{textContent:id+' '+JSON.stringify(box)}));
+    row.append(view,card);out.append(row);
+    window.portraits[id]={box,data:portrait.toDataURL('image/png')};
+}
+const upload=params.get('upload');
+if(upload){
+    for(const [id,{data}] of Object.entries(window.portraits)){
+        // The receiver takes the PNG as base64 text.
+        await fetch(upload+'/'+id+'.png',{method:'POST',body:data.split(',')[1]});
+    }
+}
+window.portraitsDone=true;
+</script>
+</body>
+</html>

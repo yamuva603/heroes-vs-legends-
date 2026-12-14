@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import {hexLayout,MENU_MODES} from '../menu.mjs';
+
+const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
+const app=readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const hidden=['pulseforge','velastrike'];
+const roster=project.characters.filter(character=>!hidden.includes(character.id));
+
+test('character select cells fill out a hexagon around the centre emblem',()=>{
+    const distance=cell=>Math.max(Math.abs(cell.q),Math.abs(cell.r),Math.abs(cell.q+cell.r));
+    const six=hexLayout(6);
+    assert.equal(six.length,6);
+    assert.ok(six.every(cell=>distance(cell)===1),'the first six cells ring the centre');
+    assert.equal(new Set(six.map(cell=>cell.q+','+cell.r)).size,6);
+    // Roster plus Random fills ring one exactly; a bigger roster opens a full second ring.
+    const cells=hexLayout(roster.length+1).length;
+    assert.ok(cells>=roster.length+1&&[6,18,36].includes(cells),'whole rings only: '+cells);
+    const grown=hexLayout(7);
+    assert.equal(grown.length,18);
+    assert.equal(grown.filter(cell=>distance(cell)===2).length,12);
+});
+
+test('every selectable fighter has a head portrait and an idle animation',()=>{
+    for(const fighter of roster){
+        assert.ok(existsSync(new URL('../assets/portraits/'+fighter.id+'.png',import.meta.url)),fighter.id+' portrait');
+        assert.ok(fighter.animations?.idle?.frames?.length,fighter.id+' idle');
+    }
+});
+
+test('the menu offers every mode and Tokyo Station is the only playable stage',()=>{
+    assert.deepEqual(MENU_MODES.map(mode=>mode.id),['arcade','versus','team','team-cpu','training','team-training','studio']);
+    assert.match(app,/const PLAYABLE_STAGES=\['tokyo-station'\];/);
+    assert.ok([project.stage,...(project.stages??[])].some(stage=>stage.id==='tokyo-station'));
+    assert.match(html,/<section id="intro" class="menu"/);
+    assert.match(app,/import \{createMenu\} from '\.\/menu\.mjs';/);
+});
+
+test('team modes draw stacked life bars on the canvas instead of DOM cards',()=>{
+    const render=readFileSync(new URL('../core/render.mjs',import.meta.url),'utf8');
+    assert.match(render,/drawLifeBar\(c,a,i,trail\[i\]\?\?a\.life,W,state\.tick,cache\);\n\s+if\(teamHud\)drawReserves\(/);
+    assert.ok(!html.includes('teamP1LifeFill'),'old team cards are gone');
+});

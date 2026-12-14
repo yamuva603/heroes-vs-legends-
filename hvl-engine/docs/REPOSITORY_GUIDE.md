@@ -20,6 +20,7 @@ docs/       Character sheets and contributor-facing reference material
 | Files | Purpose |
 | --- | --- |
 | `index.html`, `app.mjs`, `style.css` | Browser shell, menus, Studio, HUD and input wiring |
+| `menu.mjs` | Title menu, hexagon character select and stage select |
 | `project.json` | Current portable roster, stage, move and asset configuration |
 | `core/*.mjs` | Gameplay systems; keep these independent of the DOM |
 | `tests/*.test.mjs` | Automated gameplay and schema coverage |

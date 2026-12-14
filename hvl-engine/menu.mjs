@@ -1,0 +1,283 @@
+// Arcade front end: title menu -> hexagon character select -> stage select.
+// DOM-only wiring kept apart from app.mjs; it hands the finished choice back
+// through onStart and never touches the match itself.
+
+export const MENU_MODES=[
+    {id:'arcade',label:'Arcade',hint:'One player against the CPU',mode:'versus',cpu:true},
+    {id:'versus',label:'Versus',hint:'Two players, one fighter each',mode:'versus'},
+    {id:'team',label:'Team Versus',hint:'Two players, 2 v 2 with tags and assists',mode:'team',team:true},
+    {id:'team-cpu',label:'Team vs CPU',hint:'Your pair against a CPU pair',mode:'team',team:true,cpu:true},
+    {id:'training',label:'Training',hint:'Practice against a dummy',mode:'training'},
+    {id:'team-training',label:'Team Training',hint:'Practice tags and assists',mode:'team-training',team:true},
+    {id:'studio',label:'Studio',hint:'Edit fighters, moves and stages'},
+];
+
+// Pointy-top hexagon cells laid out ring by ring around a centre emblem, so
+// the roster always fills out a hexagon. Cells past the roster stay locked.
+export function hexLayout(count){
+    const cells=[];
+    for(let ring=1;cells.length<count;ring++){
+        // Every axial cell at this distance from the centre, clockwise from the top left.
+        const around=[];
+        for(let q=-ring;q<=ring;q++)for(let r=-ring;r<=ring;r++)
+            if(Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))===ring)around.push({q,r,x:q+r/2,y:r*.75});
+        const angle=cell=>(Math.atan2(cell.y,cell.x)+Math.PI*2.5+.01)%(Math.PI*2);
+        cells.push(...around.sort((a,b)=>angle(a)-angle(b)));
+    }
+    return cells;
+}
+
+export function createMenu({root,project,roster,stages,onStart,onStudio}){
+    const fighters=roster.map(id=>project.characters.find(character=>character.id===id)).filter(Boolean);
+    const RANDOM={id:'random',name:'Random',color:'#d6b25a'};
+    const entries=[...fighters,RANDOM];
+    const layout=hexLayout(entries.length);
+    let screen='title',choice=MENU_MODES[0],titleIndex=0,picks=[[],[]],cursor=0,stageIndex=0,animation=0;
+
+    const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
+    const portrait=id=>'assets/portraits/'+id+'.png';
+    root.replaceChildren();
+
+    // ---- Title screen -------------------------------------------------
+    const title=el('div','menu-screen menu-title');
+    const logo=el('div','menu-logo');
+    logo.append(el('span','menu-logo-top','MYTHS'),el('span','menu-logo-amp','&'),el('span','menu-logo-bottom','MAYHEM'));
+    const list=el('div','menu-list');list.setAttribute('role','menu');
+    const titleButtons=MENU_MODES.map((mode,index)=>{
+        const button=el('button','menu-item');button.setAttribute('role','menuitem');
+        button.append(el('b','',mode.label),el('small','',mode.hint));
+        button.onmouseenter=()=>{titleIndex=index;paintTitle();};
+        button.onclick=()=>{titleIndex=index;pickMode();};
+        list.append(button);return button;
+    });
+    title.append(logo,list,el('p','menu-help','W / S or arrows to move · Enter or U to choose'));
+
+    // ---- Character select ---------------------------------------------
+    const select=el('div','menu-screen menu-select');
+    const selectHead=el('div','menu-head');
+    const selectMode=el('span','menu-mode'),selectPrompt=el('h2','menu-prompt');
+    selectHead.append(selectMode,selectPrompt);
+    const sides=[0,1].map(side=>{
+        const panel=el('section','menu-side menu-side-'+(side?'p2':'p1'));
+        const tag=el('span','menu-side-tag');
+        const canvas=el('canvas','menu-preview');canvas.width=320;canvas.height=300;
+        const name=el('h3','menu-side-name'),role=el('span','menu-side-role'),bio=el('p','menu-side-bio');
+        const slots=el('div','menu-slots');
+        panel.append(tag,canvas,name,role,bio,slots);
+        return {panel,tag,canvas,name,role,bio,slots};
+    });
+    const grid=el('div','menu-hex');
+    const span=layout.reduce((m,c)=>({x:Math.max(m.x,Math.abs(c.x)),y:Math.max(m.y,Math.abs(c.y))}),{x:0,y:0});
+    grid.style.setProperty('--cols',String(span.x*2+1));grid.style.setProperty('--rows',String(span.y*2+1.33));
+    const center=el('div','menu-cell menu-cell-emblem');center.append(el('span','','VS'));
+    center.style.setProperty('--x','0');center.style.setProperty('--y','0');
+    grid.append(center);
+    const cells=layout.map((spot,index)=>{
+        const entry=entries[index],cell=el('button','menu-cell');
+        cell.style.setProperty('--x',String(spot.x));cell.style.setProperty('--y',String(spot.y));
+        if(!entry){cell.classList.add('locked');cell.disabled=true;grid.append(cell);return cell;}
+        cell.style.setProperty('--tint',entry.color??'#66e8e3');
+        if(entry===RANDOM)cell.append(el('span','menu-random','?'));
+        else{const img=el('img');img.src=portrait(entry.id);img.alt='';cell.append(img);}
+        cell.append(el('span','menu-cell-name',entry.name));
+        cell.setAttribute('aria-label',entry.name);
+        cell.onmouseenter=()=>{cursor=index;paintSelect();};
+        cell.onclick=()=>{cursor=index;confirmPick();};
+        grid.append(cell);return cell;
+    });
+    const selectFoot=el('div','menu-foot');
+    const back=el('button','menu-back','Back');back.onclick=goBack;
+    selectFoot.append(back,el('span','menu-help','Arrows / WASD to move · Enter or U to pick · Esc to go back'));
+    select.append(selectHead,sides[0].panel,grid,sides[1].panel,selectFoot);
+
+    // ---- Stage select -------------------------------------------------
+    const stage=el('div','menu-screen menu-stage');
+    const stageHead=el('div','menu-head');stageHead.append(el('span','menu-mode','STAGE SELECT'),el('h2','menu-prompt','Choose the battleground'));
+    const stageRow=el('div','menu-stages');
+    const stageCards=stages.map((item,index)=>{
+        const card=el('button','menu-stage-card');
+        const art=el('div','menu-stage-art');
+        const image=item.backdrop?.image??item.layers?.find(layer=>layer.image)?.image;
+        if(image)art.style.backgroundImage='url("'+image+'")';
+        card.append(art,el('b','',item.name));
+        card.onmouseenter=()=>{stageIndex=index;paintStage();};
+        card.onclick=()=>{stageIndex=index;start();};
+        stageRow.append(card);return card;
+    });
+    const versus=el('div','menu-versus');
+    const stageFoot=el('div','menu-foot');
+    const stageBack=el('button','menu-back','Back');stageBack.onclick=goBack;
+    const fight=el('button','menu-fight primary','Fight!');fight.onclick=start;
+    stageFoot.append(stageBack,fight);
+    stage.append(stageHead,versus,stageRow,stageFoot);
+
+    root.append(title,select,stage);
+
+    // ---- Flow ---------------------------------------------------------
+    const perSide=()=>choice.team?2:1;
+    const picking=()=>picks[0].length<perSide()?0:1;
+    function show(name){
+        screen=name;
+        title.hidden=name!=='title';select.hidden=name!=='select';stage.hidden=name!=='stage';
+        if(name==='title')paintTitle();
+        if(name==='select'){paintSelect();loop();}
+        if(name==='stage')paintStage();
+    }
+    function pickMode(){
+        choice=MENU_MODES[titleIndex];
+        if(choice.id==='studio'){onStudio?.();return;}
+        picks=[[],[]];cursor=Math.max(0,entries.findIndex(entry=>entry.id===picks[0][0]));
+        show('select');
+    }
+    function resolve(entry,side){
+        if(entry!==RANDOM)return entry.id;
+        const taken=picks[side];
+        const pool=fighters.filter(fighter=>!taken.includes(fighter.id));
+        return pool[(Date.now()+side*7)%pool.length].id;
+    }
+    function confirmPick(){
+        const entry=entries[cursor];if(!entry)return;
+        const side=picking();
+        if(entry!==RANDOM&&picks[side].includes(entry.id))return; // a team needs two different fighters
+        picks[side].push(resolve(entry,side));
+        if(picks[1].length===perSide()){show('stage');return;}
+        paintSelect();
+    }
+    function goBack(){
+        if(screen==='stage'){picks[1].pop();show('select');return;}
+        if(screen==='select'){
+            const side=picks[1].length?1:0;
+            if(picks[side].length)picks[side].pop();else show('title');
+            if(screen==='select')paintSelect();
+        }
+    }
+    function start(){
+        const [p1,p2]=picks;
+        onStart({mode:choice.mode,menu:choice.id,cpu:!!choice.cpu,ids:[p1[0],p2[0]],
+            teams:choice.team?[p1,p2]:null,stageId:stages[stageIndex]?.id});
+    }
+
+    // ---- Painting -----------------------------------------------------
+    function paintTitle(){titleButtons.forEach((button,index)=>button.classList.toggle('active',index===titleIndex));}
+    const spec=id=>fighters.find(fighter=>fighter.id===id);
+    function sideLabel(side){
+        if(side===1&&choice.cpu)return 'CPU';
+        if(side===1&&choice.mode.includes('training'))return 'DUMMY';
+        return 'P'+(side+1);
+    }
+    function paintSelect(){
+        const side=picking(),entry=entries[cursor];
+        selectMode.textContent=choice.label.toUpperCase();
+        const who=side===1&&choice.cpu?'the CPU':side===1&&choice.mode.includes('training')?'the training dummy':'Player '+(side+1);
+        const which=perSide()===2?(picks[side].length?'the partner':'the lead fighter'):'a fighter';
+        selectPrompt.textContent='Choose '+which+' for '+who;
+        cells.forEach((cell,index)=>{
+            const item=entries[index];
+            cell.classList.toggle('cursor-p1',index===cursor&&side===0);
+            cell.classList.toggle('cursor-p2',index===cursor&&side===1);
+            cell.classList.toggle('taken',!!item&&item!==RANDOM&&picks[side].includes(item.id));
+        });
+        sides.forEach((view,index)=>{
+            view.tag.textContent=sideLabel(index);
+            view.panel.classList.toggle('picking',index===side);
+            const shown=index===side&&entry&&entry!==RANDOM?entry:spec(picks[index].at(-1));
+            view.shown=shown;
+            view.name.textContent=index===side&&entry===RANDOM?'Random':shown?.name??'—';
+            view.role.textContent=index===side&&entry===RANDOM?'Leave it to fate':[shown?.classification,shown?.faction].filter(Boolean).join(' · ');
+            view.bio.textContent=index===side&&entry===RANDOM?'':shortBio(shown?.bio);
+            view.slots.replaceChildren(...Array.from({length:perSide()},(_,slot)=>{
+                const id=picks[index][slot],box=el('div','menu-slot'+(id?' filled':''));
+                if(id){const img=el('img');img.src=portrait(id);img.alt=spec(id)?.name??id;box.append(img);}
+                else box.append(el('span','',slot?'2':'1'));
+                return box;
+            }));
+        });
+    }
+    function paintStage(){
+        stageCards.forEach((card,index)=>card.classList.toggle('active',index===stageIndex));
+        versus.replaceChildren(...[0,1].flatMap(side=>{
+            const team=el('div','menu-versus-team menu-versus-p'+(side+1));
+            for(const id of picks[side]){
+                const img=el('img');img.src=portrait(id);img.alt=spec(id)?.name??id;img.title=spec(id)?.name??id;team.append(img);
+            }
+            team.append(el('b','',picks[side].map(id=>spec(id)?.name??id).join(' + ')));
+            return side===0?[team,el('span','menu-versus-vs','VS')]:[team];
+        }));
+    }
+    function shortBio(text){
+        if(!text)return '';
+        const sentence=String(text).split(/(?<=\.)\s/)[0];
+        return sentence.length>150?sentence.slice(0,147)+'…':sentence;
+    }
+    // Idle animation in each side panel, mirrored for P2.
+    const images=new Map();
+    const image=src=>{let img=images.get(src);if(!img){img=new Image();img.src=src;images.set(src,img);}return img.complete&&img.naturalWidth?img:null;};
+    function loop(){
+        cancelAnimationFrame(animation);
+        const started=performance.now();
+        const frame=()=>{
+            if(screen!=='select'||root.hidden)return;
+            const tick=Math.floor((performance.now()-started)/1000*60);
+            sides.forEach((view,side)=>drawIdle(view.canvas,view.shown,tick,side));
+            animation=requestAnimationFrame(frame);
+        };
+        frame();
+    }
+    function drawIdle(canvas,fighter,tick,side){
+        const c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);
+        if(!fighter)return;
+        const frames=fighter.animations?.idle?.frames??[];
+        const total=frames.reduce((sum,f)=>sum+(f.ticks??6),0)||1;
+        let t=tick%total,current=frames[0];
+        for(const f of frames){if(t<(f.ticks??6)){current=f;break;}t-=f.ticks??6;}
+        const img=current&&image(current.image);if(!img)return;
+        const scale=(fighter.scale??1)*1.12,[ax,ay]=current.anchor??[img.width/2,img.height];
+        c.save();c.imageSmoothingEnabled=!!fighter.smoothSprites;
+        c.translate(canvas.width/2,canvas.height-8);if(side)c.scale(-1,1);
+        c.drawImage(img,-ax*scale,-ay*scale,img.width*scale,img.height*scale);
+        c.restore();
+    }
+
+    // ---- Keyboard -----------------------------------------------------
+    const nav={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',
+        Enter:'ok',Space:'ok',KeyU:'ok',Numpad4:'ok',KeyJ:'ok',Escape:'back',Backspace:'back'};
+    function moveCursor(direction){
+        const [dx,dy]={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[direction];
+        const here=layout[cursor];let best=-1,bestScore=Infinity;
+        layout.forEach((spot,index)=>{
+            if(index===cursor||!entries[index])return;
+            const vx=spot.x-here.x,vy=spot.y-here.y,len=Math.hypot(vx,vy);
+            const along=(vx*dx+vy*dy)/len;
+            if(along<.45)return;
+            const score=len*(2-along);
+            if(score<bestScore){bestScore=score;best=index;}
+        });
+        if(best>=0){cursor=best;paintSelect();}
+    }
+    function onKey(event){
+        if(root.hidden||event.repeat&&nav[event.code]==='ok')return;
+        const action=nav[event.code];if(!action)return;
+        if(event.target?.matches?.('input,select,textarea'))return;
+        event.preventDefault();event.stopPropagation();
+        if(screen==='title'){
+            if(action==='up')titleIndex=(titleIndex+MENU_MODES.length-1)%MENU_MODES.length;
+            if(action==='down')titleIndex=(titleIndex+1)%MENU_MODES.length;
+            if(action==='ok')pickMode();else paintTitle();
+            titleButtons[titleIndex].focus({preventScroll:true});
+        }else if(screen==='select'){
+            if(action==='ok')confirmPick();else if(action==='back')goBack();else moveCursor(action);
+        }else if(screen==='stage'){
+            if(action==='left')stageIndex=Math.max(0,stageIndex-1);
+            if(action==='right')stageIndex=Math.min(stages.length-1,stageIndex+1);
+            if(action==='ok')start();else if(action==='back')goBack();else paintStage();
+        }
+    }
+    window.addEventListener('keydown',onKey,true);
+
+    show('title');
+    return {
+        show:()=>show('title'),
+        get screen(){return screen;},
+        get picks(){return picks.map(side=>[...side]);},
+    };
+}
