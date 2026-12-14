@@ -15,3 +15,10 @@ Approve standalone master pose, then each animation individually. Preserve ancho
 
 ## Stage direction
 Lagos Market: colorful fabric and produce stalls, yellow danfo buses, market traders and spectators behind a clear combat lane, warm afternoon lighting. Separate parallax scenery, crowd animations and effects when producing assets.
+
+## Ability pass art requests (2026-12)
+Skyward Cut (623+HP, or Down-Toward+Special) and Veil Ambush (HP during Smoke Veil) ship with reused approved cels; these poses still need dedicated hand-drawn art, same 320×256 canvas and (144,236) anchor:
+- **Skyward Cut rise**: airborne, katana sweeping from low-front to straight overhead (2 cels: blade at shoulder height, blade overhead). It currently holds `detail-launcher` while rising, then `detail-jump-rise`.
+- **Veil Ambush emerge**: low lunge with the blade drawn across the body, smoke drawn as a separate effect, not on the body. It currently uses `detail-veil-settle` → `detail-windup` → `detail-strike`.
+- **Crossbow recoil**: crossbow lifting after the shot. The crossbow special currently holds `detail-crossbow` for 16 ticks.
+- **Kick chamber**: a high knee chamber for the long kick and the axe kick. Both currently borrow the light-kick `detail-knee` cel as their chamber.

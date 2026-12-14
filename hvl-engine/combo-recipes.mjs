@@ -208,6 +208,15 @@ export const comboRecipes=[
         ground('advancing-cut','arcade-heavy','Toward+HP',{direction:'toward'}),
         ground('special','lp','236+LP',{motion:'236'}),
     ]},
+    {fighter:'guy',name:'Low Skyward Cut',gap:64,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('rising-slash','special','Down-Toward+Special',{down:true,direction:'toward'}),
+    ]},
+    {fighter:'guy',name:'Veil Ambush',gap:120,steps:[
+        ground('smoke-veil','signature','Toward+Signature',{direction:'toward',utility:true}),
+        ground('veil-cut','hp','HP during Veil',{wait:5}),
+        ground('special','lp','236+LP',{motion:'236'}),
+    ]},
     {fighter:'pulseforge-reactor',name:'Piston Chain Beam',gap:70,steps:[
         ground('lp','lp','LP'),ground('piston-rush','hp','Toward+HP',{direction:'toward'}),
         ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),

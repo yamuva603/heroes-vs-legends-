@@ -74,3 +74,59 @@ test('collision mirrors and crossbow creates a separate bolt at an authored offs
     assert.equal(projectile.y,actor.y+guy.moves.special.projectile.offsetY);
     assert.equal(projectile.spec.visual.frames[0].image,'assets/guy/bolt.png');
 });
+
+test('Skyward Cut: 623+HP or Down-Toward+Special, invincible on the way up, knocks a jump-in down',()=>{
+    for(const inputs of [[{right:true},{down:true},{down:true,right:true,press:['hp']}],[{down:true,right:true,press:['special']}]]){
+        const {match}=spar(),[actor]=match.state.fighters;
+        for(const input of inputs)match.step(input);
+        assert.equal(actor.state,'rising-slash');
+    }
+    const move=guy.moves['rising-slash'];
+    const context=spar(),{match,log}=context,[actor,target]=match.state.fighters;
+    actor.state='rising-slash';
+    for(let age=0;age<move.startup+move.active+move.recovery;age++){
+        actor.age=age;
+        const invincible=allBoxes(actor).hurt.every(box=>box.invulnerable);
+        assert.equal(invincible,age<move.startup+3,'invincibility at age '+age);
+    }
+    actor.state='idle';actor.age=0;
+    target.x=actor.x+70;target.y=-95;target.vy=2;target.state='jump';
+    match.step({down:true,right:true,press:['special']});
+    until(context,()=>log.some(event=>event.move==='rising-slash'&&event.outcome==='hit'));
+    assert.equal(target.state,'knockdown');
+    assert.ok(actor.y<0,'Guy rises with the cut');
+});
+
+test('Veil Ambush: HP during Smoke Veil slashes out of the smoke',()=>{
+    const context=spar(),{match}=context,[actor,target]=match.state.fighters;
+    target.x=actor.x+130;
+    match.step({right:true,press:['signature']});
+    assert.equal(actor.state,'smoke-veil');
+    for(let tick=0;tick<5;tick++)match.step({});
+    match.step({press:['hp']});
+    until(context,()=>actor.state==='veil-cut');
+    const move=guy.moves['veil-cut'];
+    assert.equal(guy.animations['veil-cut'].frames.reduce((sum,frame)=>sum+frame.ticks,0),move.startup+move.active+move.recovery);
+    actor.state='idle';actor.age=0;actor.moveReady={};
+    match.step({press:['hp']});
+    assert.equal(actor.state,'hp','plain HP is still the heavy cut');
+});
+
+test('every Guy move clip lasts exactly its frame data',()=>{
+    for(const [id,move] of Object.entries(guy.moves)){
+        const ticks=guy.animations[id].frames.reduce((sum,frame)=>sum+frame.ticks,0);
+        assert.equal(ticks,move.startup+move.active+move.recovery,id);
+    }
+});
+
+test('Guy CPU anti-airs with Skyward Cut and ambushes out of Smoke Veil',()=>{
+    const seen={};
+    for(const ids of [['guy','vera-strike'],['astrid','guy'],['guy','pulseforge-reactor']]){
+        const side=ids.indexOf('guy');
+        const match=createMatch(project,{ids,stageId:'guy-dojo',bots:[true,true],
+            training:{enabled:true,infiniteHealth:true,infiniteBoth:true},
+            observe:event=>{if(event.kind==='action'&&event.side===side)seen[event.move]=(seen[event.move]??0)+1;}});
+        for(let tick=0;tick<3600;tick++)match.step();
+    }
+    assert.ok(seen['rising-slash']>0&&seen['veil-cut']>0,JSON.stringify(seen));
+});

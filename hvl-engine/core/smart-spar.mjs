@@ -109,6 +109,9 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     if(state.freeze)return own?{}:away;
     if(dummy.stun)return away;
     if(own){
+        // Guy: slash out of Smoke Veil when it ends next to the opponent.
+        if(guy&&dummy.state==='smoke-veil'&&dummy.age>=6&&distance<125&&onGround(opponent)&&phase<62&&!dummy.pending.length)
+            return press('hp');
         if(dummy.attackOutcome!=='hit'||dummy.pending.length)return {};
         // Easy CPUs drop their combos after a few hits.
         if(skill.maxCombo&&state.tick<=dummy.comboUntil&&dummy.combo>=skill.maxCombo)return {};
@@ -137,6 +140,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
                     if(situational&&style===1&&distance>=80&&canCancel('special'))return press('special');
                     if(style===2&&signatureReady&&distance<=105&&canCancel('retreating-cut'))return press('arcade-heavy',away);
                     if(style===2&&dummy.state.startsWith('crouch-')&&distance<=105&&canCancel('hk'))return press('hk',{down:true});
+                    if(style===0&&distance<=92&&canCancel('rising-slash')&&phase<44)return press('special',{...toward,down:true});
                 }
                 if(pulse&&style!==0&&['lp','crouch-lp','crouch-lk','lk'].includes(dummy.state)&&
                     distance<=119&&canCancel('hp'))return press('hp');
@@ -187,6 +191,10 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if((guy||pulse)&&distance<95&&dummy.y<-32&&dummy.vy>2)return press('hk',{...toward,down:true});
         return toward;
     }
+    // Guy: Skyward Cut is an invincible anti-air against a jump-in.
+    if(guy&&dummy.spec.moves['rising-slash']&&!onGround(opponent)&&!opponent.stun&&!(opponent.flightUntil>state.tick)&&
+        distance<112&&opponent.y<-35&&opponent.y>-170&&opponent.vy>0&&(skill.punish>=.4?phase%3===0:phase%5===0))
+        return press('special',{...toward,down:true});
     // Give visible attacks a short reaction window so pressure can still catch the bot.
     const threatRange=threat?.effect?.kind==='beam'?threat.box.x+threat.box.w:120;
     // One guard roll per opposing attack; Normal and Hard always try to guard.
@@ -204,6 +212,8 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
             return press('signature');
         if(guy&&distance<95&&threat&&opponent.age>=threat.startup+threat.active&&phase<32)
             return press('signature',away);
+        // Veil in from mid range and slash out of the smoke with Veil Ambush.
+        if(guy&&distance>=140&&distance<=230&&phase>=40&&phase<47)return press('signature',toward);
     }
     if(abilities&&astrid&&signatureReady&&onGround(opponent)&&
         (distance>=140&&distance<=340&&phase<30||distance>=72&&phase>=62&&phase<82))return press('signature');

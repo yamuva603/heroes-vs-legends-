@@ -25,3 +25,7 @@ Try I → S+O → W → air I → air J → air K for a close-range hit confirm 
 For a grounded four-hit combo, try **I → J → Toward+O → P** up close. Tap the next input on contact. Close Knee now cancels into Advancing Cut on hit.
 
 **B — Smoke Veil.** Use left or right+B to reposition. Costs 30 meter and leaves Guy vulnerable during the effect.
+
+**Skyward Cut — Toward, Down, Down-Toward + Y (623+HP), or S+D+P.** An invincible rising sword cut for anti-air and reversals: Guy can't be hit for the first 8 ticks, rises about 60 px and knocks the target down. Low Blade and Low Kick cancel into it on hit (S+I → S+J → S+D+P). It has 21 ticks of recovery, so a blocked or whiffed Skyward Cut is punishable.
+
+**Veil Ambush — Y or O during Smoke Veil.** After the 6th tick of Smoke Veil, Guy lunges out of the smoke with a sword cut that cancels into Crossbow on hit (Toward+B → Y → P).
