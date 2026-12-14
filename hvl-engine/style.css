@@ -141,20 +141,23 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .pause-item.active,.pause-item:hover{outline:none;transform:translateX(10px);border-color:#ffd23a;color:#fff3c4;
   background:linear-gradient(90deg,#5a3a0c,#2a1c08 70%,rgba(13,21,42,.6))}
 .pause-view{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;min-height:0}
-.pause-view-title{color:#ffd23a;font-size:13px;letter-spacing:.14em}
+.pause-view-title{color:#ffd23a;font-size:13px;letter-spacing:.14em}.pause-view-title:empty{display:none}
 .pause-tabs{display:flex;gap:6px;flex-wrap:wrap}
 .pause-tab.active{background:var(--cyan);border-color:var(--cyan);color:#10222e}
 .pause-body{overflow:auto;min-height:0;max-height:62vh;padding-right:6px}
 .pause-body h4{margin:14px 0 6px;color:#ffd23a;font-size:13px;text-transform:uppercase;letter-spacing:.1em}
 .pause-table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
-.pause-table th:first-child{width:38%}
+.pause-table th:first-child{width:32%}.pause-table th:nth-child(2){width:36%}
 .pause-table th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:4px 8px}
 .pause-table td{padding:4px 8px;border-bottom:1px solid #1d2a42}
-.pause-table td:nth-child(2){font-family:ui-monospace,monospace;color:var(--cyan);white-space:nowrap}
-.pause-table td:nth-child(3){color:var(--muted)}
+.pause-table td:nth-child(2){font:700 15px/1.2 "Segoe UI Symbol","Segoe UI",system-ui,sans-serif;color:var(--cyan);white-space:nowrap;letter-spacing:.02em}
+.pause-table td:nth-child(3){color:#c8d3ea;font:600 13px ui-monospace,Consolas,monospace}
 .pause-routes{margin:0;padding-left:22px;display:grid;gap:6px;font-size:13px}
-.pause-routes li{display:grid;gap:1px}.pause-routes span{font-family:ui-monospace,monospace;color:var(--cyan)}
+.pause-routes li{display:grid;gap:2px;padding:4px 0;border-bottom:1px solid #1d2a42}
+.pause-routes span{font:700 15px/1.3 "Segoe UI Symbol","Segoe UI",system-ui,sans-serif;color:var(--cyan)}
+.pause-routes small{font:600 12px ui-monospace,Consolas,monospace;color:#c8d3ea}
 .pause-note{color:var(--muted);font-size:12px;margin-top:6px}
+.pause-table .arrows,.pause-routes .arrows{font-size:20px;line-height:1;letter-spacing:.06em;vertical-align:-2px}
 .pause-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .pause-hint{color:var(--muted);font-size:12px}
 /* Training readout over the fight (app.mjs trainingReadout). */

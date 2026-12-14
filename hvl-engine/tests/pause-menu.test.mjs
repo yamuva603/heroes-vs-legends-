@@ -125,3 +125,19 @@ test('the fight view and pause menu are wired into the page',()=>{
     // Esc opens the menu, never a fight button such as P.
     assert.ok(!/KeyP[^\n]*pauseMenu/.test(app));
 });
+
+test('keys column spells out the whole input, directions included, and combo routes carry keys',()=>{
+    const b=roster.find(character=>character.id==='arcane-katana-mage');
+    const list=buildMoveList(b,{recipes:comboRecipes,bindings:p1Keys});
+    const entry=id=>list.sections.flatMap(section=>section.entries).find(item=>item.id===id);
+    assert.equal(entry('special').keys,'S, S+D, D + I / U');
+    assert.equal(entry('violet-flurry').keys,'S, S+A, A + I / U');
+    assert.equal(entry('dash').keys,'D, D');
+    assert.equal(entry('super-jump').keys,'S, W');
+    assert.equal(list.sections.find(section=>section.title==='Throws').entries[0].id,'throw');
+    for(const route of list.routes)assert.equal(route.keys.split(' › ').length,route.input.split(' › ').length,route.name);
+    // A move on two heavy buttons lists both keys as alternatives.
+    const guy=roster.find(character=>character.id==='guy');
+    for(const item of buildMoveList(guy,{bindings:p1Keys}).sections.flatMap(section=>section.entries))
+        assert.ok(!/ \+ .* \+ /.test(item.keys),'guy '+item.name+': '+item.keys);
+});

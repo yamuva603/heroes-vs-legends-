@@ -79,6 +79,22 @@ export function buttonKeys(bindings,buttons,usesArcadeHeavy=false){
     return buttons.map(button=>Object.entries(bindings).filter(([,action])=>action===button||
         !usesArcadeHeavy&&button==='hp'&&action==='arcade-heavy').map(([code])=>keyName(code)).join(' / ')).filter(Boolean).join(' + ');
 }
+// Direction keys for the arrows at the start of an input, facing right:
+// "↓↘→" with W/A/S/D reads "S, S+D, D".
+const ARROW_ACTIONS={'↓':['down'],'↑':['jump'],'←':['left'],'→':['right'],'↙':['down','left'],'↘':['down','right'],'↖':['jump','left'],'↗':['jump','right']};
+const LEADING_ARROWS=/^[↓↑←→↙↘↖↗]+/;
+export function directionKeys(bindings,input){
+    if(!bindings)return '';
+    const arrows=LEADING_ARROWS.exec(input??'')?.[0]??'';
+    const first=action=>{const found=Object.entries(bindings).find(([,bound])=>bound===action);return found?keyName(found[0]):'';};
+    return [...arrows].map(arrow=>ARROW_ACTIONS[arrow].map(first).filter(Boolean).join('+')).filter(Boolean).join(', ');
+}
+// The whole key sequence for an input: "S, S+D, D + I / U".
+export function inputKeys(bindings,input,buttons,usesArcadeHeavy=false){
+    const directions=directionKeys(bindings,input);
+    const pressed=buttonKeys(bindings,buttons.filter(button=>!(button==='jump'&&/↑$/.test(LEADING_ARROWS.exec(input??'')?.[0]??''))),usesArcadeHeavy);
+    return directions&&pressed?directions+' + '+pressed:directions||pressed;
+}
 function moveName(fighter,moveId){
     return fighter.moves?.[moveId]?.name??MOVEMENT[moveId]??humanize(moveId);
 }
@@ -101,22 +117,32 @@ export function buildMoveList(fighter,{recipes=[],bindings=null}={}){
     const seen=new Map();
     const add=(title,moveId,input,buttons,posture)=>{
         const entry={id:moveId,name:moveName(fighter,moveId),input,where:posture==='air'?'Air':moves[moveId]?.alterOnly?'Alter form':'',
-            keys:buttonKeys(bindings,buttons,usesArcadeHeavy)};
+            keys:inputKeys(bindings,input,buttons,usesArcadeHeavy)};
         const key=title+'|'+entry.name+'|'+entry.input+'|'+entry.where;
         const existing=seen.get(key);
         if(existing){
-            if(entry.keys&&!existing.keys.split(' / ').includes(entry.keys))
-                existing.keys=existing.keys?existing.keys+' / '+entry.keys:entry.keys;
+            // Same input on another button (HP and the arcade heavy key): list both keys.
+            existing.buttons=[...new Set([...existing.buttons,...buttons])];
+            const either=[...new Set(existing.buttons.flatMap(button=>buttonKeys(bindings,[button],usesArcadeHeavy).split(' / ')).filter(Boolean))].join(' / ');
+            const directions=directionKeys(bindings,input);
+            existing.keys=directions&&either?directions+' + '+either:directions||either;
             return;
         }
+        Object.defineProperty(entry,'buttons',{value:[...buttons],writable:true,enumerable:false});
         seen.set(key,entry);sections.get(title).push(entry);
     };
+    // The plain throw comes first in its section.
+    if(moves.throw)add('Throws','throw','THROW',['throw'],'ground');
     // Every special is listed by its own input; the SP / SIG shortcut buttons
     // are left out of the list when the move has one.
     const shortcut=command=>!command.motion?.length&&(command.buttons??[]).some(button=>button==='special'||button==='signature');
     const hasMotion=new Set(commands.filter(command=>!shortcut(command)).map(command=>command.move??command.action));
     // Fighters without their own special command use the engine default: quarter circle forward and any attack.
-    if(moves.special&&!hasMotion.has('special'))add('Specials','special','↓↘→ + LP / HP / LK / HK',['lp','hp','lk','hk'],'ground');
+    if(moves.special&&!hasMotion.has('special')){
+        add('Specials','special','↓↘→ + LP / HP / LK / HK',[],'ground');
+        const entry=sections.get('Specials').at(-1);
+        if(bindings)entry.keys=directionKeys(bindings,entry.input)+' + any attack key';
+    }
     // Commands that differ only by direction (1/2/3 = any down) share a row.
     const groups=new Map();
     for(const command of commands){
@@ -136,14 +162,19 @@ export function buildMoveList(fighter,{recipes=[],bindings=null}={}){
         if(moves['crouch-'+button])add('Normals','crouch-'+button,'↓ + '+buttonLabel(button),[pressed],'ground');
         if(moves['air-'+button])add('Normals','air-'+button,buttonLabel(button),[pressed],'air');
     }
-    if(moves.throw)add('Throws','throw','THROW',['throw'],'ground');
-    const inputs=new Map();
+    const inputs=new Map(),entryKeys=new Map();
     for(const title of ['Specials','Signature','Command normals'])
-        for(const entry of sections.get(title))if(!inputs.has(entry.id))inputs.set(entry.id,entry.input);
+        for(const entry of sections.get(title))if(!inputs.has(entry.id)){inputs.set(entry.id,entry.input);entryKeys.set(entry.id,entry.keys);}
+    // Keys for each combo step, read the same way as the table rows.
+    const routeKeys=route=>bindings?route.steps.map(step=>{
+        if(['special','signature'].includes(step.button)&&entryKeys.has(step.move))return entryKeys.get(step.move);
+        if(step.jump)return buttonKeys(bindings,['jump']);
+        return inputKeys(bindings,stepNotation(step).replace(/^Air /,''),step.button?[step.button]:[],usesArcadeHeavy);
+    }).join(' › '):'';
     return {
         id:fighter.id,name:fighter.name??fighter.id,
         sections:[...sections].filter(([,entries])=>entries.length).map(([title,entries])=>({title,entries})),
-        routes:recipes.filter(route=>route.fighter===fighter.id).map(route=>({name:route.name,input:routeNotation(route,inputs),meter:!!route.meter})),
+        routes:recipes.filter(route=>route.fighter===fighter.id).map(route=>({name:route.name,input:routeNotation(route,inputs),keys:routeKeys(route),meter:!!route.meter})),
     };
 }
 // [{action,label,keys:[...]}] for one side's keyboard bindings.
@@ -183,6 +214,13 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
     doc=document,win=window}){
     const el=(tag,className,text)=>{const node=doc.createElement(tag);if(className)node.className=className;
         if(text!==undefined)node.textContent=text;return node;};
+    // Input text with each run of arrows in a larger span, so motions read at a glance.
+    const withArrows=(node,text)=>{
+        node.textContent='';
+        for(const part of String(text).split(/([↓↑←→↙↘↖↗]+)/))if(part)
+            node.append(/^[↓↑←→↙↘↖↗]+$/.test(part)?el('span','arrows',part):doc.createTextNode(part));
+        return node;
+    };
     const root=el('div','pause');root.hidden=true;
     root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Paused');
     const box=el('div','pause-box');
@@ -226,34 +264,36 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
             return button;
         }));
     }
-    function row(cells,head=false){
+    function row(cells,head=false,arrowColumn=false){
         const tr=el('tr');
-        for(const cell of cells)tr.append(el(head?'th':'td','',cell));
+        cells.forEach((cell,i)=>tr.append(!head&&i===1&&arrowColumn?withArrows(el('td'),cell):el(head?'th':'td','',cell)));
         return tr;
     }
-    function table(head,rows){
+    function table(head,rows,arrowColumn=false){
         const node=el('table','pause-table');
-        node.append(row(head,true),...rows.map(cells=>row(cells)));
+        node.append(row(head,true),...rows.map(cells=>row(cells,false,arrowColumn)));
         return node;
     }
     function paintMoves(){
         const fighter=context.fighters[tab];
         if(!fighter){body.replaceChildren(el('p','','No fighter selected.'));return;}
         const moveList=buildMoveList(fighter.spec,{recipes:context.recipes,bindings:context.bindings?.[fighter.side]});
-        viewTitle.textContent='Move List · '+fighter.label;
+        // The panel title already says Move List and the tabs name the fighter.
+        viewTitle.textContent=context.fighters.length<2?fighter.label:'';
         const legend=el('p','pause-note','Inputs are shown facing right: → is toward the opponent, ← is away. '+
             'Keys are '+(fighter.side?'Player 2':'Player 1')+"'s.");
         const parts=[legend];
         for(const section of moveList.sections){
             parts.push(el('h4','',section.title),table(['Move','Input','Keys'],section.entries.map(entry=>
-                [entry.name,(entry.where?entry.where+' ':'')+entry.input,entry.keys])));
+                [entry.name,(entry.where?entry.where+' ':'')+entry.input,entry.keys]),true));
         }
         if(moveList.routes.length){
             parts.push(el('h4','','Combo routes'));
             const routes=el('ol','pause-routes');
             for(const route of moveList.routes){
                 const item=el('li');
-                item.append(el('b','',route.name+(route.meter?' (meter)':'')),el('span','',route.input));
+                item.append(el('b','',route.name+(route.meter?' (meter)':'')),withArrows(el('span'),route.input));
+                if(route.keys)item.append(el('small','',route.keys));
                 routes.append(item);
             }
             parts.push(routes);
@@ -261,7 +301,7 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         body.replaceChildren(...parts);
     }
     function paintControls(){
-        viewTitle.textContent='Controls';
+        viewTitle.textContent='';
         const [p1,p2]=context.bindings??[{},{}];
         const pad=gamepadList(context.pad);
         body.replaceChildren(
