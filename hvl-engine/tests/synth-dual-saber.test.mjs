@@ -74,24 +74,20 @@ test('Ronin-7 has verified combo routes using every special',()=>{
     for(const move of ['twin-fang-rush','fang-drop','special','twin-thrust','saber-throw','crouch-hp','storm-fang'])assert.ok(used.has(move),move);
 });
 
-test('Ronin-7 frames are built from the hand-drawn stance and never overwritten',async()=>{
+test('Ronin-7 frames come from his delivered sheets, never from the old rig or generator',async()=>{
     const ronin=project.characters.find(c=>c.id==='synth-dual-saber');
     assert.equal(ronin.animationRequirements.idle.placeholder,false);
-    assert.ok(existsSync(new URL('../design/synth-dual-saber/source/ronin-7-stance-pixel-v1.webp',import.meta.url)));
+    // The eight sheets stay as source art; every frame was cut from them.
+    for(const sheet of ['01-idle-walk-dash-crouch','02-standing-lp-hp-lk-hk','03-crouching-lp-hp-lk-hk','04-airborne-lp-hp-lk-hk','05-wave-thrust-rush-drop','06-saber-throw-force-dash-storm-fang-backdash','07-jump-guard-throw-air-throw','08-hit-fall-rise-roll'])
+        assert.ok(existsSync(new URL(`../design/incoming/synth-dual-saber/sheet-${sheet}.png`,import.meta.url)),sheet);
     const {CUTOUT_POSES}=await import('../design/synth-dual-saber/cutout-poses.mjs');
-    // Key poses cut from the drawn pose sheet (design/keyposes.mjs) count too.
-    const {SHEETS}=await import('../design/keyposes.mjs');
-    const drawn=new Set(SHEETS['synth-dual-saber'].poses.map(pose=>pose.name));
+    const {POSES}=await import('../design/synth-dual-saber/poses.mjs');
     for(const anim of Object.values(ronin.animations))for(const frame of anim.frames){
         const name=frame.image.split('/').pop().replace('.png','');
-        assert.ok(CUTOUT_POSES[name]||drawn.has(name),name+' has a cut-out or drawn pose');
+        assert.ok(existsSync(new URL(`../design/incoming/synth-dual-saber/${name}.png`,import.meta.url)),name+' is a delivered drawing');
+        // The rig and the procedural generator write other names, so re-running them never replaces a drawn frame.
+        assert.ok(!CUTOUT_POSES[name]&&!POSES[name],name+' is not a rig or generated pose');
     }
-    const {POSES}=await import('../design/synth-dual-saber/poses.mjs');
-    for(const name of drawn)assert.ok(!POSES[name],name+' is never generated');
-    // The procedural generator must skip every frame the cut-out set provides.
-    const generator=readFileSync(new URL('../design/synth-dual-saber/generate.html',import.meta.url),'utf8');
-    assert.ok(generator.includes('HAND_DRAWN=new Set(Object.keys(CUTOUT_POSES))'));
-    assert.ok(generator.includes('if(HAND_DRAWN.has(name))continue;'));
 });
 
 test('Force Saber Dash slashes through the opponent and ends on the far side',()=>{
@@ -105,13 +101,13 @@ test('Force Saber Dash slashes through the opponent and ends on the far side',()
     assert.ok(actor.x>target.x,'Ronin-7 finishes behind the opponent');
 });
 
-test('Ronin-7 kicks with both blades switched off',async()=>{
-    const {CUTOUT_POSES}=await import('../design/synth-dual-saber/cutout-poses.mjs');
-    for(const move of ['lk','hk','crouch-lk','air-lk','air-hk'])for(const frame of ronin.animations[move].frames){
-        const name=frame.image.split('/').pop().replace('.png','');
-        assert.equal(CUTOUT_POSES[name].lit,false,move+' frame '+name+' keeps a blade lit');
+test('Ronin-7 kicks use his blade-off kick drawings and leave no saber trail',()=>{
+    // The kick rows of the delivered sheets are drawn with both blades switched off.
+    for(const move of ['lk','hk','crouch-lk','crouch-hk','air-lk','air-hk']){
+        for(const frame of ronin.animations[move].frames)
+            assert.match(frame.image,new RegExp(`/${move}-(startup|contact|recovery)\\.png$`),move+' '+frame.image);
+        assert.ok(!ronin.moves[move].swingTrail,'no saber trail on '+move);
     }
-    assert.ok(!ronin.moves.hk.swingTrail,'no saber trail on a kick');
 });
 
 test('Storm Fang: 214+HP crosses both sabers in three hits and chains from Snap Kick',()=>{
@@ -120,7 +116,7 @@ test('Storm Fang: 214+HP crosses both sabers in three hits and chains from Snap 
     assert.equal(move.windows.length,3);
     for(const from of ['lk','crouch-lk'])assert.ok(ronin.moves[from].cancelRules.some(rule=>rule.to==='storm-fang'),from);
     const frames=ronin.animations['storm-fang'].frames.map(frame=>frame.image.split('/').pop());
-    for(const pose of ['storm-a.png','storm-b-drawn.png','storm-c.png'])assert.ok(frames.includes(pose),pose);
+    assert.deepEqual(frames.filter(pose=>pose.includes('contact')),['storm-fang-contact.png','storm-fang-contact-2.png','storm-fang-contact-3.png']);
     const log=[],match=createMatch(project,{ids:['synth-dual-saber','guy'],stageId:'guy-dojo',observe:event=>log.push(event)});
     const [actor,target]=match.state.fighters;
     target.x=actor.x+80;

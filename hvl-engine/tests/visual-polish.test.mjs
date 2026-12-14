@@ -23,18 +23,18 @@ test('in-betweens resolve inherited joints before blending',()=>{
     assert.equal(poses['walk-ab'].u,10);
 });
 
-test('Ronin-7 idle and walk loops have in-betweens; B\'s drawn loops keep the same timing',()=>{
+test('B and Ronin-7 drawn idle and walk loops keep their timing',()=>{
     const ronin=fighter('synth-dual-saber'),b=fighter('arcane-katana-mage');
     for(const [state,ticks] of [['idle',48],['walk',22],['back-walk',22]]){
-        const frames=ronin.animations[state].frames;
-        assert.equal(frames.length,8,'Ronin-7 '+state);
-        assert.equal(frames.reduce((sum,frame)=>sum+frame.ticks,0),ticks,'Ronin-7 '+state+' loop length');
-        for(const frame of frames)assert.ok(existsSync(new URL('../'+frame.image,import.meta.url)),frame.image);
-        // B's loops are four hand-drawn frames each, over the same length.
-        assert.equal(b.animations[state].frames.length,4,'B '+state);
-        assert.equal(b.animations[state].frames.reduce((sum,frame)=>sum+frame.ticks,0),ticks,'B '+state+' loop length');
+        for(const [name,spec,count] of [['B',b,4],['Ronin-7',ronin,state==='idle'?4:3]]){
+            const frames=spec.animations[state].frames;
+            assert.equal(frames.length,count,name+' '+state);
+            assert.equal(frames.reduce((sum,frame)=>sum+frame.ticks,0),ticks,name+' '+state+' loop length');
+            for(const frame of frames)assert.ok(existsSync(new URL('../'+frame.image,import.meta.url)),frame.image);
+        }
     }
-    assert.ok(ronin.animations.idle.frames.some(frame=>frame.image==='assets/synth-dual-saber/ready-ab.png'));
+    // Ronin-7's idle breathes through his three drawings and back.
+    assert.deepEqual(ronin.animations.idle.frames.map(frame=>frame.image.split('/').pop()),['idle-1.png','idle-2.png','idle-3.png','idle-2.png']);
 });
 
 test('Tokyo Station describes its lamps, reflection and petals',()=>{
@@ -109,21 +109,25 @@ test('the crisp display falls back to plain drawing without a page',()=>{
     assert.equal(presentArena(draw,null),draw);
 });
 
-test('Ronin-7 attacks use the hand-drawn key poses',()=>{
-    const uses={
-        'synth-dual-saber':{hp:'cross','storm-fang':'storm-b','twin-thrust':'thrust','crouch-hp':'rising-fang','twin-fang-rush':'rush'},
-    };
-    for(const [id,moves] of Object.entries(uses)){
-        const spec=fighter(id),folder=id==='arcane-katana-mage'?'b':id;
-        for(const [move,pose] of Object.entries(moves)){
-            const image=`assets/${folder}/${pose}-drawn.png`;
-            assert.ok(spec.animations[move].frames.some(frame=>frame.image===image),id+' '+move);
-            assert.ok(existsSync(new URL('../'+image,import.meta.url)),image);
-            if(folder==='b')assert.ok(existsSync(new URL(`../assets/b/alter/${pose}-drawn.png`,import.meta.url)),'alter '+pose);
+test('Ronin-7 uses the hand-drawn frames cut from his delivered sheets',()=>{
+    const ronin=fighter('synth-dual-saber');
+    for(const [state,animation] of Object.entries(ronin.animations)){
+        for(const frame of animation.frames){
+            const name=frame.image.slice('assets/synth-dual-saber/'.length);
+            // Every frame is named by state and kept as source art beside its asset copy.
+            assert.match(name,new RegExp(`^${state}-(\\d|startup|contact|recovery)(-\\d)?\\.png$`),state+' '+name);
+            assert.ok(existsSync(new URL('../design/incoming/synth-dual-saber/'+name,import.meta.url)),'source '+name);
+        }
+    }
+    // Every hit, including each of Storm Fang's three, lands on a contact drawing.
+    for(const [id,move] of Object.entries(ronin.moves)){
+        for(const [start] of move.windows??[[move.startup]]){
+            let tick=0;const shown=ronin.animations[id].frames.find(frame=>(tick+=frame.ticks)>start);
+            assert.match(shown.image,/-contact(-\d)?\.png$/,id+' hit at '+start);
         }
     }
     // The pose sheets stay as source art beside the cut frames.
-    for(const sheet of ['design/b/source/b-keyposes-v1.webp','design/b/source/b-keyposes-v2.webp','design/b/source/b-model-sheet-v3.png','design/synth-dual-saber/source/ronin-7-keyposes-v1.webp'])
+    for(const sheet of ['design/b/source/b-keyposes-v1.webp','design/b/source/b-keyposes-v2.webp','design/b/source/b-model-sheet-v3.png','design/synth-dual-saber/source/ronin-7-keyposes-v1.webp','design/incoming/synth-dual-saber/sheet-02-standing-lp-hp-lk-hk.png'])
         assert.ok(existsSync(new URL('../'+sheet,import.meta.url)),sheet);
 });
 
