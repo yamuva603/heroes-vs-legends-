@@ -1,0 +1,360 @@
+// Pause menu for the full-screen fight view: Resume, Move List, Controls,
+// Fullscreen, Training settings and Quit. The builders at the top are pure
+// (no DOM) so tests can check them; createPauseMenu wires the overlay.
+// Move lists are generated from each fighter's project.json commands and
+// moves plus combo-recipes.mjs, so new moves show up without edits here.
+
+// Numpad notation, drawn for a fighter facing right (6 = toward, 4 = away).
+export const ARROWS={1:'↙',2:'↓',3:'↘',4:'←',5:'',6:'→',7:'↖',8:'↑',9:'↗'};
+export const BUTTON_LABELS={lp:'LP',hp:'HP','arcade-heavy':'HP',lk:'LK',hk:'HK',special:'SP',signature:'SIG',
+    throw:'THROW',dash:'DASH',jump:'↑',tag:'TAG',assist:'ASSIST',pushblock:'PUSHBLOCK'};
+export const ACTION_LABELS={left:'Left (walk / guard)',right:'Right (walk / guard)',down:'Crouch',jump:'Jump',
+    lp:'Light punch (LP)','arcade-heavy':'Heavy punch (HP, arcade layout)',hp:'Heavy punch (HP)',lk:'Light kick (LK)',
+    hk:'Heavy kick (HK)',special:'Special (SP)',signature:'Signature (SIG)',throw:'Throw',dash:'Dash',
+    pushblock:'Pushblock',tag:'Tag partner',assist:'Call assist'};
+const ACTION_ORDER=['left','right','down','jump','lp','arcade-heavy','hp','lk','hk','special','signature','throw','dash','pushblock','tag','assist'];
+const MOVEMENT={dash:'Dash',backdash:'Back dash','super-jump':'Super jump','air-boost':'Air dash'};
+export const SECTION_ORDER=['Specials','Signature','Command normals','Normals','Throws','Movement'];
+const DIRECTION_GROUPS=[['123','↓'],['789','↑'],['147','←'],['369','→']];
+export const PAD_NAMES={0:'A',1:'B',2:'X',3:'Y',4:'LB',5:'RB',6:'LT',7:'RT',8:'View',9:'Menu / Start',
+    10:'Left stick',11:'Right stick',12:'D-pad up',13:'D-pad down',14:'D-pad left',15:'D-pad right'};
+const NAMED_KEYS={ShiftLeft:'Left Shift',ShiftRight:'Right Shift',ControlLeft:'Left Ctrl',ControlRight:'Right Ctrl',
+    AltLeft:'Left Alt',AltRight:'Right Alt',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',
+    BracketLeft:'[',BracketRight:']',Minus:'-',Equal:'=',Backquote:'`',Space:'Space',Enter:'Enter',Tab:'Tab',
+    ArrowLeft:'Left arrow',ArrowRight:'Right arrow',ArrowUp:'Up arrow',ArrowDown:'Down arrow',
+    NumpadDecimal:'Num .',NumpadEnter:'Num Enter',NumpadAdd:'Num +',NumpadSubtract:'Num -',
+    NumpadMultiply:'Num *',NumpadDivide:'Num /'};
+
+const humanize=id=>String(id).replace(/[-_]+/g,' ').replace(/^./,c=>c.toUpperCase());
+export function keyName(code){
+    if(Object.hasOwn(NAMED_KEYS,code))return NAMED_KEYS[code];
+    const match=/^(?:Key|Digit)([A-Z0-9])$/.exec(code)??/^Numpad(\d)$/.exec(code);
+    if(match)return (code.startsWith('Numpad')?'Num ':'')+match[1];
+    return String(code);
+}
+export const buttonLabel=button=>BUTTON_LABELS[button]??String(button).toUpperCase();
+
+// One arrow for a set of directions that share a row or column (1/2/3 is
+// "any down"), otherwise every direction in order.
+export function directionSymbol(directions){
+    const set=[...new Set(directions.filter(d=>d!==undefined&&d!==null).map(String))].filter(d=>d!=='5').sort();
+    if(!set.length)return '';
+    const joined=set.join('');
+    for(const [group,symbol] of DIRECTION_GROUPS)if(joined===group)return symbol;
+    return set.map(d=>ARROWS[d]??d).join('/');
+}
+// "↓↘→ + LP", "← + SP", "→→". `directions` lets merged commands share one entry.
+export function inputNotation(command,directions=[command.direction]){
+    const motion=(command.motion??[]).map(String);
+    let dir=directionSymbol(directions);
+    if(motion.length&&directions.length===1&&String(directions[0])===motion.at(-1))dir='';
+    const arrows=motion.map(d=>ARROWS[d]??'').join('')+dir;
+    const buttons=(command.buttons??[]).filter(button=>!(button==='jump'&&arrows.endsWith('↑'))).map(buttonLabel);
+    if(!buttons.length)return arrows;
+    return arrows?arrows+' + '+buttons.join(' + '):buttons.join(' + ');
+}
+// Combo-route steps from combo-recipes.mjs in the same notation.
+export function stepNotation(step){
+    if(step.jump)return '↑';
+    const air=/^Air\b/.test(step.keys??'');
+    const motion=step.motion?String(step.motion).split('').map(d=>ARROWS[d]??'').join(''):'';
+    const dir=step.direction==='toward'?'→':step.direction==='away'?'←':step.down?'↓':'';
+    const arrows=motion+dir;
+    if(!step.button)return step.keys??'';
+    return (air?'Air ':'')+(arrows?arrows+' + ':'')+buttonLabel(step.button);
+}
+export function routeNotation(route){return route.steps.map(stepNotation).join(' › ');}
+
+// Keys bound to the given buttons, e.g. "I / U". Without a fighter that uses
+// the separate arcade heavy button, its key (O) sends HP.
+export function buttonKeys(bindings,buttons,usesArcadeHeavy=false){
+    if(!bindings)return '';
+    return buttons.map(button=>Object.entries(bindings).filter(([,action])=>action===button||
+        !usesArcadeHeavy&&button==='hp'&&action==='arcade-heavy').map(([code])=>keyName(code)).join(' / ')).filter(Boolean).join(' + ');
+}
+function moveName(fighter,moveId){
+    return fighter.moves?.[moveId]?.name??MOVEMENT[moveId]??humanize(moveId);
+}
+function categorize(fighter,command,moveId){
+    const buttons=command.buttons??[],move=fighter.moves?.[moveId];
+    if(moveId===fighter.signature||buttons.includes('signature'))return 'Signature';
+    if(MOVEMENT[moveId]||command.trigger==='direction')return 'Movement';
+    if(buttons.includes('throw'))return 'Throws';
+    if(command.motion?.length||buttons.includes('special')||move?.projectile||moveId==='special')return 'Specials';
+    return 'Command normals';
+}
+// {id,name,sections:[{title,entries:[{id,name,input,where,keys}]}],routes:[{name,input,meter}]}
+export function buildMoveList(fighter,{recipes=[],bindings=null}={}){
+    const moves=fighter.moves??{},commands=fighter.commands??[];
+    const usesArcadeHeavy=commands.some(command=>command.buttons?.includes('arcade-heavy'));
+    const sections=new Map(SECTION_ORDER.map(title=>[title,[]]));
+    const seen=new Map();
+    const add=(title,moveId,input,buttons,posture)=>{
+        const entry={id:moveId,name:moveName(fighter,moveId),input,where:posture==='air'?'Air':'',
+            keys:buttonKeys(bindings,buttons,usesArcadeHeavy)};
+        const key=title+'|'+entry.name+'|'+entry.input+'|'+entry.where;
+        const existing=seen.get(key);
+        if(existing){
+            if(entry.keys&&!existing.keys.split(' / ').includes(entry.keys))
+                existing.keys=existing.keys?existing.keys+' / '+entry.keys:entry.keys;
+            return;
+        }
+        seen.set(key,entry);sections.get(title).push(entry);
+    };
+    // Buttons that work without a command entry.
+    if(moves.special)add('Specials','special','SP',['special'],'ground');
+    // Commands that differ only by direction (1/2/3 = any down) share a row.
+    const groups=new Map();
+    for(const command of commands){
+        const moveId=command.move??command.action;
+        if(!moveId)continue;
+        const key=JSON.stringify([moveId,command.buttons??[],command.motion??[],command.posture??'',command.trigger??'']);
+        const group=groups.get(key)??{command,moveId,directions:[]};
+        group.directions.push(command.direction);
+        groups.set(key,group);
+    }
+    for(const {command,moveId,directions} of groups.values())
+        add(categorize(fighter,command,moveId),moveId,inputNotation(command,directions),command.buttons??[],command.posture);
+    for(const button of ['lp','hp','lk','hk']){
+        const pressed=usesArcadeHeavy&&button==='hp'?'hp':button;
+        if(moves[button])add('Normals',button,buttonLabel(button),[pressed],'ground');
+        if(moves['crouch-'+button])add('Normals','crouch-'+button,'↓ + '+buttonLabel(button),[pressed],'ground');
+        if(moves['air-'+button])add('Normals','air-'+button,buttonLabel(button),[pressed],'air');
+    }
+    if(moves.throw)add('Throws','throw','THROW',['throw'],'ground');
+    return {
+        id:fighter.id,name:fighter.name??fighter.id,
+        sections:[...sections].filter(([,entries])=>entries.length).map(([title,entries])=>({title,entries})),
+        routes:recipes.filter(route=>route.fighter===fighter.id).map(route=>({name:route.name,input:routeNotation(route),meter:!!route.meter})),
+    };
+}
+// [{action,label,keys:[...]}] for one side's keyboard bindings.
+export function controlsList(bindings){
+    const byAction=new Map();
+    for(const [code,action] of Object.entries(bindings??{})){
+        if(!action)continue;
+        if(!byAction.has(action))byAction.set(action,[]);
+        byAction.get(action).push(keyName(code));
+    }
+    const rank=action=>{const index=ACTION_ORDER.indexOf(action);return index<0?ACTION_ORDER.length:index;};
+    return [...byAction].sort(([a],[b])=>rank(a)-rank(b)||a.localeCompare(b))
+        .map(([action,keys])=>({action,label:ACTION_LABELS[action]??humanize(action),keys}));
+}
+// P1 and P2 side by side: [{action,label,p1:[...],p2:[...]}].
+export function controlsTable(p1,p2){
+    const rows=new Map();
+    for(const [side,list] of [['p1',controlsList(p1)],['p2',controlsList(p2)]])for(const row of list){
+        if(!rows.has(row.action))rows.set(row.action,{action:row.action,label:row.label,p1:[],p2:[]});
+        rows.get(row.action)[side]=row.keys;
+    }
+    const rank=action=>{const index=ACTION_ORDER.indexOf(action);return index<0?ACTION_ORDER.length:index;};
+    return [...rows.values()].sort((a,b)=>rank(a.action)-rank(b.action)||a.action.localeCompare(b.action));
+}
+export function gamepadList(padMap){
+    const rows=controlsList(Object.fromEntries(Object.entries(padMap??{}).map(([button,action])=>[button,action])))
+        .map(row=>({...row,keys:row.keys.map(button=>PAD_NAMES[button]??'Button '+button)}));
+    return [{action:'move',label:'Move / jump / crouch',keys:['Left stick','D-pad']},...rows.filter(row=>!['left','right','down','jump'].includes(row.action)),
+        {action:'pause',label:'Pause',keys:[PAD_NAMES[9]]}];
+}
+
+// ---- Overlay ------------------------------------------------------------
+const NAV={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',
+    Enter:'ok',NumpadEnter:'ok',KeyU:'ok',Space:'ok',Escape:'back',Backspace:'back'};
+
+export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose,onQuit,onTrainingSettings,onEscape,
+    doc=document,win=window}){
+    const el=(tag,className,text)=>{const node=doc.createElement(tag);if(className)node.className=className;
+        if(text!==undefined)node.textContent=text;return node;};
+    const root=el('div','pause');root.hidden=true;
+    root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Paused');
+    const box=el('div','pause-box');
+    const title=el('h2','pause-title','Paused');
+    const list=el('div','pause-list');
+    const view=el('section','pause-view');view.hidden=true;
+    const viewTitle=el('h3','pause-view-title'),tabs=el('div','pause-tabs'),body=el('div','pause-body');
+    const foot=el('div','pause-foot'),back=el('button','pause-back','Back'),hint=el('span','pause-hint');
+    back.type='button';back.onclick=()=>handle('back');
+    foot.append(back,hint);view.append(viewTitle,tabs,body,foot);
+    box.append(title,list,view);root.append(box);host.append(root);
+    root.addEventListener('pointerdown',event=>{if(event.target===root)event.preventDefault();});
+
+    let isOpen=false,screen='main',index=0,tab=0,items=[],context=null;
+    const fullscreenOn=()=>!!doc.fullscreenElement;
+    function menuItems(){
+        return [{id:'resume',label:'Resume'},{id:'moves',label:'Move List'},{id:'controls',label:'Controls'},
+            {id:'fullscreen',label:'Fullscreen: '+(fullscreenOn()?'On':'Off')},
+            ...(context?.training?[{id:'training',label:'Training settings'}]:[]),
+            {id:'quit',label:'Quit to Main Menu'}];
+    }
+    function paintMain(){
+        list.replaceChildren(...items.map((item,i)=>{
+            const button=el('button','pause-item'+(i===index?' active':''),item.label);
+            button.type='button';button.dataset.item=item.id;
+            button.onclick=()=>{index=i;choose();};
+            button.onpointerenter=()=>{if(index!==i){index=i;paintMain();}};
+            return button;
+        }));
+    }
+    function showMain(){
+        screen='main';title.textContent='Paused';list.hidden=false;view.hidden=true;
+        items=menuItems();index=Math.min(index,items.length-1);paintMain();
+    }
+    function paintTabs(){
+        const fighters=context?.fighters??[];
+        tabs.hidden=screen!=='moves'||fighters.length<2;
+        tabs.replaceChildren(...(screen==='moves'?fighters:[]).map((fighter,i)=>{
+            const button=el('button','pause-tab'+(i===tab?' active':''),fighter.label);
+            button.type='button';button.onclick=()=>{tab=i;paintView();};
+            return button;
+        }));
+    }
+    function row(cells,head=false){
+        const tr=el('tr');
+        for(const cell of cells)tr.append(el(head?'th':'td','',cell));
+        return tr;
+    }
+    function table(head,rows){
+        const node=el('table','pause-table');
+        node.append(row(head,true),...rows.map(cells=>row(cells)));
+        return node;
+    }
+    function paintMoves(){
+        const fighter=context.fighters[tab];
+        if(!fighter){body.replaceChildren(el('p','','No fighter selected.'));return;}
+        const moveList=buildMoveList(fighter.spec,{recipes:context.recipes,bindings:context.bindings?.[fighter.side]});
+        viewTitle.textContent='Move List · '+fighter.label;
+        const legend=el('p','pause-note','Inputs are shown facing right: → is toward the opponent, ← is away. '+
+            'Keys are '+(fighter.side?'Player 2':'Player 1')+"'s.");
+        const parts=[legend];
+        for(const section of moveList.sections){
+            parts.push(el('h4','',section.title),table(['Move','Input','Keys'],section.entries.map(entry=>
+                [entry.name,(entry.where?entry.where+' ':'')+entry.input,entry.keys])));
+        }
+        if(moveList.routes.length){
+            parts.push(el('h4','','Combo routes'));
+            const routes=el('ol','pause-routes');
+            for(const route of moveList.routes){
+                const item=el('li');
+                item.append(el('b','',route.name+(route.meter?' (meter)':'')),el('span','',route.input));
+                routes.append(item);
+            }
+            parts.push(routes);
+        }
+        body.replaceChildren(...parts);
+    }
+    function paintControls(){
+        viewTitle.textContent='Controls';
+        const [p1,p2]=context.bindings??[{},{}];
+        const pad=gamepadList(context.pad);
+        body.replaceChildren(
+            el('h4','','Keyboard'),
+            table(['Action','Player 1','Player 2'],controlsTable(p1,p2).map(entry=>[entry.label,entry.p1.join(' / ')||'—',entry.p2.join(' / ')||'—'])),
+            el('p','pause-note','Esc pauses. Tap a direction twice to dash; ↓ then ↑ super jumps. Hold away from the opponent to guard.'),
+            el('h4','','Gamepad'),
+            table(['Action','Button'],pad.map(entry=>[entry.label,entry.keys.join(' / ')])),
+            el('p','pause-note','The first two connected controllers play as Player 1 and Player 2 (standard layout). Menu / Start pauses; in this menu use the D-pad, A to choose and B to go back.'));
+    }
+    function paintView(){
+        paintTabs();
+        if(screen==='moves')paintMoves();else paintControls();
+        hint.textContent=screen==='moves'&&context.fighters.length>1?'A / D switch fighter · W / S scroll · Esc back':'W / S scroll · Esc back';
+    }
+    function showView(next){
+        screen=next;title.textContent=next==='moves'?'Move List':'Controls';
+        list.hidden=true;view.hidden=false;body.scrollTop=0;paintView();
+    }
+    async function toggleFullscreen(){
+        try{
+            if(fullscreenOn())await doc.exitFullscreen();
+            else{
+                await doc.documentElement.requestFullscreen({navigationUI:'hide'});
+                // Keep Esc for the pause menu; holding Esc still leaves fullscreen.
+                await win.navigator?.keyboard?.lock?.(['Escape']).catch?.(()=>{});
+            }
+        }catch{}
+        if(isOpen&&screen==='main')showMain();
+    }
+    doc.addEventListener('fullscreenchange',()=>{
+        if(!fullscreenOn())win.navigator?.keyboard?.unlock?.();
+        if(isOpen&&screen==='main')showMain();
+    });
+    function choose(){
+        const item=items[index];
+        if(!item)return;
+        if(item.id==='resume')close();
+        else if(item.id==='moves'||item.id==='controls')showView(item.id);
+        else if(item.id==='fullscreen')void toggleFullscreen();
+        else if(item.id==='training'){close();onTrainingSettings?.();}
+        else if(item.id==='quit'){close(false);onQuit?.();}
+    }
+    function handle(action){
+        if(!isOpen)return;
+        if(screen==='main'){
+            if(action==='up'||action==='down'){
+                index=(index+(action==='up'?items.length-1:1))%items.length;paintMain();
+            }else if(action==='ok')choose();
+            else if(action==='back')close();
+            return;
+        }
+        if(action==='back'){showMain();return;}
+        if(action==='up'||action==='down')body.scrollBy?.({top:action==='up'?-80:80});
+        if(screen==='moves'&&(action==='left'||action==='right')&&context.fighters.length>1){
+            const count=context.fighters.length;
+            tab=(tab+(action==='left'?count-1:1))%count;body.scrollTop=0;paintView();
+        }
+    }
+    function open(){
+        if(isOpen||!canOpen())return;
+        context=getContext?.()??{fighters:[]};
+        isOpen=true;index=0;tab=0;
+        doc.activeElement?.blur?.();
+        root.hidden=false;showMain();
+        onOpen?.();
+    }
+    function close(resume=true){
+        if(!isOpen)return;
+        isOpen=false;root.hidden=true;screen='main';
+        onClose?.(resume);
+    }
+    // Capture phase, so while the menu is open no key reaches fighter input.
+    win.addEventListener('keydown',event=>{
+        if(!isOpen){
+            if(event.code!=='Escape'||event.repeat)return;
+            if(event.target?.matches?.('select,textarea,input:not([type="checkbox"])'))return;
+            if(onEscape?.()){event.preventDefault();event.stopPropagation();return;}
+            if(!canOpen())return;
+            event.preventDefault();event.stopPropagation();open();
+            return;
+        }
+        if(event.ctrlKey||event.metaKey||event.altKey)return;
+        event.stopPropagation();
+        const action=NAV[event.code];
+        if(!action)return;
+        event.preventDefault();
+        if(event.repeat&&(action==='ok'||action==='back'))return;
+        handle(action);
+    },true);
+    win.addEventListener('keyup',event=>{if(isOpen)event.stopPropagation();},true);
+    // Gamepads: Menu/Start toggles; while open the D-pad/stick, A and B navigate.
+    const padState=new Map();
+    function poll(pads){
+        for(const pad of pads??[]){
+            if(!pad)continue;
+            const pressed=button=>!!pad.buttons?.[button]?.pressed;
+            const now={start:pressed(9),up:pressed(12)||pad.axes?.[1]<-.6,down:pressed(13)||pad.axes?.[1]>.6,
+                left:pressed(14)||pad.axes?.[0]<-.6,right:pressed(15)||pad.axes?.[0]>.6,ok:pressed(0),back:pressed(1)};
+            const previous=padState.get(pad.index)??now;
+            padState.set(pad.index,now);
+            const edge=name=>now[name]&&!previous[name];
+            if(edge('start')){if(isOpen)close();else open();continue;}
+            if(isOpen)for(const action of ['up','down','left','right','ok','back'])if(edge(action))handle(action);
+        }
+    }
+    return {
+        open,close,poll,
+        toggle(){if(isOpen)close();else open();},
+        get isOpen(){return isOpen;},
+        get screen(){return screen;},
+        element:root,
+    };
+}

@@ -112,3 +112,48 @@ textarea {width:100%;font:inherit;font-family:monospace;resize:vertical;}
 .result-options{width:min(340px,90%)}
 .result-option{text-align:center}
 .menu-item.result-option.active{transform:none}
+
+/* ---- Fight view and pause menu (pause.mjs): the match fills the window at 16:9 ---- */
+body:has(#game.fight-view:not([hidden])){overflow:hidden;background:#000}
+body:has(#game.fight-view:not([hidden])) header{display:none}
+body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
+#game.fight-view{position:fixed;inset:0;z-index:5;display:grid;place-items:center;grid-template-columns:1fr;gap:0;background:#000}
+#game.fight-view>.panel{display:none}
+#game.fight-view .arena{width:min(100vw,calc(100vh*16/9));max-width:none;border:0;border-radius:0;background:#000}
+#game.fight-view .arena-footer{display:none}
+#game.fight-view canvas{width:100%;height:auto;image-rendering:pixelated}
+#game.fight-view.setup-open>aside.panel{display:grid;position:fixed;top:0;right:0;bottom:0;z-index:20;width:min(340px,92vw);
+  overflow:auto;align-content:start;border-radius:0;border-width:0 0 0 1px;box-shadow:-12px 0 40px #000a}
+#closeSetup,.setup-toggle{display:none}
+#game.setup-open #closeSetup{display:inline-block}
+#game.fight-view:is([data-mode=training],[data-mode=team-training],[data-mode=practice]) .setup-toggle{display:block}
+.setup-toggle{position:fixed;right:12px;bottom:12px;z-index:6;padding:5px 10px;font-size:12px;opacity:.55;background:#0d1728cc}
+.setup-toggle:hover,.setup-toggle:focus-visible{opacity:1}
+.pause{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(3,6,14,.74);backdrop-filter:blur(2px)}
+.pause-box{width:min(780px,94vw);max-height:92vh;display:grid;grid-template-rows:auto minmax(0,1fr);gap:16px;padding:22px clamp(16px,3vw,32px);
+  border:1px solid #3d5a7b;border-radius:12px;background:linear-gradient(160deg,#16223b,#0b1222);box-shadow:0 20px 70px #000c}
+.pause-title{font:italic 900 clamp(28px,4vw,44px) "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;text-align:center;
+  background:linear-gradient(#fff8c8,#ffb02a 60%,#c4561c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pause-list{display:grid;gap:8px;justify-self:center;width:min(380px,100%)}
+.pause-item{text-align:left;padding:10px 18px;border-radius:4px;border:1px solid #2b3c62;font:italic 900 18px "Arial Black","Segoe UI Black",Impact,sans-serif;
+  text-transform:uppercase;color:#e9f1ff;background:linear-gradient(90deg,rgba(20,31,58,.92),rgba(13,21,42,.6));
+  clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);transition:transform .08s}
+.pause-item.active,.pause-item:hover{outline:none;transform:translateX(10px);border-color:#ffd23a;color:#fff3c4;
+  background:linear-gradient(90deg,#5a3a0c,#2a1c08 70%,rgba(13,21,42,.6))}
+.pause-view{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;min-height:0}
+.pause-view-title{color:#ffd23a;font-size:13px;letter-spacing:.14em}
+.pause-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.pause-tab.active{background:var(--cyan);border-color:var(--cyan);color:#10222e}
+.pause-body{overflow:auto;min-height:0;max-height:62vh;padding-right:6px}
+.pause-body h4{margin:14px 0 6px;color:#ffd23a;font-size:13px;text-transform:uppercase;letter-spacing:.1em}
+.pause-table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.pause-table th:first-child{width:38%}
+.pause-table th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:4px 8px}
+.pause-table td{padding:4px 8px;border-bottom:1px solid #1d2a42}
+.pause-table td:nth-child(2){font-family:ui-monospace,monospace;color:var(--cyan);white-space:nowrap}
+.pause-table td:nth-child(3){color:var(--muted)}
+.pause-routes{margin:0;padding-left:22px;display:grid;gap:6px;font-size:13px}
+.pause-routes li{display:grid;gap:1px}.pause-routes span{font-family:ui-monospace,monospace;color:var(--cyan)}
+.pause-note{color:var(--muted);font-size:12px;margin-top:6px}
+.pause-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pause-hint{color:var(--muted);font-size:12px}

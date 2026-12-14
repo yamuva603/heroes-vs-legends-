@@ -1,3 +1,4 @@
+import {createPauseMenu} from './pause.mjs';
 import {comboRecipes} from './combo-recipes.mjs';
 import {createMatch, validate, fixedClock, animationFrame,allBoxes,targetRecovery,HZ} from './core/engine.mjs';
 import {assetCache, sprite, renderGame, visualPose,preloadFighter,signatureReadout} from './core/render.mjs';
@@ -235,7 +236,8 @@ function keyboardSide(code){return keyCommand(code,0)?0:keyCommand(code,1)?1:-1;
 function push(i,name){edges[i].push(name);}
 window.addEventListener('keydown',event=>{
     if(editing||event.target?.matches?.('select,textarea,input:not([type="checkbox"]),[contenteditable="true"]'))return;
-    if(event.code==='Escape'&&!event.repeat){togglePause();return;}
+    // Esc opens the pause menu (pause.mjs), which swallows keys while open.
+    if(event.code==='Escape'||pauseMenu?.isOpen)return;
     if(replay)return;
     const side=keyboardSide(event.code);
     if(side<0||side===1&&['training','practice','team-training'].includes($('mode').value))return;
@@ -256,7 +258,8 @@ function clearInput(){
     directionTaps[0]={};directionTaps[1]={};
 }
 window.addEventListener('blur',clearInput);
-function scanControllers(){
+// prime: adopt what is held now without sending presses (after the pause menu).
+function scanControllers(prime=false){
     const pads=[...(navigator.getGamepads?.()??[])].filter(Boolean);
     for(let i=0;i<2;i++){
         const pad=pads[i],previous=deviceHeld[i],next=new Set();
@@ -269,11 +272,11 @@ function scanControllers(){
             for(const [button,name] of Object.entries(playInput().controller?.[i]??defaultPad))
                 if(pad.buttons[button]?.pressed)next.add(name);
         }
-        for(const name of next)if(!previous.has(name)){
+        for(const name of next)if(!prime&&!previous.has(name)){
             if(directions.includes(name))directionTaps[i][name==='down'?'vertical':'horizontal']=name;
             else push(i,name);
         }
-        for(const name of previous)if(!next.has(name))releaseEdges[i].push(name);
+        for(const name of previous)if(!prime&&!next.has(name))releaseEdges[i].push(name);
         deviceHeld[i]=next;
     }
 }
@@ -433,6 +436,7 @@ function reset(){
     history.forEach(entries=>entries.length=0);renderEvents.length=0;teamCallout.text='';teamCallout.until=0;clearInput();commandLog.length=0;configureObserver();paused=false;$('pause').textContent='Pause';
     $('guardReadout').textContent='';
     attackAttempt=null;trainingHint=null;
+    $('game').dataset.mode=mode;
 }
 function refreshLesson(){
     const lesson=labLessons[$('lesson').value];
@@ -455,6 +459,33 @@ function observeLesson(event){
 }
 $('lesson').onchange=reset;
 function togglePause(){paused=!paused;$('pause').textContent=paused?'Resume':'Pause';}
+// Full-screen fight view and pause menu (pause.mjs). The setup panel is a
+// drawer in Training modes; the move list is built from the fighters' data.
+const trainingModes=['training','team-training','practice'];
+const pauseMenu=createPauseMenu({
+    host:$('game'),
+    canOpen:()=>matchStarted&&!editing&&!$('game').hidden,
+    onOpen:()=>{if(!paused)togglePause();clearInput();},
+    onClose:resume=>{if(resume&&paused)togglePause();clearInput();scanControllers(true);},
+    onQuit:showMenu,
+    onTrainingSettings:()=>setupDrawer(true),
+    onEscape:()=>{if(!$('game').classList.contains('setup-open'))return false;setupDrawer(false);return true;},
+    getContext:()=>{
+        const sides=matchSettings.teams??matchSettings.ids.map(id=>[id]);
+        const fighters=sides.flatMap((ids,side)=>ids.map(id=>{
+            const spec=matchProject.characters.find(character=>character.id===id);
+            return {side,id,spec,label:(isBotSide(side)?'CPU':'P'+(side+1))+' · '+(spec?.name??id)};
+        })).filter(fighter=>fighter.spec);
+        return {training:trainingModes.includes($('mode').value),fighters,recipes:comboRecipes,
+            bindings:[keyBindings(0),keyBindings(1)],pad:playInput().controller?.[0]??defaultPad};
+    },
+});
+function setupDrawer(open){
+    $('game').classList.toggle('setup-open',open);
+    document.activeElement?.blur?.();
+}
+$('closeSetup').onclick=()=>setupDrawer(false);
+$('setupToggle').onclick=()=>setupDrawer(!$('game').classList.contains('setup-open'));
 // Smooth motion: the simulation stays a fixed 60 Hz, but the renderer draws
 // positions interpolated between the last two ticks so motion is even on
 // 120/144 Hz displays, at 110% Arcade speed and when frames arrive unevenly.
@@ -521,7 +552,7 @@ function advance(){
 }
 const clock=fixedClock(advance);
 $('mainMenu').onclick=showMenu;
-$('pause').onclick=()=>{togglePause();$('pause').blur();};
+$('pause').onclick=()=>{$('pause').blur();if(paused)togglePause();else pauseMenu.open();};
 $('step').onclick=()=>{if(!paused)togglePause();advance();$('step').blur();};
 $('restart').onclick=reset;
 for(const id of ['mode','p1','p2','bot1','bot2','cpuLevel','dummy','health','meter','quickWake','spacing','playStage'])$(id).onchange=reset;
@@ -1049,7 +1080,8 @@ function render(now){
     const elapsed=now-previous,dt=Math.min(.12,elapsed/1000);previous=now;
     if(editing)renderPreview(dt);
     else{
-        if(!replay)scanControllers();
+        pauseMenu.poll(navigator.getGamepads?.());
+        if(!replay&&!pauseMenu.isOpen)scanControllers();
         const speed=Number($('speed').value);
         // A 60 Hz display's frame times wobble around 16.7 ms; snapping
         // near-whole tick counts stops the clock from alternating 0 and 2

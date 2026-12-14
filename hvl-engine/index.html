@@ -15,17 +15,18 @@
   <main>
     <!-- Title menu, hexagon character select and stage select; built by menu.mjs. -->
     <section id="intro" class="menu" aria-label="Main menu"></section>
-    <section id="game" class="workspace" hidden>
+    <section id="game" class="workspace fight-view" hidden>
       <div class="arena">
         <canvas id="arena" width="960" height="540" aria-label="HVL fighting stage"></canvas>
         <!-- Team life bars are drawn on the canvas with the 1v1 bars; this only carries tag/assist callouts. -->
         <div id="teamHud" class="team-hud" hidden aria-label="Team status">
           <div id="teamCallout" class="team-callout" aria-live="polite"></div>
         </div>
+        <button id="setupToggle" class="setup-toggle" type="button">Training settings</button>
         <div class="arena-footer"><span id="matchStatus" role="status"></span><span id="combo"></span><span id="signatures"></span></div>
       </div>
       <aside class="panel">
-        <div class="row setup-heading"><h2>Match setup</h2><button id="mainMenu">Main menu</button></div>
+        <div class="row setup-heading"><h2>Match setup</h2><button id="mainMenu">Main menu</button><button id="closeSetup" aria-label="Close match setup">Close</button></div>
         <label>Mode<select id="mode"><option value="training">Training</option><option value="team-training" disabled>Team practice (2v2)</option><option value="practice">Combo practice (Bolt and Cinder)</option><option value="versus">Local versus</option><option value="team" disabled>Team versus</option></select></label>
         <section id="practice">
           <h3>Combo lesson</h3>
