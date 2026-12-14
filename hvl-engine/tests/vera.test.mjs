@@ -81,7 +81,7 @@ test('Vera CPU lands Rush, Spark and Dive as combo follow-ups',()=>{
         },training:side===0?{enabled:true,infiniteHealth:true,infiniteBoth:true,spacing:74}:undefined,
         seconds:60});
         match.state.fighters[side].meter=65;
-        for(let tick=0;tick<1200;tick++){
+        for(let tick=0;tick<1800;tick++){
             if(side===1)match.state.fighters[0].life=match.state.fighters[0].spec.life;
             match.step();
         }

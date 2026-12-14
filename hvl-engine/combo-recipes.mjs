@@ -272,6 +272,14 @@ export const comboRecipes=[
         ground('ascension','signature','Signature',{utility:true}),
         air('wing-shot','special','P',{wait:9}),air('wingspear','hp','HP'),
     ]},
+    {fighter:'astrid',name:'Low Seraph Pillar',gap:62,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('seraph-pillar','special','Down-Toward+Special',{down:true,direction:'toward'}),
+    ]},
+    {fighter:'astrid',name:'Starfall Cascade',gap:72,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hp','hp','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-lk','lk','LK'),air('starfall-dive','special','Down+Special',{down:true}),
+    ]},
     {fighter:'synth-dual-saber',name:'Jab into Twin Fang',gap:65,steps:[
         ground('lp','lp','LP'),ground('hp','hp','HP'),
         ground('twin-fang-rush','hk','236+HK',{motion:'236'}),ground('lk','lk','LK'),

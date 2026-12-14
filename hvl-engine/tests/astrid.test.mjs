@@ -150,7 +150,7 @@ test('Astrid has distinct verified combo routes covering her ground, low, launch
     assert(routes.length>=5);
     assert.equal(new Set(routes.map(route=>route.name)).size,routes.length);
     const used=new Set(routes.flatMap(route=>route.steps.map(step=>step.move)));
-    for(const move of ['special','crouch-hk','crouch-hp','ascension','wingspear','hk','air-hk'])assert(used.has(move),move);
+    for(const move of ['special','crouch-hk','crouch-hp','ascension','wingspear','hk','air-hk','seraph-pillar','starfall-dive'])assert(used.has(move),move);
 });
 
 test('Vera and Reactor kicks and sweeps have swing trails and Reactor Burst shows its firing pose',()=>{
@@ -161,4 +161,45 @@ test('Vera and Reactor kicks and sweeps have swing trails and Reactor Burst show
     assert.equal(frames.reduce((s,f)=>s+f.ticks,0),m.startup+m.active+m.recovery);
     let age=0,release;for(const f of frames){if(age<=m.startup&&m.startup<age+f.ticks)release=f;age+=f.ticks;}
     assert.match(release.image,/burst/);assert(frames.every(f=>f.ticks>=3));
+});
+
+test('Seraph Pillar: Down-Toward+Special rises into a knockdown anti-air that chains from her lows',()=>{
+    const astrid=project.characters.find(character=>character.id==='astrid');
+    const move=astrid.moves['seraph-pillar'];
+    assert.equal(move.name,'Seraph Pillar');
+    assert(move.knockdown&&move.groundOnly);
+    assert(astrid.moves['crouch-lk'].cancelRules.some(rule=>rule.to==='seraph-pillar'));
+    const log=[],match=createMatch(project,{...setup,observe:event=>log.push(event)}),[actor,target]=match.state.fighters;
+    match.step({down:true,right:true,press:['special']});
+    assert.equal(actor.state,'seraph-pillar');
+    target.x=actor.x+70;target.y=-120;target.vy=2;target.state='jump';
+    wait(match,()=>log.some(event=>event.side===0&&event.move==='seraph-pillar'&&event.outcome==='hit'),40);
+    assert.equal(target.state,'knockdown');
+});
+
+test('Starfall Dive: Down+Special in the air dives forward as an overhead and lands with recovery',()=>{
+    const astrid=project.characters.find(character=>character.id==='astrid');
+    assert.equal(astrid.moves['starfall-dive'].level,'overhead');
+    assert(astrid.moves['air-lk'].cancelRules.some(rule=>rule.to==='starfall-dive'));
+    const log=[],match=createMatch(project,{...setup,observe:event=>log.push(event)}),[actor,target]=match.state.fighters;
+    target.x=actor.x+180;
+    match.step({up:true,press:['jump']});
+    wait(match,()=>actor.y<-90,40);
+    const start=actor.x;
+    match.step({down:true,press:['special']});
+    assert.equal(actor.state,'starfall-dive');
+    wait(match,()=>log.some(event=>event.side===0&&event.move==='starfall-dive'&&event.outcome==='hit'),60);
+    assert(actor.x>start+40,'she travels forward');
+    assert.equal(target.state,'knockdown');
+});
+
+test('Astrid CPU anti-airs with Seraph Pillar and dives in with Starfall Dive',()=>{
+    const used=new Set();
+    for(const opponent of ['guy','vera-strike']){
+        const match=createMatch(project,{ids:['astrid',opponent],stageId:'guy-dojo',bots:[true,true],
+            observe:event=>{if(event.side===0&&event.kind==='action')used.add(event.move);}});
+        for(let tick=0;tick<5400&&!match.state.winner;tick++)match.step({},{});
+    }
+    assert(used.has('seraph-pillar'),[...used].join(', '));
+    assert(used.has('starfall-dive'),[...used].join(', '));
 });

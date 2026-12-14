@@ -191,14 +191,19 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         return {...(shooting||distance<100?away:toward),...rise};
     }
     if(!onGround(dummy)){
+        // Astrid closes the gap from a normal jump with Starfall Dive; up close she
+        // uses air normals instead.
+        if(astrid&&dummy.spec.moves['starfall-dive']&&onGround(opponent)&&distance>=80&&distance<150&&dummy.y<-60&&dummy.vy>0&&
+            (dummy.moveReady?.['starfall-dive']??0)<=state.tick&&phase%2===0)return press('special',{down:true});
         if(vera&&onGround(opponent)&&distance<100&&dummy.y<-40&&dummy.vy>1&&phase%2===0)return press('hk',{...toward,down:true});
         if(vera&&onGround(opponent)&&distance<92&&dummy.y<-5&&dummy.y>-92)return press('lk');
         if(!onGround(opponent)&&distance<112&&Math.abs(dummy.y-opponent.y)<58)return press('lp',toward);
         if((guy||pulse)&&distance<95&&dummy.y<-32&&dummy.vy>2)return press('hk',{...toward,down:true});
         return toward;
     }
-    // Anti-airs against a jump-in: Guy's invincible Skyward Cut, Pulseforge's Pulse Blast.
-    const antiAir=guy?'rising-slash':pulse?'pulse-blast':dummy.spec.id==='vera-strike'?'violet-crescent':null;
+    // Anti-airs against a jump-in: Guy's invincible Skyward Cut, Pulseforge's Pulse Blast,
+    // Vera's Violet Crescent and Astrid's Seraph Pillar.
+    const antiAir=guy?'rising-slash':pulse?'pulse-blast':dummy.spec.id==='vera-strike'?'violet-crescent':astrid?'seraph-pillar':null;
     if(antiAir&&dummy.spec.moves[antiAir]&&!onGround(opponent)&&!opponent.stun&&!(opponent.flightUntil>state.tick)&&
         distance<112&&opponent.y<-35&&opponent.y>-170&&opponent.vy>0&&(skill.punish>=.4?phase%3===0:phase%5===0))
         return press('special',{...toward,down:true});
@@ -291,10 +296,13 @@ function choosePlan(dummy,opponent,state,side,distance,skill=CPU_LEVELS.normal){
     const temper=TEMPER[dummy.spec.id]??{aggro:.5,zone:.3};
     const health=dummy.life/dummy.spec.life,theirs=opponent.life/opponent.spec.life;
     // Press a lead and finish a weak opponent; turtle a little when losing badly.
-    const aggro=Math.min(.9,Math.max(.15,temper.aggro+(health-theirs)*.25+(theirs<.25?.2:0)-(health<.25?.12:0)));
+    // An opponent who has neither attacked nor moved for three seconds is
+    // turtling: walk in and press instead of zoning and waiting forever.
+    const passive=state.tick-(dummy.cpuOppActiveAt??state.tick)>180;
+    const aggro=Math.min(.9,Math.max(.15,temper.aggro+(health-theirs)*.25+(theirs<.25?.2:0)-(health<.25?.12:0)+(passive?.3:0)));
     const cornered=Math.min(dummy.x,state.stage.width-dummy.x)<120;
     const options=[];
-    const add=(kind,weight,min,max)=>{weight*=skill[kind]??1;if(weight>0)options.push({kind,weight,min,max});};
+    const add=(kind,weight,min,max)=>{weight*=skill[kind]??1;if(passive&&(kind==='zone'||kind==='hold'))weight*=.3;if(weight>0)options.push({kind,weight,min,max});};
     if(distance>230){
         add('approach',2,30,60);add('dash-in',aggro*1.2,1,1);
         add('hold',1.1*(1-aggro),18,36);add('zone',temper.zone*2.4,1,1);
@@ -312,6 +320,8 @@ function choosePlan(dummy,opponent,state,side,distance,skill=CPU_LEVELS.normal){
         low:roll(state,side,11)<.55,ability:roll(state,side,19)<.2+temper.zone*.45,gap:6+Math.round(roll(state,side,13)*14),poke:Math.floor(roll(state,side,17)*3)};
 }
 function currentPlan(dummy,opponent,state,side,distance,skill){
+    const active=opponent.spec.moves[opponent.state]||['walk','back-walk','dash','backdash'].includes(opponent.state);
+    if(active||dummy.cpuOppActiveAt===undefined)dummy.cpuOppActiveAt=state.tick;
     // A new plan when the old one runs out or the CPU just took damage.
     if(!dummy.cpuPlan||state.tick>=dummy.cpuPlan.until||dummy.cpuPlanLife!==dummy.life){
         dummy.cpuPlan=choosePlan(dummy,opponent,state,side,distance,skill);
