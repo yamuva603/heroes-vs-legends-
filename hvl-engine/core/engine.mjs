@@ -233,7 +233,7 @@ export function validate(game,behaviors={}) {
             for(const key of ['cost','cooldown','meterGain','blockMeterGain'])if(m[key]!==undefined)
                 number(m[key],id+' '+key,0,key==='cooldown'?3600:1000);
             if(m.cooldown!==undefined&&!Number.isInteger(m.cooldown))throw Error(id+' invalid cooldown');
-            for(const key of ['noContact','brakeOnStart','flightOnly'])if(m[key]!==undefined&&typeof m[key]!=='boolean')
+            for(const key of ['noContact','brakeOnStart','flightOnly','passThrough'])if(m[key]!==undefined&&typeof m[key]!=='boolean')
                 throw Error(id+' invalid '+key);
             if(m.flightDuration!==undefined&&(!Number.isInteger(m.flightDuration)||m.flightDuration<1||m.flightDuration>600))
                 throw Error(id+' invalid flight duration');
@@ -973,7 +973,9 @@ export function createMatch(config,options={}) {
         actors.forEach((a,i)=>applyPushblockMotion(a,actors[1-i]));
         const [l,r]=actors[0].x<=actors[1].x?actors:[actors[1],actors[0]];
         const minimum=l.spec.push+r.spec.push;
-        if(!l.throwMotion&&!r.throwMotion&&Math.abs(l.y-r.y)<46&&r.x-l.x<minimum){
+        // A passThrough move (a dash through the opponent) skips body push while it runs.
+        const passing=a=>{const m=a.spec.moves[a.state];return !!m?.passThrough&&a.age<m.startup+m.active;};
+        if(!l.throwMotion&&!r.throwMotion&&!passing(l)&&!passing(r)&&Math.abs(l.y-r.y)<46&&r.x-l.x<minimum){
             const center=clamp((l.x+r.x)/2,l.spec.push+minimum/2,stage.width-r.spec.push-minimum/2);
             l.x=center-minimum/2;r.x=center+minimum/2;
         }

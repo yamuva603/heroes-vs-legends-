@@ -194,6 +194,8 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         const ready=move=>(dummy.moveReady?.[move]??0)<=state.tick;
         // Lunge through the gap with Twin Saber Thrust, or throw the saber from range.
         if(ready('twin-thrust')&&distance>=120&&distance<=220&&phase>=40&&phase<56)return press('special',toward);
+        // Force Saber Dash slashes through to the far side from mid range.
+        if(ready('force-dash')&&distance>=90&&distance<=200&&phase>=56&&phase<64)return press('special',{down:true});
         if(ready('saber-throw')&&distance>=150&&distance<=300&&phase<16)return press('special',away);
         if(distance>230&&phase>=20&&phase<34)return press('special');
     }

@@ -88,3 +88,23 @@ test('Ronin-7 frames are built from the hand-drawn stance and never overwritten'
     assert.ok(generator.includes('HAND_DRAWN=new Set(Object.keys(CUTOUT_POSES))'));
     assert.ok(generator.includes('if(HAND_DRAWN.has(name))continue;'));
 });
+
+test('Force Saber Dash slashes through the opponent and ends on the far side',()=>{
+    const {match,actor,target}=start();
+    target.x=actor.x+150;
+    const life=target.life;
+    match.step({down:true,press:['special']});
+    assert.equal(actor.state,'force-dash','down+P starts the dash');
+    until(match,()=>actor.state!=='force-dash',80);
+    assert.ok(target.life<life,'the dash hits on the way through');
+    assert.ok(actor.x>target.x,'Ronin-7 finishes behind the opponent');
+});
+
+test('Ronin-7 kicks with both blades switched off',async()=>{
+    const {CUTOUT_POSES}=await import('../design/synth-dual-saber/cutout-poses.mjs');
+    for(const move of ['lk','hk','crouch-lk','air-lk','air-hk'])for(const frame of ronin.animations[move].frames){
+        const name=frame.image.split('/').pop().replace('.png','');
+        assert.equal(CUTOUT_POSES[name].lit,false,move+' frame '+name+' keeps a blade lit');
+    }
+    assert.ok(!ronin.moves.hk.swingTrail,'no saber trail on a kick');
+});
