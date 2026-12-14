@@ -159,23 +159,14 @@ const directionTaps=[{},{}];
 const renderEvents=[];
 let lessonProgress=0;
 const defaultKeys=[
-    {KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyI:'lp',KeyO:'arcade-heavy',KeyP:'special',
-        KeyB:'signature',KeyJ:'lk',KeyK:'hk',KeyL:'throw',KeyM:'pushblock',KeyF:'assist',Semicolon:'tag',
+    {KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyI:'lp',KeyO:'arcade-heavy',KeyP:'tag',
+        KeyB:'signature',KeyJ:'lk',KeyK:'hk',KeyL:'assist',KeyM:'pushblock',KeyF:'assist',Semicolon:'tag',
         KeyU:'lp',KeyY:'hp',KeyH:'special',KeyG:'throw',ShiftLeft:'dash'},
     {ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'hp',Numpad1:'lk',Numpad2:'hk',Numpad3:'dash',Numpad6:'special',Numpad0:'throw',Numpad7:'tag',Numpad8:'assist',Numpad9:'pushblock',NumpadDecimal:'signature'},
 ];
 const defaultPad={0:'lk',1:'hk',2:'lp',3:'hp',4:'throw',5:'special',6:'pushblock',7:'dash',8:'signature',12:'jump',13:'down',14:'left',15:'right'};
 const playInput=()=>$('mode').value==='practice'?{}:project.input??{};
-const teamModeActive=()=>['team','team-training'].includes($('mode').value);
-const keyBindings=side=>{
-    const configured=playInput().keyboard?.[side];
-    const keys=configured??defaultKeys[side];
-    // Marvel-style partner buttons are contextual: P/L become tag and assist
-    // in team modes, while the regular 1v1 move list keeps its legacy P/L
-    // special/throw bindings. Explicit project remaps always win.
-    if(side!==0||!teamModeActive()||configured?.KeyP!==undefined||configured?.KeyL!==undefined)return keys;
-    return {...keys,KeyP:'tag',KeyL:'assist'};
-};
+const keyBindings=side=>playInput().keyboard?.[side]??defaultKeys[side];
 const directions=['left','right','down'];
 const history=[[],[]];
 let latestAudio;

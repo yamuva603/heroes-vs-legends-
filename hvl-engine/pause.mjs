@@ -63,7 +63,14 @@ export function stepNotation(step){
     if(!step.button)return step.keys??'';
     return (air?'Air ':'')+(arrows?arrows+' + ':'')+buttonLabel(step.button);
 }
-export function routeNotation(route){return route.steps.map(stepNotation).join(' › ');}
+// `inputs` maps move ids to their listed input, so a step done with the SP / SIG
+// shortcut reads as the move's motion instead.
+export function routeNotation(route,inputs=null){
+    return route.steps.map(step=>{
+        const input=['special','signature'].includes(step.button)&&inputs?.get(step.move);
+        return input?(/^Air\b/.test(step.keys??'')?'Air ':'')+input:stepNotation(step);
+    }).join(' › ');
+}
 
 // Keys bound to the given buttons, e.g. "I / U". Without a fighter that uses
 // the separate arcade heavy button, its key (O) sends HP.
@@ -104,13 +111,18 @@ export function buildMoveList(fighter,{recipes=[],bindings=null}={}){
         }
         seen.set(key,entry);sections.get(title).push(entry);
     };
-    // Buttons that work without a command entry.
-    if(moves.special)add('Specials','special','SP',['special'],'ground');
+    // Every special is listed by its own input; the SP / SIG shortcut buttons
+    // are left out of the list when the move has one.
+    const shortcut=command=>!command.motion?.length&&(command.buttons??[]).some(button=>button==='special'||button==='signature');
+    const hasMotion=new Set(commands.filter(command=>!shortcut(command)).map(command=>command.move??command.action));
+    // Fighters without their own special command use the engine default: quarter circle forward and any attack.
+    if(moves.special&&!hasMotion.has('special'))add('Specials','special','↓↘→ + LP / HP / LK / HK',['lp','hp','lk','hk'],'ground');
     // Commands that differ only by direction (1/2/3 = any down) share a row.
     const groups=new Map();
     for(const command of commands){
         const moveId=command.move??command.action;
         if(!moveId)continue;
+        if(shortcut(command)&&(hasMotion.has(moveId)||moveId==='special'))continue;
         const key=JSON.stringify([moveId,command.buttons??[],command.motion??[],command.posture??'',command.trigger??'']);
         const group=groups.get(key)??{command,moveId,directions:[]};
         group.directions.push(command.direction);
@@ -125,10 +137,13 @@ export function buildMoveList(fighter,{recipes=[],bindings=null}={}){
         if(moves['air-'+button])add('Normals','air-'+button,buttonLabel(button),[pressed],'air');
     }
     if(moves.throw)add('Throws','throw','THROW',['throw'],'ground');
+    const inputs=new Map();
+    for(const title of ['Specials','Signature','Command normals'])
+        for(const entry of sections.get(title))if(!inputs.has(entry.id))inputs.set(entry.id,entry.input);
     return {
         id:fighter.id,name:fighter.name??fighter.id,
         sections:[...sections].filter(([,entries])=>entries.length).map(([title,entries])=>({title,entries})),
-        routes:recipes.filter(route=>route.fighter===fighter.id).map(route=>({name:route.name,input:routeNotation(route),meter:!!route.meter})),
+        routes:recipes.filter(route=>route.fighter===fighter.id).map(route=>({name:route.name,input:routeNotation(route,inputs),meter:!!route.meter})),
     };
 }
 // [{action,label,keys:[...]}] for one side's keyboard bindings.

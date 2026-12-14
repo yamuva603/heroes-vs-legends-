@@ -10,8 +10,8 @@ const app=readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const hidden=['pulseforge','velastrike'];
 const roster=project.characters.filter(character=>!hidden.includes(character.id));
-const p1Keys={KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyI:'lp',KeyO:'arcade-heavy',KeyP:'special',
-    KeyB:'signature',KeyJ:'lk',KeyK:'hk',KeyL:'throw',KeyU:'lp',KeyY:'hp',ShiftLeft:'dash'};
+const p1Keys={KeyA:'left',KeyD:'right',KeyS:'down',KeyW:'jump',KeyI:'lp',KeyO:'arcade-heavy',KeyP:'tag',
+    KeyB:'signature',KeyJ:'lk',KeyK:'hk',KeyL:'assist',KeyU:'lp',KeyY:'hp',KeyH:'special',KeyG:'throw',ShiftLeft:'dash'};
 const p2Keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'jump',Numpad4:'lp',Numpad5:'hp',
     Numpad1:'lk',Numpad2:'hk',Numpad6:'special',NumpadDecimal:'signature'};
 
@@ -45,7 +45,7 @@ test('every playable fighter move list covers all its commands, specials and sig
         }
         if(fighter.moves.special){
             const specials=list.sections.find(section=>section.title==='Specials');
-            assert.ok(specials.entries.some(entry=>entry.id==='special'&&entry.input==='SP'),fighter.id+' neutral special');
+            assert.ok(specials.entries.some(entry=>entry.id==='special'&&entry.input.startsWith('↓↘→ + ')),fighter.id+' neutral special');
         }
         for(const id of Object.keys(fighter.moves).filter(id=>fighter.moves[id].projectile))
             assert.ok(entries.some(entry=>entry.id===id),fighter.id+' lists projectile '+id);
@@ -53,6 +53,9 @@ test('every playable fighter move list covers all its commands, specials and sig
             assert.ok(entry.name&&!/undefined/.test(entry.name+entry.input),fighter.id+' readable '+entry.id);
             assert.ok(entry.input&&!/\d/.test(entry.input),fighter.id+' arrow notation for '+entry.id+': '+entry.input);
         }
+        // Every special and signature is listed with a motion or direction, never only a shortcut button.
+        for(const section of list.sections.filter(section=>['Specials','Signature'].includes(section.title)))
+            for(const entry of section.entries)assert.match(entry.input,/^[↓↙←↘→↖↑↗]/,fighter.id+' input for '+entry.id+': '+entry.input);
         // No row is listed twice in a section.
         for(const section of list.sections){
             const keys=section.entries.map(entry=>entry.name+'|'+entry.input+'|'+entry.where);
@@ -116,6 +119,9 @@ test('the fight view and pause menu are wired into the page',()=>{
     assert.match(app,/bindings:\[keyBindings\(0\),keyBindings\(1\)\]/);
     assert.match(app,/onQuit:showMenu/);
     assert.match(app,/recipes:comboRecipes/);
+    // P and L are the partner buttons in every mode; they never start a move.
+    assert.match(app,/KeyP:'tag'/);assert.match(app,/KeyL:'assist'/);
+    assert.match(app,/KeyH:'special'/);assert.match(app,/KeyG:'throw'/);
     // Esc opens the menu, never a fight button such as P.
     assert.ok(!/KeyP[^\n]*pauseMenu/.test(app));
 });

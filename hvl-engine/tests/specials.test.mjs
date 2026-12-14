@@ -67,3 +67,27 @@ test('CPU fighters use Wing Shot, Violet Dive and their free specials',()=>{
     for(const move of ['wing-shot','ascension','violet-dive','violet-rush','pulse-beam','smoke-veil'])
         assert.ok(seen[move]>0,move+' used: '+JSON.stringify(seen));
 });
+
+test('moves that had only the SP shortcut also have motion inputs',()=>{
+    const start=id=>{const match=createMatch(project,{ids:[id,'guy'],stageId:'guy-dojo'}),[actor,target]=match.state.fighters;target.x=actor.x+240;return {match,actor};};
+    const states=(match,actor,frames=8)=>{const seen=new Set();for(let i=0;i<frames;i++){seen.add(actor.state);match.step({});}return seen;};
+    // Ronin-7: Force Saber Dash on quarter circle forward + LK.
+    let {match,actor}=start('synth-dual-saber');
+    for(const input of [{down:true},{down:true,right:true},{right:true,press:['lk']}])match.step(input);
+    assert.ok(states(match,actor).has('force-dash'),'force dash');
+    // Astrid: Starfall Dive on quarter circle back + LK in the air.
+    ({match,actor}=start('astrid'));
+    match.step({up:true,press:['jump']});for(let i=0;i<6;i++)match.step({});
+    for(const input of [{down:true},{down:true,left:true},{left:true,press:['lk']}])match.step(input);
+    assert.ok(states(match,actor).has('starfall-dive'),'starfall dive');
+    // Astrid: Wing Shot on quarter circle forward + LP while flying after Ascension.
+    ({match,actor}=start('astrid'));
+    for(const input of [{down:true},{down:true,left:true},{left:true,press:['hp']}])match.step(input);
+    for(let i=0;i<200&&!(actor.flightUntil&&actor.state==='jump');i++)match.step({});
+    for(const input of [{down:true},{down:true,right:true},{right:true,press:['lp']}])match.step(input);
+    assert.ok(states(match,actor).has('wing-shot'),'wing shot');
+    // The ground spear throw still comes out on the same motion.
+    ({match,actor}=start('astrid'));
+    for(const input of [{down:true},{down:true,right:true},{right:true,press:['lp']}])match.step(input);
+    assert.ok(states(match,actor).has('special'),'ground spear throw');
+});
