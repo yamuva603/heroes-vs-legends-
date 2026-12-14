@@ -1,5 +1,12 @@
 # Changelog
 
+## Best-of-3 rounds, victory screens and the Arcade ladder
+
+- `core/match-flow.mjs` layers rounds above `createMatch`: Arcade, Versus, Team Versus and Team vs CPU are first to `rules.roundsToWin` (default 2); each round is a fresh match, draws award no round and the match is capped at five rounds. Training stays one endless round; engine single-round behaviour is unchanged.
+- Canvas HUD: "ROUND n" / "FINAL ROUND" then "FIGHT!" intro (1.5 s, inputs ignored) and round-win pips beside each life bar.
+- `match-screens.mjs`: victory screen (winner portraits, Rematch / Character Select / Main Menu), Arcade "STAGE n/4" VS card, Continue / Quit and Champion screens.
+- Arcade: player one picks a fighter and faces the other four in a seeded shuffle at Easy, Normal, Normal, Hard CPU.
+
 ## Ronin-7, the synthetic dual-saber fighter
 
 - New playable fighter `synth-dual-saber` (Ronin-7) from `design/SYNTH_DUAL_SABER.md`: 56 frames drawn by a procedural rig (`design/synth-dual-saber/`) with one ground anchor and a fixed blade length; palette variants stored as `paletteVariants` metadata.

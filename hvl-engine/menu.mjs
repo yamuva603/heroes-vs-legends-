@@ -140,6 +140,8 @@ export function createMenu({root,project,roster,stages,onStart,onStudio}){
         const side=picking();
         if(entry!==RANDOM&&picks[side].includes(entry.id))return; // a team needs two different fighters
         picks[side].push(resolve(entry,side));
+        // Arcade: the ladder picks the CPU opponents, on the only playable stage.
+        if(choice.id==='arcade'){start();return;}
         if(picks[1].length===perSide()){show('stage');return;}
         paintSelect();
     }
@@ -277,6 +279,8 @@ export function createMenu({root,project,roster,stages,onStart,onStudio}){
     show('title');
     return {
         show:()=>show('title'),
+        // Back to the hexagon select in a given mode (victory screen's Character Select).
+        select(modeId){titleIndex=Math.max(0,MENU_MODES.findIndex(mode=>mode.id===modeId));pickMode();},
         get screen(){return screen;},
         get picks(){return picks.map(side=>[...side]);},
     };

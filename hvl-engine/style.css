@@ -89,3 +89,26 @@ textarea {width:100%;font:inherit;font-family:monospace;resize:vertical;}
 .menu-cell:hover{color:inherit}.menu-cell.locked:hover{background:#1c2742}
 .menu-item:hover{color:inherit}
 .menu-preview{background:none!important;border:0!important}
+
+/* Match flow screens: Arcade VS card, victory, continue and champion (match-screens.mjs). */
+.result-screen{display:grid;justify-items:center;align-content:center;gap:16px;text-align:center}
+.result-stage{font:italic 900 clamp(34px,6vw,64px) "Arial Black","Segoe UI Black",Impact,sans-serif;letter-spacing:-.02em;
+  background:linear-gradient(#fff8c8,#ffb02a 60%,#c4561c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.result-title{font:italic 900 clamp(26px,4.4vw,48px) "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;color:#fff3c4;
+  text-shadow:0 3px 0 #3a0d0a,0 0 24px rgba(255,176,42,.35)}
+.result-row{display:flex;align-items:center;justify-content:center;gap:clamp(14px,4vw,48px);flex-wrap:wrap}
+.result-fighter{display:grid;justify-items:center;gap:6px}
+.result-fighter b{font:italic 900 clamp(18px,2.4vw,26px) "Arial Black",Impact,sans-serif;text-transform:uppercase;color:#fff}
+.result-fighter small{font:700 11px ui-monospace,monospace;letter-spacing:.16em;color:#ffd23a}
+.result-portrait{width:clamp(120px,16vw,190px);aspect-ratio:1;border-radius:10px;overflow:hidden;border:3px solid var(--tint,#66e8e3);
+  background:linear-gradient(var(--tint,#66e8e3),#0b1326 75%);box-shadow:0 0 28px color-mix(in srgb,var(--tint,#66e8e3) 45%,transparent)}
+.result-portrait img{width:100%;height:100%;object-fit:cover;display:block}
+.result-p2 .result-portrait img,.result-continue .result-row>.result-portrait:last-child img{transform:scaleX(-1)}
+.result-portrait.result-large{width:clamp(170px,24vw,280px)}
+.result-defeated img{filter:grayscale(1) brightness(.6)}
+.result-gold{border-color:#ffd23a;box-shadow:0 0 48px rgba(255,210,58,.55)}
+.result-vs{font:italic 900 clamp(34px,5vw,56px) "Arial Black",Impact,sans-serif;color:#ffd23a;text-shadow:0 3px 0 #3a0d0a}
+.result-crown{font:italic 900 clamp(22px,3vw,34px) "Arial Black",Impact,sans-serif;letter-spacing:.3em;color:#ffd23a}
+.result-options{width:min(340px,90%)}
+.result-option{text-align:center}
+.menu-item.result-option.active{transform:none}

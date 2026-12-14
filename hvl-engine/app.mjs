@@ -7,6 +7,8 @@ import {assetReferences,auditAssets,mergePackageAssets,portablePackage,renameAss
 import {animationChecklist,animationRequirements,createFighterTemplate,qualityReport} from './core/content-tools.mjs';
 import {labLessons,makeCombatLab} from './combat-lab.mjs';
 import {createMenu} from './menu.mjs';
+import {createMatchFlow,createArcadeRun} from './core/match-flow.mjs';
+import {createMatchScreens} from './match-screens.mjs';
 const $=id=>document.getElementById(id);
 const defaults=validate(await (await fetch('./project.json')).json());
 const retiredCharacterIds=new Set(['pulseforge','velastrike']);
@@ -319,7 +321,57 @@ function playableStages(){
 function playableRoster(){
     return project.characters.map(character=>character.id).filter(id=>!HIDDEN_FIGHTERS.includes(id));
 }
-function startFromMenu({mode,cpu,ids,teams,stageId}){
+// Match flow: best-of-3 rounds (core/match-flow.mjs) and the screens around
+// a match (VS card, victory, continue, champion) in their own section.
+let flow,lastChoice,arcade=null,cpuOverride=null;
+const screenRoot=Object.assign(document.createElement('section'),{className:'menu result-root',hidden:true});
+$('intro').after(screenRoot);
+const screens=createMatchScreens({root:screenRoot,project:()=>project});
+function startFromMenu(choice){
+    lastChoice=choice;arcade=null;cpuOverride=null;
+    if(choice.menu==='arcade'){
+        arcade=createArcadeRun(choice.ids[0],playableRoster(),Date.now()>>>0);
+        arcade.stageId=choice.stageId;
+        showArcadeCard();return;
+    }
+    launchMatch(choice);
+}
+function showArcadeCard(){
+    const rival=arcade.current();
+    $('intro').hidden=true;$('game').hidden=true;
+    screens.versus({stage:rival.stage,total:arcade.ladder.length,player:arcade.player,rival:rival.id,cpuLevel:rival.cpuLevel},()=>{
+        cpuOverride=rival.cpuLevel;
+        launchMatch({mode:'versus',cpu:true,ids:[arcade.player,rival.id],teams:null,stageId:arcade.stageId});
+    });
+}
+function beginRound(){
+    stopRecording('Round ended.');
+    match=flow.match;
+    renderEvents.length=0;attackAttempt=null;trainingHint=null;
+    configureObserver();
+}
+function finishMatch(){
+    const winner=flow.winner;
+    stopRecording('Match over.');
+    $('game').hidden=true;
+    if(arcade){
+        const outcome=arcade.result(winner);
+        if(outcome==='next'){showArcadeCard();return;}
+        if(outcome==='champion'){screens.champion({player:arcade.player,continues:arcade.continues},showMenu);return;}
+        const rival=arcade.current();
+        screens.continue({player:arcade.player,rival:rival.id,stage:rival.stage,total:arcade.ladder.length},pick=>{
+            if(pick==='continue'){arcade.retry();showArcadeCard();}else showMenu();
+        });
+        return;
+    }
+    const winners=winner===null?[]:matchSettings.teams?.[winner]??[matchSettings.ids[winner]];
+    screens.victory({winners,draw:winner===null},pick=>{
+        if(pick==='rematch'){screens.hide();reset();$('game').hidden=false;}
+        else{showMenu();if(pick==='select')menu.select(lastChoice?.menu??'versus');}
+    });
+}
+function launchMatch({mode,cpu,ids,teams,stageId}){
+    screens.hide();
     $('mode').value=project.teamMode||!teams?mode:'versus';
     $('p1').value=ids[0];
     $('p2').value=ids[1];
@@ -339,6 +391,7 @@ function showMenu(){
     clearInput();
     matchStarted=false;
     paused=false;
+    screens.hide();arcade=null;cpuOverride=null;
     $('game').hidden=true;$('studio').hidden=true;$('intro').hidden=false;
     menu?.show();
     $('gameTab').classList.add('active');$('studioTab').classList.remove('active');
@@ -357,7 +410,7 @@ function reset(){
     matchSettings={ids:practice?['lab-bolt','lab-cinder']:[$('p1').value,$('p2').value],
         stageId:practice?'combat-lab':$('playStage').value,
         bots:[!practice&&$('bot1').checked,!practice&&$('bot2').checked],
-        cpuLevel:$('cpuLevel').value,
+        cpuLevel:cpuOverride??$('cpuLevel').value,
         training:{enabled:practice||trainingMode,dummy:practice?'idle':$('dummy').value,
             infiniteHealth:$('health').checked,infiniteBoth:!practice&&$('bot1').checked&&$('bot2').checked,infiniteMeter:$('meter').checked,
             quickWake:$('quickWake').checked,...(trainingSpacing===undefined?{}:{spacing:trainingSpacing})}};
@@ -365,7 +418,8 @@ function reset(){
         teamPlay:true,
         teams:teamRosterSelections??project.teamMode.rosters,
     });
-    match=createMatch(matchProject,matchSettings);
+    flow=createMatchFlow(matchProject,matchSettings);
+    match=flow.match;
     const fighters=matchSettings.teams?.flat()??matchSettings.ids;
     for(const id of new Set(fighters))preloadFighter(matchProject.characters.find(character=>character.id===id),cache);
     for(const id of ['p1','p2'])$(id).disabled=practice||matchSettings.teamPlay===true;
@@ -449,7 +503,13 @@ function advance(){
     const inputs=[readInput(0),readInput(1)];
     if(!isBotSide(0))rememberDisplayInput(inputs[0],0);
     if(recording)trace=[];
-    match.step(...inputs);
+    // Round intro/outro ticks don't step the engine; inputs are ignored.
+    if(!flow.step(...inputs)){
+        trace=null;
+        if(flow.match!==match)beginRound();
+        else if(flow.phase==='over'&&!flow.reported){flow.reported=true;finishMatch();}
+        return;
+    }
     if(attackAttempt&&match.state.fighters[0].state!==attackAttempt.id)finishAttackAttempt();
     renderEvents.push(...match.state.events);
     if(recording){
@@ -486,7 +546,7 @@ function setEditor(){
 }
 const status=message=>$('editorStatus').textContent=message;
 function tab(studio){
-    if(studio){stopRecording('Opened Studio.');leaveReplay();}
+    if(studio){stopRecording('Opened Studio.');leaveReplay();screens.hide();}
     editing=studio;clearInput();
     $('intro').hidden=studio||matchStarted;
     $('game').hidden=studio||!matchStarted;
@@ -1003,7 +1063,7 @@ function render(now){
         renderTeamHud(display,presentation);
         const effects=drawInterpolated(display,paused?1:clock.alpha,()=>
             draw(display,$('debug').checked,replay?session.project:matchProject,presentation,
-                !replay&&trainingHint?.until>=display.tick?trainingHint.text:''));
+                !replay&&trainingHint?.until>=display.tick?trainingHint.text:'',replay?null:flow?.view()));
         const result=presentation.findLast(event=>event.attackLevel);
         if(result)$('guardReadout').textContent=result.attackLevel.toUpperCase()+' · '+
             (result.kind==='block'?'BLOCKED':'HIT')+' · '+(result.holdingBack?result.guardMode+' guard':'No guard');
@@ -1056,4 +1116,4 @@ function render(now){
     requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
-window.hvl={get match(){return match;},get project(){return project;},get session(){return session;}};
+window.hvl={get match(){return match;},get flow(){return flow;},get arcade(){return arcade;},get project(){return project;},get session(){return session;}};

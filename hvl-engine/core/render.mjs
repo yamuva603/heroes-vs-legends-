@@ -397,6 +397,43 @@ function drawFinish(c,state,fighters,W,H){
     c.restore();
 }
 
+// Round-win pips at the inner end of each life bar, just under it, so they
+// sit beside the name and clear of the team reserve rows (y>=76).
+function drawRoundPips(c,rounds,side,W){
+    const size=11,gap=6,y=56,inner=W/2-HUD_GAP-6;
+    c.save();
+    for(let i=0;i<rounds.roundsToWin;i++){
+        const cx=side?W-inner+i*(size+gap)+size/2:inner-i*(size+gap)-size/2,won=i<rounds.wins[side];
+        c.beginPath();c.moveTo(cx,y);c.lineTo(cx+size/2,y+size/2);c.lineTo(cx,y+size);c.lineTo(cx-size/2,y+size/2);c.closePath();
+        c.fillStyle=won?'#ffd23a':'rgba(10,18,34,.85)';c.fill();
+        c.lineWidth=1.5;c.strokeStyle=won?'#fff6c8':'#8fa6c4';c.stroke();
+        if(won){c.shadowColor='#ffd23a';c.shadowBlur=8;c.fill();c.shadowBlur=0;}
+    }
+    c.restore();
+}
+// "ROUND n" / "FINAL ROUND", then "FIGHT!", while inputs are ignored.
+function drawRoundCall(c,rounds,W,H){
+    const {elapsed,total,call}=rounds.intro;
+    const fight=elapsed>=call,local=fight?elapsed-call:elapsed,span=fight?total-call:call;
+    const text=fight?'FIGHT!':rounds.label;
+    const grow=Math.min(1,local/8),fade=Math.min(1,(span-local)/8);
+    c.save();
+    c.globalAlpha=Math.max(0,fade);
+    const band=c.createLinearGradient(0,H/2-56,0,H/2+56);
+    band.addColorStop(0,'rgba(5,10,24,0)');band.addColorStop(.25,'rgba(5,10,24,.78)');
+    band.addColorStop(.75,'rgba(5,10,24,.78)');band.addColorStop(1,'rgba(5,10,24,0)');
+    c.fillStyle=band;c.fillRect(0,H/2-56,W,112);
+    c.translate(W/2,H/2+18);c.scale(1.6-.6*grow,1.6-.6*grow);
+    c.textAlign='center';c.lineJoin='round';
+    c.font='italic 900 '+(fight?64:52)+'px '+HUD_FONT;c.lineWidth=8;c.strokeStyle=fight?'#3a0d0a':'#071022';
+    c.strokeText(text,0,0);
+    const fill=c.createLinearGradient(0,-48,0,4);
+    if(fight){fill.addColorStop(0,'#fff8c8');fill.addColorStop(1,'#ff6a2a');}
+    else{fill.addColorStop(0,'#ffffff');fill.addColorStop(1,'#9fe8ff');}
+    c.fillStyle=fill;c.fillText(text,0,0);
+    c.restore();
+}
+
 export function signatureReadout(actor,tick){
     const id=actor.spec.signature,move=actor.spec.moves[id];
     if(!move)return null;
@@ -430,7 +467,8 @@ export function renderGame(canvas, cache){
             }
         }
     }
-    return (state,debug,project,events=state.events,trainingHint='')=>{
+    // rounds: optional match-flow view (round pips and the round intro call).
+    return (state,debug,project,events=state.events,trainingHint='',rounds=null)=>{
         const effects=project.effects??{};
         c.imageSmoothingEnabled=false;
         const {stage,fighters}=state;
@@ -691,6 +729,10 @@ export function renderGame(canvas, cache){
         }
         drawTimer(c,state.training?'∞':String(Math.ceil(state.roundTime/HZ)),W);
         if(state.phase==='finish')drawFinish(c,state,fighters,W,H);
+        if(rounds){
+            fighters.forEach((a,i)=>drawRoundPips(c,rounds,i,W));
+            if(rounds.intro)drawRoundCall(c,rounds,W,H);
+        }
         return particles.length;
     };
 }
