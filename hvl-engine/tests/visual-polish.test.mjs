@@ -23,19 +23,18 @@ test('in-betweens resolve inherited joints before blending',()=>{
     assert.equal(poses['walk-ab'].u,10);
 });
 
-test('B and Ronin-7 idle and walk loops have in-betweens and keep their timing',()=>{
-    for(const [id,folder] of [['arcane-katana-mage','b'],['synth-dual-saber','synth-dual-saber']]){
-        const spec=fighter(id);
-        for(const [state,ticks] of [['idle',48],['walk',22],['back-walk',22]]){
-            const frames=spec.animations[state].frames;
-            assert.equal(frames.length,8,id+' '+state);
-            assert.equal(frames.reduce((sum,frame)=>sum+frame.ticks,0),ticks,id+' '+state+' loop length');
-            for(const frame of frames)assert.ok(existsSync(new URL('../'+frame.image,import.meta.url)),frame.image);
-        }
-        assert.ok(spec.animations.idle.frames.some(frame=>frame.image===`assets/${folder}/ready-ab.png`));
+test('Ronin-7 idle and walk loops have in-betweens; B\'s drawn loops keep the same timing',()=>{
+    const ronin=fighter('synth-dual-saber'),b=fighter('arcane-katana-mage');
+    for(const [state,ticks] of [['idle',48],['walk',22],['back-walk',22]]){
+        const frames=ronin.animations[state].frames;
+        assert.equal(frames.length,8,'Ronin-7 '+state);
+        assert.equal(frames.reduce((sum,frame)=>sum+frame.ticks,0),ticks,'Ronin-7 '+state+' loop length');
+        for(const frame of frames)assert.ok(existsSync(new URL('../'+frame.image,import.meta.url)),frame.image);
+        // B's loops are four hand-drawn frames each, over the same length.
+        assert.equal(b.animations[state].frames.length,4,'B '+state);
+        assert.equal(b.animations[state].frames.reduce((sum,frame)=>sum+frame.ticks,0),ticks,'B '+state+' loop length');
     }
-    for(const name of ['ready-ab','walk-cd'])
-        assert.ok(existsSync(new URL('../assets/b/alter/'+name+'.png',import.meta.url)),'alter '+name);
+    assert.ok(ronin.animations.idle.frames.some(frame=>frame.image==='assets/synth-dual-saber/ready-ab.png'));
 });
 
 test('Tokyo Station describes its lamps, reflection and petals',()=>{
@@ -81,10 +80,10 @@ test('attack clips ease in and out without moving the hit frame',()=>{
     }
     const b=fighter('arcane-katana-mage');
     assert.equal(b.animations.hp.frames.reduce((sum,frame)=>sum+frame.ticks,0),24);
-    assert.equal(b.animations.hp.frames[0].image,'assets/b/ready-to-draw-load.png');
-    // A blend that replaces part of a frame keeps that frame's hurtboxes.
+    assert.equal(b.animations.hp.frames[0].image,'assets/b/hp-startup.png');
+    // Crouched drawings keep the crouching hurtbox.
     assert.ok(b.animations['crouch-hk'].frames[0].hurtboxes);
-    assert.ok(existsSync(new URL('../assets/b/alter/ready-to-beam-load.png',import.meta.url)));
+    assert.ok(existsSync(new URL('../assets/b/alter/hp-startup.png',import.meta.url)));
 });
 
 test('a knockout plays in slow motion for the renderer only',()=>{
@@ -141,21 +140,28 @@ test('B crouches by bending his legs, not by shrinking his whole body',async()=>
     assert.ok(CUTOUT_POSES['crouch-to-sweep-load'].squat>0);
 });
 
-test('B is rigged from his model sheet and uses its drawn crouch, hits and knockdown',async()=>{
-    const rig=readFileSync(new URL('../design/b/cutout-rig.mjs',import.meta.url),'utf8');
-    assert.match(rig,/export const SOURCE='source\/b-model-sheet-v3\.png';/);
-    // The near arm covers his chest in the drawing, so poses never move it.
-    assert.match(rig,/const REAR_ARM=new Set\(\['rU','rF'\]\);/);
-    const {SHEETS}=await import('../design/keyposes.mjs');
-    assert.deepEqual(SHEETS['arcane-katana-mage'].poses.map(pose=>pose.name),['crouch-drawn','hit-drawn','low-hit-drawn','down-drawn']);
-    assert.deepEqual(SHEETS['arcane-katana-mage-reactions'].poses.map(pose=>pose.name),['air-hit-drawn','fall-drawn']);
+test('B uses the hand-drawn frames delivered through the sprite intake',()=>{
     const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url),'utf8'));
     const b=project.characters.find(c=>c.id==='arcane-katana-mage');
-    for(const [state,pose] of [['crouch','crouch'],['hit','hit'],['reaction-low-hit','low-hit'],['reaction-launch','air-hit'],['reaction-fall','fall'],['knockdown','down']]){
-        assert.equal(b.animations[state].frames[0].image,`assets/b/${pose}-drawn.png`,state);
-        assert.ok(existsSync(new URL(`../assets/b/alter/${pose}-drawn.png`,import.meta.url)),'alter '+pose);
+    const incoming=name=>new URL('../design/incoming/arcane-katana-mage/'+name,import.meta.url);
+    for(const [state,animation] of Object.entries(b.animations)){
+        for(const frame of animation.frames){
+            const name=frame.image.slice('assets/b/'.length);
+            // Every frame is a delivered drawing named by state, kept as source art beside its asset copy.
+            assert.match(name,new RegExp(`^${state}-(\\d+|startup|contact|recovery)(-\\d)?\\.png$`),state+' '+name);
+            assert.ok(existsSync(incoming(name)),'source '+name);
+            assert.ok(existsSync(incoming('alter/'+name)),'alter source '+name);
+        }
     }
-    // Attacks come from the rig on the new design, not the first sheet's old design.
-    const images=Object.values(b.animations).flatMap(a=>a.frames.map(f=>f.image));
-    for(const old of ['palm','sweep','draw-slash','iai-dash','beam-fire'])assert.ok(!images.includes(`assets/b/${old}-drawn.png`),old);
+    // Attacks have a startup, a contact and a recovery drawing, and the hit lands on a contact drawing.
+    for(const [id,move] of Object.entries(b.moves)){
+        const frames=b.animations[id].frames.map(frame=>frame.image);
+        for(const phase of ['startup','contact','recovery'])assert.ok(frames.some(image=>image.includes(`-${phase}`)),id+' '+phase);
+        for(const [start] of move.windows??[[move.startup]]){
+            let tick=0;const shown=b.animations[id].frames.find(frame=>(tick+=frame.ticks)>start);
+            assert.match(shown.image,/-contact(-\d)?\.png$/,id+' hit at '+start);
+        }
+    }
+    // The jump's take-off crouch only flashes before he rises.
+    assert.equal(b.animations.jump.frames[0].ticks,3);
 });

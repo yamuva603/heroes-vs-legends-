@@ -125,6 +125,14 @@ export function buildB(project){
         command('alter-awakening',['hk'],motion('6',['4','1','2','3'],{priority:46,window:30})),
         command('crimson-cataclysm',['hk'],motion('6',['4','1','2','3'],{priority:47,window:30})),
     ];
+    // B's clips are hand-drawn frames wired in through design/intake.html
+    // (docs/SPRITE_STANDARD.md). Rebuilding keeps them; the rig clips above only
+    // stand in for a project that has none yet.
+    const drawn=project.characters.find(c=>c.id===ID)?.animations;
+    if(drawn?.idle?.frames?.[0]?.image===DIR+'idle-1.png'){
+        for(const key of Object.keys(animations))delete animations[key];
+        Object.assign(animations,copy(drawn));
+    }
     const required=Object.fromEntries(Object.entries(animations).map(([k,v])=>[k,{frames:v.frames.length,placeholder:false}]));
     return {
         id:ID,name:'B',color:VIOLET,faction:'Independent',classification:'Kung-fu katana mage',

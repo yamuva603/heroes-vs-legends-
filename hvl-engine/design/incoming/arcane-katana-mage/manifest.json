@@ -1,0 +1,4 @@
+{
+  "effects": [],
+  "notes": "B full-body key poses. Both katanas remain sheathed per owner. HP, crouch HP, air HP and Crescent Iai use open-hand or rising poses. Use separate arc effects for extended reach. Use existing projectile, flurry and beam rendering. No effects are baked into body frames. Reverse throw recoveries turn away deliberately. Review transitions, active reach and hurtboxes in training before merging."
+}

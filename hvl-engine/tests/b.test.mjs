@@ -97,7 +97,7 @@ test('Alter Awakening needs a full meter, transforms B and wears off',()=>{
     assert.notEqual(actor.state,'alter-awakening');
     until(match,()=>!actor.formUntil,b.alterForm.duration+120);
     assert.equal(actor.spec.formName,undefined,'back to the purple form');
-    assert.match(actor.spec.animations.idle.frames[0].image,/^assets\/b\/[a-z-]+\.png$/);
+    assert.match(actor.spec.animations.idle.frames[0].image,/^assets\/b\/[a-z0-9-]+\.png$/);
 });
 
 test('Crimson moves hit harder than their purple versions',()=>{
