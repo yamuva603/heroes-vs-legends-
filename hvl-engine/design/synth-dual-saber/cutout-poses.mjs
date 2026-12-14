@@ -83,3 +83,11 @@ export const CUTOUT_POSES={
     'storm-b':{rot:-5,x:14,leg:54,rU:-170,rF:-135,rS:-165,lU:-25,lF:-40,lS:-55},
     'storm-c':{rot:11,x:32,leg:44,rU:5,rF:20,rS:28,lU:15,lF:10,lS:-12},
 };
+
+// In-betweens for the idle and walk loops, so they move in twice as many
+// steps (ready-ab sits halfway between ready and ready-b, and so on).
+import {addCycleInbetweens} from '../cutout-inbetween.mjs';
+// Exact rest angles as cutout-rig.mjs measures them from the joints.
+const RIG={rest:{rU:-159.296,rF:-52.009,rS:-8.412,lU:52.125,lF:61.113,lS:120.854,leg:60.593},parents:{rF:'rU',rS:'rF',lF:'lU',lS:'lF'}};
+addCycleInbetweens(CUTOUT_POSES,['ready','ready-b','ready-c','ready-d'],RIG);
+addCycleInbetweens(CUTOUT_POSES,['walk-a','walk-b','walk-c','walk-d'],RIG);

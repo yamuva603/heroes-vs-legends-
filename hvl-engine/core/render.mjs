@@ -1,5 +1,6 @@
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {alterImage} from './alter-form.mjs';
+import {createFx} from './fx.mjs';
 import {drawTrainingRig} from './training-rig.mjs';
 
 export function assetCache(request=()=>new Image()) {
@@ -498,6 +499,7 @@ export function renderGame(canvas, cache){
     const c=canvas.getContext('2d');
     const W=canvas.width,H=canvas.height;
     const previousReady=new WeakMap();
+    const fx=createFx();
     let camera,zoom=1,tick=-1,shock=0,particles=[],cheer,stageId,lastFrame;
     // HUD state: the red "damage trail" behind each life bar and the tick
     // until which a freshly hit fighter flashes white.
@@ -567,6 +569,7 @@ export function renderGame(canvas, cache){
             for(const p of particles)p.life--;
             particles=particles.filter(p=>p.life>0);shock=Math.max(0,shock-.6);tick=state.tick;
             if(particles.length>150)particles=particles.slice(-150);
+            fx.update(state,events);
         }
         fighters.forEach((a,i)=>{
             // The red trail holds while a combo is still landing, then drains
@@ -577,6 +580,7 @@ export function renderGame(canvas, cache){
         });
         const screenX=x=>W/2+(x-camera)*zoom+Math.round(Math.sin(state.tick*2)*shock);
         const screenY=y=>floor+y*zoom;
+        const fxView={W,H,state,stage,screenX,screenY,floor,zoom};
         const backdrop=stage.backdrop,backdropImage=backdrop&&cache(backdrop.image);
         if(!backdropImage){
             const sky=c.createLinearGradient(0,0,0,floor);
@@ -629,6 +633,7 @@ export function renderGame(canvas, cache){
             }
             drawLayers(stage,false);
         }
+        fx.stageBack(c,fxView);
         for(const assist of state.assists??[]){
             const spec=project.characters.find(character=>character.id===assist.id);
             if(spec)drawVisual(c,spec,assist.state,assist.age,assist.facing,
@@ -637,7 +642,7 @@ export function renderGame(canvas, cache){
         for(const [side,a] of fighters.entries()){
             const visualEffect=timedMoveEffect(a);
             const x=screenX(a.x),y=screenY(a.y);
-            c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(x,floor+3,a.spec.push*zoom,5,0,0,Math.PI*2);c.fill();
+            fx.shadow(c,a,x,floor,zoom);
             if(a.flightUntil>state.tick)drawFlightWings(c,x,y,zoom,a.facing,a.spec.color,state.tick);
             if(a.formUntil>state.tick)drawAlterAura(c,x,y,zoom,a.facing,a.spec.color,state.tick,a.formUntil-state.tick);
             if(['veil','rush','motes'].includes(visualEffect?.effect.kind))drawMoveEffect(c,a,x,y,zoom,state.tick,visualEffect);
@@ -657,13 +662,18 @@ export function renderGame(canvas, cache){
                     readyVisual(visualPose(a.spec,'idle',0,a.facing),null,cache);
                 if(view){
                     if(view===requested&&view.sample)previousReady.set(a,view);
+                    fx.afterimages(c,side,a,fxView,(ctx,r)=>{
+                        const ghost=visualPose(a.spec,r.state,r.age,r.facing);
+                        if(readyVisual(ghost,null,cache)===ghost)drawVisual(ctx,a.spec,r.state,r.age,r.facing,screenX(r.x),screenY(r.y),zoom,cache,ghost);
+                    });
                     c.save();
                     if(visualEffect?.effect.kind==='veil'){
                         const {from,until,opacity=.55}=visualEffect.effect;
                         c.globalAlpha=1-(1-opacity)*Math.sin(Math.PI*(a.age-from+1)/(until-from+1));
                     }
                     if(flash[side]>=now)c.filter='brightness(2.6) saturate(.35)';
-                    drawVisual(c,a.spec,stateName,age,a.facing,x,y,zoom,cache,view);
+                    fx.fighter(c,fxView,ctx=>drawVisual(ctx,a.spec,stateName,age,a.facing,
+                        x+fx.shake(side,state,flash[side]>=now,zoom),y,zoom,cache,fx.squash(a,view)));
                     c.restore();
                 }
                 c.imageSmoothingEnabled=smoothing;
@@ -775,7 +785,9 @@ export function renderGame(canvas, cache){
             else drawImpact(c,p,elapsed,x,y,zoom*(p.style?.scale??1),screenY(0));
         }
         c.globalAlpha=1;c.globalCompositeOperation='source-over';
+        fx.front(c,fxView);
         drawLayers(stage,true);
+        fx.post(c,fxView);
         // Every mode uses the same life bar and portrait; team modes stack
         // the reserve partner's bar underneath.
         const teamHud=Boolean(state.teams?.[0]?.reserves);
@@ -791,6 +803,7 @@ export function renderGame(canvas, cache){
             c.fillStyle='#f2dfb0';c.fillText(trainingHint,35,teamHud?137:101);
         }
         drawTimer(c,state.training?'∞':String(Math.ceil(state.roundTime/HZ)),W);
+        fx.hud(c,fxView);
         if(state.phase==='finish')drawFinish(c,state,fighters,W,H);
         if(rounds){
             fighters.forEach((a,i)=>drawRoundPips(c,rounds,i,W));

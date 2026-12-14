@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import {inbetween,addCycleInbetweens} from '../design/cutout-inbetween.mjs';
+import {createFx} from '../core/fx.mjs';
+import {createMatch} from '../core/engine.mjs';
+
+const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
+const fighter=id=>project.characters.find(character=>character.id===id);
+
+test('in-betweens resolve inherited joints before blending',()=>{
+    const rig={rest:{u:10,f:20,leg:90},parents:{f:'u'}};
+    // f is left out of both poses, so it follows u: 20+(30-10)=40 and 20+(50-10)=60.
+    const mid=inbetween({u:30},{u:50,leg:100,rot:4},rig);
+    assert.equal(mid.u,40);
+    assert.equal(mid.f,50);
+    assert.equal(mid.leg,95);
+    assert.equal(mid.rot,2,'whole-body values blend from neutral');
+    assert.equal(mid.sx??1,1);
+    const poses={'walk-a':{u:0},'walk-b':{u:20}};
+    assert.deepEqual(addCycleInbetweens(poses,['walk-a','walk-b'],rig),['walk-ab','walk-ba']);
+    assert.equal(poses['walk-ab'].u,10);
+});
+
+test('B and Ronin-7 idle and walk loops have in-betweens and keep their timing',()=>{
+    for(const [id,folder] of [['arcane-katana-mage','b'],['synth-dual-saber','synth-dual-saber']]){
+        const spec=fighter(id);
+        for(const [state,ticks] of [['idle',48],['walk',22],['back-walk',22]]){
+            const frames=spec.animations[state].frames;
+            assert.equal(frames.length,8,id+' '+state);
+            assert.equal(frames.reduce((sum,frame)=>sum+frame.ticks,0),ticks,id+' '+state+' loop length');
+            for(const frame of frames)assert.ok(existsSync(new URL('../'+frame.image,import.meta.url)),frame.image);
+        }
+        assert.ok(spec.animations.idle.frames.some(frame=>frame.image===`assets/${folder}/ready-ab.png`));
+    }
+    for(const name of ['ready-ab','walk-cd'])
+        assert.ok(existsSync(new URL('../assets/b/alter/'+name+'.png',import.meta.url)),'alter '+name);
+});
+
+test('Tokyo Station describes its lamps, reflection and petals',()=>{
+    const stage=project.stages.find(stage=>stage.id==='tokyo-station');
+    const ambience=stage.ambience;
+    assert.ok(ambience.reflection>0&&ambience.reflection<=.5);
+    assert.ok(ambience.petals);
+    for(const key of ['rim','tint'])assert.match(ambience[key],/^#[0-9a-f]{6}$/i);
+    assert.ok(ambience.lamps.length>=4);
+    for(const [u,v,w] of ambience.lamps)assert.ok(u>=0&&u<=1&&v>0&&v<1&&w>0&&w<.3);
+});
+
+test('the effects layer follows a match without a canvas',()=>{
+    const fx=createFx();
+    const match=createMatch(project,{ids:['arcane-katana-mage','guy'],stageId:'tokyo-station'});
+    const [actor,target]=match.state.fighters;
+    target.x=actor.x+80;
+    match.step({right:true,press:['special']});
+    for(let i=0;i<30;i++){match.step();fx.update(match.state,match.state.events);}
+    // Squash is a pure transform of the pose's scale.
+    const view={scale:[1,1],offset:[0,0]};
+    assert.deepEqual(fx.squash(actor,view).scale.length,2);
+    assert.equal(fx.shake(0,{freeze:0},true,1),0,'no shake outside hit-stop');
+});
+
+test('the renderer routes fighters and the HUD through the effects layer',()=>{
+    const render=readFileSync(new URL('../core/render.mjs',import.meta.url),'utf8');
+    for(const hook of ['fx.update(','fx.stageBack(','fx.shadow(','fx.afterimages(','fx.fighter(','fx.front(','fx.post(','fx.hud('])
+        assert.ok(render.includes(hook),hook);
+});
