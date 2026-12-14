@@ -7,7 +7,10 @@
 // A segment left out keeps its rest angle relative to its parent.
 // Whole body: x/y offset and rot (lean) about the ground point, sx/sy squash.
 const C={squat:.17,squatWide:1.24,lean:4}; // crouch: wide horse stance, body keeps its size
-const AIR={sy:.95};
+// In the air both knees tuck together (the rear leg is part of the base drawing
+// and cannot swing, so the front leg stays beside it instead of splitting off).
+const AIR={squat:.14,squatWide:1.02};
+const TUCK=82;
 const guardHigh={rU:60,rF:-80,lU:70,lF:-95};
 
 export const CUTOUT_POSES={
@@ -24,12 +27,12 @@ export const CUTOUT_POSES={
     'backdash':{rot:-7,y:-24,leg:100,rU:70,rF:-80,lU:60,lF:-80},
     'crouch':{...C,leg:83,rU:100,rF:-30,lU:38,lF:-40},
     'land':{squat:.12,squatWide:1.04,leg:80,lU:45,lF:-35},
-    'jump-rise':{...AIR,sx:.9,rot:-5,leg:55,rU:80,rF:-60,lU:20,lF:-70},
-    'jump':{...AIR,sx:.9,sy:.9,rot:6,leg:25,rU:115,rF:-20,lU:65,lF:0},
-    'jump-fall':{sx:.92,rot:2,leg:76,rU:100,rF:-50,lU:45,lF:-60},
+    'jump-rise':{...AIR,squat:.08,rot:-4,leg:TUCK,rU:80,rF:-60,lU:20,lF:-70},
+    'jump':{...AIR,squat:.2,rot:4,leg:TUCK,rU:115,rF:-20,lU:65,lF:0},
+    'jump-fall':{...AIR,squat:.06,rot:2,leg:TUCK,rU:100,rF:-50,lU:45,lF:-60},
     'guard':{rot:-3,...guardHigh},
     'guard-low':{...C,leg:70,rU:70,rF:-70,lU:75,lF:-80},
-    'guard-air':{...AIR,leg:45,...guardHigh},
+    'guard-air':{...AIR,leg:TUCK,...guardHigh},
     'hit':{rot:-11,x:-30,leg:96,rU:140,rF:100,lU:120,lF:150},
     'low-hit':{rot:7,sy:.9,leg:80,rU:80,rF:30,lU:90,lF:60},
     'air-hit':{rot:-28,y:-40,leg:40,rU:160,rF:-170,lU:-150,lF:-160},
@@ -57,16 +60,16 @@ export const CUTOUT_POSES={
     'rise-load':{...C,leg:70,lU:110,lF:70,sword:150},
     'rise-slash':{rot:-6,y:-20,sy:1.03,leg:76,lU:-60,lF:-82,sword:-86},
     // Air attacks.
-    'air-palm':{...AIR,rot:5,leg:40,lU:10,lF:0},
-    'air-knee':{...AIR,rot:-5,leg:15,lU:45,lF:-40},
-    'air-slash-load':{...AIR,rot:-6,leg:40,lU:-60,lF:-100,sword:-125},
-    'air-slash':{...AIR,rot:10,leg:45,lU:40,lF:60,sword:70},
-    'air-kick':{rot:-6,leg:-15,rU:120,lU:100,lF:150},
+    'air-palm':{...AIR,rot:5,leg:TUCK,lU:10,lF:0},
+    'air-knee':{...AIR,legFree:true,rot:-5,leg:15,lU:45,lF:-40},
+    'air-slash-load':{...AIR,rot:-6,leg:TUCK,lU:-60,lF:-100,sword:-125},
+    'air-slash':{...AIR,rot:10,leg:TUCK,lU:40,lF:60,sword:70},
+    'air-kick':{...AIR,legFree:true,rot:-6,leg:-15,rU:120,lU:100,lF:150},
     // Throws.
     'grab-load':{rot:-4,x:-10,lU:80,lF:-20},
     'grab':{rot:6,x:20,lU:5,lF:0},
     'toss':{rot:-8,x:-10,lU:-40,lF:-80,rU:60,rF:-120},
-    'air-grab':{...AIR,rot:5,leg:40,lU:5,lF:0},
+    'air-grab':{...AIR,rot:5,leg:TUCK,lU:5,lF:0},
     // Violet Flurry: alternating palm strikes that release clustered ki motes.
     'flurry-a':{rot:6,x:15,leg:74,lU:0,lF:-8,rU:110,rF:-40},
     'flurry-b':{rot:4,x:20,leg:76,lU:80,lF:-70,rU:20,rF:-5},

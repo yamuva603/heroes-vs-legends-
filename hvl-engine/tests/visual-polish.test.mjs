@@ -125,7 +125,7 @@ test('B and Ronin-7 attacks use the hand-drawn key poses',()=>{
         }
     }
     // The pose sheets stay as source art beside the cut frames.
-    for(const sheet of ['design/b/source/b-keyposes-v1.webp','design/synth-dual-saber/source/ronin-7-keyposes-v1.webp'])
+    for(const sheet of ['design/b/source/b-keyposes-v1.webp','design/b/source/b-keyposes-v2.webp','design/synth-dual-saber/source/ronin-7-keyposes-v1.webp'])
         assert.ok(existsSync(new URL('../'+sheet,import.meta.url)),sheet);
 });
 
@@ -140,4 +140,18 @@ test('B crouches by bending his legs, not by shrinking his whole body',async()=>
     assert.ok(CUTOUT_POSES['crouch-kick'].legFree);
     // Blends into and out of the crouch carry the squat partway.
     assert.ok(CUTOUT_POSES['crouch-to-sweep-load'].squat>0);
+});
+
+test('B is rigged from the standing pose on his reaction sheet and uses its drawn reactions',async()=>{
+    const rig=readFileSync(new URL('../design/b/cutout-rig.mjs',import.meta.url),'utf8');
+    assert.match(rig,/export const SOURCE='source\/b-keyposes-v2\.webp';/);
+    const {SHEETS}=await import('../design/keyposes.mjs');
+    const reactions=SHEETS['arcane-katana-mage-reactions'].poses.map(pose=>pose.name);
+    assert.deepEqual(reactions,['crouch-drawn','hit-drawn','low-hit-drawn','air-hit-drawn','fall-drawn','down-drawn']);
+    const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url),'utf8'));
+    const b=project.characters.find(c=>c.id==='arcane-katana-mage');
+    for(const [state,pose] of [['crouch','crouch'],['hit','hit'],['reaction-low-hit','low-hit'],['reaction-launch','air-hit'],['reaction-fall','fall'],['knockdown','down']]){
+        assert.equal(b.animations[state].frames[0].image,`assets/b/${pose}-drawn.png`,state);
+        assert.ok(existsSync(new URL(`../assets/b/alter/${pose}-drawn.png`,import.meta.url)),'alter '+pose);
+    }
 });

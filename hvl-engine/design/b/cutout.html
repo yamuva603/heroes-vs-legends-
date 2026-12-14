@@ -22,11 +22,11 @@
 // base form and the red alter ego (alter/<name>.png).
 // ?upload=<url> posts each frame as <name>.png and alter-<name>.png;
 // ?only=a,b limits the set; ?parts shows the cut outlines over the drawing.
-import {SOURCE,PARTS,JOINTS,buildParts,renderCutout,recolourAlter} from './cutout-rig.mjs';
+import {SOURCE,PARTS,JOINTS,loadStance,buildParts,renderCutout,recolourAlter} from './cutout-rig.mjs';
 import {CUTOUT_POSES} from './cutout-poses.mjs';
 const params=new URLSearchParams(location.search);
 const only=params.get('only')?.split(',');
-const img=new Image();img.src=SOURCE;await img.decode();
+const img=await loadStance();
 if(params.has('parts')){
     const c=document.getElementById('parts');c.style.display='block';c.width=img.width;c.height=img.height;
     const x=c.getContext('2d');x.drawImage(img,0,0);x.lineWidth=3;

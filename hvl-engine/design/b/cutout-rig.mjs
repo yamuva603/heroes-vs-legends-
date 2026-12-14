@@ -1,6 +1,7 @@
-// Cut-out animation for B (working ID arcane-katana-mage), built from the one
-// approved purple stance (source/b-stance-purple-v1.webp, transparent
-// background). The drawing is split into both arms (upper arm, forearm with
+// Cut-out animation for B (working ID arcane-katana-mage), built from the
+// standing pose on his second drawn sheet (source/b-keyposes-v2.webp, the same
+// sheet as his crouch, hit and fall poses), so every rigged frame matches them.
+// loadStance() lifts that pose into the drawing space below. The drawing is split into both arms (upper arm, forearm with
 // hand), the front leg with its robe panel, and the sheathed katana hilt; each
 // part rotates about its joint. Pixels a part covered are filled from the
 // surrounding art so nothing shows through when it moves.
@@ -12,7 +13,19 @@
 // The alter ego uses the same frames recoloured (recolourAlter), so both forms
 // keep one silhouette and the same ground anchor.
 
-export const SOURCE='source/b-stance-purple-v1.webp';
+export const SOURCE='source/b-keyposes-v2.webp';
+// The standing figure's crop on the sheet and where it lands in drawing
+// pixels: rear ankle (245,532) on the sheet goes to (425,1236), scaled so his
+// height matches the first stance (1225 drawing pixels).
+const STANCE_CROP=[190,0,300,545],STANCE_SCALE=1225/517;
+export async function loadStance(base=''){
+    const sheet=new Image();sheet.src=base+SOURCE;await sheet.decode();
+    const c=document.createElement('canvas');c.width=1254;c.height=1254;
+    const x=c.getContext('2d');x.imageSmoothingQuality='high';
+    const [sx,sy,w,h]=STANCE_CROP,k=STANCE_SCALE;
+    x.drawImage(sheet,sx,sy,w,h,(sx-245)*k+425,(sy-532)*k+1236,w*k,h*k);
+    return c;
+}
 export const FRAME={width:440,height:340,anchor:[220,280]};
 // Ground point between the boots in the drawing and its scale to game size.
 export const GROUND=[570,1236];
@@ -20,10 +33,10 @@ export const SCALE=165/(1236-11);
 
 // Joints in drawing pixels. Angles are screen angles: 0 = right, 90 = down.
 export const JOINTS={
-    rearShoulder:[465,281],rearElbow:[454,426],rearHand:[624,289],
-    leadShoulder:[675,303],leadElbow:[762,375],leadHand:[870,238],leadGrip:[866,306],
-    hip:[694,744],frontBoot:[737,1186],
-    pommel:[726,412],guard:[672,553],
+    rearShoulder:[455,320],rearElbow:[430,454],rearHand:[638,398],
+    leadShoulder:[698,310],leadElbow:[805,444],leadHand:[902,306],leadGrip:[883,366],
+    hip:[690,620],frontBoot:[735,1189],
+    pommel:[374,176],guard:[453,269],
 };
 const ang=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
 const J=JOINTS;
@@ -31,17 +44,17 @@ const BAND=(a,b,w)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),nx=-dy/
 
 // Parts in claim order: a pixel belongs to the first part whose shape holds it.
 export const PARTS=[
-    {id:'hilt',parent:null,pivot:J.pommel,end:J.guard,poly:BAND([732,392],[664,582],42)},
+    {id:'hilt',parent:null,pivot:J.pommel,end:J.guard,poly:BAND([364,164],[462,281],26)},
     {id:'rF',parent:'rU',pivot:J.rearElbow,end:J.rearHand,
-        poly:[[480,383],[537,379],[581,372],[592,354],[603,296],[621,274],[635,281],[637,339],[624,375],[603,408],[588,419],[552,437],[487,440],[480,426]]},
+        poly:[[455,420],[560,395],[610,370],[660,360],[690,390],[680,440],[640,460],[560,470],[480,485],[440,470]]},
     {id:'lF',parent:'lU',pivot:J.leadElbow,end:J.leadHand,
-        poly:[[765,321],[827,307],[827,267],[849,209],[870,196],[888,205],[898,252],[896,303],[878,343],[856,350],[812,375],[784,393],[755,399],[751,368]]},
+        poly:[[781,389],[856,352],[865,269],[879,231],[906,212],[939,236],[948,306],[934,370],[893,392],[837,447],[805,466],[772,435]]},
     {id:'rU',parent:null,pivot:J.rearShoulder,end:J.rearElbow,
-        poly:[[414,267],[451,245],[498,252],[509,303],[494,375],[487,448],[443,448],[414,433],[407,375],[407,317]]},
+        poly:[[400,290],[460,270],[515,290],[520,360],[505,420],[480,470],[430,490],[388,460],[382,380]]},
     {id:'lU',parent:null,pivot:J.leadShoulder,end:J.leadElbow,
-        poly:[[664,260],[711,267],[747,314],[776,325],[773,397],[747,401],[711,379],[675,361],[664,339]]},
+        poly:[[680,287],[717,292],[763,333],[814,398],[809,454],[781,463],[735,435],[698,389],[675,343]]},
     {id:'leg',parent:null,pivot:J.hip,end:J.frontBoot,fillHoles:true,
-        poly:[[699,607],[737,613],[795,825],[828,900],[818,1008],[792,1064],[758,1086],[820,1180],[850,1200],[852,1240],[652,1240],[652,1155],[657,1102],[612,1078],[572,1042],[575,990],[699,944]]},
+        poly:[[600,600],[760,600],[818,860],[848,960],[800,1013],[781,1105],[862,1180],[862,1245],[636,1245],[640,1150],[650,1080],[596,1040],[590,980]]},
 ];
 for(const p of PARTS){p.rest=ang(p.pivot,p.end);}
 

@@ -261,6 +261,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio}){
         const action=nav[event.code];if(!action)return;
         if(event.target?.matches?.('input,select,textarea'))return;
         event.preventDefault();event.stopPropagation();
+        act(action);
+    }
+    function act(action){
         if(screen==='title'){
             if(action==='up')titleIndex=(titleIndex+MENU_MODES.length-1)%MENU_MODES.length;
             if(action==='down')titleIndex=(titleIndex+1)%MENU_MODES.length;
@@ -275,6 +278,40 @@ export function createMenu({root,project,roster,stages,onStart,onStudio}){
         }
     }
     window.addEventListener('keydown',onKey,true);
+
+    // ---- Controllers --------------------------------------------------
+    // Any connected pad drives the menus: d-pad or left stick to move (held
+    // directions repeat), A or Start to choose, B or Back to go back. Only
+    // fresh presses count, so a button still held from the fight or the
+    // previous screen does nothing until it is let go.
+    const PAD_BUTTONS={12:'up',13:'down',14:'left',15:'right',0:'ok',9:'ok',1:'back',8:'back'};
+    const padHeld=new Map();
+    function padActions(pad){
+        const on=new Set();
+        for(const [button,action] of Object.entries(PAD_BUTTONS))if(pad.buttons[button]?.pressed)on.add(action);
+        const [x=0,y=0]=pad.axes;
+        if(x<-.5)on.add('left');if(x>.5)on.add('right');if(y<-.5)on.add('up');if(y>.5)on.add('down');
+        return on;
+    }
+    function pollPads(now){
+        requestAnimationFrame(pollPads);
+        const pads=[...(navigator.getGamepads?.()??[])].filter(Boolean);
+        for(const pad of pads){
+            // Hidden menu: everything counts as held, so nothing fires on return.
+            const on=root.hidden?new Set(Object.values(PAD_BUTTONS)):padActions(pad);
+            const fresh=padHeld.has(pad.index),held=padHeld.get(pad.index)??new Map();
+            for(const action of on){
+                const since=held.get(action);
+                if(since===undefined){
+                    held.set(action,now);
+                    if(fresh&&!root.hidden&&padActions(pad).has(action))act(action);
+                }else if(!root.hidden&&action!=='ok'&&action!=='back'&&now-since>320){held.set(action,now-200);act(action);}
+            }
+            for(const action of [...held.keys()])if(!on.has(action))held.delete(action);
+            padHeld.set(pad.index,held);
+        }
+    }
+    requestAnimationFrame(pollPads);
 
     show('title');
     return {

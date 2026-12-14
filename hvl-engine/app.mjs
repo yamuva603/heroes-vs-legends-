@@ -910,6 +910,32 @@ function observePracticeAttack(event){
     for(const h of event.hitboxes)for(const b of event.hurtboxes)
         attackAttempt.gap=Math.min(attackAttempt.gap,Math.max(0,h.x-b.x-b.w,b.x-h.x-h.w));
 }
+// Training readout over the fight: P1's recent inputs as arrows and buttons,
+// and the current (or last) attack's startup, active and recovery frames.
+const ARROWS={'':'',L:'←',R:'→',D:'↓','L+D':'↙','R+D':'↘','L+R':'','L+R+D':'↓'};
+let lastAttack=null,readoutKey='';
+function trainingReadout(actor,move){
+    const hud=$('trainingHud'),on=$('game').dataset.mode==='training'&&$('showInputs').checked;
+    hud.hidden=!on;if(!on)return;
+    if(move)lastAttack={name:move.name,startup:move.startup,active:move.active,recovery:move.recovery,age:actor.age,live:true};
+    else if(lastAttack)lastAttack.live=false;
+    const log=history[0].slice().reverse().map(entry=>{
+        const parts=entry.split('+'),dirs=parts.filter(p=>/^[LRD]$/.test(p)).join('+');
+        return [ARROWS[dirs]??'',parts.filter(p=>!/^[LRD]$/.test(p)).map(p=>p.toUpperCase())];
+    });
+    const key=JSON.stringify([log,lastAttack]);if(key===readoutKey)return;readoutKey=key;
+    $('inputLog').replaceChildren(...log.map(([arrow,buttons])=>{
+        const li=document.createElement('li'),dir=document.createElement('span');dir.className='dir';dir.textContent=arrow||'·';li.append(dir);
+        for(const b of buttons){const s=document.createElement('span');s.className='btn';s.textContent=b;li.append(s);}
+        return li;
+    }));
+    const card=$('frameCard');card.replaceChildren();if(!lastAttack)return;
+    const {name,startup,active,recovery,age,live}=lastAttack,total=startup+active+recovery;
+    const line=(cls,text)=>{const s=document.createElement('span');s.className=cls;s.textContent=text;return s;};
+    const title=document.createElement('b');title.textContent=name;
+    card.append(title,'\n',line('startup','Startup  '+startup+'f'),'\n',line('active','Active   '+active+'f'),'\n',
+        line('recovery','Recovery '+recovery+'f'),'\n',line(live?'':'last',live?'Frame '+Math.min(age,total)+' / '+total:'Total '+total+'f (last attack)'));
+}
 const isBotSide=side=>matchSettings.bots?.[side]||side===1&&matchSettings.training.enabled&&matchSettings.training.dummy==='smart-spar';
 function rememberDisplayInput(input,side){
     const symbols=[input.left?'L':'',input.right?'R':'',input.down?'D':'',...input.press??[]].filter(Boolean).join('+');
@@ -1146,6 +1172,7 @@ function render(now){
             (isBotSide(1)?'\nP2 CPU Input '+(history[1].slice(-5).join(' › ')||'—'):'')+
             '\nDirections '+(a.history.slice(-6).map(entry=>entry.relative).join(' › ')||'—')+
             '\nPending '+(a.pending.slice(-4).map(entry=>entry.action).join(' › ')||'—'):''));
+        trainingReadout(a,m);
     }
     requestAnimationFrame(render);
 }

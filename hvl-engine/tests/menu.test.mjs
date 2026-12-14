@@ -43,3 +43,17 @@ test('team modes draw stacked life bars on the canvas instead of DOM cards',()=>
     assert.match(render,/drawLifeBar\(c,a,i,trail\[i\]\?\?a\.life,W,state\.tick,cache\);\n\s+if\(teamHud\)drawReserves\(/);
     assert.ok(!html.includes('teamP1LifeFill'),'old team cards are gone');
 });
+
+test('controllers drive the menus: d-pad or stick moves, A or Start picks, B or Back returns',()=>{
+    const menu=readFileSync(new URL('../menu.mjs',import.meta.url),'utf8');
+    assert.match(menu,/navigator\.getGamepads/);
+    assert.match(menu,/const PAD_BUTTONS=\{12:'up',13:'down',14:'left',15:'right',0:'ok',9:'ok',1:'back',8:'back'\};/);
+    // Keys and pads share one action handler.
+    assert.match(menu,/act\(action\);\n    \}\n    function act\(action\)\{/);
+});
+
+test('Training shows the input log and attack frame data over the fight',()=>{
+    assert.match(html,/<div id="trainingHud" class="training-hud" hidden[^>]*><ol id="inputLog"[^>]*><\/ol><div id="frameCard"/);
+    assert.match(app,/function trainingReadout\(actor,move\)\{/);
+    assert.match(app,/\n        trainingReadout\(a,m\);\n/);
+});

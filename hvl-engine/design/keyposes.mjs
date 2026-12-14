@@ -23,6 +23,20 @@ export const SHEETS={
                 erase:[[1232,540,1536,950]]},
         ],
     },
+    // Second B sheet: crouch, hit and fall reactions. The hit poses tilt the
+    // drawn standing and crouching figures back about the feet (`rot`, degrees);
+    // `drop` then lowers a tilted pose (frame pixels) to rest on the ground line.
+    'arcane-katana-mage-reactions':{
+        folder:'b',source:'design/b/source/b-keyposes-v2.webp',scale:.319,alter:true,
+        poses:[
+            {name:'crouch-drawn',replaces:'crouch',crop:[830,110,1190,545],foot:[1003,531]},
+            {name:'hit-drawn',replaces:'hit',crop:[190,0,490,545],foot:[337,532],rot:-8},
+            {name:'low-hit-drawn',replaces:'low-hit',crop:[830,110,1190,545],foot:[1003,531],rot:-7},
+            {name:'air-hit-drawn',replaces:'air-hit',crop:[150,560,570,1060],foot:[330,1045]},
+            {name:'fall-drawn',replaces:'fall',crop:[150,560,570,1060],foot:[330,1045],rot:-24,drop:28},
+            {name:'down-drawn',replaces:'down',crop:[690,630,1310,1060],foot:[1010,1045]},
+        ],
+    },
     'synth-dual-saber':{
         folder:'synth-dual-saber',source:'design/synth-dual-saber/source/ronin-7-keyposes-v1.webp',scale:.47,
         poses:[
@@ -61,7 +75,12 @@ export function cutPose(sheet,pose,scale,doc=document){
     const fx=frame.getContext('2d',{willReadFrequently:true});
     fx.imageSmoothingEnabled=true;fx.imageSmoothingQuality='high';
     const [ax,ay]=FRAME.anchor,[gx,gy]=pose.foot;
-    fx.drawImage(crop,Math.round(ax-(gx-x0)*scale),Math.round(ay-(gy-y0)*scale),Math.round(w*scale),Math.round(h*scale));
+    if(pose.rot){
+        // Tilted about the ground point under the fighter.
+        fx.translate(ax,ay+(pose.drop??0));fx.rotate(pose.rot*Math.PI/180);
+        fx.drawImage(crop,Math.round(-(gx-x0)*scale),Math.round(-(gy-y0)*scale),Math.round(w*scale),Math.round(h*scale));
+        fx.setTransform(1,0,0,1,0,0);
+    }else fx.drawImage(crop,Math.round(ax-(gx-x0)*scale),Math.round(ay-(gy-y0)*scale),Math.round(w*scale),Math.round(h*scale));
     // Pixel-art edges: drop faint fringe, make the solid body fully opaque,
     // keep the soft middle for energy glows.
     const out=fx.getImageData(0,0,FRAME.width,FRAME.height),o=out.data;

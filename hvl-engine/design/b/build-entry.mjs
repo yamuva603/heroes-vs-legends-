@@ -6,7 +6,11 @@
 // list, so the entry can always be rebuilt from this file.
 const ID='arcane-katana-mage',DIR='assets/b/';
 const A=[220,280];
-const f=(pose,ticks,extra={})=>({image:DIR+pose+'.png',anchor:A,ticks,...extra});
+// Poses drawn by hand on design/b/source/b-keyposes-v2.webp (cut by
+// design/keyposes.mjs) stand in for the rigged frames of the same name.
+const DRAWN={crouch:'crouch-drawn',hit:'hit-drawn','low-hit':'low-hit-drawn','air-hit':'air-hit-drawn',fall:'fall-drawn',down:'down-drawn'};
+const frameImage=pose=>DIR+(DRAWN[pose]??pose)+'.png';
+const f=(pose,ticks,extra={})=>({image:frameImage(pose),anchor:A,ticks,...extra});
 const clip=(frames,loop)=>loop===undefined?{frames}:{frames,loop};
 const VIOLET='#b45cff',VIOLET_CORE='#e3b8ff';
 
@@ -20,7 +24,7 @@ export function buildB(project){
     const animations={};
     for(const state of SHARED_STATES){
         const a=copy(ronin.animations[state]);
-        for(const frame of a.frames){frame.image=DIR+frame.image.split('/').pop();frame.anchor=A;}
+        for(const frame of a.frames){frame.image=frameImage(frame.image.split('/').pop().replace(/\.png$/,''));frame.anchor=A;}
         animations[state]=a;
     }
     const crouchHurt=[{x:-26,y:-100,w:52,h:100}];
