@@ -217,6 +217,14 @@ export const comboRecipes=[
         ground('veil-cut','hp','HP during Veil',{wait:5}),
         ground('special','lp','236+LP',{motion:'236'}),
     ]},
+    {fighter:'pulseforge-reactor',name:'Reactor Charge Finish',gap:65,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),
+        ground('reactor-charge','special','Toward+Special',{direction:'toward'}),
+    ]},
+    {fighter:'pulseforge-reactor',name:'Low Pulse Blast',gap:62,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('pulse-blast','special','Down-Toward+Special',{down:true,direction:'toward'}),
+    ]},
     {fighter:'pulseforge-reactor',name:'Piston Chain Beam',gap:70,steps:[
         ground('lp','lp','LP'),ground('piston-rush','hp','Toward+HP',{direction:'toward'}),
         ground('pulse-beam','hp','236+HP',{motion:'236',hits:3}),

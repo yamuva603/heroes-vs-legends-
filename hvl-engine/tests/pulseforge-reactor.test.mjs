@@ -123,3 +123,68 @@ test('Pulseforge retains a neutral ground throw and cannot neutral throw in the 
         if(!air)until(match,()=>!!guy.throwMotion);
     }
 });
+
+const pulseforge=project.characters.find(character=>character.id===id);
+test('Reactor Charge: charge back then Toward+HP, or Toward+Special; rushes in and knocks down',()=>{
+    {
+        const match=createMatch(project,settings),[pulse]=match.state.fighters;
+        for(let tick=0;tick<40;tick++)match.step({left:true});
+        match.step({right:true,press:['hp']});
+        assert.equal(pulse.state,'reactor-charge','charged Toward+HP');
+    }
+    {
+        const match=createMatch(project,settings),[pulse]=match.state.fighters;
+        match.step({right:true,press:['hp']});
+        assert.equal(pulse.state,'piston-rush','uncharged Toward+HP stays Piston Rush');
+    }
+    const events=[];
+    const match=createMatch(project,{...settings,training:{enabled:true,infiniteHealth:true},observe:event=>events.push(event)});
+    const [pulse,target]=match.state.fighters;
+    target.x=pulse.x+190;
+    const start=pulse.x;
+    match.step({right:true,press:['special']});
+    assert.equal(pulse.state,'reactor-charge');
+    until(match,()=>events.some(event=>event.move==='reactor-charge'&&event.outcome==='hit'));
+    assert.equal(target.state,'knockdown');
+    until(match,()=>pulse.state!=='reactor-charge');
+    assert.ok(pulse.x-start>120,'the charge drives through '+(pulse.x-start));
+});
+
+test('Pulse Blast: 623+LP or Down-Toward+Special; upper body invincible, sweeps still beat it',()=>{
+    for(const inputs of [[{right:true},{down:true},{down:true,right:true,press:['lp']}],[{down:true,right:true,press:['special']}]]){
+        const match=createMatch(project,settings),[pulse]=match.state.fighters;
+        for(const input of inputs)match.step(input);
+        assert.equal(pulse.state,'pulse-blast');
+    }
+    const move=pulseforge.moves['pulse-blast'];
+    const frames=pulseforge.animations['pulse-blast'].frames;
+    let age=0;
+    for(const frame of frames){
+        if(age<move.startup+2){
+            assert.ok(frame.hurtboxes.some(box=>box.invulnerable),'upper body protected at '+age);
+            assert.ok(frame.hurtboxes.some(box=>!box.invulnerable&&box.y+box.h===0),'feet stay hittable at '+age);
+        }else assert.ok(!frame.hurtboxes?.some(box=>box.invulnerable),'no invincibility after '+age);
+        age+=frame.ticks;
+    }
+    const events=[];
+    const match=createMatch(project,{...settings,training:{enabled:true,infiniteHealth:true},observe:event=>events.push(event)});
+    const [pulse,target]=match.state.fighters;
+    target.x=pulse.x+70;target.y=-95;target.vy=2;target.state='jump';
+    match.step({down:true,right:true,press:['special']});
+    until(match,()=>events.some(event=>event.move==='pulse-blast'&&event.outcome==='hit'));
+    assert.equal(target.state,'knockdown');
+});
+
+test('every Pulseforge move clip lasts exactly its frame data and the CPU uses both new specials',()=>{
+    for(const [move,data] of Object.entries(pulseforge.moves))
+        assert.equal(pulseforge.animations[move].frames.reduce((sum,frame)=>sum+frame.ticks,0),data.startup+data.active+data.recovery,move);
+    const seen={};
+    for(const ids of [[id,'vera-strike'],['guy',id],[id,'synth-dual-saber']]){
+        const side=ids.indexOf(id);
+        const match=createMatch(project,{ids,stageId:'guy-dojo',bots:[true,true],
+            training:{enabled:true,infiniteHealth:true,infiniteBoth:true},
+            observe:event=>{if(event.kind==='action'&&event.side===side)seen[event.move]=(seen[event.move]??0)+1;}});
+        for(let tick=0;tick<3600;tick++)match.step();
+    }
+    assert.ok(seen['reactor-charge']>0&&seen['pulse-blast']>0,JSON.stringify(seen));
+});

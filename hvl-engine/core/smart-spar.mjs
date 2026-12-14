@@ -145,6 +145,9 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
                 if(pulse&&style!==0&&['lp','crouch-lp','crouch-lk','lk'].includes(dummy.state)&&
                     distance<=119&&canCancel('hp'))return press('hp');
                 if(pulse&&style===1&&canCancel('hk')&&distance<=115)return press('hk');
+                // Reactor Charge ends a confirm while Pulse Beam recharges.
+                if(pulse&&style!==1&&!signatureReady&&canCancel('reactor-charge')&&distance<=140&&
+                    (dummy.moveReady?.['reactor-charge']??0)<=state.tick)return press('special',toward);
             if(astrid&&onGround(opponent)){
                 if(style===2&&dummy.state.startsWith('crouch-')&&distance<=100&&canCancel('hp'))return press('hp',{down:true});
                 if(style===1&&dummy.state==='lp'&&distance<=90&&canCancel('lk'))return press('lk');
@@ -191,8 +194,9 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if((guy||pulse)&&distance<95&&dummy.y<-32&&dummy.vy>2)return press('hk',{...toward,down:true});
         return toward;
     }
-    // Guy: Skyward Cut is an invincible anti-air against a jump-in.
-    if(guy&&dummy.spec.moves['rising-slash']&&!onGround(opponent)&&!opponent.stun&&!(opponent.flightUntil>state.tick)&&
+    // Anti-airs against a jump-in: Guy's invincible Skyward Cut, Pulseforge's Pulse Blast.
+    const antiAir=guy?'rising-slash':pulse?'pulse-blast':null;
+    if(antiAir&&dummy.spec.moves[antiAir]&&!onGround(opponent)&&!opponent.stun&&!(opponent.flightUntil>state.tick)&&
         distance<112&&opponent.y<-35&&opponent.y>-170&&opponent.vy>0&&(skill.punish>=.4?phase%3===0:phase%5===0))
         return press('special',{...toward,down:true});
     // Give visible attacks a short reaction window so pressure can still catch the bot.
@@ -215,6 +219,10 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         // Veil in from mid range and slash out of the smoke with Veil Ambush.
         if(guy&&distance>=140&&distance<=230&&phase>=40&&phase<47)return press('signature',toward);
     }
+    // Pulseforge crashes through mid range with Reactor Charge.
+    if(abilities&&pulse&&onGround(opponent)&&dummy.spec.moves['reactor-charge']&&
+        (dummy.moveReady?.['reactor-charge']??0)<=state.tick&&distance>=130&&distance<=250&&phase>=34&&phase<41)
+        return press('special',toward);
     if(abilities&&astrid&&signatureReady&&onGround(opponent)&&
         (distance>=140&&distance<=340&&phase<30||distance>=72&&phase>=62&&phase<82))return press('signature');
     if(abilities&&synth&&onGround(opponent)&&!state.projectiles.some(p=>p.owner===side)){

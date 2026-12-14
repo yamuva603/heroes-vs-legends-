@@ -31,3 +31,8 @@ The source sheets were generated with built-in ImageGen. The combat prompt reque
 Select Pulseforge as Player 2 in **Training** and choose **Adaptive spar**. The dummy uses ordinary game inputs to close distance, block visible attacks, punish jumps, and follow confirmed hits. To rerun the combo search, run `node analyze-pulseforge.mjs pulseforge-analysis.json` from the engine folder. The JSON lists exact button ticks and failure counts.
 
 **B — Pulse Beam.** A three-hit energy beam that costs 40 meter. On hit, press B after Piston Cross or Piston Rush.
+
+## Pulse Blast and Reactor Charge
+
+- **Pulse Blast — Toward, Down, Down-Toward + LP (623+LP), or Down-Toward + Special.** A reactor uppercut for anti-air (6/5/22). His upper body is invincible for the first 8 ticks but his feet stay hittable, so low attacks and sweeps still beat it. It hops slightly and knocks the target down. Body Jab and Shin Kick cancel into it on hit.
+- **Reactor Charge — hold back for 36 ticks, then Toward + HP; or Toward + Special.** A shoulder rush (9/10/18, 100-tick cooldown) that drives about 140 px and knocks down. Piston Cross and Piston Rush cancel into it on hit (LP → HP → Toward+Special). An uncharged Toward+HP is still Piston Rush.
