@@ -4,6 +4,7 @@ import {readFileSync,existsSync} from 'node:fs';
 import {inbetween,addCycleInbetweens} from '../design/cutout-inbetween.mjs';
 import {createFx} from '../core/fx.mjs';
 import {createMatch} from '../core/engine.mjs';
+import {presentArena} from '../core/arena-display.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const fighter=id=>project.characters.find(character=>character.id===id);
@@ -64,4 +65,47 @@ test('the renderer routes fighters and the HUD through the effects layer',()=>{
     const render=readFileSync(new URL('../core/render.mjs',import.meta.url),'utf8');
     for(const hook of ['fx.update(','fx.stageBack(','fx.shadow(','fx.afterimages(','fx.fighter(','fx.front(','fx.post(','fx.hud('])
         assert.ok(render.includes(hook),hook);
+});
+
+test('attack clips ease in and out without moving the hit frame',()=>{
+    for(const id of ['arcane-katana-mage','synth-dual-saber']){
+        const spec=fighter(id);
+        for(const [name,move] of Object.entries(spec.moves)){
+            const frames=spec.animations[name]?.frames;
+            if(!frames?.some(frame=>frame.image.includes('-to-')))continue;
+            // The frame on screen when the move turns active is a real pose, not a blend.
+            let tick=0;const active=frames.find(frame=>(tick+=frame.ticks)>move.startup);
+            assert.ok(active&&!active.image.includes('-to-'),id+' '+name+' hit frame');
+            for(const frame of frames)assert.ok(existsSync(new URL('../'+frame.image,import.meta.url)),frame.image);
+        }
+    }
+    const b=fighter('arcane-katana-mage');
+    assert.equal(b.animations.hp.frames.reduce((sum,frame)=>sum+frame.ticks,0),24);
+    assert.equal(b.animations.hp.frames[0].image,'assets/b/ready-to-draw-load.png');
+    // A blend that replaces part of a frame keeps that frame's hurtboxes.
+    assert.ok(b.animations['crouch-hk'].frames[0].hurtboxes);
+    assert.ok(existsSync(new URL('../assets/b/alter/ready-to-beam-load.png',import.meta.url)));
+});
+
+test('a knockout plays in slow motion for the renderer only',()=>{
+    const fx=createFx();
+    const match=createMatch(project,{ids:['arcane-katana-mage','synth-dual-saber'],stageId:'tokyo-station'});
+    const [a,b]=match.state.fighters;
+    b.x=a.x+95;b.life=1;
+    match.step({press:['hp']});
+    for(let i=0;i<30&&match.state.phase==='fight';i++)match.step();
+    assert.equal(match.state.phase,'finish');
+    const before=JSON.stringify(match.state.fighters.map(f=>[f.x,f.y,f.state]));
+    const shown=fx.displayFighters(match.state.fighters,match.state);
+    assert.notEqual(shown[1],b,'the loser is drawn from a copy');
+    assert.ok(fx.cameraZoom()>=1);
+    assert.equal(JSON.stringify(match.state.fighters.map(f=>[f.x,f.y,f.state])),before,'match state untouched');
+    match.state.phase='fight';
+    assert.equal(fx.displayFighters(match.state.fighters,match.state),match.state.fighters);
+    assert.equal(fx.cameraZoom(),1);
+});
+
+test('the crisp display falls back to plain drawing without a page',()=>{
+    const draw=()=>7;
+    assert.equal(presentArena(draw,null),draw);
 });

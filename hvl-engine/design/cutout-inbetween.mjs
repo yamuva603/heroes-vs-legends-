@@ -42,3 +42,13 @@ export function addCycleInbetweens(poses,names,rig){
     });
     return added;
 }
+
+// Halfway poses between pairs of poses, named "<from>-to-<to>": attack clips use
+// them to ease out of the stance into the wind-up and back to the stance after.
+export function addInbetweens(poses,pairs,rig){
+    return pairs.map(([from,to])=>{
+        const name=from+'-to-'+to;
+        poses[name]=inbetween(poses[from],poses[to],rig);
+        return name;
+    });
+}

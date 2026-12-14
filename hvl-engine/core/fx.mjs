@@ -43,7 +43,7 @@ export function createFx(){
 
     function reset(){
         history[0]=[];history[1]=[];previous[0]={};previous[1]={};
-        supers[0]=supers[1]=null;dust=[];sparks=[];flashUntil=-1;
+        supers[0]=supers[1]=null;dust=[];sparks=[];flashUntil=-1;ko=null;
         for(const combo of combos){combo.shown=0;combo.until=-1;combo.pop=0;}
     }
     const isSuper=a=>{
@@ -313,5 +313,67 @@ export function createFx(){
         });
     }
 
-    return {update,stageBack,shadow,squash,shake,afterimages,fighter,front,post,hud};
+    // ---- Slow-motion K.O. ------------------------------------------------
+    // The engine freezes the moment a round is won. For the K.O. banner the
+    // renderer is shown a slow-motion finish instead: the loser is knocked
+    // up and away and lands, the winner's move plays out, and the camera
+    // pushes in on the loser. The match state itself is never touched.
+    let ko=null;
+    const SLOW=.3,SLOW_FOR=1.1,PUSH=.3;
+    const clipLength=(spec,state)=>(spec.animations[state]?.frames??[]).reduce((sum,frame)=>sum+frame.ticks,0);
+    const clipFor=(spec,...names)=>names.find(name=>spec.animations[name])??'hit';
+    function knockout(state,now){
+        if(state.phase!=='finish'){ko=null;return null;}
+        if(ko&&ko.tick===state.tick)return ko;
+        const loser=state.fighters.findIndex(fighter=>fighter.life<=0);
+        if(loser<0||state.fighters.every(fighter=>fighter.life<=0)){ko=null;return null;}
+        const a=state.fighters[loser],b=state.fighters[1-loser];
+        ko={tick:state.tick,start:now,loser,winner:1-loser,x0:a.x,y0:Math.min(0,a.y),dir:Math.sign(a.x-b.x)||-b.facing,
+            winnerState:b.state,winnerAge:b.age,width:state.stage.width};
+        flashUntil=now+110;
+        return ko;
+    }
+    // Ticks of slow-motion time since the K.O.
+    const koTicks=now=>{
+        const seconds=(now-ko.start)/1000;
+        return (seconds<SLOW_FOR?seconds*SLOW:SLOW_FOR*SLOW+(seconds-SLOW_FOR))*60;
+    };
+    // The fighters as they should be drawn: unchanged outside a K.O.
+    function displayFighters(fighters,state){
+        const now=performance.now();
+        if(!knockout(state,now))return fighters;
+        const t=koTicks(now);
+        return fighters.map((a,side)=>{
+            if(side===ko.loser){
+                const vy=-8.5,g=.55,vx=4.2*ko.dir;
+                const land=(-vy+Math.sqrt(vy*vy-2*g*ko.y0))/g;
+                const margin=a.spec.push;
+                const clampX=x=>Math.max(margin,Math.min(ko.width-margin,x));
+                if(t<land){
+                    return {...a,reaction:null,x:clampX(ko.x0+vx*t),y:ko.y0+vy*t+.5*g*t*t,
+                        state:clipFor(a.spec,'reaction-fall','reaction-launch'),age:Math.floor(t),facing:-ko.dir};
+                }
+                const slide=t-land,landX=ko.x0+vx*land;
+                return {...a,reaction:null,x:clampX(landX+ko.dir*10*(1-Math.exp(-slide/5))),y:0,
+                    state:'knockdown',age:Math.floor(slide),facing:-ko.dir};
+            }
+            // The winner's last move plays out, then they settle into idle.
+            const length=clipLength(a.spec,ko.winnerState),age=ko.winnerAge+Math.floor(t);
+            if(a.spec.moves[ko.winnerState]&&age<length)return {...a,reaction:null,state:ko.winnerState,age};
+            return {...a,reaction:null,state:'idle',age:Math.floor(t)};
+        });
+    }
+    // Camera push-in on the loser during a K.O.
+    function cameraZoom(){
+        if(!ko)return 1;
+        const k=Math.min(1,(performance.now()-ko.start)/600);
+        return 1+PUSH*(1-(1-k)*(1-k));
+    }
+    function cameraFocus(camera,fighters,stageWidth,half,ease){
+        if(!ko)return camera;
+        const target=Math.max(half,Math.min(stageWidth-half,fighters[ko.loser].x*.7+fighters[ko.winner].x*.3));
+        return stageWidth<=half*2?stageWidth/2:camera+(target-camera)*ease;
+    }
+
+    return {update,stageBack,shadow,squash,shake,afterimages,fighter,front,post,hud,displayFighters,cameraZoom,cameraFocus};
 }

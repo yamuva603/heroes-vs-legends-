@@ -25,14 +25,14 @@ export function buildB(project){
     }
     const crouchHurt=[{x:-26,y:-100,w:52,h:100}];
     Object.assign(animations,{
-        lp:clip([f('palm-load',4),f('palm',3),f('palm-load',3),f('ready',5)]),
-        hp:clip([f('draw-load',8),f('draw-slash',4),f('slash-follow',6),f('ready',6)]),
-        lk:clip([f('snap-chamber',5),f('snap-kick',4),f('snap-chamber',4),f('ready',4)]),
-        hk:clip([f('round-load',8),f('round-kick',4),f('round-load',6),f('ready',6)]),
+        lp:clip([f('ready-to-palm-load',2),f('palm-load',2),f('palm',3),f('palm-load',3),f('palm-load-to-ready',3),f('ready',2)]),
+        hp:clip([f('ready-to-draw-load',3),f('draw-load',5),f('draw-slash',4),f('slash-follow',5),f('slash-follow-to-ready',4),f('ready',3)]),
+        lk:clip([f('ready-to-snap-chamber',2),f('snap-chamber',3),f('snap-kick',4),f('snap-chamber',3),f('snap-chamber-to-ready',3),f('ready',2)]),
+        hk:clip([f('ready-to-round-load',3),f('round-load',5),f('round-kick',4),f('round-load',4),f('round-load-to-ready',4),f('ready',4)]),
         'crouch-lp':clip([f('crouch',4,{hurtboxes:crouchHurt}),f('crouch-palm',3),f('crouch',8)]),
         'crouch-lk':clip([f('crouch',5,{hurtboxes:crouchHurt}),f('crouch-kick',3),f('crouch',8)]),
-        'crouch-hp':clip([f('rise-load',6,{hurtboxes:crouchHurt}),f('rise-slash',4),f('slash-follow',9)]),
-        'crouch-hk':clip([f('sweep-load',9,{hurtboxes:crouchHurt}),f('sweep',4),f('sweep-load',6),f('crouch',7)]),
+        'crouch-hp':clip([f('crouch-to-rise-load',2,{hurtboxes:crouchHurt}),f('rise-load',4,{hurtboxes:crouchHurt}),f('rise-slash',4),f('slash-follow',9)]),
+        'crouch-hk':clip([f('crouch-to-sweep-load',3,{hurtboxes:crouchHurt}),f('sweep-load',6,{hurtboxes:crouchHurt}),f('sweep',4),f('sweep-load',4),f('sweep-load-to-crouch',3),f('crouch',6)]),
         'air-lp':clip([f('jump',4),f('air-palm',4),f('air-palm',8)]),
         'air-lk':clip([f('jump',4),f('air-knee',4),f('air-knee',8)]),
         'air-hp':clip([f('air-slash-load',7),f('air-slash',4),f('air-slash',8)]),
@@ -41,12 +41,12 @@ export function buildB(project){
         'reverse-throw':clip([f('grab-load',5),f('grab',3),f('toss',15)]),
         'air-throw':clip([f('air-grab',5),f('air-grab',3),f('jump-fall',15)]),
         'reverse-air-throw':clip([f('air-grab',5),f('air-grab',3),f('jump-fall',15)]),
-        special:clip([f('palm-load',6),f('palm',5),f('palm',6),f('ready',11)]),
-        'violet-flurry':clip([f('flurry-a',5),f('flurry-b',4),f('flurry-a',4),f('flurry-b',4),f('flurry-a',5),f('ready-b',14)]),
-        'arcane-lance':clip([f('beam-load',16),f('beam-fire',12),f('beam-fire',10),f('ready',15)]),
-        'crescent-iai':clip([f('iai-load',9),f('iai-dash',10),f('iai-end',16)]),
-        'alter-awakening':clip([f('awaken-load',12),f('awaken',8),f('awaken',22)]),
-        'crimson-cataclysm':clip([f('beam-load',14),f('beam-fire',14),f('beam-fire',16),f('ready',14)]),
+        special:clip([f('ready-to-palm-load',3),f('palm-load',3),f('palm',11),f('palm-to-ready',5),f('ready',6)]),
+        'violet-flurry':clip([f('flurry-a',5),f('flurry-b',4),f('flurry-a',4),f('flurry-b',4),f('flurry-a',5),f('flurry-a-to-ready-b',5),f('ready-b',9)]),
+        'arcane-lance':clip([f('ready-to-beam-load',4),f('beam-load',12),f('beam-fire',22),f('beam-fire-to-ready',6),f('ready',9)]),
+        'crescent-iai':clip([f('ready-to-iai-load',3),f('iai-load',6),f('iai-dash',10),f('iai-end',10),f('iai-end-to-ready',6)]),
+        'alter-awakening':clip([f('ready-to-awaken-load',4),f('awaken-load',8),f('awaken',22),f('awaken-to-ready',8)]),
+        'crimson-cataclysm':clip([f('ready-to-beam-load',4),f('beam-load',10),f('beam-fire',30),f('beam-fire-to-ready',6),f('ready',8)]),
     });
     const box=(x,y,w,h)=>({x,y,w,h});
     const trail=arc=>({arc,color:VIOLET});

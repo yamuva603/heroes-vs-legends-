@@ -89,3 +89,13 @@ import {addCycleInbetweens} from '../cutout-inbetween.mjs';
 const RIG={rest:{rU:94.338,rF:-38.865,lU:39.611,lF:-51.751,leg:84.443},parents:{rF:'rU',lF:'lU'}};
 addCycleInbetweens(CUTOUT_POSES,['ready','ready-b','ready-c','ready-d'],RIG);
 addCycleInbetweens(CUTOUT_POSES,['walk-a','walk-b','walk-c','walk-d'],RIG);
+
+// Attack in-betweens: wind-up from the stance and the return to it.
+import {addInbetweens} from '../cutout-inbetween.mjs';
+export const ATTACK_INBETWEENS=addInbetweens(CUTOUT_POSES,[
+    ['ready','palm-load'],['palm-load','ready'],['ready','draw-load'],['slash-follow','ready'],
+    ['ready','snap-chamber'],['snap-chamber','ready'],['ready','round-load'],['round-load','ready'],
+    ['crouch','rise-load'],['crouch','sweep-load'],['sweep-load','crouch'],['palm','ready'],
+    ['flurry-a','ready-b'],['ready','beam-load'],['beam-fire','ready'],['ready','iai-load'],['iai-end','ready'],
+    ['ready','awaken-load'],['awaken','ready'],
+],RIG);

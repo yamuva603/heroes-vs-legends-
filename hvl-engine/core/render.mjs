@@ -521,7 +521,8 @@ export function renderGame(canvas, cache){
     return (state,debug,project,events=state.events,trainingHint='',rounds=null)=>{
         const effects=project.effects??{};
         c.imageSmoothingEnabled=false;
-        const {stage,fighters}=state;
+        // During a K.O. the effects layer supplies a slow-motion finish to draw.
+        const {stage}=state,fighters=fx.displayFighters(state.fighters,state);
         const palette=stage.palette??['#101735','#273c65','#132138','#132735'];
         const distance=Math.abs(fighters[0].x-fighters[1].x);
         const cam=stage.camera??{};
@@ -531,7 +532,7 @@ export function renderGame(canvas, cache){
         const arcadeFraming=project.rules?.arcadeFraming!==false;
         const maxZoom=(cam.maxZoom??1)*(arcadeFraming?1.05:1);
         const neutralDistance=(cam.neutralDistance??550)*(arcadeFraming?.94:1);
-        const targetZoom=clamp((W-(cam.margin??140))/Math.max(distance,neutralDistance),
+        const targetZoom=fx.cameraZoom()*clamp((W-(cam.margin??140))/Math.max(distance,neutralDistance),
             cam.minZoom??Math.min(maxZoom,W/stage.width),maxZoom);
         if(state.tick<tick||stage.id!==stageId){camera=undefined;particles=[];shock=0;zoom=targetZoom;cheer=undefined;tick=-1;stageId=stage.id;trail=[];trailHold=[];flash=[];}
         // Camera easing factors are authored per 60 Hz frame; scale them by
@@ -544,6 +545,7 @@ export function renderGame(canvas, cache){
         const half=W/(2*zoom);
         const left=Math.min(fighters[0].x,fighters[1].x),right=Math.max(fighters[0].x,fighters[1].x);
         camera=fightCameraCenter(stage.width,half,cam.edgePadding??0,left,right,camera,ease(cam.smoothing??.14));
+        camera=fx.cameraFocus(camera,fighters,stage.width,half,ease(.1));
         const above=clamp(-(fighters[0].y+fighters[1].y)*(cam.verticalTracking??.15),0,cam.verticalLimit??48);
         const floor=stage.ground+above;
         if(tick!==state.tick){

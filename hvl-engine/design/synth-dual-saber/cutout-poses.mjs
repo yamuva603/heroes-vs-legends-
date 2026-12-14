@@ -91,3 +91,13 @@ import {addCycleInbetweens} from '../cutout-inbetween.mjs';
 const RIG={rest:{rU:-159.296,rF:-52.009,rS:-8.412,lU:52.125,lF:61.113,lS:120.854,leg:60.593},parents:{rF:'rU',rS:'rF',lF:'lU',lS:'lF'}};
 addCycleInbetweens(CUTOUT_POSES,['ready','ready-b','ready-c','ready-d'],RIG);
 addCycleInbetweens(CUTOUT_POSES,['walk-a','walk-b','walk-c','walk-d'],RIG);
+
+// Attack in-betweens: wind-up from the stance and the return to it.
+import {addInbetweens} from '../cutout-inbetween.mjs';
+export const ATTACK_INBETWEENS=addInbetweens(CUTOUT_POSES,[
+    ['ready','jab-load'],['jab-load','ready'],['ready','cross-load'],['cross','ready-b'],
+    ['ready','knee-chamber'],['knee-chamber','ready'],['ready','round-load'],['round-load','ready'],
+    ['crouch','sweep-load'],['sweep','crouch'],['ready','wave-load'],['wave-settle','ready'],
+    ['ready','rush-load'],['rush','ready-b'],['storm-c','ready-b'],['ready','thrust-load'],
+    ['ready','saber-throw-load'],['saber-throw-recover','ready'],['ready','force-dash-load'],['force-dash-end','ready'],
+],RIG);

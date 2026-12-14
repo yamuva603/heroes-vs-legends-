@@ -2,6 +2,7 @@ import {createPauseMenu} from './pause.mjs';
 import {comboRecipes} from './combo-recipes.mjs';
 import {createMatch, validate, fixedClock, animationFrame,allBoxes,targetRecovery,HZ} from './core/engine.mjs';
 import {assetCache, sprite, renderGame, visualPose,preloadFighter,signatureReadout} from './core/render.mjs';
+import {presentArena} from './core/arena-display.mjs';
 import {startSession, recordTick, replaySession, SESSION_LIMIT} from './core/diagnostics.mjs';
 import {makeDemo} from './demo.mjs';
 import {assetReferences,auditAssets,mergePackageAssets,portablePackage,renameAsset,resolveAsset} from './core/assets.mjs';
@@ -150,7 +151,8 @@ const loadTexture=assetCache();
 const assetSource=url=>resolveAsset(replay?session.project:editing?project:matchProject??project,url,embeddedAssets);
 const cache=url=>{const source=assetSource(url);return source?loadTexture(source):null;};
 cache.status=url=>{const source=assetSource(url);return source?loadTexture.status(source):'missing';};
-const draw=renderGame($('arena'),cache);
+// Drawn into the 960x540 arena, shown crisply at screen size (arena-display.mjs).
+const draw=presentArena(renderGame($('arena'),cache),$('arena'));
 const held=new Set(),edges=[[],[]],deviceHeld=[new Set(),new Set()];
 const releaseEdges=[[],[]];
 const directionTaps=[{},{}];
