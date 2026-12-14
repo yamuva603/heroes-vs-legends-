@@ -78,4 +78,8 @@ export const CUTOUT_POSES={
     'rush':{rot:12,x:30,leg:40,rU:5,rF:10,rS:15,lU:-10,lF:-5,lS:0},
     'drop-load':{...AIR,rot:-10,leg:30,rU:-110,rF:-90,rS:-90,lU:-40,lF:-80,lS:-90},
     'drop-strike':{rot:15,leg:50,rU:40,rF:70,rS:75,lU:60,lF:90,lS:70},
+    // Storm Fang: rear saber cuts across, lead saber rises, both blades cross forward.
+    'storm-a':{rot:7,x:22,leg:50,rU:-25,rF:-5,rS:8,lU:85,lF:135,lS:165},
+    'storm-b':{rot:-5,x:14,leg:54,rU:-170,rF:-135,rS:-165,lU:-25,lF:-40,lS:-55},
+    'storm-c':{rot:11,x:32,leg:44,rU:5,rF:20,rS:28,lU:15,lF:10,lS:-12},
 };

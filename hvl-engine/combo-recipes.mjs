@@ -385,4 +385,12 @@ export const comboRecipes=[
         ground('crouch-lk','lk','Down+LK',{down:true}),ground('hk','hk','HK'),
         ground('special','lp','236+LP',{motion:'236'}),
     ]},
+    {fighter:'synth-dual-saber',name:'Snap Storm Fang',gap:66,cpuBias:3,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('lk','lk','LK'),
+        ground('storm-fang','special','Down-Toward+Special',{down:true,direction:'toward',hits:3}),
+    ]},
+    {fighter:'synth-dual-saber',name:'Shin Storm Fang',gap:62,cpuBias:3,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('storm-fang','special','Down-Toward+Special',{down:true,direction:'toward',hits:3}),
+    ]},
 ];

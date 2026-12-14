@@ -71,7 +71,7 @@ test('Ronin-7 has verified combo routes using every special',()=>{
     const routes=comboRecipes.filter(recipe=>recipe.fighter==='synth-dual-saber');
     assert.ok(routes.length>=15);
     const used=new Set(routes.flatMap(recipe=>recipe.steps.map(step=>step.move)));
-    for(const move of ['twin-fang-rush','fang-drop','special','twin-thrust','saber-throw','crouch-hp'])assert.ok(used.has(move),move);
+    for(const move of ['twin-fang-rush','fang-drop','special','twin-thrust','saber-throw','crouch-hp','storm-fang'])assert.ok(used.has(move),move);
 });
 
 test('Ronin-7 frames are built from the hand-drawn stance and never overwritten',async()=>{
@@ -107,4 +107,33 @@ test('Ronin-7 kicks with both blades switched off',async()=>{
         assert.equal(CUTOUT_POSES[name].lit,false,move+' frame '+name+' keeps a blade lit');
     }
     assert.ok(!ronin.moves.hk.swingTrail,'no saber trail on a kick');
+});
+
+test('Storm Fang: 214+HP crosses both sabers in three hits and chains from Snap Kick',()=>{
+    const move=ronin.moves['storm-fang'];
+    assert.equal(move.name,'Storm Fang');
+    assert.equal(move.windows.length,3);
+    for(const from of ['lk','crouch-lk'])assert.ok(ronin.moves[from].cancelRules.some(rule=>rule.to==='storm-fang'),from);
+    const frames=ronin.animations['storm-fang'].frames.map(frame=>frame.image.split('/').pop());
+    for(const pose of ['storm-a.png','storm-b.png','storm-c.png'])assert.ok(frames.includes(pose),pose);
+    const log=[],match=createMatch(project,{ids:['synth-dual-saber','guy'],stageId:'guy-dojo',observe:event=>log.push(event)});
+    const [actor,target]=match.state.fighters;
+    target.x=actor.x+80;
+    match.step({press:['lk']});
+    until(match,()=>log.some(event=>event.side===0&&event.move==='lk'&&event.outcome==='hit'),20);
+    for(const input of [{down:true},{down:true,left:true},{left:true,press:['hp']}])match.step(input);
+    until(match,()=>actor.state==='storm-fang',16);
+    assert.equal(actor.state,'storm-fang','the buffered 214+HP cancels Snap Kick');
+    until(match,()=>actor.state!=='storm-fang',60);
+    const hits=log.filter(event=>event.side===0&&event.move==='storm-fang'&&event.outcome==='hit');
+    assert.deepEqual(hits.map(event=>event.combo),[2,3,4]);
+});
+
+test('Ronin-7 CPU finishes combos with Storm Fang',()=>{
+    let used=false;
+    const match=createMatch(project,{ids:['synth-dual-saber','guy'],stageId:'guy-dojo',bots:[true,false],
+        training:{enabled:true,dummy:'idle',infiniteHealth:true,infiniteBoth:true},
+        observe:event=>{if(event.side===0&&event.move==='storm-fang'&&event.outcome==='hit')used=true;}});
+    for(let tick=0;tick<4800&&!used;tick++)match.step({},{});
+    assert.ok(used);
 });

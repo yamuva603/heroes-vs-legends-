@@ -33,6 +33,9 @@ export function chooseCpuRoute(actor,target,state,level='normal'){
         if(recipe.meter&&(actor.meter+10<recipe.meter||!signatureReady))continue;
         const used=recent.lastIndexOf(recipe.name);
         let score=10+(recipe.steps.length-at)*cpuProfile(level).routeLength;
+        // A short route that finishes on a signature special can ask for a nudge so
+        // longer routes do not always crowd it out.
+        score+=recipe.cpuBias??0;
         if(used>=0)score-=8-(recent.length-1-used)*1.5;
         if(target.life<=160&&recipe.steps.at(-1).move!=='jump')score+=recipe.meter?4:2;
         if(recipe.meter&&actor.meter>=80)score+=2;
