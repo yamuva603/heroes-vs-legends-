@@ -57,7 +57,7 @@ export function buildB(project){
     const moves={
         lp:{name:'Palm Strike',startup:4,active:3,recovery:8,damage:45,stun:14,block:6,stop:3,level:'mid',push:2,box:box(20,-128,58,26),
             cancelRules:['lk','hp','special','violet-flurry'].map(to=>({to,on:'hit'}))},
-        hp:{name:'Iai Draw Cut',startup:8,active:4,recovery:12,damage:82,stun:20,block:8,stop:4,level:'mid',push:2.2,box:box(22,-140,104,30),
+        hp:{name:'Iai Draw Cut',startup:8,active:4,recovery:12,damage:82,stun:20,block:8,stop:4,level:'mid',push:2.2,box:box(22,-136,152,30),
             cancelRules:['special','arcane-lance','crescent-iai','violet-flurry'].map(to=>({to,on:'hit'})),
             swingTrail:trail([[20,-160],[90,-140],[130,-120]])},
         lk:{name:'Snap Kick',startup:5,active:4,recovery:8,damage:48,stun:15,block:6,stop:3,level:'mid',push:2,box:box(26,-100,62,26),
@@ -76,7 +76,7 @@ export function buildB(project){
             cancelRules:['lk','hp','hk'].map(to=>({to,on:'hit'}))},
         'air-lk':{name:'Air Knee',startup:4,active:4,recovery:8,damage:46,stun:14,block:6,stop:3,level:'overhead',push:2,box:box(14,-90,50,34),
             cancelRules:['hp','hk'].map(to=>({to,on:'hit'}))},
-        'air-hp':{name:'Falling Iai',startup:7,active:4,recovery:8,damage:78,stun:18,block:8,stop:4,level:'overhead',push:2.2,box:box(10,-150,96,90),
+        'air-hp':{name:'Falling Iai',startup:7,active:4,recovery:8,damage:78,stun:18,block:8,stop:4,level:'overhead',push:2.2,box:box(36,-92,88,70),
             cancelRules:[],swingTrail:trail([[-10,-200],[80,-150],[110,-60]])},
         'air-hk':{name:'Descending Heel',startup:6,active:4,recovery:8,damage:80,stun:18,block:8,stop:4,level:'overhead',push:2.2,knockdown:true,box:box(20,-70,64,40),cancelRules:[]},
         throw:{...copy(ronin.moves.throw),name:'Palm Throw'},
