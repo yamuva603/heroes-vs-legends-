@@ -722,7 +722,45 @@ export function renderGame(canvas, cache){
             // Drawn only once its image has loaded: the placeholder block would
             // show as a glowing blob in additive blending.
             if(sample){if(cache(sample.frame.image))sprite(c,sample.frame,screenX(p.x),screenY(p.y),p.facing,zoom,cache);}
-            else if(p.spec.appearance==='violet-spark'){
+            else if(p.spec.appearance==='arcane-blast'){
+                c.save();c.translate(screenX(p.x),screenY(p.y));c.scale(p.facing*zoom,zoom);
+                const hue=p.spec.color;
+                c.shadowColor=hue;c.shadowBlur=12;
+                if(p.burning){
+                    // Draw from the ground upward. Offset phases keep the tongues
+                    // independent and use simulation time so hit-stop freezes them.
+                    const t=p.age,fade=Math.min(1,(p.expires-t)/12);
+                    c.globalAlpha=fade;
+                    c.shadowColor='#dc002f';c.shadowBlur=14;
+                    c.fillStyle='#8c0027';
+                    c.beginPath();c.ellipse(0,21,35,5,0,0,2*Math.PI);c.fill();
+                    for(let layer=0;layer<3;layer++){
+                        c.fillStyle=['#9e002c','#ed0037','#ff5261'][layer];
+                        c.shadowBlur=layer===0?10:3;
+                        for(let i=-3;i<=3;i++){
+                            const x=i*8,phase=t*.19+i*2.41+layer*.63;
+                            const h=(48-5*Math.abs(i)+8*Math.sin(phase)+4*Math.cos(phase*1.61))*(1-.29*layer);
+                            const bend=6*Math.sin(phase*.71),w=10-layer*2;
+                            c.beginPath();c.moveTo(x-w,22);
+                            c.bezierCurveTo(x-w*1.4,22-h*.46,x+bend+5,22-h*.58,x+bend*1.4,22-h);
+                            c.bezierCurveTo(x+bend+3,22-h*.57,x+w*1.45,22-h*.42,x+w,22);
+                            c.fill();
+                        }
+                    }
+                    for(let i=0;i<10;i++){
+                        const rise=((t+i*17)%33)/33;
+                        c.globalAlpha=fade*(1-rise);
+                        c.fillStyle=i%3?'#ff284f':'#ffadb2';
+                        c.beginPath();c.ellipse(27*Math.sin(i*7.4)+5*Math.sin(t*.14+i),10-rise*(41+i*2),
+                            1.3-rise,2.6-rise,.4*Math.sin(t*.13+i),0,2*Math.PI);c.fill();
+                    }
+                }else{
+                    c.rotate(Math.atan2(p.vy||0,Math.abs(p.vx??p.spec.speed)));
+                    c.fillStyle=hue;c.beginPath();c.moveTo(-46,0);c.lineTo(0,-14);c.arc(0,0,14,-Math.PI/2,Math.PI/2);c.fill();
+                    c.fillStyle='#fff1fe';c.beginPath();c.ellipse(0,0,12,8,0,0,7);c.fill();
+                }
+                c.restore();
+            }else if(p.spec.appearance==='violet-spark'){
                 c.save();c.translate(screenX(p.x),screenY(p.y));c.scale(p.facing*zoom,zoom);
                 c.fillStyle='#8541ff';c.globalAlpha=.39;c.fillRect(-33,-4,36,8);
                 c.fillStyle='#c77aff';c.globalAlpha=.9;
