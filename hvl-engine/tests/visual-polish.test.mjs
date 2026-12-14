@@ -26,15 +26,15 @@ test('in-betweens resolve inherited joints before blending',()=>{
 test('B and Ronin-7 drawn idle and walk loops keep their timing',()=>{
     const ronin=fighter('synth-dual-saber'),b=fighter('arcane-katana-mage');
     for(const [state,ticks] of [['idle',48],['walk',22],['back-walk',22]]){
-        for(const [name,spec,count] of [['B',b,state==='idle'?1:4],['Ronin-7',ronin,state==='idle'?4:3]]){
+        for(const [name,spec,count] of [['B',b,4],['Ronin-7',ronin,state==='idle'?4:3]]){
             const frames=spec.animations[state].frames;
             assert.equal(frames.length,count,name+' '+state);
             assert.equal(frames.reduce((sum,frame)=>sum+frame.ticks,0),ticks,name+' '+state+' loop length');
             for(const frame of frames)assert.ok(existsSync(new URL('../'+frame.image,import.meta.url)),frame.image);
         }
     }
-    // B holds his bent-knee guard (the drawing he rises into) as his fighting stance.
-    assert.deepEqual(b.animations.idle.frames.map(frame=>frame.image),['assets/b/idle-5.png']);
+    // B cycles his guard across four frames in 48 ticks.
+    assert.deepEqual(b.animations.idle.frames.map(frame=>frame.image),[1,2,3,4].map(i=>'assets/b/idle-'+i+'.png'));
     // Ronin-7's idle breathes through his three drawings and back.
     assert.deepEqual(ronin.animations.idle.frames.map(frame=>frame.image.split('/').pop()),['idle-1.png','idle-2.png','idle-3.png','idle-2.png']);
 });
@@ -146,10 +146,10 @@ test('B crouches by bending his legs, not by shrinking his whole body',async()=>
     assert.ok(CUTOUT_POSES['crouch-to-sweep-load'].squat>0);
 });
 
-test('B uses the hand-drawn frames delivered through the sprite intake',()=>{
+test('B uses the two-style frames delivered through the sprite intake',()=>{
     const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url),'utf8'));
     const b=project.characters.find(c=>c.id==='arcane-katana-mage');
-    const incoming=name=>new URL('../design/incoming/arcane-katana-mage/'+name,import.meta.url);
+    const incoming=name=>new URL('../design/incoming/arcane-katana-mage/styles/'+name,import.meta.url);
     for(const [state,animation] of Object.entries(b.animations)){
         for(const frame of animation.frames){
             const name=frame.image.slice('assets/b/'.length);
