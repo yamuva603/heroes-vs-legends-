@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>B cut-out frames</title>
+<style>
+    body{margin:0;background:#1b1f27;color:#dfe5ee;font:12px sans-serif}
+    header{padding:8px 12px}
+    #sheet{display:flex;flex-wrap:wrap;gap:4px;padding:4px}
+    figure{margin:0;background:#5d6573;position:relative}
+    figure canvas{width:220px;height:170px;image-rendering:pixelated;display:block}
+    figcaption{position:absolute;left:4px;bottom:2px;font-weight:bold;text-shadow:0 1px 2px #000}
+    #parts{max-width:100%;display:none}
+</style>
+</head>
+<body>
+<header>B frames posed from the approved purple stance · <span id="status">building parts…</span></header>
+<canvas id="parts"></canvas>
+<div id="sheet"></div>
+<script type="module">
+// Renders every pose in cutout-poses.mjs from the source stance, in the purple
+// base form and the red alter ego (alter/<name>.png).
+// ?upload=<url> posts each frame as <name>.png and alter-<name>.png;
+// ?only=a,b limits the set; ?parts shows the cut outlines over the drawing.
+import {SOURCE,PARTS,JOINTS,buildParts,renderCutout,recolourAlter} from './cutout-rig.mjs';
+import {CUTOUT_POSES} from './cutout-poses.mjs';
+const params=new URLSearchParams(location.search);
+const only=params.get('only')?.split(',');
+const img=new Image();img.src=SOURCE;await img.decode();
+if(params.has('parts')){
+    const c=document.getElementById('parts');c.style.display='block';c.width=img.width;c.height=img.height;
+    const x=c.getContext('2d');x.drawImage(img,0,0);x.lineWidth=3;
+    const colours=['#ff0','#0ff','#f0f','#0f0','#f80','#08f'];
+    PARTS.forEach((p,k)=>{x.strokeStyle=colours[k%colours.length];x.beginPath();p.poly.forEach(([px,py],i)=>i?x.lineTo(px,py):x.moveTo(px,py));x.closePath();x.stroke();});
+    x.fillStyle='#f00';for(const [jx,jy] of Object.values(JOINTS)){x.beginPath();x.arc(jx,jy,7,0,7);x.fill();}
+}
+const parts=buildParts(img);window.cutoutParts=parts;
+const sheet=document.getElementById('sheet'),frames={};
+const show=(name,canvas)=>{const f=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=name;f.append(canvas,cap);sheet.append(f);};
+for(const [name,pose] of Object.entries(CUTOUT_POSES)){
+    if(only&&!only.includes(name))continue;
+    const canvas=renderCutout(parts,pose);frames[name]=canvas;show(name,canvas);
+}
+for(const [name,canvas] of Object.entries({...frames})){const alter=recolourAlter(canvas);frames['alter-'+name]=alter;show('alter '+name,alter);}
+window.cutoutFrames=frames;
+const upload=params.get('upload');let sent=0;
+if(upload)for(const [name,canvas] of Object.entries(frames)){
+    await fetch(`${upload}/${name}.png`,{method:'POST',body:canvas.toDataURL('image/png').split(',')[1]});sent++;
+}
+document.getElementById('status').textContent=`${Object.keys(frames).length} frames`+(upload?` · uploaded ${sent}`:'');
+window.cutoutDone=Object.keys(frames).length;
+</script>
+</body>
+</html>

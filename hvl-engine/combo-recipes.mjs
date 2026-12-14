@@ -393,4 +393,29 @@ export const comboRecipes=[
         ground('crouch-lk','lk','Down+LK',{down:true}),
         ground('storm-fang','special','Down-Toward+Special',{down:true,direction:'toward',hits:3}),
     ]},
+    // B (arcane-katana-mage). His specials use Special plus a direction so the
+    // CPU can perform them; the same routes work in his crimson alter form.
+    {fighter:'arcane-katana-mage',name:'Palm Flurry',gap:66,cpuBias:2,steps:[
+        ground('lp','lp','LP'),ground('lk','lk','LK'),
+        ground('violet-flurry','special','Toward+Special',{direction:'toward',hits:4}),
+    ]},
+    {fighter:'arcane-katana-mage',name:'Draw Cut Lance',gap:66,cpuBias:2,steps:[
+        ground('lp','lp','LP'),ground('hp','hp','HP'),
+        ground('arcane-lance','special','Down+Special',{down:true,hits:3}),
+    ]},
+    {fighter:'arcane-katana-mage',name:'Low Crescent Iai',gap:62,cpuBias:2,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('hp','hp','HP'),
+        ground('crescent-iai','special','Down-Toward+Special',{down:true,direction:'toward'}),
+    ]},
+    {fighter:'arcane-katana-mage',name:'Kick Motes',gap:66,steps:[
+        ground('lk','lk','LK'),ground('hk','hk','HK'),ground('special','special','Special'),
+    ]},
+    {fighter:'arcane-katana-mage',name:'Rising Cut Ascent',gap:72,steps:[
+        ground('crouch-lk','lk','Down+LK',{down:true}),ground('crouch-hp','hp','Down+HP',{down:true}),jump,
+        air('air-lp','lp','LP'),air('air-lk','lk','LK'),air('air-hp','hp','HP'),
+    ]},
+    {fighter:'arcane-katana-mage',name:'Low Palm Draw',gap:64,steps:[
+        ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
+        ground('hp','hp','HP'),ground('violet-flurry','special','Toward+Special',{direction:'toward',hits:4}),
+    ]},
 ];

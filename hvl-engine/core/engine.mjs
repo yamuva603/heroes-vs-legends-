@@ -3,6 +3,7 @@ import {teamSparInput} from './team-ai.mjs';
 import {advancedCommands,compileCommands,directionCode,eligibleCommands,isAdvanced,matchCommands,normalizeDirections,resolveCommand,updateCommandInput,validateCommands} from './commands.mjs';
 import {beginMovement,canMove,movementVelocity,onGround,validateMovement} from './movement.mjs';
 import {validateAssets} from './assets.mjs';
+import {buildAlterSpec,updateAlterForm} from './alter-form.mjs';
 
 export const HZ = 60;
 export const BUTTONS = ['lp','hp','lk','hk','special','throw','dash'];
@@ -211,6 +212,14 @@ export function validate(game,behaviors={}) {
         if(!c.moves||typeof c.moves!=='object'||Array.isArray(c.moves))throw Error(c.id+' requires a move map');
         if(c.signature!==undefined&&(!Object.hasOwn(c.moves,c.signature)||typeof c.signature!=='string'))
             throw Error(c.id+' signature must name a move');
+        if(c.alterForm!==undefined){
+            const form=c.alterForm;
+            if(!form||typeof form.frameFolder!=='string'||!/^[a-z0-9-]+$/.test(form.frameFolder)||
+                !Number.isInteger(form.duration)||form.duration<60||form.duration>3600)throw Error(c.id+' invalid alter form');
+            if(!Object.values(c.moves).some(move=>move.transform))throw Error(c.id+' alter form needs a transform move');
+            if(form.signature!==undefined&&!c.moves[form.signature]?.alterOnly)throw Error(c.id+' alter form signature must name an alter-only move');
+            for(const key of ['color','core','trail'])if(form[key]!==undefined&&!/^#[0-9a-f]{6}$/i.test(form[key]))throw Error(c.id+' alter form '+key+' must be a hex colour');
+        }
         if(c.assist!==undefined&&(!Object.hasOwn(c.moves,c.assist)||c.moves[c.assist]?.projectile))
             throw Error(c.id+' assist must name a melee move');
         if(c.defense?.reactionGravity!==undefined)number(c.defense.reactionGravity,c.id+' reaction gravity',.01,20);
@@ -240,11 +249,12 @@ export function validate(game,behaviors={}) {
             if(m.noContact&&(m.projectile||m.windows))throw Error(id+' non-contact move has offensive properties');
             if(m.effect!==undefined){
                 const effect=m.effect;
-                if(!effect||!['beam','veil','rush'].includes(effect.kind)||!/^#[0-9a-f]{6}$/i.test(effect.color)||
+                if(!effect||!['beam','veil','rush','motes'].includes(effect.kind)||!/^#[0-9a-f]{6}$/i.test(effect.color)||
                     !Number.isInteger(effect.from)||!Number.isInteger(effect.until)||effect.from<0||
                     effect.until<=effect.from||effect.until>m.startup+m.active+m.recovery)
                     throw Error(id+' invalid timed effect');
                 if(effect.opacity!==undefined)number(effect.opacity,id+' effect opacity',.25,1);
+                if(effect.darkCore!==undefined&&!/^#[0-9a-f]{6}$/i.test(effect.darkCore))throw Error(id+' effect dark core must be a hex colour');
                 if(effect.kind==='beam'&&!m.box)throw Error(id+' beam effect requires an attack box');
             }
             if(m.fallFinish!==undefined)number(m.fallFinish,id+' fall speed',1,32);
@@ -375,6 +385,7 @@ export function createMatch(config,options={}) {
         const buffer=command.buffer??(command.action==='jump'?spec.jumpBuffer??spec.commandBuffer:spec.commandBuffer);
         return buffer===undefined?command:{...command,buffer};
     })]));
+    const alterSpecs=new Map(config.characters.filter(c=>c.alterForm).map(c=>[c.id,buildAlterSpec(c)]));
     const enhanced=new Set([...registries].filter(([,registry])=>registry.some(isAdvanced)).map(([id])=>id));
     const historyWindow=Math.max(30,...[...registries.values()].flat().map(command=>Math.max(command.window??30,
         command.charge?(command.charge.ticks+(command.charge.grace??6)):0)));
@@ -598,6 +609,7 @@ export function createMatch(config,options={}) {
             if(!Object.hasOwn(a.spec.states,next))delete a.customState;
             custom=a.customState?a.spec.states[next]:null;
         }
+        updateAlterForm(a,s.tick,alterSpecs,kind=>{emit(kind,a.x,a.y,index);observe?.({kind,side:index,form:a.spec.formName??null});});
         if(a.flightUntil!==undefined&&a.flightUntil<=s.tick)delete a.flightUntil;
         const current=a.spec.moves[a.state];
         let locked=!!current||a.stun>0||!!a.mobilityAction||!!custom&&!custom.allowMovement;
@@ -636,7 +648,7 @@ export function createMatch(config,options={}) {
                 if(motion)return canMove(motion,a,moveId,s.tick)&&
                     (!locked||!!motion.cancel&&cancel());
                 if(action==='jump'||action==='dash')return onGround(a)&&(!locked||!!current?.cancelRules&&cancel());
-                const eligible=!!candidate&&!(candidate.groundOnly&&!onGround(a))&&!(candidate.airThrow&&onGround(a))&&(!candidate.flightOnly||a.flightUntil>s.tick)&&a.meter>=(candidate.cost??0)&&(a.moveReady?.[moveId]??0)<=s.tick;
+                const eligible=!!candidate&&!(candidate.groundOnly&&!onGround(a))&&!(candidate.airThrow&&onGround(a))&&(!candidate.flightOnly||a.flightUntil>s.tick)&&(!candidate.alterOnly||a.formUntil>s.tick)&&!(candidate.transform&&a.formUntil>s.tick)&&a.meter>=(candidate.cost??0)&&(a.moveReady?.[moveId]??0)<=s.tick;
                 const dashOpen=refined(a)&&['dash','backdash'].includes(a.mobilityAction?.key)&&a.age>=2;
                 const accepted=eligible&&(!locked||dashOpen||!!custom?.allowAttack||cancel());
                 if(observe&&locked&&current)observe({kind:'cancel',side:index,from:a.state,

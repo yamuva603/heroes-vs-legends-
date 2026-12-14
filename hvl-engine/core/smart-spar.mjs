@@ -236,6 +236,15 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         return press('special',toward);
     if(abilities&&astrid&&signatureReady&&onGround(opponent)&&
         (distance>=140&&distance<=340&&phase<30||distance>=72&&phase>=62&&phase<82))return press('signature');
+    // B: wake the crimson alter form from a safe distance, then use its
+    // Crimson Cataclysm; Arcane Lance from long range, Crescent Iai from mid range.
+    if(abilities&&dummy.spec.id==='arcane-katana-mage'&&onGround(opponent)){
+        const ready=move=>{const m=dummy.spec.moves[move];return m&&dummy.meter>=(m.cost??0)&&(dummy.moveReady?.[move]??0)<=state.tick;};
+        if(!dummy.formUntil&&ready('alter-awakening')&&distance>=150&&phase<40)return press('signature');
+        if(dummy.formUntil>state.tick&&ready('crimson-cataclysm')&&distance>=110&&distance<=320&&phase<45)return press('signature');
+        if(ready('arcane-lance')&&distance>=190&&distance<=360&&phase>=45&&phase<58)return press('special',{down:true});
+        if(ready('crescent-iai')&&distance>=110&&distance<=190&&phase>=58&&phase<64)return press('special',{...toward,down:true});
+    }
     // Vera whiff-punishes from just outside poke range with Phantom Spin.
     if(dummy.spec.id==='vera-strike'&&onGround(opponent)&&dummy.spec.moves['phantom-spin']&&
         (dummy.moveReady?.['phantom-spin']??0)<=state.tick&&distance>=90&&distance<=170&&threat&&
@@ -293,6 +302,7 @@ const TEMPER={
     'vera-strike':{aggro:.66,zone:.15},
     astrid:{aggro:.42,zone:.6},
     'synth-dual-saber':{aggro:.55,zone:.45},
+    'arcane-katana-mage':{aggro:.5,zone:.5},
 };
 const roll=(state,side,salt)=>(Math.imul((state.tick+salt*977)^(side*0x9e37+salt),2654435761)>>>0)%1000/1000;
 function choosePlan(dummy,opponent,state,side,distance,skill=CPU_LEVELS.normal){

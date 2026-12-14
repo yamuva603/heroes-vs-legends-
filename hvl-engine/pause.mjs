@@ -77,6 +77,9 @@ function moveName(fighter,moveId){
 }
 function categorize(fighter,command,moveId){
     const buttons=command.buttons??[],move=fighter.moves?.[moveId];
+    // Moves that only exist in an alter form (B's Crimson Cataclysm) are specials
+    // even when they share the signature button.
+    if(move?.alterOnly)return 'Specials';
     if(moveId===fighter.signature||buttons.includes('signature'))return 'Signature';
     if(MOVEMENT[moveId]||command.trigger==='direction')return 'Movement';
     if(buttons.includes('throw'))return 'Throws';
@@ -90,7 +93,7 @@ export function buildMoveList(fighter,{recipes=[],bindings=null}={}){
     const sections=new Map(SECTION_ORDER.map(title=>[title,[]]));
     const seen=new Map();
     const add=(title,moveId,input,buttons,posture)=>{
-        const entry={id:moveId,name:moveName(fighter,moveId),input,where:posture==='air'?'Air':'',
+        const entry={id:moveId,name:moveName(fighter,moveId),input,where:posture==='air'?'Air':moves[moveId]?.alterOnly?'Alter form':'',
             keys:buttonKeys(bindings,buttons,usesArcadeHeavy)};
         const key=title+'|'+entry.name+'|'+entry.input+'|'+entry.where;
         const existing=seen.get(key);

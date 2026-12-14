@@ -1,4 +1,5 @@
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
+import {alterImage} from './alter-form.mjs';
 import {drawTrainingRig} from './training-rig.mjs';
 
 export function assetCache(request=()=>new Image()) {
@@ -66,6 +67,8 @@ export function preloadFighter(spec,cache){
         assets.add(frame.image);
         for(const layer of frame.layers??[])assets.add(layer.image);
     }
+    // A fighter with an alter form also needs its recoloured frames ready.
+    if(spec.alterForm)for(const image of [...assets])assets.add(alterImage(image,spec.alterForm));
     for(const image of assets)cache(image);
 }
 
@@ -136,6 +139,27 @@ function drawMoveEffect(c,actor,x,y,zoom,tick,visual){
         }
         c.globalAlpha=envelope*.46;c.strokeStyle='#cadceb';c.lineWidth=1.4;
         c.beginPath();c.ellipse(-5,-45,49,23,0,0,Math.PI*2);c.stroke();
+    }else if(effect.kind==='motes'){
+        // Clustered ki motes: small diamond sparks and short brush-strokes
+        // swirling off the striking palm. effect.scale enlarges the cluster.
+        const scale=effect.scale??1,cx=effect.x??64,cy=effect.y??-112;
+        const life=(actor.age-effect.from)/(effect.until-effect.from);
+        c.globalCompositeOperation='lighter';
+        const glow=c.createRadialGradient(cx,cy,2,cx,cy,34*scale);
+        glow.addColorStop(0,(effect.core??'#f3dcff')+'cc');glow.addColorStop(.4,effect.color+'88');glow.addColorStop(1,effect.color+'00');
+        c.globalAlpha=1-life*.5;c.fillStyle=glow;c.beginPath();c.arc(cx,cy,34*scale,0,Math.PI*2);c.fill();
+        for(let i=0;i<14;i++){
+            const a=i*2.4+tick*.35,r=(14+((i*13+actor.age*3)%40))*scale;
+            const px=cx+Math.cos(a)*r+life*18*scale,py=cy+Math.sin(a)*r*.7;
+            const s=(4.5+(i%3)*2.5)*scale;
+            c.globalAlpha=(1-life*.6)*(.55+(i%2)*.4);c.fillStyle=i%4?effect.color:(effect.core??'#f3dcff');
+            c.beginPath();c.moveTo(px,py-s);c.lineTo(px+s,py);c.lineTo(px,py+s);c.lineTo(px-s,py);c.closePath();c.fill();
+        }
+        c.strokeStyle=effect.color;c.lineCap='round';
+        for(let i=0;i<4;i++){
+            const a=i*1.6+tick*.2;c.globalAlpha=.6*(1-life);c.lineWidth=(3.5+i%2*1.5)*scale;
+            c.beginPath();c.arc(cx+life*10*scale,cy,(22+i*10)*scale,a,a+.9);c.stroke();
+        }
     }else{
         const {x:origin,y:top,w:reach,h}=move.box;
         const center=top+h/2;
@@ -151,8 +175,17 @@ function drawMoveEffect(c,actor,x,y,zoom,tick,visual){
             c.fillStyle=effect.color;
             c.globalAlpha=.66;c.fillRect(origin,center-corona*.5,reach,corona);
             const core=c.createLinearGradient(origin,center,origin+reach,center);
-            core.addColorStop(0,'#ffffff');core.addColorStop(.76,'#e5ffff');core.addColorStop(1,'#a0efff');
+            core.addColorStop(0,'#ffffff');core.addColorStop(.76,effect.core??'#e5ffff');core.addColorStop(1,effect.core?effect.color:'#a0efff');
             c.fillStyle=core;c.globalAlpha=.92;c.fillRect(origin,center-corona*.19,reach,corona*.38);
+            if(effect.darkCore){
+                // A black core inside the crimson glow (B's alter blast), painted
+                // normally so the bright layers around it cannot wash it out.
+                c.globalCompositeOperation='source-over';
+                const band=corona*.22,dark=c.createLinearGradient(origin,center-band,origin,center+band);
+                dark.addColorStop(0,effect.color);dark.addColorStop(.28,effect.darkCore);dark.addColorStop(.72,effect.darkCore);dark.addColorStop(1,effect.color);
+                c.fillStyle=dark;c.globalAlpha=.72;c.fillRect(origin,center-band,reach,band*2);
+                c.globalCompositeOperation='lighter';
+            }
             c.fillStyle='#ffffff';c.globalAlpha=.63;c.beginPath();
             c.ellipse(origin+2,center,8+pulse*5,8+pulse*5,0,0,Math.PI*2);c.fill();
             c.fillStyle=effect.color;c.globalAlpha=.75;
@@ -164,11 +197,26 @@ function drawMoveEffect(c,actor,x,y,zoom,tick,visual){
             const radius=(5+Math.min(1,actor.age/Math.max(1,move.startup))*12)*pulse;
             for(const [cx,cy] of [[origin-4,center],[5,-110]]){
                 const glow=c.createRadialGradient(cx,cy,1,cx,cy,radius*1.65);
-                glow.addColorStop(0,'#efffff');glow.addColorStop(.25,effect.color);glow.addColorStop(1,'#00dfff00');
+                glow.addColorStop(0,'#efffff');glow.addColorStop(.25,effect.color);glow.addColorStop(1,effect.core?effect.color+'00':'#00dfff00');
                 c.globalAlpha=.8;c.fillStyle=glow;c.beginPath();c.arc(cx,cy,radius*1.65,0,Math.PI*2);c.fill();
             }
         }
     }
+    c.restore();
+}
+
+// Alter form: red smoke wisps curling up around the fighter, fading out in
+// the last second before the form ends.
+function drawAlterAura(c,x,y,zoom,facing,color,tick,left){
+    const fade=Math.min(1,left/60);
+    c.save();c.translate(x,y);c.scale(facing*zoom,zoom);c.globalCompositeOperation='lighter';c.lineCap='round';
+    for(let i=0;i<9;i++){
+        const phase=(tick*.9+i*23)%70/70,side=i%2?1:-1;
+        const bx=side*(22+(i*7)%18),by=-20-phase*150;
+        c.globalAlpha=fade*(1-phase)*.55;c.strokeStyle=color;c.lineWidth=3+(i%3);
+        c.beginPath();c.moveTo(bx,by);c.bezierCurveTo(bx+side*18,by-14,bx-side*10,by-30,bx+side*6,by-46);c.stroke();
+    }
+    c.globalAlpha=fade*.18;c.fillStyle=color;c.beginPath();c.ellipse(0,-80,46,92,0,0,Math.PI*2);c.fill();
     c.restore();
 }
 
@@ -505,6 +553,8 @@ export function renderGame(canvas, cache){
                     'tag-entry':{color:'#b9f6ff',life:18,scale:1.8,shake:1},
                     replacement:{color:'#ffd27d',life:22,scale:2.1,shake:2},
                     assist:{color:'#8ecbff',life:16,scale:1.4,shake:0},
+                    transform:{color:'#ff2a3a',life:34,scale:3.4,shake:4},
+                    revert:{color:'#b45cff',life:20,scale:1.8,shake:0},
                 }[e.kind]??null;
                 if(e.kind==='hit'||e.kind==='block'||style?.shake!==undefined)
                     shock=(style?.shake??(e.kind==='hit'?6:3))*(cam.shake??1);
@@ -589,7 +639,8 @@ export function renderGame(canvas, cache){
             const x=screenX(a.x),y=screenY(a.y);
             c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(x,floor+3,a.spec.push*zoom,5,0,0,Math.PI*2);c.fill();
             if(a.flightUntil>state.tick)drawFlightWings(c,x,y,zoom,a.facing,a.spec.color,state.tick);
-            if(['veil','rush'].includes(visualEffect?.effect.kind))drawMoveEffect(c,a,x,y,zoom,state.tick,visualEffect);
+            if(a.formUntil>state.tick)drawAlterAura(c,x,y,zoom,a.facing,a.spec.color,state.tick,a.formUntil-state.tick);
+            if(['veil','rush','motes'].includes(visualEffect?.effect.kind))drawMoveEffect(c,a,x,y,zoom,state.tick,visualEffect);
             if(a.spec.trainingRig)drawTrainingRig(c,a,x,y,zoom);
             else{
                 const smoothing=c.imageSmoothingEnabled;
@@ -663,6 +714,18 @@ export function renderGame(canvas, cache){
                 c.fillStyle='#f9dcff';c.fillRect(-9,-2,18,4);
                 c.fillStyle='#9b59ff';c.globalAlpha=.53;
                 for(let i=0;i<4;i++)c.fillRect(-11-(p.age*5+i*9)%30,((p.age+i*4)%11)-5,5,2);
+                c.restore();
+            }else if(p.spec.appearance==='ki-motes'){
+                // A travelling cluster of ki motes with a short brush-stroke tail,
+                // in the move's colour (violet, or crimson in the alter form).
+                const color=p.spec.color??'#b45cff',scale=p.spec.scale??1;
+                c.save();c.translate(screenX(p.x),screenY(p.y));c.scale(p.facing*zoom*scale,zoom*scale);
+                c.globalAlpha=.35;c.fillStyle=color;c.fillRect(-60,-5,52,10);
+                for(let i=0;i<9;i++){
+                    const a=i*.7+p.age*.5,r=6+(i*7)%20,px=Math.cos(a)*r-i*2,py=Math.sin(a)*r*.8,s=4+(i%3)*2;
+                    c.globalAlpha=.9;c.fillStyle=i%3?color:'#f3dcff';
+                    c.beginPath();c.moveTo(px,py-s);c.lineTo(px+s,py);c.lineTo(px,py+s);c.lineTo(px-s,py);c.closePath();c.fill();
+                }
                 c.restore();
             }else if(p.spec.appearance==='wing-feathers'){
                 // A fanned volley of three gilded feathers angled along the shot.
