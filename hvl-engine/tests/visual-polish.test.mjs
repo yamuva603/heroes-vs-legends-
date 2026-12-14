@@ -128,3 +128,14 @@ test('B and Ronin-7 attacks use the hand-drawn key poses',()=>{
     for(const sheet of ['design/b/source/b-keyposes-v1.webp','design/synth-dual-saber/source/ronin-7-keyposes-v1.webp'])
         assert.ok(existsSync(new URL('../'+sheet,import.meta.url)),sheet);
 });
+
+test('B crouches by bending his legs, not by shrinking his whole body',async()=>{
+    const {CUTOUT_POSES}=await import('../design/b/cutout-poses.mjs');
+    for(const name of ['crouch','crouch-palm','crouch-kick','guard-low','rise-load','land','rise','sweep-load']){
+        const pose=CUTOUT_POSES[name];
+        assert.ok(pose.squat>0,name+' squats');
+        assert.ok((pose.sy??1)>=.95,name+' keeps his head and chest full size');
+    }
+    // Blends into and out of the crouch carry the squat partway.
+    assert.ok(CUTOUT_POSES['crouch-to-sweep-load'].squat>0);
+});

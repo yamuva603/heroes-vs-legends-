@@ -15,7 +15,7 @@ function resolve(pose,rig){
     return out;
 }
 
-const NEUTRAL={x:0,y:0,rot:0,sx:1,sy:1};
+const NEUTRAL={x:0,y:0,rot:0,sx:1,sy:1,squat:0,squatWide:1,lean:0};
 
 export function inbetween(a,b,rig,t=.5){
     const from=resolve(a,rig),to=resolve(b,rig),out={};

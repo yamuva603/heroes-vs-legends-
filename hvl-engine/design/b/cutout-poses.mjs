@@ -6,7 +6,7 @@
 //   sword   katana drawn in the lead hand, blade pointing this way
 // A segment left out keeps its rest angle relative to its parent.
 // Whole body: x/y offset and rot (lean) about the ground point, sx/sy squash.
-const C={sy:.8,sx:1.05};                 // crouch squash
+const C={squat:.24,squatWide:1.32,lean:5}; // crouch: wide horse stance, body keeps its size
 const AIR={sy:.95};
 const guardHigh={rU:60,rF:-80,lU:70,lF:-95};
 
@@ -23,7 +23,7 @@ export const CUTOUT_POSES={
     'dash':{rot:8,x:20,leg:62,rU:150,rF:170,lU:30,lF:-5},
     'backdash':{rot:-7,y:-24,leg:100,rU:70,rF:-80,lU:60,lF:-80},
     'crouch':{...C,leg:72,rU:100,rF:-30,lU:38,lF:-40},
-    'land':{sy:.88,sx:1.04,leg:80,lU:45,lF:-35},
+    'land':{squat:.12,squatWide:1.04,leg:80,lU:45,lF:-35},
     'jump-rise':{...AIR,sx:.9,rot:-5,leg:55,rU:80,rF:-60,lU:20,lF:-70},
     'jump':{...AIR,sx:.9,sy:.9,rot:6,leg:25,rU:115,rF:-20,lU:65,lF:0},
     'jump-fall':{sx:.92,rot:2,leg:76,rU:100,rF:-50,lU:45,lF:-60},
@@ -35,7 +35,7 @@ export const CUTOUT_POSES={
     'air-hit':{rot:-28,y:-40,leg:40,rU:160,rF:-170,lU:-150,lF:-160},
     'fall':{rot:-70,x:600,y:-280,leg:30,rU:-110,rF:-60,lU:-20,lF:-40},
     'down':{rot:-90,sx:.55,x:200,y:-230,leg:110,rU:-60,rF:0,lU:40,lF:60},
-    'rise':{sy:.84,sx:1.04,leg:72,rU:110,rF:-20,lU:60,lF:-20},
+    'rise':{squat:.16,squatWide:1.04,leg:72,rU:110,rF:-20,lU:60,lF:-20},
     'roll':{rot:-140,sx:.62,sy:.62,x:280,y:-640,leg:20,rU:-90,rF:-30,lU:60,lF:30},
     // Palm strike (LP) and low palm.
     'palm-load':{rot:-3,x:-10,lU:100,lF:-80},
@@ -51,7 +51,7 @@ export const CUTOUT_POSES={
     'round-load':{rot:-12,sy:.97,leg:22,rU:120,lU:100,lF:-60},
     'round-kick':{rot:-20,x:10,leg:-30,rU:150,lU:120,lF:150},
     'crouch-kick':{...C,rot:-3,leg:22,lU:38,lF:-40},
-    'sweep-load':{sy:.72,sx:1.08,leg:62,rU:120,lU:100,lF:150},
+    'sweep-load':{squat:.28,squatWide:1.1,leg:62,rU:120,lU:100,lF:150},
     'sweep':{sy:.66,sx:1.1,rot:8,leg:4,rU:150,lU:120,lF:170},
     // Rising cut (Down+HP launcher).
     'rise-load':{...C,leg:70,lU:110,lF:70,sword:150},

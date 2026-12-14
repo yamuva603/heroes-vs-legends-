@@ -170,6 +170,7 @@ export function renderCutout(parts,pose={}){
     draw(parts.lU,mats.lU);draw(parts.lF,mats.lF);
     if(drawn&&!pose.swordBehind)sword();
     bx.setTransform(1,0,0,1,0,0);
+    if(pose.squat)squat(big,pose.squat,pose.squatWide??1,pose.lean??0);
     const mid=document.createElement('canvas');mid.width=Math.round(W/2);mid.height=Math.round(H/2);
     const mx=mid.getContext('2d');mx.imageSmoothingQuality='high';mx.drawImage(big,0,0,mid.width,mid.height);
     const out=document.createElement('canvas');out.width=FRAME.width;out.height=FRAME.height;
@@ -180,6 +181,26 @@ export function renderCutout(parts,pose={}){
     dropCrumbs(p,FRAME.width,FRAME.height);
     o.putImageData(id,0,0);
     return out;
+}
+
+// A crouch that bends the legs instead of shrinking the whole fighter: above
+// the waist the art keeps its size and drops by `amount` of his height; the
+// legs and robe below the waist are pressed into the space left and widened
+// by `wide`, so it reads as a wide, bent-knee horse stance in baggy trousers. Works on the
+// half-size working canvas, where the ground sits at the frame anchor.
+export const WAIST=700;
+function squat(big,amount,wide,lean){
+    const half=big.width/(FRAME.width/SCALE);
+    const ground=FRAME.anchor[1]/SCALE*half,centre=FRAME.anchor[0]/SCALE*half;
+    const waist=ground-(GROUND[1]-WAIST)*half,drop=amount*(GROUND[1]-11)*half;
+    const copy=document.createElement('canvas');copy.width=big.width;copy.height=big.height;
+    copy.getContext('2d').drawImage(big,0,0);
+    const x=big.getContext('2d');x.clearRect(0,0,big.width,big.height);x.imageSmoothingQuality='high';
+    const legs=ground-waist,w=big.width*wide;
+    x.drawImage(copy,0,waist,big.width,legs,centre-centre*wide,waist+drop,w,legs-drop);
+    // The upper body tips forward about the waist by `lean` degrees.
+    x.save();x.translate(centre,waist+drop);x.rotate(lean*Math.PI/180);
+    x.drawImage(copy,0,0,big.width,waist,-centre,-waist,big.width,waist);x.restore();
 }
 
 // Remove detached specks (outline pixels left where a part swung away) so no
