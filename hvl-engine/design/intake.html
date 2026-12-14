@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Frame intake</title>
+<style>
+    body{margin:0;background:#1b1f27;color:#dfe5ee;font:13px/1.4 system-ui,sans-serif}
+    header{padding:10px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #2c3442}
+    header b{font-size:15px}
+    select{background:#10151d;color:inherit;border:1px solid #3a4558;padding:3px 6px}
+    #status{color:#9fb0c8}
+    main{padding:10px 14px;display:grid;gap:18px}
+    h2{margin:0 0 6px;font-size:14px;color:#ffd35a;display:flex;gap:10px;align-items:baseline}
+    h2 small{color:#9fb0c8;font-weight:normal}
+    .row{display:flex;flex-wrap:wrap;gap:8px}
+    figure{margin:0;width:260px;background:#262d39;border:1px solid #333d4d;border-radius:4px;overflow:hidden}
+    figure.fail{border-color:#c8484d}figure.pass{border-color:#3c8a5a}
+    figure canvas{display:block;width:260px;image-rendering:pixelated;
+        background:repeating-conic-gradient(#4a5160 0 25%,#3d4350 0 50%) 0 0/16px 16px}
+    figcaption{padding:5px 7px;display:grid;gap:2px}
+    figcaption code{font-size:12px;color:#fff}
+    .issue{color:#ff9a9e}.ok{color:#8fe0a8}.note{color:#9fb0c8}
+    pre{background:#10151d;border:1px solid #2c3442;padding:8px;max-height:320px;overflow:auto;font-size:11px}
+    .empty{color:#9fb0c8}
+</style>
+</head>
+<body>
+<header><b>Frame intake</b>
+    <label>Fighter <select id="fighter"></select></label>
+    <span id="status">loading…</span>
+    <span class="note">Rules: docs/SPRITE_STANDARD.md · drop frames in design/incoming/&lt;fighter-id&gt;/</span>
+</header>
+<main id="report"></main>
+<script type="module">
+// Finds frames delivered to design/incoming/<fighter-id>/ by their standard
+// names, checks each one (design/intake.mjs) over a faint copy of the frame it
+// would replace, and builds the clips they would become. Exposes
+// window.intakeReport, window.intakePlan and window.intakeDone for Claude.
+import {candidateNames,isAirborne,analyzeFrame,checkFrame,planAttack,planLoop,groupPhases,missingPhases} from './intake.mjs';
+
+const params=new URLSearchParams(location.search);
+const project=await (await fetch('../project.json?'+Date.now())).json();
+const fighters=project.characters.filter(character=>character.animations?.idle);
+const id=params.get('fighter')??'arcane-katana-mage';
+const fighter=fighters.find(character=>character.id===id)??fighters[0];
+const select=document.getElementById('fighter'),report=document.getElementById('report'),status=document.getElementById('status');
+for(const character of fighters)select.append(new Option(`${character.name} (${character.id})`,character.id,false,character.id===fighter.id));
+select.onchange=()=>{params.set('fighter',select.value);location.search=params;};
+
+const bust='?'+Date.now();
+const loadImage=async src=>{const image=new Image();image.src=src;await image.decode();return image;};
+const pixels=image=>{const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
+    const x=c.getContext('2d');x.drawImage(image,0,0);return x.getImageData(0,0,c.width,c.height);};
+
+// The fighter's canvas, ground point, asset folder and standing height come from its current idle frame.
+const idleFrame=fighter.animations.idle.frames[0];
+const idleImage=await loadImage('../'+idleFrame.image+bust);
+const canvas={width:idleImage.width,height:idleImage.height,ground:idleFrame.anchor};
+const folder=idleFrame.image.slice(0,idleFrame.image.lastIndexOf('/'));
+const standHeight=analyzeFrame(pixels(idleImage)).standing;
+const incoming=`incoming/${fighter.id}`;
+
+// Probe every standard name (the local server does not list folders).
+async function exists(path){try{const r=await fetch(path+bust,{method:'HEAD'});return r.ok;}catch{return false;}}
+async function probe(paths){
+    const found=[];
+    for(let i=0;i<paths.length;i+=32){
+        const batch=paths.slice(i,i+32),hits=await Promise.all(batch.map(exists));
+        batch.forEach((path,k)=>{if(hits[k])found.push(path);});
+    }
+    return found;
+}
+const states=Object.keys(fighter.animations);
+const attack=state=>Boolean(fighter.moves?.[state]);
+const wanted=states.flatMap(state=>candidateNames(state,attack(state)).map(name=>({state,name})));
+const found=new Set((await probe(wanted.map(({name})=>`${incoming}/${name}`))).map(path=>path.slice(incoming.length+1)));
+const alterFound=fighter.alterForm?new Set((await probe([...found].map(name=>`${incoming}/alter/${name}`))).map(path=>path.split('/').pop())):null;
+let manifest={};try{manifest=await (await fetch(`${incoming}/manifest.json${bust}`)).json();}catch{}
+const effects=(manifest.effects??[]).map(name=>`effects/${name}`);
+
+const result={fighter:fighter.id,canvas,folder,standHeight,states:{},effects:[],ok:true};
+const plan={fighter:fighter.id,copies:[],animations:{}};
+
+function frameCard(label,image,issues,reference){
+    const fig=document.createElement('figure');fig.className=issues.length?'fail':'pass';
+    const view=document.createElement('canvas');view.width=canvas.width;view.height=canvas.height;
+    const x=view.getContext('2d');
+    if(reference){x.globalAlpha=.25;x.drawImage(reference,0,0);x.globalAlpha=1;}
+    if(image)x.drawImage(image,0,0);
+    x.fillStyle='#ffd35a';x.fillRect(0,canvas.ground[1],canvas.width,1);x.fillRect(canvas.ground[0],canvas.ground[1]-8,1,16);
+    const cap=document.createElement('figcaption');
+    cap.innerHTML=`<code>${label}</code>`;
+    for(const issue of issues){const p=document.createElement('span');p.className='issue';p.textContent='✗ '+issue.text;cap.append(p);}
+    if(!issues.length){const p=document.createElement('span');p.className='ok';p.textContent='✓ passes';cap.append(p);}
+    fig.append(view,cap);return fig;
+}
+async function check(path,{state,idle=false}){
+    let image=null,issues;
+    try{image=await loadImage(path+bust);
+        issues=checkFrame(analyzeFrame(pixels(image)),{...canvas,airborne:isAirborne(state,fighter),idle,standHeight});}
+    catch{issues=[{level:'error',text:'could not be read as an image'}];}
+    return {image,issues};
+}
+
+let total=0,failed=0;
+for(const state of states){
+    const files=candidateNames(state,attack(state)).filter(name=>found.has(name));
+    if(!files.length)continue;
+    const section=document.createElement('section'),row=document.createElement('div');row.className='row';
+    const stateIssues=[];
+    const phases=attack(state)?groupPhases(state,files):null;
+    if(phases)for(const phase of missingPhases(phases))stateIssues.push(`no ${phase} drawing (${state}-${phase}.png)`);
+    const reference=await loadImage('../'+fighter.animations[state].frames[0].image+bust).catch(()=>null);
+    const entry={files:{},issues:stateIssues};
+    for(const [k,name] of files.entries()){
+        const {image,issues}=await check(`${incoming}/${name}`,{state,idle:state==='idle'&&k===0});
+        if(alterFound&&!alterFound.has(name))issues.push({level:'error',text:`no alter copy (alter/${name})`});
+        entry.files[name]=issues.map(issue=>issue.text);
+        total++;if(issues.length)failed++;
+        row.append(frameCard(name,image,issues,reference));
+    }
+    const ok=!stateIssues.length&&Object.values(entry.files).every(list=>!list.length);
+    entry.ok=ok;result.states[state]=entry;if(!ok)result.ok=false;
+    const h=document.createElement('h2');
+    h.innerHTML=`${state} <small>${fighter.moves?.[state]?.name??''} · ${files.length} frame${files.length>1?'s':''} · ${ok?'ready to wire in':'not ready'}</small>`;
+    for(const text of stateIssues){const p=document.createElement('span');p.className='issue';p.textContent='✗ '+text;h.append(p);}
+    section.append(h,row);report.append(section);
+    if(ok){
+        const ordered=phases?['startup','contact','recovery'].flatMap(phase=>phases[phase]):files;
+        plan.animations[state]=phases?planAttack(fighter.moves[state],phases,{folder,anchor:canvas.ground})
+            :planLoop(fighter.animations[state],files,{folder,anchor:canvas.ground});
+        for(const name of ordered){
+            plan.copies.push([`design/${incoming}/${name}`,`${folder}/${name}`]);
+            if(alterFound)plan.copies.push([`design/${incoming}/alter/${name}`,`${folder}/alter/${name}`]);
+        }
+    }
+}
+if(effects.length){
+    const section=document.createElement('section'),row=document.createElement('div');row.className='row';
+    const h=document.createElement('h2');h.innerHTML='effects <small>separate from the body · transparency only</small>';
+    for(const path of effects){
+        let image=null,issues=[];
+        try{image=await loadImage(`${incoming}/${path}${bust}`);const stats=analyzeFrame(pixels(image));
+            if(stats.corners>=2)issues.push({text:'background is not transparent'});}
+        catch{issues.push({text:'missing or unreadable'});}
+        result.effects.push({file:path,issues:issues.map(issue=>issue.text)});
+        total++;if(issues.length){failed++;result.ok=false;}
+        row.append(frameCard(path,image,issues,null));
+        if(!issues.length)plan.copies.push([`design/${incoming}/${path}`,`${folder}/${path}`]);
+    }
+    section.append(h,row);report.append(section);
+}
+if(!total){
+    const p=document.createElement('p');p.className='empty';
+    p.textContent=`No frames found in design/${incoming}/. Name them per docs/SPRITE_STANDARD.md, e.g. hk-startup.png, hk-contact.png, hk-recovery.png.`;
+    report.append(p);result.ok=false;
+}else{
+    const section=document.createElement('section'),h=document.createElement('h2'),pre=document.createElement('pre');
+    h.innerHTML=`Clips to wire in <small>${Object.keys(plan.animations).length} state${Object.keys(plan.animations).length===1?'':'s'} · timing from each move's startup / active / recovery</small>`;
+    pre.textContent=JSON.stringify(plan,null,1);section.append(h,pre);report.append(section);
+}
+status.textContent=`${fighter.name} · canvas ${canvas.width}×${canvas.height}, ground (${canvas.ground}) · standing ${standHeight} px · ${total} frame${total===1?'':'s'} found · ${total-failed} pass · ${failed} fail`;
+window.intakeReport=result;window.intakePlan=plan;window.intakeDone=true;
+</script>
+</body>
+</html>
