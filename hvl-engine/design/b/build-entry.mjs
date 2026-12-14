@@ -129,7 +129,7 @@ export function buildB(project){
     // (docs/SPRITE_STANDARD.md). Rebuilding keeps them; the rig clips above only
     // stand in for a project that has none yet.
     const drawn=project.characters.find(c=>c.id===ID)?.animations;
-    if(drawn?.idle?.frames?.[0]?.image===DIR+'idle-1.png'){
+    if(drawn?.walk?.frames?.[0]?.image===DIR+'walk-1.png'){
         for(const key of Object.keys(animations))delete animations[key];
         Object.assign(animations,copy(drawn));
     }
