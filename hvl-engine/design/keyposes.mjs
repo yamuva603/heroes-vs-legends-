@@ -10,31 +10,27 @@
 export const FRAME={width:440,height:340,anchor:[220,280]};
 
 export const SHEETS={
+    // B's model sheet (crossed sword tubes, flat dark background): his crouch
+    // and knockdown, plus the front stance tilted back for the standing hit
+    // and the crouch tilted back for the low hit. `rot` tilts a pose about its
+    // feet (degrees); `drop` lowers a tilted pose (frame pixels) to the ground
+    // line; `shadow` clears the drawn ground shadow under a pose.
     'arcane-katana-mage':{
-        folder:'b',source:'design/b/source/b-keyposes-v1.webp',scale:.395,alter:true,
+        folder:'b',source:'design/b/source/b-model-sheet-v3.png',scale:.396,alter:true,background:[28,26,33],
         poses:[
-            {name:'palm-drawn',replaces:'palm',crop:[440,60,890,470],foot:[640,458]},
-            {name:'sweep-drawn',replaces:'sweep',crop:[940,150,1500,470],foot:[1110,446]},
-            {name:'draw-slash-drawn',replaces:'draw-slash',crop:[20,540,440,940],foot:[150,928],
-                erase:[[330,705,440,940]]},
-            {name:'iai-dash-drawn',replaces:'iai-dash',crop:[340,590,1010,940],foot:[730,922],
-                pale:[[340,590,660,940]],erase:[[400,600,570,735],[570,600,662,700],[478,896,660,926]]},
-            {name:'beam-fire-drawn',replaces:'beam-fire',crop:[930,540,1536,950],foot:[1090,938],
-                erase:[[1232,540,1536,950]]},
+            {name:'crouch-drawn',replaces:'crouch',crop:[140,470,530,845],foot:[330,832]},
+            {name:'hit-drawn',replaces:'hit',crop:[340,0,580,440],foot:[440,426],rot:-8},
+            {name:'low-hit-drawn',replaces:'low-hit',crop:[140,470,530,845],foot:[330,832],rot:-7},
+            {name:'down-drawn',replaces:'down',crop:[660,525,1195,850],foot:[930,838],shadow:[[660,800,1195,850]]},
         ],
     },
-    // Second B sheet: crouch, hit and fall reactions. The hit poses tilt the
-    // drawn standing and crouching figures back about the feet (`rot`, degrees);
-    // `drop` then lowers a tilted pose (frame pixels) to rest on the ground line.
+    // B's second sheet: the airborne hit and the fall, the only poses the model
+    // sheet does not show.
     'arcane-katana-mage-reactions':{
         folder:'b',source:'design/b/source/b-keyposes-v2.webp',scale:.319,alter:true,
         poses:[
-            {name:'crouch-drawn',replaces:'crouch',crop:[830,110,1190,545],foot:[1003,531]},
-            {name:'hit-drawn',replaces:'hit',crop:[190,0,490,545],foot:[337,532],rot:-8},
-            {name:'low-hit-drawn',replaces:'low-hit',crop:[830,110,1190,545],foot:[1003,531],rot:-7},
             {name:'air-hit-drawn',replaces:'air-hit',crop:[150,560,570,1060],foot:[330,1045]},
             {name:'fall-drawn',replaces:'fall',crop:[150,560,570,1060],foot:[330,1045],rot:-24,drop:28},
-            {name:'down-drawn',replaces:'down',crop:[690,630,1310,1060],foot:[1010,1045]},
         ],
     },
     'synth-dual-saber':{
@@ -59,11 +55,12 @@ function isPale(r,g,b){
     return (max+min)/2>150&&(max-min)<130;
 }
 
-export function cutPose(sheet,pose,scale,doc=document){
+export function cutPose(sheet,pose,scale,doc=document,background=null){
     const [x0,y0,x1,y1]=pose.crop,w=x1-x0,h=y1-y0;
     const crop=doc.createElement('canvas');crop.width=w;crop.height=h;
     const cx=crop.getContext('2d',{willReadFrequently:true});
     cx.drawImage(sheet,x0,y0,w,h,0,0,w,h);
+    if(background)clearBackground(crop,background,8,(pose.shadow??[]).map(([a,b,c,e])=>[a-x0,b-y0,c-x0,e-y0]));
     const image=cx.getImageData(0,0,w,h),d=image.data;
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         const sx=x+x0,sy=y+y0,i=(y*w+x)*4;
@@ -110,4 +107,26 @@ function keepMainShape(o,w,h){
     }
     const main=sizes.indexOf(Math.max(...sizes));
     for(let p=0;p<w*h;p++)if(label[p]!==main)o[p*4+3]=0;
+}
+
+// Sheets drawn on a flat background colour: clear every pixel of that colour
+// (within `tolerance` per channel) reachable from the canvas edge, so dark
+// outlines inside the figure stay. `shadow` rectangles also clear the
+// near-black, colourless ground shadow drawn under a pose.
+export function clearBackground(canvas,[r,g,b],tolerance=8,shadow=[]){
+    const W=canvas.width,H=canvas.height,x=canvas.getContext('2d',{willReadFrequently:true});
+    const image=x.getImageData(0,0,W,H),d=image.data,seen=new Uint8Array(W*H),stack=[];
+    const flat=p=>Math.abs(d[p*4]-r)<=tolerance&&Math.abs(d[p*4+1]-g)<=tolerance&&Math.abs(d[p*4+2]-b)<=tolerance;
+    for(let i=0;i<W;i++)stack.push(i,(H-1)*W+i);
+    for(let i=0;i<H;i++)stack.push(i*W,i*W+W-1);
+    while(stack.length){
+        const p=stack.pop();if(seen[p]||!flat(p))continue;seen[p]=1;d[p*4+3]=0;
+        const px=p%W;if(px>0)stack.push(p-1);if(px<W-1)stack.push(p+1);if(p>=W)stack.push(p-W);if(p<W*(H-1))stack.push(p+W);
+    }
+    for(const [x0,y0,x1,y1] of shadow)for(let y=Math.max(0,y0);y<Math.min(H,y1);y++)for(let px=Math.max(0,x0);px<Math.min(W,x1);px++){
+        const i=(y*W+px)*4,max=Math.max(d[i],d[i+1],d[i+2]),min=Math.min(d[i],d[i+1],d[i+2]);
+        if(max<40&&max-min<14)d[i+3]=0;
+    }
+    x.putImageData(image,0,0);
+    return canvas;
 }

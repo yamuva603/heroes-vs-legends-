@@ -110,9 +110,8 @@ test('the crisp display falls back to plain drawing without a page',()=>{
     assert.equal(presentArena(draw,null),draw);
 });
 
-test('B and Ronin-7 attacks use the hand-drawn key poses',()=>{
+test('Ronin-7 attacks use the hand-drawn key poses',()=>{
     const uses={
-        'arcane-katana-mage':{lp:'palm',special:'palm',hp:'draw-slash','crouch-hk':'sweep','crescent-iai':'iai-dash','arcane-lance':'beam-fire','crimson-cataclysm':'beam-fire'},
         'synth-dual-saber':{hp:'cross','storm-fang':'storm-b','twin-thrust':'thrust','crouch-hp':'rising-fang','twin-fang-rush':'rush'},
     };
     for(const [id,moves] of Object.entries(uses)){
@@ -125,7 +124,7 @@ test('B and Ronin-7 attacks use the hand-drawn key poses',()=>{
         }
     }
     // The pose sheets stay as source art beside the cut frames.
-    for(const sheet of ['design/b/source/b-keyposes-v1.webp','design/b/source/b-keyposes-v2.webp','design/synth-dual-saber/source/ronin-7-keyposes-v1.webp'])
+    for(const sheet of ['design/b/source/b-keyposes-v1.webp','design/b/source/b-keyposes-v2.webp','design/b/source/b-model-sheet-v3.png','design/synth-dual-saber/source/ronin-7-keyposes-v1.webp'])
         assert.ok(existsSync(new URL('../'+sheet,import.meta.url)),sheet);
 });
 
@@ -142,16 +141,21 @@ test('B crouches by bending his legs, not by shrinking his whole body',async()=>
     assert.ok(CUTOUT_POSES['crouch-to-sweep-load'].squat>0);
 });
 
-test('B is rigged from the standing pose on his reaction sheet and uses its drawn reactions',async()=>{
+test('B is rigged from his model sheet and uses its drawn crouch, hits and knockdown',async()=>{
     const rig=readFileSync(new URL('../design/b/cutout-rig.mjs',import.meta.url),'utf8');
-    assert.match(rig,/export const SOURCE='source\/b-keyposes-v2\.webp';/);
+    assert.match(rig,/export const SOURCE='source\/b-model-sheet-v3\.png';/);
+    // The near arm covers his chest in the drawing, so poses never move it.
+    assert.match(rig,/const REAR_ARM=new Set\(\['rU','rF'\]\);/);
     const {SHEETS}=await import('../design/keyposes.mjs');
-    const reactions=SHEETS['arcane-katana-mage-reactions'].poses.map(pose=>pose.name);
-    assert.deepEqual(reactions,['crouch-drawn','hit-drawn','low-hit-drawn','air-hit-drawn','fall-drawn','down-drawn']);
+    assert.deepEqual(SHEETS['arcane-katana-mage'].poses.map(pose=>pose.name),['crouch-drawn','hit-drawn','low-hit-drawn','down-drawn']);
+    assert.deepEqual(SHEETS['arcane-katana-mage-reactions'].poses.map(pose=>pose.name),['air-hit-drawn','fall-drawn']);
     const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url),'utf8'));
     const b=project.characters.find(c=>c.id==='arcane-katana-mage');
     for(const [state,pose] of [['crouch','crouch'],['hit','hit'],['reaction-low-hit','low-hit'],['reaction-launch','air-hit'],['reaction-fall','fall'],['knockdown','down']]){
         assert.equal(b.animations[state].frames[0].image,`assets/b/${pose}-drawn.png`,state);
         assert.ok(existsSync(new URL(`../assets/b/alter/${pose}-drawn.png`,import.meta.url)),'alter '+pose);
     }
+    // Attacks come from the rig on the new design, not the first sheet's old design.
+    const images=Object.values(b.animations).flatMap(a=>a.frames.map(f=>f.image));
+    for(const old of ['palm','sweep','draw-slash','iai-dash','beam-fire'])assert.ok(!images.includes(`assets/b/${old}-drawn.png`),old);
 });

@@ -1,29 +1,36 @@
 // Cut-out animation for B (working ID arcane-katana-mage), built from the
-// standing pose on his second drawn sheet (source/b-keyposes-v2.webp, the same
-// sheet as his crouch, hit and fall poses), so every rigged frame matches them.
-// loadStance() lifts that pose into the drawing space below. The drawing is split into both arms (upper arm, forearm with
-// hand), the front leg with its robe panel, and the sheathed katana hilt; each
-// part rotates about its joint. Pixels a part covered are filled from the
-// surrounding art so nothing shows through when it moves.
+// front stance on his model sheet (source/b-model-sheet-v3.png: crossed
+// sword tubes on his back), the same sheet as his drawn crouch and knockdown,
+// so every rigged frame matches them. loadStance() clears the sheet's flat
+// background and lifts that pose into the drawing space below. The drawing is
+// split into both arms (upper arm, forearm with hand), the front leg, and the
+// end of the tube over his rear shoulder; each part rotates about its joint.
+// Pixels a part covered are filled from the surrounding art so nothing shows
+// through when it moves.
 //
-// The drawing only shows the hilt, so when a pose draws the sword the hilt
-// moves to his lead hand and a plain steel blade is drawn out of the guard.
+// When a pose draws the sword, that tube end goes to his lead hand as the
+// grip and a plain steel blade is drawn out of it.
 // Magic is never baked into these frames; the engine draws it as effects.
 //
 // The alter ego uses the same frames recoloured (recolourAlter), so both forms
 // keep one silhouette and the same ground anchor.
+import {clearBackground} from '../keyposes.mjs';
 
-export const SOURCE='source/b-keyposes-v2.webp';
-// The standing figure's crop on the sheet and where it lands in drawing
-// pixels: rear ankle (245,532) on the sheet goes to (425,1236), scaled so his
-// height matches the first stance (1225 drawing pixels).
-const STANCE_CROP=[190,0,300,545],STANCE_SCALE=1225/517;
+export const SOURCE='source/b-model-sheet-v3.png';
+export const SHEET_BACKGROUND=[28,26,33];
+// The front stance's crop on the sheet and where it lands in drawing pixels:
+// rear ankle (389,426) on the sheet goes to (425,1236), scaled so his height
+// matches the first stance (1225 drawing pixels).
+const STANCE_CROP=[340,0,240,440],STANCE_SCALE=1225/417;
 export async function loadStance(base=''){
     const sheet=new Image();sheet.src=base+SOURCE;await sheet.decode();
+    const [sx,sy,w,h]=STANCE_CROP,k=STANCE_SCALE;
+    const crop=document.createElement('canvas');crop.width=w;crop.height=h;
+    crop.getContext('2d',{willReadFrequently:true}).drawImage(sheet,sx,sy,w,h,0,0,w,h);
+    clearBackground(crop,SHEET_BACKGROUND);
     const c=document.createElement('canvas');c.width=1254;c.height=1254;
     const x=c.getContext('2d');x.imageSmoothingQuality='high';
-    const [sx,sy,w,h]=STANCE_CROP,k=STANCE_SCALE;
-    x.drawImage(sheet,sx,sy,w,h,(sx-245)*k+425,(sy-532)*k+1236,w*k,h*k);
+    x.drawImage(crop,(sx-389)*k+425,(sy-426)*k+1236,w*k,h*k);
     return c;
 }
 export const FRAME={width:440,height:340,anchor:[220,280]};
@@ -33,10 +40,10 @@ export const SCALE=165/(1236-11);
 
 // Joints in drawing pixels. Angles are screen angles: 0 = right, 90 = down.
 export const JOINTS={
-    rearShoulder:[455,320],rearElbow:[430,454],rearHand:[638,398],
-    leadShoulder:[698,310],leadElbow:[805,444],leadHand:[902,306],leadGrip:[883,366],
-    hip:[690,620],frontBoot:[735,1189],
-    pommel:[374,176],guard:[453,269],
+    rearShoulder:[480,360],rearElbow:[405,515],rearHand:[629,488],
+    leadShoulder:[725,361],leadElbow:[810,531],leadHand:[900,377],leadGrip:[879,446],
+    hip:[770,640],frontBoot:[775,1200],
+    pommel:[364,255],guard:[449,329],
 };
 const ang=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
 const J=JOINTS;
@@ -44,17 +51,19 @@ const BAND=(a,b,w)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),nx=-dy/
 
 // Parts in claim order: a pixel belongs to the first part whose shape holds it.
 export const PARTS=[
-    {id:'hilt',parent:null,pivot:J.pommel,end:J.guard,poly:BAND([364,164],[462,281],26)},
+    {id:'hilt',parent:null,pivot:J.pommel,end:J.guard,poly:BAND([348,240],[458,338],24)},
     {id:'rF',parent:'rU',pivot:J.rearElbow,end:J.rearHand,
-        poly:[[455,420],[560,395],[610,370],[660,360],[690,390],[680,440],[640,460],[560,470],[480,485],[440,470]]},
+        poly:[[385,499],[459,478],[555,478],[608,446],[661,456],[672,510],[640,541],[565,541],[459,563],[396,563]]},
     {id:'lF',parent:'lU',pivot:J.leadElbow,end:J.leadHand,
-        poly:[[781,389],[856,352],[865,269],[879,231],[906,212],[939,236],[948,306],[934,370],[893,392],[837,447],[805,466],[772,435]]},
+        poly:[[794,467],[836,425],[836,350],[856,282],[906,270],[946,300],[952,382],[942,440],[918,492],[862,534],[826,568],[790,548]]},
     {id:'rU',parent:null,pivot:J.rearShoulder,end:J.rearElbow,
-        poly:[[400,290],[460,270],[515,290],[520,360],[505,420],[480,470],[430,490],[388,460],[382,380]]},
+        poly:[[427,340],[512,318],[549,361],[539,446],[512,488],[470,499],[417,563],[374,552],[376,467],[396,393]]},
     {id:'lU',parent:null,pivot:J.leadShoulder,end:J.leadElbow,
-        poly:[[680,287],[717,292],[763,333],[814,398],[809,454],[781,463],[735,435],[698,389],[675,343]]},
+        poly:[[709,329],[756,340],[788,403],[825,467],[836,535],[802,568],[760,562],[710,528],[704,440],[730,410],[714,370]]},
+    // Front trouser leg and boot with the front half of the sash panel, which
+    // joins the leg to the hip when it swings.
     {id:'leg',parent:null,pivot:J.hip,end:J.frontBoot,fillHoles:true,
-        poly:[[600,600],[760,600],[818,860],[848,960],[800,1013],[781,1105],[862,1180],[862,1245],[636,1245],[640,1150],[650,1080],[596,1040],[590,980]]},
+        poly:[[640,602],[756,602],[810,719],[841,910],[836,1006],[799,1091],[810,1133],[882,1186],[884,1245],[672,1245],[672,1144],[656,1091],[608,1038],[592,995],[640,980]]},
 ];
 for(const p of PARTS){p.rest=ang(p.pivot,p.end);}
 
@@ -124,9 +133,23 @@ export function buildParts(img){
         for(let i=0;i<W*H;i++)if(owner[i]===id){im.data.set(px.subarray(i*4,i*4+4),i*4);im.data[i*4+3]=255;}
         return {c,x,im};
     };
+    // Dark outline pixels just outside an arm's cut line go with the arm, so no
+    // sliver of its outline is left on the body when it moves.
+    const arms=new Set(['rU','rF','lU','lF'].map(id=>PARTS.findIndex(p=>p.id===id)));
+    for(let pass=0;pass<3;pass++){
+        const grab=[];
+        for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+            const i=y*W+x;if(owner[i]!==PARTS.length)continue;
+            const lum=px[i*4]*.3+px[i*4+1]*.59+px[i*4+2]*.11;if(lum>70)continue;
+            for(const j of [i-1,i+1,i-W,i+W])if(arms.has(owner[j])){grab.push([i,owner[j]]);break;}
+        }
+        for(const [i,k] of grab)owner[i]=k;
+    }
     const parts={};
     const base=layer(PARTS.length);
-    fillHoles(base.im.data,W,H,(x,y)=>{const o=owner[y*W+x];return o>=0&&o<PARTS.length;},(x,y)=>owner[y*W+x]===PARTS.length);
+    // Only short reaches: the tubes stretch far past his body, so a long reach
+    // would paint the air beside a moved arm as if it were torso.
+    fillHoles(base.im.data,W,H,(x,y)=>{const o=owner[y*W+x];return o>=0&&o<PARTS.length;},(x,y)=>owner[y*W+x]===PARTS.length,70);
     base.x.putImageData(base.im,0,0);parts.base=base.c;
     PARTS.forEach((p,k)=>{const L=layer(k);L.x.putImageData(L.im,0,0);parts[p.id]=L.c;});
     return parts;
@@ -142,16 +165,23 @@ function drawBlade(x,length=560){
     x.restore();
 }
 
-// Pose angles are absolute screen angles in the body frame; a joint left out
-// keeps its rest angle relative to its parent. pose.sword (degrees) draws the
-// katana in the lead hand pointing that way; without it the katana stays
-// sheathed at the hip.
+// Pose angles are screen angles measured on B's first stance drawing, where
+// the limbs rested at POSE_REST; each pose turns a part by its difference from
+// that rest, so the drawing in use keeps its own resting limbs exactly as
+// drawn. A joint left out keeps its rest angle relative to its parent.
+// pose.sword (degrees) draws the katana in the lead hand pointing that way;
+// without it the tube stays on his back.
+export const POSE_REST={rU:94.338,rF:-38.865,lU:39.611,lF:-51.751,leg:84.443};
+const REAR_ARM=new Set(['rU','rF']);
 export function renderCutout(parts,pose={}){
     const mats={},deltas={};
     const byId=Object.fromEntries(PARTS.map(p=>[p.id,p]));
     for(const id of ['rU','rF','lU','lF','leg']){
         const p=byId[id],parent=p.parent?mats[p.parent]:new DOMMatrix();
-        const d=pose[id]!==undefined?pose[id]-p.rest:(p.parent?deltas[p.parent]:0);
+        // His near arm (fist at chest) covers his chest in the drawing, and
+        // nothing of the chest behind it is drawn, so it stays planted.
+        const angle=REAR_ARM.has(id)?undefined:pose[id];
+        const d=angle!==undefined?angle-POSE_REST[id]:(p.parent?deltas[p.parent]:0);
         deltas[id]=d;
         const pv=parent.transformPoint(new DOMPoint(p.pivot[0],p.pivot[1]));
         mats[id]=new DOMMatrix().translate(pv.x,pv.y).rotate(d).translate(-p.pivot[0],-p.pivot[1]);

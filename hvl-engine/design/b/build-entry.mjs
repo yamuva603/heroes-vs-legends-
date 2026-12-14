@@ -6,7 +6,7 @@
 // list, so the entry can always be rebuilt from this file.
 const ID='arcane-katana-mage',DIR='assets/b/';
 const A=[220,280];
-// Poses drawn by hand on design/b/source/b-keyposes-v2.webp (cut by
+// Poses drawn by hand on his model sheet and second sheet (cut by
 // design/keyposes.mjs) stand in for the rigged frames of the same name.
 const DRAWN={crouch:'crouch-drawn',hit:'hit-drawn','low-hit':'low-hit-drawn','air-hit':'air-hit-drawn',fall:'fall-drawn',down:'down-drawn'};
 const frameImage=pose=>DIR+(DRAWN[pose]??pose)+'.png';
@@ -29,14 +29,14 @@ export function buildB(project){
     }
     const crouchHurt=[{x:-26,y:-100,w:52,h:100}];
     Object.assign(animations,{
-        lp:clip([f('ready-to-palm-load',2),f('palm-load',2),f('palm-drawn',3),f('palm-load',3),f('palm-load-to-ready',3),f('ready',2)]),
-        hp:clip([f('ready-to-draw-load',3),f('draw-load',5),f('draw-slash-drawn',4),f('slash-follow',5),f('slash-follow-to-ready',4),f('ready',3)]),
+        lp:clip([f('ready-to-palm-load',2),f('palm-load',2),f('palm',3),f('palm-load',3),f('palm-load-to-ready',3),f('ready',2)]),
+        hp:clip([f('ready-to-draw-load',3),f('draw-load',5),f('draw-slash',4),f('slash-follow',5),f('slash-follow-to-ready',4),f('ready',3)]),
         lk:clip([f('ready-to-snap-chamber',2),f('snap-chamber',3),f('snap-kick',4),f('snap-chamber',3),f('snap-chamber-to-ready',3),f('ready',2)]),
         hk:clip([f('ready-to-round-load',3),f('round-load',5),f('round-kick',4),f('round-load',4),f('round-load-to-ready',4),f('ready',4)]),
         'crouch-lp':clip([f('crouch',4,{hurtboxes:crouchHurt}),f('crouch-palm',3),f('crouch',8)]),
         'crouch-lk':clip([f('crouch',5,{hurtboxes:crouchHurt}),f('crouch-kick',3),f('crouch',8)]),
         'crouch-hp':clip([f('crouch-to-rise-load',2,{hurtboxes:crouchHurt}),f('rise-load',4,{hurtboxes:crouchHurt}),f('rise-slash',4),f('slash-follow',9)]),
-        'crouch-hk':clip([f('crouch-to-sweep-load',3,{hurtboxes:crouchHurt}),f('sweep-load',6,{hurtboxes:crouchHurt}),f('sweep-drawn',4),f('sweep-load',4),f('sweep-load-to-crouch',3),f('crouch',6)]),
+        'crouch-hk':clip([f('crouch-to-sweep-load',3,{hurtboxes:crouchHurt}),f('sweep-load',6,{hurtboxes:crouchHurt}),f('sweep',4),f('sweep-load',4),f('sweep-load-to-crouch',3),f('crouch',6)]),
         'air-lp':clip([f('jump',4),f('air-palm',4),f('air-palm',8)]),
         'air-lk':clip([f('jump',4),f('air-knee',4),f('air-knee',8)]),
         'air-hp':clip([f('air-slash-load',7),f('air-slash',4),f('air-slash',8)]),
@@ -45,12 +45,12 @@ export function buildB(project){
         'reverse-throw':clip([f('grab-load',5),f('grab',3),f('toss',15)]),
         'air-throw':clip([f('air-grab',5),f('air-grab',3),f('jump-fall',15)]),
         'reverse-air-throw':clip([f('air-grab',5),f('air-grab',3),f('jump-fall',15)]),
-        special:clip([f('ready-to-palm-load',3),f('palm-load',3),f('palm-drawn',11),f('palm-to-ready',5),f('ready',6)]),
+        special:clip([f('ready-to-palm-load',3),f('palm-load',3),f('palm',11),f('palm-to-ready',5),f('ready',6)]),
         'violet-flurry':clip([f('flurry-a',5),f('flurry-b',4),f('flurry-a',4),f('flurry-b',4),f('flurry-a',5),f('flurry-a-to-ready-b',5),f('ready-b',9)]),
-        'arcane-lance':clip([f('ready-to-beam-load',4),f('beam-load',12),f('beam-fire-drawn',22),f('beam-fire-to-ready',6),f('ready',9)]),
-        'crescent-iai':clip([f('ready-to-iai-load',3),f('iai-load',6),f('iai-dash-drawn',10),f('iai-end',10),f('iai-end-to-ready',6)]),
+        'arcane-lance':clip([f('ready-to-beam-load',4),f('beam-load',12),f('beam-fire',22),f('beam-fire-to-ready',6),f('ready',9)]),
+        'crescent-iai':clip([f('ready-to-iai-load',3),f('iai-load',6),f('iai-dash',10),f('iai-end',10),f('iai-end-to-ready',6)]),
         'alter-awakening':clip([f('ready-to-awaken-load',4),f('awaken-load',8),f('awaken',22),f('awaken-to-ready',8)]),
-        'crimson-cataclysm':clip([f('ready-to-beam-load',4),f('beam-load',10),f('beam-fire-drawn',30),f('beam-fire-to-ready',6),f('ready',8)]),
+        'crimson-cataclysm':clip([f('ready-to-beam-load',4),f('beam-load',10),f('beam-fire',30),f('beam-fire-to-ready',6),f('ready',8)]),
     });
     const box=(x,y,w,h)=>({x,y,w,h});
     const trail=arc=>({arc,color:VIOLET});

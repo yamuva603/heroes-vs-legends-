@@ -36,7 +36,7 @@ function show(name,canvas,reference){
 for(const sheet of Object.values(SHEETS)){
     const image=await load(sheet.source);
     for(const pose of sheet.poses){
-        const frame=cutPose(image,pose,sheet.scale);
+        const frame=cutPose(image,pose,sheet.scale,document,sheet.background);
         const reference=await load(`assets/${sheet.folder}/${pose.replaces}.png`).catch(()=>null);
         frames[`${sheet.folder}--${pose.name}`]=frame;show(`${pose.name} (over ${pose.replaces})`,frame,reference);
         if(sheet.alter){const alter=recolourAlter(frame);frames[`${sheet.folder}--alter-${pose.name}`]=alter;show('alter '+pose.name,alter);}
