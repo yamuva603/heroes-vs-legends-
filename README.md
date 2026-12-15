@@ -2,7 +2,7 @@
 
 [**Download the game ZIP**](https://github.com/yamuva603/heroes-vs-legends-/archive/refs/heads/myths-v-legends-v2.zip) · [Run the tests](#run-the-tests) · [Contribute](hvl-engine/CONTRIBUTING.md) · [Sprite intake](hvl-engine/design/incoming/README.md)
 
-A local 2D fighting game for desktop browsers. Climb the Battle Tower against the CPU, fight a friend or the CPU in the Scrap Box, or practice 2v2 tags and assists at Tokyo Station. Choose Guy, Pulseforge, Vera Strike, Astrid, Ronin-7 or B.
+A local 2D fighting game for desktop browsers. Climb the Battle Tower against the CPU, fight a friend or the CPU in the Scrap Box, or practice solo and 2v2 tags and assists in The Lab. Choose Guy, Pulseforge, Vera Strike, Astrid, Ronin-7 or B.
 
 The current title screen says **Myths & Mayhem**. HVL is the engine name.
 

@@ -158,7 +158,7 @@ test('the title screen shows a cherry blossom garden with falling petals',()=>{
 import {MENU_GROUPS,MENU_MODES} from '../menu.mjs';
 
 test('the title shows four mode tiles; Versus and Training open their choices',()=>{
-    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Battle Tower','Scrap Box','Training','Studio']);
+    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Battle Tower','Scrap Box','The Lab','Studio']);
     // Arcade is called the Battle Tower on screen; its stages are floors.
     const screens=read('../match-screens.mjs');
     for(const text of ["'BATTLE TOWER'","'FLOOR '","'BATTLE TOWER · FLOOR '","'TOWER CLEARED'"])assert(screens.includes(text),text);

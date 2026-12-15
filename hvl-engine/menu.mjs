@@ -13,8 +13,8 @@ export const MENU_MODES=[
     {id:'versus-cpu',label:'Versus CPU',header:'Scrap Box · vs CPU',hint:'One fighter each, against the CPU',mode:'versus',cpu:true},
     {id:'team',label:'Team Versus',header:'Scrap Box · Team',hint:'2 v 2 with tags and assists',mode:'team',team:true},
     {id:'team-cpu',label:'Team vs CPU',header:'Scrap Box · Team vs CPU',hint:'Your pair against a CPU pair',mode:'team',team:true,cpu:true},
-    {id:'training',label:'Training',hint:'Practice against a dummy',mode:'training'},
-    {id:'team-training',label:'Team Training',hint:'Practice tags and assists',mode:'team-training',team:true},
+    {id:'training',label:'Training',header:'The Lab',hint:'One fighter against a dummy',mode:'training'},
+    {id:'team-training',label:'Team Training',header:'The Lab · Team',hint:'Practice tags and assists',mode:'team-training',team:true},
     {id:'studio',label:'Studio',hint:'Edit fighters, moves and stages'},
 ];
 // The title screen's tiles. A group with more than one mode opens a list of
@@ -22,7 +22,7 @@ export const MENU_MODES=[
 export const MENU_GROUPS=[
     {id:'arcade',label:'Battle Tower',icon:'♜',hint:'Climb it floor by floor',modes:['arcade']},
     {id:'versus',label:'Scrap Box',icon:'VS',hint:'Fight a friend or the CPU',modes:['versus','team'],opponent:true},
-    {id:'training',label:'Training',icon:'⚔',hint:'Solo or as a team',modes:['training','team-training']},
+    {id:'training',label:'The Lab',icon:'⚗',hint:'Practice solo or as a team',modes:['training','team-training']},
     {id:'studio',label:'Studio',icon:'✎',hint:'Edit the game',modes:['studio']},
 ];
 
