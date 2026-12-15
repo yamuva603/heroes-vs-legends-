@@ -395,6 +395,30 @@ const ruins={
 
 export const STAGE_PAINTERS={'night-rooftop':rooftop,'underground-arena':arena,'sunset-ruins':ruins};
 
+// Pixel-art finish, so painted stages match the fighters' sprites rather than
+// looking like smooth vector art: the painting is shrunk to chunky pixels,
+// given a little grain, cut down to a limited palette per channel with an
+// ordered (Bayer) dither for banded shading, and scaled back up without
+// smoothing. Transparent overlays get hard pixel edges.
+export const PIXEL_SIZE=4,PALETTE_LEVELS=14;
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+function pixelate(src,size=PIXEL_SIZE,levels=PALETTE_LEVELS,crispAlpha=false){
+    const w=Math.ceil(src.width/size),h=Math.ceil(src.height/size);
+    const small=document.createElement('canvas');small.width=w;small.height=h;
+    const sx=small.getContext('2d',{willReadFrequently:true});
+    sx.imageSmoothingEnabled=true;sx.imageSmoothingQuality='high';sx.drawImage(src,0,0,w,h);
+    const image=sx.getImageData(0,0,w,h),d=image.data,step=255/(levels-1),grain=random(5);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const i=(y*w+x)*4,dither=(BAYER[(y&3)*4+(x&3)]+.5)/16-.5,noise=(grain()-.5)*9;
+        for(let ch=0;ch<3;ch++)d[i+ch]=Math.round((d[i+ch]+noise)/step+dither)*step;
+        if(crispAlpha)d[i+3]=d[i+3]>110?255:0;
+    }
+    sx.putImageData(image,0,0);
+    const out=document.createElement('canvas');out.width=src.width;out.height=src.height;
+    const ox=out.getContext('2d');ox.imageSmoothingEnabled=false;ox.drawImage(small,0,0,w*size,h*size);
+    return out;
+}
+
 // Paints a stage's backdrop (and overlay, if its painter has one) once per
 // stage and painter; returns null without a document or for an unknown painter.
 const painted=new Map();
@@ -407,7 +431,7 @@ export function paintedBackdrop(stage){
         const data=painter.paint(canvas.getContext('2d'),W,H,F)??{};
         let overlay=null;
         if(painter.overlay){overlay=document.createElement('canvas');overlay.width=W;overlay.height=H;painter.overlay(overlay.getContext('2d'),W,H,F);}
-        painted.set(key,{canvas,overlay,data,painter});
+        painted.set(key,{canvas:pixelate(canvas),overlay:overlay&&pixelate(overlay,PIXEL_SIZE,PALETTE_LEVELS,true),data,painter});
     }
     return painted.get(key);
 }

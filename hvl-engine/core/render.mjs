@@ -507,6 +507,20 @@ export function renderGame(canvas, cache){
     // HUD state: the red "damage trail" behind each life bar and the tick
     // until which a freshly hit fighter flashes white.
     let trail=[],trailHold=[],flash=[];
+    // A painted stage's moving layer (lights, rain, rays) is drawn at half
+    // resolution and scaled up without smoothing, so it stays pixel art like
+    // the backdrop. Its overlay (such as a fence) is drawn straight onto the
+    // canvas first, so the moving layer lands on top of it.
+    let stagePixels;
+    function animateStage(art,view,front){
+        const P=3,w=Math.ceil(W/P),h=Math.ceil(H/P);
+        if(!stagePixels||stagePixels.width!==w||stagePixels.height!==h)
+            stagePixels=Object.assign(document.createElement('canvas'),{width:w,height:h});
+        const p=stagePixels.getContext('2d');
+        p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,w,h);p.setTransform(1/P,0,0,1/P,0,0);
+        p.save();art.painter.animate?.(p,{...view,overlay:()=>view.overlay(c)},front,art.data);p.restore();
+        c.save();c.imageSmoothingEnabled=false;c.setTransform(1,0,0,1,0,0);c.drawImage(stagePixels,0,0,w*P,h*P);c.restore();
+    }
     function drawLayers(stage,foreground){
         for(const layer of stage.layers??[]){
             if(Boolean(layer.foreground)!==foreground)continue;
@@ -649,7 +663,7 @@ export function renderGame(canvas, cache){
                     ctx.drawImage(art.overlay,0,0,sourceWidth,sourceFloor,left,0,span,floorLine);
                     ctx.drawImage(art.overlay,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,H-floorLine);};
                 stageView={...fxView,k:kx,at,overlay};
-                c.save();art.painter.animate?.(c,stageView,false,art.data);c.restore();
+                animateStage(art,stageView,false);
             }
         }
         fx.stageBack(c,fxView);
@@ -845,7 +859,7 @@ export function renderGame(canvas, cache){
         }
         c.globalAlpha=1;c.globalCompositeOperation='source-over';
         fx.front(c,fxView);
-        if(stageView){c.save();art.painter.animate?.(c,stageView,true,art.data);c.restore();}
+        if(stageView)animateStage(art,stageView,true);
         drawLayers(stage,true);
         fx.post(c,fxView);
         // Every mode uses the same life bar and portrait; team modes stack
