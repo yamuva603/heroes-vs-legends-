@@ -94,3 +94,50 @@ test('Random takes the centre of character select',()=>{
     assert.match(menu,/const entries=\[RANDOM,\.\.\.fighters\];\n    const layout=\[\{q:0,r:0,x:0,y:0\},\.\.\.hexLayout\(fighters\.length\)\];/);
     assert(!menu.includes("'VS'));\n    center"),'the VS emblem is gone');
 });
+
+import {createMatchStats} from '../core/match-stats.mjs';
+import {mirrorPixel,isSkin,isMirror} from '../core/mirror-palette.mjs';
+
+test('match stats count damage, best combo and perfect rounds per side',()=>{
+    const spec={life:100};
+    const a={spec,life:100,combo:0},b={spec,life:100,combo:0};
+    const stats=createMatchStats(),state={fighters:[a,b],winner:null};
+    stats.observe(state);
+    b.life=70;a.combo=3;stats.observe(state);
+    b.life=50;stats.observe(state);
+    // A tag swap brings in a fresh actor at full life: not damage.
+    const c={spec,life:100,combo:0};state.fighters=[a,c];stats.observe(state);
+    assert.deepEqual(stats.damage,[50,0]);
+    assert.deepEqual(stats.bestCombo,[3,0]);
+    state.winner=0;stats.endRound(state);
+    assert.deepEqual(stats.perfects,[1,0]);
+    a.life=90;stats.endRound(state);
+    assert.deepEqual(stats.perfects,[1,0],'a round won with damage taken is not perfect');
+    assert.match(app,/matchStats\.observe\(match\.state\);\n    if\(match\.state\.phase!=='fight'\)matchStats\.endRound\(match\.state\);/);
+});
+
+test('mirror matches recolour Player 2 but keep skin, blacks and whites',()=>{
+    const [r,g,b]=mirrorPixel(200,30,30);   // Guy's red sash
+    assert.notDeepEqual([r,g,b],[200,30,30]);
+    assert(g>r,'red turns toward green');
+    for(const kept of [[150,100,70],[20,20,24],[240,240,240],[128,128,128]])assert.deepEqual(mirrorPixel(...kept),kept);
+    assert(isSkin(...toHsl(150,100,70)));
+    const guy={id:'guy'},astrid={id:'astrid'};
+    const state={fighters:[{spec:guy},{spec:guy}]};
+    assert(isMirror(state,1,state.fighters[1]));
+    assert(!isMirror(state,0,state.fighters[0]),'Player 1 keeps the original colours');
+    assert(!isMirror({fighters:[{spec:guy},{spec:astrid}]},1,{spec:astrid}));
+    assert(isMirror({fighters:[{spec:guy},{spec:{id:'b-alter',alterOf:'guy'}}]},1,{spec:{id:'b-alter',alterOf:'guy'}}),'an alter form counts as its base fighter');
+    assert(isMirror({teams:[{rosterIds:['astrid','guy']}],fighters:[{spec:astrid},{spec:guy}]},1,{spec:guy}),'team play checks the whole roster');
+    assert.match(render,/const look=isMirror\(state,side,a\)\?mirrorCache\(cache\):cache;/);
+});
+
+test('the results screen shows the pose, the round score and both sides\' numbers',()=>{
+    const screens=read('../match-screens.mjs');
+    for(const part of ['result-bg','result-pose','result-quote','result-score','result-stats','DAMAGE','BEST COMBO','PERFECT ROUNDS'])
+        assert(screens.includes(part),part);
+    assert.match(app,/screens\.victory\(\{winners,draw:winner===null,winnerSide:side,score:\[\.\.\.flow\.wins\],stats:matchStats,backdrop,/);
+    assert.match(css,/\.result-pose\{[^}]*background:none!important/);
+    // Round markers: bigger gems under the timer box.
+    assert.match(render,/const size=26,gap=6,y=67,inner=W\/2-6;/);
+});

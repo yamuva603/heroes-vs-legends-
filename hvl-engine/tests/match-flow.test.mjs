@@ -151,5 +151,5 @@ test('the app runs matches through the flow and the arcade menu picks only playe
     assert.match(app,/flow=createMatchFlow\(matchProject,matchSettings\);\n\s+match=flow\.match;/);
     assert.match(app,/if\(!flow\.step\(\.\.\.inputs\)\)/);
     assert.match(menu,/if\(choice\.id==='arcade'\)\{start\(\);return;\}/);
-    assert.match(render,/drawRoundPips\(c,rounds,i,W\)/);
+    assert.match(render,/drawRoundPips\(c,rounds,i,W(,state\.tick)?\)/);
 });

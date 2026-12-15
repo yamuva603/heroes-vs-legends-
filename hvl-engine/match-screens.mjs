@@ -2,6 +2,8 @@
 // screen (Rematch / Character Select / Main Menu), Continue / Quit after an
 // Arcade loss and the Champion screen. DOM-only; app.mjs decides the flow.
 
+import {mirrorTexture} from './core/mirror-palette.mjs';
+
 export function createMatchScreens({root,project,asset=url=>url}){
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
     const spec=id=>project().characters.find(character=>character.id===id);
@@ -13,7 +15,7 @@ export function createMatchScreens({root,project,asset=url=>url}){
         const img=el('img');img.src=asset('assets/portraits/'+id+'.png');img.alt=name(id);
         frame.append(img);return frame;
     };
-    function open(screen,{choices=[],pick,auto=0}){
+    function open(screen,{choices=[],pick,auto=0,into=screen}){
         clearTimeout(timer);
         root.replaceChildren(screen);root.hidden=false;
         options=choices.map((choice,i)=>{
@@ -25,11 +27,44 @@ export function createMatchScreens({root,project,asset=url=>url}){
         });
         if(options.length){
             const list=el('div','menu-list result-options');list.setAttribute('role','menu');
-            list.append(...options.map(option=>option.button));screen.append(list);
+            list.append(...options.map(option=>option.button));into.append(list);
         }
         index=0;onPick=pick;paint();
         if(auto)timer=setTimeout(()=>choose(),auto);
     }
+    // The winner standing in their idle animation, drawn full body.
+    const images=new Map();
+    const image=src=>{let img=images.get(src);if(!img){img=new Image();img.src=asset(src);images.set(src,img);}return img.complete&&img.naturalWidth?img:null;};
+    function poseCanvas(id,side=0,alternate=false){
+        const canvas=el('canvas','result-pose');canvas.width=420;canvas.height=520;
+        const fighter=spec(id),c=canvas.getContext('2d');
+        const clip=fighter?.animations?.victory??fighter?.animations?.idle,frames=clip?.frames??[];
+        const total=frames.reduce((sum,f)=>sum+(f.ticks??6),0)||1,start=performance.now();
+        const draw=()=>{
+            if(!canvas.isConnected||root.hidden)return;
+            let t=Math.floor((performance.now()-start)/1000*60)%total,current=frames[0];
+            for(const f of frames){if(t<(f.ticks??6)){current=f;break;}t-=f.ticks??6;}
+            let img=current&&image(current.image);
+            c.clearRect(0,0,canvas.width,canvas.height);
+            if(img){
+                if(alternate)img=mirrorTexture(img);
+                const [ax,ay]=current.anchor??[img.width/2,img.height];
+                const [sx,sy,w,h]=current.crop??[0,0,img.naturalWidth??img.width,img.naturalHeight??img.height];
+                // Fit the pose to the canvas height, feet on the bottom edge.
+                const scale=Math.min(2.2,(canvas.height-24)/Math.max(1,ay));
+                c.save();c.imageSmoothingEnabled=fighter.smoothSprites!==false;
+                c.translate(canvas.width/2,canvas.height-8);if(side)c.scale(-1,1);
+                c.drawImage(img,sx,sy,w,h,-ax*scale,-ay*scale,w*scale,h*scale);c.restore();
+            }
+            requestAnimationFrame(draw);
+        };
+        requestAnimationFrame(draw);
+        return canvas;
+    }
+    // A short win line, picked by fighter so each one keeps the same voice.
+    const WIN_LINES=['Is that all you brought?','Come back when you have trained.','The crowd came for a show. I gave them one.',
+        'Stay down. It is over.','You fought well. Not well enough.','Next!'];
+    const winLine=id=>WIN_LINES[[...String(id)].reduce((sum,ch)=>sum+ch.charCodeAt(0),0)%WIN_LINES.length];
     function paint(){options.forEach((option,i)=>option.button.classList.toggle('active',i===index));}
     function choose(){
         clearTimeout(timer);
@@ -67,17 +102,42 @@ export function createMatchScreens({root,project,asset=url=>url}){
             screen.append(row,el('p','menu-help','Enter or U to fight'));
             open(screen,{pick:()=>go(),auto:2600});
         },
-        // Match over: the winner's portrait(s) large and the next step.
-        victory({winners,draw=false},pick){
+        // Match over: the winner's full-body pose over a still of the fight,
+        // the round score, a win line and each side's numbers.
+        victory({winners,draw=false,winnerSide=0,score=null,stats=null,backdrop=null,names=null,mirror=false},pick){
             const screen=el('div','menu-screen result-screen result-victory');
-            screen.append(el('span','menu-mode','MATCH OVER'));
-            if(!draw){
-                const row=el('div','result-row result-winners');
-                row.append(...winners.map(id=>portrait(id,'result-large')));
-                screen.append(row);
+            if(backdrop){const bg=el('div','result-bg');bg.append(backdrop);screen.append(bg);}
+            const stageRow=el('div','result-layout');
+            const poses=el('div','result-poses');
+            const shown=draw?(names??[[],[]]).map(team=>team[0]).filter(Boolean):winners;
+            shown.forEach((id,i)=>poses.append(poseCanvas(id,draw?i:0,draw?i===1&&mirror:winnerSide===1&&mirror)));
+            const panel=el('div','result-panel');
+            panel.append(el('span','menu-mode','MATCH OVER'),
+                el('h2','result-title',draw?'DRAW GAME':winners.map(name).join(' & ').toUpperCase()+' WIN'+(winners.length>1?'':'S')));
+            if(!draw)panel.append(el('p','result-quote','“'+winLine(winners[0])+'”'));
+            if(score){
+                const row=el('div','result-score');
+                const teamName=i=>(names?.[i]??[]).map(name).join(' & ')||'P'+(i+1);
+                const side=i=>{const box=el('div','result-score-side'+(!draw&&i===winnerSide?' won':''));
+                    box.append(el('small','','P'+(i+1)),el('b','',teamName(i)));return box;};
+                row.append(side(0),el('span','result-score-num',score[0]+' – '+score[1]),side(1));
+                panel.append(row);
             }
-            screen.append(el('h2','result-title',draw?'DRAW GAME':winners.map(name).join(' & ').toUpperCase()+' WIN'+(winners.length>1?'':'S')));
-            open(screen,{pick,choices:[{id:'rematch',label:'Rematch'},{id:'select',label:'Character Select'},{id:'menu',label:'Main Menu'}]});
+            if(stats){
+                const table=el('div','result-stats');
+                // Three columns: P1 value, label, P2 value; the higher number glows.
+                const line=(label,values,format=String)=>{
+                    const lead=values[0]===values[1]?-1:values[0]>values[1]?0:1;
+                    table.append(el('span','result-stat-value'+(lead===0?' lead':''),format(values[0])),el('span','result-stat-label',label),
+                        el('span','result-stat-value'+(lead===1?' lead':''),format(values[1])));
+                };
+                line('DAMAGE',stats.damage.map(Math.round));
+                line('BEST COMBO',stats.bestCombo,n=>n>1?n+' HITS':n?'1 HIT':'—');
+                line('PERFECT ROUNDS',stats.perfects);
+                panel.append(table);
+            }
+            stageRow.append(poses,panel);screen.append(stageRow);
+            open(screen,{pick,into:panel,choices:[{id:'rematch',label:'Rematch'},{id:'select',label:'Character Select'},{id:'menu',label:'Main Menu'}]});
         },
         // Arcade loss: retry the same opponent or give up.
         continue({player,rival,stage,total},pick){

@@ -5,6 +5,7 @@ import {drawTrainingRig} from './training-rig.mjs';
 import {paintedBackdrop} from './stage-painters.mjs';
 import {audienceSheet,personLook} from './audience-looks.mjs';
 import {introCall} from './match-flow.mjs';
+import {isMirror,mirrorCache} from './mirror-palette.mjs';
 
 export function assetCache(request=()=>new Image()) {
     const images=new Map(),failures=new Map();
@@ -451,17 +452,28 @@ function drawFinish(c,state,fighters,W,H){
     c.restore();
 }
 
-// Round-win pips at the inner end of each life bar, just under it, so they
-// sit beside the name and clear of the team reserve rows (y>=76).
-function drawRoundPips(c,rounds,side,W){
-    const size=11,gap=6,y=56,inner=W/2-HUD_GAP-6;
+// Round-win markers in a row under the timer box (which ends at y=64),
+// Player 1's to the left of centre and Player 2's to the right. An empty
+// slot is a dark gem; a won round lights up gold with a glow and a shine.
+function drawRoundPips(c,rounds,side,W,tick=0){
+    const size=26,gap=6,y=67,inner=W/2-6;
     c.save();
     for(let i=0;i<rounds.roundsToWin;i++){
         const cx=side?W-inner+i*(size+gap)+size/2:inner-i*(size+gap)-size/2,won=i<rounds.wins[side];
-        c.beginPath();c.moveTo(cx,y);c.lineTo(cx+size/2,y+size/2);c.lineTo(cx,y+size);c.lineTo(cx-size/2,y+size/2);c.closePath();
-        c.fillStyle=won?'#ffd23a':'rgba(10,18,34,.85)';c.fill();
-        c.lineWidth=1.5;c.strokeStyle=won?'#fff6c8':'#8fa6c4';c.stroke();
-        if(won){c.shadowColor='#ffd23a';c.shadowBlur=8;c.fill();c.shadowBlur=0;}
+        const gem=()=>{c.beginPath();c.moveTo(cx,y);c.lineTo(cx+size/2,y+size/2);c.lineTo(cx,y+size);c.lineTo(cx-size/2,y+size/2);c.closePath();};
+        gem();
+        if(won){
+            const fill=c.createLinearGradient(0,y,0,y+size);
+            fill.addColorStop(0,'#fff6c8');fill.addColorStop(.45,'#ffd23a');fill.addColorStop(1,'#c46a10');
+            c.fillStyle=fill;c.shadowColor='#ffb02a';c.shadowBlur=10+4*Math.sin(tick/9);c.fill();c.shadowBlur=0;
+            c.lineWidth=2;c.strokeStyle='#fff6c8';c.stroke();
+            // A small highlight on the upper facet.
+            c.fillStyle='rgba(255,255,255,.75)';c.beginPath();c.moveTo(cx,y+3);c.lineTo(cx+4,y+size/2-1);c.lineTo(cx,y+size/2-1);c.closePath();c.fill();
+        }else{
+            c.fillStyle='rgba(8,14,28,.9)';c.fill();
+            c.lineWidth=2;c.strokeStyle='#7f95b8';c.stroke();
+            c.fillStyle='rgba(127,149,184,.25)';c.beginPath();c.arc(cx,y+size/2,2.5,0,Math.PI*2);c.fill();
+        }
     }
     c.restore();
 }
@@ -696,6 +708,8 @@ export function renderGame(canvas, cache){
             if(a.spec.trainingRig)drawTrainingRig(c,a,x,y,zoom);
             else{
                 const smoothing=c.imageSmoothingEnabled;
+                // Same fighter on both sides: Player 2 wears the alternate colours.
+                const look=isMirror(state,side,a)?mirrorCache(cache):cache;
                 // Every fighter's painted cels are drawn at fractional zoom, so
                 // smooth them all by default for one consistent look; a fighter
                 // can still opt out with smoothSprites:false.
@@ -705,13 +719,13 @@ export function renderGame(canvas, cache){
                 // If this pose's cels aren't available and nothing was drawn
                 // before (fresh tag-in, failed image), stand in with the idle
                 // pose so the fighter never disappears from the screen.
-                const view=readyVisual(requested,previousReady.get(a),cache)??
-                    readyVisual(visualPose(a.spec,'idle',0,a.facing),null,cache);
+                const view=readyVisual(requested,previousReady.get(a),look)??
+                    readyVisual(visualPose(a.spec,'idle',0,a.facing),null,look);
                 if(view){
                     if(view===requested&&view.sample)previousReady.set(a,view);
                     fx.afterimages(c,side,a,fxView,(ctx,r)=>{
                         const ghost=visualPose(a.spec,r.state,r.age,r.facing);
-                        if(readyVisual(ghost,null,cache)===ghost)drawVisual(ctx,a.spec,r.state,r.age,r.facing,screenX(r.x),screenY(r.y),zoom,cache,ghost);
+                        if(readyVisual(ghost,null,look)===ghost)drawVisual(ctx,a.spec,r.state,r.age,r.facing,screenX(r.x),screenY(r.y),zoom,look,ghost);
                     });
                     c.save();
                     if(visualEffect?.effect.kind==='veil'){
@@ -720,7 +734,7 @@ export function renderGame(canvas, cache){
                     }
                     if(flash[side]>=now)c.filter='brightness(2.6) saturate(.35)';
                     fx.fighter(c,fxView,ctx=>drawVisual(ctx,a.spec,stateName,age,a.facing,
-                        x+fx.shake(side,state,flash[side]>=now,zoom),y,zoom,cache,fx.squash(a,view)));
+                        x+fx.shake(side,state,flash[side]>=now,zoom),y,zoom,look,fx.squash(a,view)));
                     c.restore();
                 }
                 c.imageSmoothingEnabled=smoothing;
@@ -895,7 +909,7 @@ export function renderGame(canvas, cache){
         fx.hud(c,fxView);
         if(state.phase==='finish')drawFinish(c,state,fighters,W,H);
         if(rounds){
-            fighters.forEach((a,i)=>drawRoundPips(c,rounds,i,W));
+            fighters.forEach((a,i)=>drawRoundPips(c,rounds,i,W,state.tick));
             if(rounds.intro)drawRoundCall(c,rounds,W,H);
         }
         return particles.length;

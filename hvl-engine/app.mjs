@@ -11,6 +11,7 @@ import {labLessons,makeCombatLab} from './combat-lab.mjs';
 import {createMenu} from './menu.mjs';
 import {createMatchFlow,createArcadeRun,introCall} from './core/match-flow.mjs';
 import {createMatchScreens} from './match-screens.mjs';
+import {createMatchStats} from './core/match-stats.mjs';
 import {withMediumNormals} from './core/medium-normals.mjs';
 import {withPulseTuning} from './pulse-tuning.mjs';
 const $=id=>document.getElementById(id);
@@ -344,7 +345,7 @@ function playableRoster(){
 }
 // Match flow: best-of-3 rounds (core/match-flow.mjs) and the screens around
 // a match (VS card, victory, continue, champion) in their own section.
-let flow,lastChoice,arcade=null,cpuOverride=null;
+let flow,lastChoice,arcade=null,cpuOverride=null,matchStats=createMatchStats();
 // Round time picked on the stage screen (menu.mjs TIME_OPTIONS); null is no limit.
 let matchSeconds=99;
 const UNTIMED_SECONDS=9999;
@@ -390,7 +391,12 @@ function finishMatch(){
         return;
     }
     const winners=winner===null?[]:matchSettings.teams?.[winner]??[matchSettings.ids[winner]];
-    screens.victory({winners,draw:winner===null},pick=>{
+    // A still of the last frame of the fight sits behind the results.
+    const arena=$('arena'),backdrop=document.createElement('canvas');
+    backdrop.width=arena.width;backdrop.height=arena.height;backdrop.getContext('2d').drawImage(arena,0,0);
+    const side=winner===null?0:winner;
+    screens.victory({winners,draw:winner===null,winnerSide:side,score:[...flow.wins],stats:matchStats,backdrop,
+        names:[0,1].map(i=>matchSettings.teams?.[i]??[matchSettings.ids[i]]),mirror:matchSettings.ids[0]===matchSettings.ids[1]},pick=>{
         if(pick==='rematch'){screens.hide();reset();$('game').hidden=false;}
         else{showMenu();if(pick==='select')menu.select(lastChoice?.menu??'versus');}
     });
@@ -446,6 +452,7 @@ function reset(){
     });
     flow=createMatchFlow(matchProject,matchSettings);
     match=flow.match;
+    matchStats=createMatchStats();
     const fighters=matchSettings.teams?.flat()??matchSettings.ids;
     for(const id of new Set(fighters))preloadFighter(matchProject.characters.find(character=>character.id===id),cache);
     for(const id of ['p1','p2'])$(id).disabled=practice||matchSettings.teamPlay===true;
@@ -567,6 +574,8 @@ function advance(){
     }
     if(attackAttempt&&match.state.fighters[0].state!==attackAttempt.id)finishAttackAttempt();
     renderEvents.push(...match.state.events);
+    matchStats.observe(match.state);
+    if(match.state.phase!=='fight')matchStats.endRound(match.state);
     if(recording){
         recordTick(session,match,inputs,trace);
         if(session.ticks.length>=SESSION_LIMIT)stopRecording('Recording limit reached.');
