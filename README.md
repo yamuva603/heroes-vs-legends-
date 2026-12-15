@@ -73,3 +73,7 @@ node --run start
 | Historical Native 008 notes | [Archive](archive/native008/) |
 
 The shared branch is **`myths-v-legends-v2`**. If your existing clone still uses the former team branch, follow the [branch migration steps](hvl-engine/CONTRIBUTING.md#existing-clones).
+
+### Pulseforge tuning
+
+Pulseforge starts in Fast mode with 20% faster movement and shorter normal attacks. Open the Pulseforge panel during a match to compare Original and Fast or adjust movement, normal attack tempo, and size and reach. Applying settings restarts the match. Changes last for the current page session and leave Studio data intact.

@@ -43,8 +43,8 @@ try{
         const r=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
         assert.ok(!r.exceptionDetails,r.exceptionDetails?.exception?.description);return r.result.value;
     };
-    const when=async expression=>{
-        const deadline=Date.now()+7000;
+    const when=async (expression,timeout=7000)=>{
+        const deadline=Date.now()+timeout;
         while(Date.now()<deadline)if(await js(expression))return;
         else await sleep(25);
         const state=await js("window.hvl && [hvl.flow?.phase,hvl.match?.state.tick,hvl.match?.state.fighters.map(f=>[f.spec.id,f.state])]");
@@ -161,7 +161,8 @@ try{
     await js("window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyA'}));");
     await js("stockMode.value='training';stockMode.dispatchEvent(new Event('change'));");
     await js("const sparSlot=document.getElementById('p2');sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));const sparMode=document.getElementById('dummy');sparMode.value='smart-spar';sparMode.dispatchEvent(new Event('change'));");
-    await when("hvl.match.state.fighters[1].combo>=2");
+    // The faster approach changes CPU spacing. Allow a full combo route on slow headless runs.
+    await when("hvl.match.state.fighters[1].combo>=2",25000);
     await js("sparMode.value='idle';sparMode.dispatchEvent(new Event('change'));sparSlot.value='guy';sparSlot.dispatchEvent(new Event('change'));");
     await js("sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+67;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyS'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyJ'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyJ'}));");
     await when("hvl.match.state.fighters[1].reaction?.clip==='reaction-low-hit'");

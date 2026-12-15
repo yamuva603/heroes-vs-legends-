@@ -102,3 +102,20 @@ test('Volt has a traveling blast, signature and spinning heavy kick',()=>{
         assert.ok(g.state.fighters[1].life<g.state.fighters[1].spec.life,action);
     }
 });
+
+import {tunePulseforge} from '../pulse-tuning.mjs';
+test('Pulseforge tuning preserves contact, damage and the original project',()=>{
+    const base=config.characters.find(c=>c.id==='pulseforge-reactor');
+    const fast=tunePulseforge(base);
+    assert.equal(base.speed,5);
+    assert.equal(fast.speed,6);
+    assert.equal(fast.moves.lp.startup,3);
+    assert.equal(fast.moves.lp.recovery,8);
+    for(const [id,m] of Object.entries(fast.moves)){
+        assert.equal(m.active,base.moves[id].active);
+        assert.equal(m.damage,base.moves[id].damage);
+        if(/(lp|hp|lk|hk)$/.test(id))assert.equal(fast.animations[id].frames.reduce((a,f)=>a+f.ticks,0),m.startup+m.active+m.recovery);
+    }
+    assert.equal(tunePulseforge(base,[100,100,100]).speed,base.speed);
+    assert.equal(tunePulseforge(base,[100,100,110]).scale,1.1);
+});

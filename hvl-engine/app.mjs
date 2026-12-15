@@ -12,6 +12,8 @@ import {createMenu} from './menu.mjs';
 import {createMatchFlow,createArcadeRun} from './core/match-flow.mjs';
 import {createMatchScreens} from './match-screens.mjs';
 import {withMediumNormals} from './core/medium-normals.mjs';
+import {pulsePanel} from './pulse-tuning.mjs';
+const pulseControls=pulsePanel(reset);
 const $=id=>document.getElementById(id);
 const offlineData=$('hvl-data');
 const offline=offlineData?JSON.parse(offlineData.textContent):null;
@@ -410,7 +412,7 @@ function reset(){
     const teamTraining=mode==='team-training';
     const trainingMode=mode==='training'||teamTraining;
     const teamMode=mode==='team'||teamTraining;
-    matchProject=withMediumNormals(practice?makeCombatLab(project):project);
+    matchProject=withMediumNormals(practice?makeCombatLab(project):pulseControls.setup(project));
     const trainingSpacing=trainingMode?Number($('spacing').value)||undefined:undefined;
     matchSettings={ids:practice?['lab-bolt','lab-cinder']:[$('p1').value,$('p2').value],
         stageId:practice?'combat-lab':$('playStage').value,
@@ -426,6 +428,7 @@ function reset(){
     flow=createMatchFlow(matchProject,matchSettings);
     match=flow.match;
     const fighters=matchSettings.teams?.flat()??matchSettings.ids;
+    pulseControls.show(fighters);
     for(const id of new Set(fighters))preloadFighter(matchProject.characters.find(character=>character.id===id),cache);
     for(const id of ['p1','p2'])$(id).disabled=practice||matchSettings.teamPlay===true;
     for(const id of ['playStage','bot1','bot2','cpuLevel'])$(id).disabled=practice;
