@@ -154,3 +154,23 @@ test('the title screen shows a cherry blossom garden with falling petals',()=>{
     assert.match(menu,/const garden=screen==='title'&&paintedBackdrop\(TITLE_SCENE\)\?\.canvas;/);
     assert.match(menu,/if\(garden\)\{drawPetals\(c,W,H,now,\.7,60\);return;\}/);
 });
+
+import {MENU_GROUPS,MENU_MODES} from '../menu.mjs';
+
+test('the title shows four mode tiles; Versus and Training open their choices',()=>{
+    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Arcade','Versus','Training','Studio']);
+    const byId=id=>MENU_GROUPS.find(group=>group.id===id);
+    assert.deepEqual(byId('versus').modes,['versus','team']);
+    assert.equal(byId('versus').opponent,true,'Versus can be against a person or the CPU');
+    assert.deepEqual(byId('training').modes,['training','team-training']);
+    // Every mode is reachable, and the CPU versions match their person versions.
+    const reachable=new Set(MENU_GROUPS.flatMap(group=>group.modes));
+    for(const mode of MENU_MODES)assert(reachable.has(mode.id)||['versus-cpu','team-cpu'].includes(mode.id),mode.id);
+    const mode=id=>MENU_MODES.find(item=>item.id===id);
+    assert.equal(mode('versus-cpu').mode,'versus');assert(mode('versus-cpu').cpu);
+    assert.equal(mode('team-cpu').mode,'team');assert(mode('team-cpu').cpu&&mode('team-cpu').team);
+    assert.match(menu,/const modeFor=\(group,id\)=>group\.opponent&&opponentCpu\?\(id==='team'\?'team-cpu':'versus-cpu'\):id;/);
+    assert.match(css,/\.menu-tile\{[^}]*aspect-ratio:1/);
+    assert.match(css,/\.menu-tiles\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\);gap:/);
+    assert.match(css,/\.menu-sub\[hidden\]\{display:none\}/);
+});

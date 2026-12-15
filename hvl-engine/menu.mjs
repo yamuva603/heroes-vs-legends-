@@ -9,12 +9,21 @@ export const timeLabel=seconds=>seconds===null?'∞':String(seconds);
 
 export const MENU_MODES=[
     {id:'arcade',label:'Arcade',hint:'One player against the CPU',mode:'versus',cpu:true},
-    {id:'versus',label:'Versus',hint:'Two players, one fighter each',mode:'versus'},
-    {id:'team',label:'Team Versus',hint:'Two players, 2 v 2 with tags and assists',mode:'team',team:true},
+    {id:'versus',label:'Versus',hint:'One fighter each',mode:'versus'},
+    {id:'versus-cpu',label:'Versus CPU',hint:'One fighter each, against the CPU',mode:'versus',cpu:true},
+    {id:'team',label:'Team Versus',hint:'2 v 2 with tags and assists',mode:'team',team:true},
     {id:'team-cpu',label:'Team vs CPU',hint:'Your pair against a CPU pair',mode:'team',team:true,cpu:true},
     {id:'training',label:'Training',hint:'Practice against a dummy',mode:'training'},
     {id:'team-training',label:'Team Training',hint:'Practice tags and assists',mode:'team-training',team:true},
     {id:'studio',label:'Studio',hint:'Edit fighters, moves and stages'},
+];
+// The title screen's tiles. A group with more than one mode opens a list of
+// them; Versus also lets Player 2 be a person or the CPU.
+export const MENU_GROUPS=[
+    {id:'arcade',label:'Arcade',icon:'★',hint:'Beat the CPU ladder',modes:['arcade']},
+    {id:'versus',label:'Versus',icon:'VS',hint:'A friend or the CPU',modes:['versus','team'],opponent:true},
+    {id:'training',label:'Training',icon:'⚔',hint:'Solo or as a team',modes:['training','team-training']},
+    {id:'studio',label:'Studio',icon:'✎',hint:'Edit the game',modes:['studio']},
 ];
 
 // Pointy-top hexagon cells laid out ring by ring around a centre emblem, so
@@ -113,18 +122,57 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     const logo=el('div','menu-logo');
     logo.append(el('span','menu-logo-top','MYTHS'),el('span','menu-logo-amp','&'),el('span','menu-logo-bottom','MAYHEM'));
     const press=el('p','menu-press','PRESS START');
-    const list=el('div','menu-list');list.setAttribute('role','menu');
-    const titleButtons=MENU_MODES.map((mode,index)=>{
-        const button=el('button','menu-item');button.setAttribute('role','menuitem');
+    // The main modes sit as square tiles in a row under the logo. Versus and
+    // Training open a short list underneath: 1 v 1 or teams, and for Versus
+    // whether Player 2 is a person or the CPU.
+    const tiles=el('div','menu-tiles');tiles.setAttribute('role','menu');
+    const titleButtons=MENU_GROUPS.map((group,index)=>{
+        const button=el('button','menu-tile');button.setAttribute('role','menuitem');
         button.style.setProperty('--i',String(index));
-        button.append(el('b','',mode.label),el('small','',mode.hint));
-        button.onmouseenter=()=>{if(titleIndex!==index&&!title.classList.contains('awaiting'))sfx('move');titleIndex=index;paintTitle();};
-        button.onclick=event=>{event.stopPropagation();titleIndex=index;pickMode();};
-        list.append(button);return button;
+        button.append(el('span','menu-tile-icon',group.icon),el('b','',group.label),el('small','',group.hint));
+        button.onmouseenter=()=>{if(sub)return;if(titleIndex!==index&&!title.classList.contains('awaiting'))sfx('move');titleIndex=index;paintTitle();};
+        button.onclick=event=>{event.stopPropagation();title.classList.remove('awaiting');titleIndex=index;openGroup(group);};
+        tiles.append(button);return button;
     });
+    // One list per group that has choices. They stay in the page while closed,
+    // so a click on a mode by name still starts it.
+    let sub=null,subIndex=0,opponentCpu=false;
+    const modeFor=(group,id)=>group.opponent&&opponentCpu?(id==='team'?'team-cpu':'versus-cpu'):id;
+    const subs=new Map(MENU_GROUPS.filter(group=>group.modes.length>1).map(group=>{
+        const panel=el('div','menu-sub');panel.hidden=true;panel.setAttribute('role','menu');
+        const entry={group,panel,rows:[]};
+        for(const id of group.modes){
+            const mode=MENU_MODES.find(item=>item.id===id);
+            const button=el('button','menu-item menu-sub-item');button.setAttribute('role','menuitem');
+            button.append(el('b','',mode.label),el('small','',mode.hint));
+            entry.rows.push({button,run:()=>pickMode(modeFor(group,id))});
+        }
+        if(group.opponent){
+            const button=el('button','menu-item menu-sub-item menu-toggle'),value=el('span','menu-toggle-value');
+            button.append(el('b','','Opponent'),value);
+            entry.rows.push({button,toggle:true,value,run:()=>{opponentCpu=!opponentCpu;sfx('move');paintTitle();}});
+        }
+        const back=el('button','menu-item menu-sub-item menu-sub-back');back.append(el('b','','Back'));
+        entry.rows.push({button:back,run:()=>closeGroup()});
+        entry.rows.forEach((row,i)=>{
+            row.button.onmouseenter=()=>{if(sub===entry){subIndex=i;paintTitle();}};
+            row.button.onclick=event=>{event.stopPropagation();title.classList.remove('awaiting');sub=entry;subIndex=i;row.run();};
+            panel.append(row.button);
+        });
+        return [group.id,entry];
+    }));
+    function openGroup(group){
+        if(group.modes.length===1){pickMode(group.modes[0]);return;}
+        sfx('ok');sub=subs.get(group.id);subIndex=0;paintTitle();
+        sub.rows[0].button.focus({preventScroll:true});
+    }
+    function closeGroup(){
+        if(!sub)return;
+        sfx('back');sub=null;paintTitle();titleButtons[titleIndex].focus({preventScroll:true});
+    }
     const heroes=[0,1].map(side=>{const canvas=el('canvas','menu-hero menu-hero-'+(side?'right':'left'));canvas.width=320;canvas.height=300;return {canvas,fighter:null};});
     const middle=el('div','menu-title-middle');
-    middle.append(logo,press,list,el('p','menu-help','W / S or arrows to move · Enter or U to choose'));
+    middle.append(logo,press,tiles,...[...subs.values()].map(entry=>entry.panel),el('p','menu-help','Arrows or WASD to move · Enter or U to choose · Esc to go back'));
     title.append(heroes[0].canvas,middle,heroes[1].canvas);
     title.onclick=()=>wake();
     function wake(){
@@ -221,9 +269,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         if(name==='stage')paintStage();
         loop();
     }
-    function pickMode(){
+    function pickMode(id){
         title.classList.remove('awaiting');
-        choice=MENU_MODES[titleIndex];
+        choice=MENU_MODES.find(mode=>mode.id===id)??MENU_MODES[0];
         if(choice.id==='studio'){onStudio?.();return;}
         sfx('ok');
         picks=[[],[]];cursor=1;
@@ -277,7 +325,17 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     }
 
     // ---- Painting -----------------------------------------------------
-    function paintTitle(){titleButtons.forEach((button,index)=>button.classList.toggle('active',index===titleIndex));}
+    function paintTitle(){
+        titleButtons.forEach((button,index)=>button.classList.toggle('active',index===titleIndex));
+        tiles.classList.toggle('has-sub',!!sub);
+        for(const entry of subs.values()){
+            entry.panel.hidden=entry!==sub;
+            entry.rows.forEach((row,i)=>{
+                row.button.classList.toggle('active',entry===sub&&i===subIndex);
+                if(row.toggle)row.value.textContent=opponentCpu?'◀ CPU ▶':'◀ Player 2 ▶';
+            });
+        }
+    }
     function paintSplash(){
         const stageName=(stages[stageIndex]?.name??'')+'  ·  TIME '+timeLabel(TIME_OPTIONS[timeIndex]);
         const sidesView=[0,1].map(side=>{
@@ -402,12 +460,25 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         if(screen==='splash'){if(action==='ok'||action==='back')launch();return;}
         if(screen==='title'){
             if(wake())return;
-            const before=titleIndex;
-            if(action==='up')titleIndex=(titleIndex+MENU_MODES.length-1)%MENU_MODES.length;
-            if(action==='down')titleIndex=(titleIndex+1)%MENU_MODES.length;
+            if(sub){
+                // The open list: up / down move, left / right flip the opponent.
+                const rows=sub.rows,before=subIndex,row=rows[subIndex];
+                if(action==='up')subIndex=(subIndex+rows.length-1)%rows.length;
+                if(action==='down')subIndex=(subIndex+1)%rows.length;
+                if(subIndex!==before)sfx('move');
+                if(row.toggle&&(action==='left'||action==='right'))row.run();
+                else if(action==='ok')row.run();
+                else if(action==='back'){closeGroup();return;}
+                if(sub&&screen==='title'){paintTitle();sub.rows[subIndex].button.focus({preventScroll:true});}
+                return;
+            }
+            // The tiles sit in a row: left / right (or up / down) move along it.
+            const before=titleIndex,count=MENU_GROUPS.length;
+            if(action==='left'||action==='up')titleIndex=(titleIndex+count-1)%count;
+            if(action==='right'||action==='down')titleIndex=(titleIndex+1)%count;
             if(titleIndex!==before)sfx('move');
-            if(action==='ok')pickMode();else paintTitle();
-            titleButtons[titleIndex].focus({preventScroll:true});
+            if(action==='ok')openGroup(MENU_GROUPS[titleIndex]);else paintTitle();
+            if(!sub&&screen==='title')titleButtons[titleIndex].focus({preventScroll:true});
         }else if(screen==='select'){
             if(action==='ok')confirmPick();else if(action==='back')goBack();else moveCursor(action);
         }else if(screen==='stage'){
@@ -468,7 +539,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     return {
         show:()=>show('title'),
         // Back to the hexagon select in a given mode (victory screen's Character Select).
-        select(modeId){titleIndex=Math.max(0,MENU_MODES.findIndex(mode=>mode.id===modeId));pickMode();},
+        select(modeId){pickMode(modeId);},
         get screen(){return screen;},
         get picks(){return picks.map(side=>[...side]);},
     };
