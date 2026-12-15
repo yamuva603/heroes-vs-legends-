@@ -3,6 +3,8 @@
 // through onStart and never touches the match itself.
 import {paintedThumbnail,paintedBackdrop,drawPetals,TITLE_SCENE} from './core/stage-painters.mjs';
 
+// Stage cards per row on the stage screen (style.css .menu-stages matches).
+export const STAGE_COLUMNS=3;
 // Round time choices on the stage screen; null is no time limit.
 export const TIME_OPTIONS=[30,60,99,null];
 export const timeLabel=seconds=>seconds===null?'∞':String(seconds);
@@ -491,9 +493,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
             }else{
                 if(action==='left')stageIndex=Math.max(0,stageIndex-1);
                 if(action==='right')stageIndex=Math.min(stages.length-1,stageIndex+1);
-                // The cards sit two to a row; down from the last row reaches the time row.
-                if(action==='up'&&stageIndex>=2)stageIndex-=2;
-                if(action==='down'){if(stageIndex+2<stages.length)stageIndex+=2;else timeFocus=true;}
+                // The cards sit STAGE_COLUMNS to a row; down from the last row reaches the time row.
+                if(action==='up'&&stageIndex>=STAGE_COLUMNS)stageIndex-=STAGE_COLUMNS;
+                if(action==='down'){if(stageIndex+STAGE_COLUMNS<stages.length)stageIndex+=STAGE_COLUMNS;else timeFocus=true;}
             }
             if(stageIndex!==before||timeFocus!==wasTime)sfx('move');
             if(action==='ok')start();else if(action==='back')goBack();else paintStage();

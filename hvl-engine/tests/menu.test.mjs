@@ -31,9 +31,9 @@ test('every selectable fighter has a head portrait and an idle animation',()=>{
     }
 });
 
-test('the menu offers every mode and four stages: Tokyo Station and the three painted maps',()=>{
+test('the menu offers every mode and six stages: Tokyo Station and the five painted maps',()=>{
     assert.deepEqual(MENU_MODES.map(mode=>mode.id),['arcade','versus','versus-cpu','team','team-cpu','training','team-training','studio']);
-    const stages=['tokyo-station','night-rooftop','underground-arena','sunset-ruins'];
+    const stages=['tokyo-station','night-rooftop','underground-arena','sunset-ruins','frozen-lake','tidal-utopia'];
     assert.match(app,new RegExp(`const PLAYABLE_STAGES=\\[${stages.map(id=>`'${id}'`).join(',')}\\];`));
     assert.deepEqual([project.stage,...(project.stages??[])].map(stage=>stage.id),stages);
     assert.equal(project.defaultTrainingStage,'tokyo-station');

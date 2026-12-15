@@ -187,3 +187,14 @@ test('the pause menu offers Character Select in Training and Versus, not Arcade'
     assert.match(app,/onSelect:\(\)=>\{showMenu\(\);menu\.select\(lastChoice\.menu\);\},/);
     assert.match(app,/select:!arcade&&!!lastChoice\?\.menu&&lastChoice\.menu!=='arcade',/);
 });
+
+test('Frozen Lake and Tidal Utopia are painted stages in blues and whites',()=>{
+    for(const id of ['frozen-lake','tidal-utopia']){
+        const stage=project.stages.find(item=>item.id===id);
+        assert(stage,id);assert.equal(stage.backdrop.painter,id);
+        assert.equal(typeof STAGE_PAINTERS[id].paint,'function');assert.equal(typeof STAGE_PAINTERS[id].animate,'function');
+    }
+    const painters=read('../core/stage-painters.mjs');
+    for(const part of ['Aurora','shooting star','Glints across the ice','Cracks in the ice','Near snow drifts','frozen wooden pier'])assert(painters.includes(part),part);
+    for(const part of ['Sea creatures leap','dolphin','manta','fish','whale breaches','Fountain jets','Gulls wheel','Floating isles with waterfalls'])assert(painters.includes(part),part);
+});

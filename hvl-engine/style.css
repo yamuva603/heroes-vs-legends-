@@ -303,3 +303,6 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .menu-title.awaiting .menu-tiles,.menu-title.awaiting .menu-sub{display:none}
 .menu-title:not(.awaiting) .menu-tile{animation:menu-in .32s cubic-bezier(.2,1.2,.4,1) both;animation-delay:calc(var(--i)*60ms)}
 @media (prefers-reduced-motion:reduce){.menu-tile,.menu-sub{animation:none!important;transition:none}}
+/* Six stages: three cards to a row, sized so two rows and the footer fit the screen. */
+.menu-stages{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.menu-stage .menu-stages{width:min(960px,94vw,max(360px,calc((100vh - 410px)*2.42)))}

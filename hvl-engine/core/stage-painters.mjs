@@ -956,7 +956,280 @@ export function drawPetals(c,W,H,now,scale=1,count=70){
     c.globalAlpha=1;
 }
 
-export const STAGE_PAINTERS={'night-rooftop':rooftop,'underground-arena':arena,'sunset-ruins':ruins,'cherry-blossom':cherry};
+// ------------------------------------------------------------ Frozen Lake
+// A moonlit frozen lake in the mountains, all blues and whites: a big pale
+// moon, a faint aurora, snow-capped peaks, a far shore of snowy pines with a
+// little shrine, and the lake itself as the floor — clear ice with cracks,
+// snow drifts and the moon's reflection. Snow falls in front and behind,
+// the aurora ripples, and the ice glints.
+const frozen={
+    paint(c,W,H,F){
+        const rnd=random(31);
+        c.fillStyle=gradient(c,0,0,0,F,[[0,'#06122e'],[.45,'#123a6e'],[.8,'#3f74ad'],[1,'#a9c9ea']]);
+        c.fillRect(0,0,W,H);
+        for(let i=0;i<240;i++){const s=rnd()<.12?2:1;c.globalAlpha=.35+rnd()*.65;c.fillStyle='#ffffff';c.fillRect(rnd()*W,rnd()*F*.55,s,s);}
+        c.globalAlpha=1;
+        const moon=[W*.66,118];
+        glow(c,moon[0],moon[1],230,'rgba(200,225,255,.55)',.9);
+        c.fillStyle='#f4f8ff';c.beginPath();c.arc(moon[0],moon[1],54,0,Math.PI*2);c.fill();
+        c.fillStyle='rgba(170,195,230,.45)';
+        for(const [dx,dy,r] of [[-16,-10,11],[14,8,8],[-4,20,6],[20,-18,5]]){c.beginPath();c.arc(moon[0]+dx,moon[1]+dy,r,0,Math.PI*2);c.fill();}
+        // Two ranges of snow-capped peaks.
+        const range=(base,peaks,color,snow,seed)=>{
+            const g=random(seed);c.fillStyle=color;c.beginPath();c.moveTo(0,F);
+            const pts=[];for(let i=0;i<=peaks;i++){const x=i*W/peaks+(g()-.5)*60,y=base-60-g()*150;pts.push([x,y]);}
+            pts.forEach(([x,y],i)=>{if(i){const [px,py]=pts[i-1];c.lineTo((px+x)/2,Math.max(py,y)+40+g()*30);}c.lineTo(x,y);});
+            c.lineTo(W,F);c.closePath();c.fill();
+            c.fillStyle=snow;
+            for(const [x,y] of pts){c.beginPath();c.moveTo(x,y);c.lineTo(x+34,y+38);c.lineTo(x+18,y+30);c.lineTo(x+6,y+44);c.lineTo(x-8,y+32);c.lineTo(x-22,y+40);c.lineTo(x-34,y+38);c.closePath();c.fill();}
+        };
+        range(F-120,9,'#3d628f','#dde9f7',4);
+        range(F-60,7,'#24466f','#c9daef',9);
+        // Far shore: snowy pines, a little shrine with a warm window.
+        const pine=(x,base,h,dark,snow)=>{
+            c.fillStyle=dark;c.fillRect(x-2,base-12,4,12);
+            for(let t=0;t<4;t++){const y=base-12-t*h*.22,w=h*(.36-t*.07);
+                c.fillStyle=dark;c.beginPath();c.moveTo(x-w,y);c.lineTo(x,y-h*.34);c.lineTo(x+w,y);c.closePath();c.fill();
+                c.fillStyle=snow;c.beginPath();c.moveTo(x-w*.7,y-h*.06);c.lineTo(x,y-h*.34);c.lineTo(x+w*.5,y-h*.1);c.closePath();c.fill();}
+        };
+        const shore=F-38;
+        c.fillStyle='#e8f1fb';c.beginPath();c.moveTo(0,shore+8);for(let x=0;x<=W;x+=30)c.lineTo(x,shore-Math.sin(x/70)*5-4);c.lineTo(W,F);c.lineTo(0,F);c.closePath();c.fill();
+        for(let i=0;i<70;i++){const x=i*W/70+(rnd()-.5)*20,h=60+rnd()*70;if(x>W*.36&&x<W*.46)continue;pine(x,shore+4,h,i%3?'#14304f':'#1b3b5e','#eaf2fc');}
+        const hut=[W*.41,shore];
+        c.fillStyle='#2a3e5c';c.fillRect(hut[0]-44,hut[1]-46,88,46);
+        c.fillStyle='#eef4fb';c.beginPath();c.moveTo(hut[0]-62,hut[1]-44);c.quadraticCurveTo(hut[0],hut[1]-86,hut[0]+62,hut[1]-44);c.lineTo(hut[0]+52,hut[1]-38);c.lineTo(hut[0]-52,hut[1]-38);c.closePath();c.fill();
+        c.fillStyle='#ffd99a';c.fillRect(hut[0]-12,hut[1]-30,24,16);
+        c.fillStyle='#2a3e5c';c.fillRect(hut[0]-1,hut[1]-30,2,16);
+        // The lake: clear blue ice from the far shore to the front edge.
+        c.fillStyle=gradient(c,0,F-14,0,H,[[0,'#bcd6f0'],[.25,'#8fb6de'],[.7,'#5f8fc4'],[1,'#3a6aa3']]);
+        c.fillRect(0,F-14,W,H-F+14);
+        // The moon in the ice, and the far shore's reflection.
+        c.fillStyle='rgba(255,255,255,.35)';
+        for(let i=0;i<14;i++){const y=F-6+i*7,w=(40-i*2)*(1+(i%3)*.2);c.fillRect(moon[0]-w/2,y,w,3);}
+        c.fillStyle='rgba(20,48,79,.18)';c.fillRect(0,F-14,W,10);
+        // Cracks in the ice.
+        c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1.5;
+        for(let i=0;i<16;i++){let x=rnd()*W,y=F+rnd()*(H-F);c.beginPath();c.moveTo(x,y);
+            for(let s=0;s<5;s++){x+=(rnd()-.5)*90;y+=(rnd()-.3)*24;c.lineTo(x,Math.min(H,Math.max(F,y)));}c.stroke();}
+        c.strokeStyle='rgba(30,70,120,.35)';c.lineWidth=1;
+        for(let i=0;i<10;i++){const x=rnd()*W,y=F+rnd()*(H-F);c.beginPath();c.moveTo(x,y);c.lineTo(x+40+rnd()*60,y+(rnd()-.5)*16);c.stroke();}
+        // Snow drifts along the front edges and at both ends.
+        c.fillStyle='#f2f7fd';
+        for(const [x,w,h] of [[0,300,46],[W-320,320,52],[W*.3,180,16],[W*.62,140,14]]){c.beginPath();c.ellipse(x+w/2,H-4,w/2,h,0,Math.PI,0);c.fill();}
+        c.fillStyle='rgba(180,205,235,.6)';
+        for(const [x,w] of [[0,300],[W-320,320]]){c.beginPath();c.ellipse(x+w/2,H-2,w/2.2,10,0,Math.PI,0);c.fill();}
+        // Frozen reeds poking through the snow at both ends.
+        c.strokeStyle='#9bb7d6';c.lineWidth=2;
+        for(let i=0;i<26;i++){const x=i<13?20+i*18:W-260+(i-13)*18,h=26+rnd()*30;c.beginPath();c.moveTo(x,H-30);c.quadraticCurveTo(x+6,H-30-h*.6,x+(rnd()-.5)*14,H-30-h);c.stroke();}
+        // A frozen wooden pier on the left, with a stone lantern at its end.
+        const pier=[150,F+20];
+        c.fillStyle='#4a5f7e';c.fillRect(pier[0]-120,pier[1]-6,240,12);
+        for(let i=0;i<5;i++)c.fillRect(pier[0]-110+i*55,pier[1]+6,8,26);
+        c.fillStyle='#eef4fb';c.fillRect(pier[0]-120,pier[1]-10,240,5);
+        const lantern=[pier[0]+90,pier[1]-6];
+        c.fillStyle='#8a9ab3';c.fillRect(lantern[0]-14,lantern[1]-8,28,8);c.fillRect(lantern[0]-6,lantern[1]-44,12,36);
+        c.fillStyle='#6f7f99';c.fillRect(lantern[0]-12,lantern[1]-70,24,24);
+        c.fillStyle='#ffe1a8';c.fillRect(lantern[0]-6,lantern[1]-64,12,12);
+        c.fillStyle='#eef4fb';c.beginPath();c.moveTo(lantern[0]-26,lantern[1]-70);c.quadraticCurveTo(lantern[0],lantern[1]-92,lantern[0]+26,lantern[1]-70);c.closePath();c.fill();
+        return {W,F,moon,hut,lantern};
+    },
+    animate(c,v,front,data){
+        const t=v.state.tick,k=v.k;
+        if(!front){
+            // Aurora: pale blue-white ribbons rippling across the upper sky.
+            c.save();c.globalCompositeOperation='lighter';
+            for(let band=0;band<3;band++){
+                c.beginPath();
+                for(let s=0;s<=40;s++){const x=s/40*data.W,y=70+band*34+Math.sin(s*.45+t*.012+band)*22+Math.sin(s*.17-t*.007)*14;
+                    const [px,py]=v.at(x,y);s?c.lineTo(px,py):c.moveTo(px,py);}
+                for(let s=40;s>=0;s--){const x=s/40*data.W,y=70+band*34+Math.sin(s*.45+t*.012+band)*22+Math.sin(s*.17-t*.007)*14+46;
+                    const [px,py]=v.at(x,y);c.lineTo(px,py);}
+                c.closePath();c.globalAlpha=.06+.03*Math.sin(t*.02+band);c.fillStyle=band===1?'#bfe6ff':'#8fd0ff';c.fill();
+            }
+            c.restore();
+            // A shooting star now and then.
+            const cycle=t%720;
+            if(cycle<36){const p=cycle/36,[x,y]=v.at(300+p*500,40+p*90);c.strokeStyle='rgba(255,255,255,'+(1-p).toFixed(2)+')';c.lineWidth=2*k;
+                c.beginPath();c.moveTo(x,y);c.lineTo(x-60*k,y-12*k);c.stroke();}
+            // Warm light from the shrine window and the stone lantern.
+            const [hx,hy]=v.at(data.hut[0],data.hut[1]-22);glow(c,hx,hy,60*k,'rgba(255,210,150,.6)',.45+.1*Math.sin(t*.05));
+            const [lx,ly]=v.at(data.lantern[0],data.lantern[1]-58);glow(c,lx,ly,55*k,'rgba(255,220,160,.7)',.5+.12*Math.sin(t*.09));
+            // Glints across the ice.
+            for(let i=0;i<14;i++){
+                const life=(t*.9+i*37)%110;if(life>18)continue;
+                const [gx,gy]=v.at(hash(i*7+Math.floor(t/110))*data.W,data.F+hash(i*3+Math.floor(t/110))*80),a=1-Math.abs(life-9)/9,r=(3+a*5)*k;
+                c.fillStyle='rgba(255,255,255,'+a.toFixed(2)+')';c.fillRect(gx-r,gy-.6*k,r*2,1.2*k);c.fillRect(gx-.6*k,gy-r,1.2*k,r*2);
+            }
+            // Distant snow, small and slow.
+            drawSnow(c,v.W,v.H??c.canvas.height,t,1*k,70,.35,3);
+            return;
+        }
+        // Near snow drifts across in front of the fighters.
+        drawSnow(c,v.W,v.H??c.canvas.height,t,2.2*k,46,.8,11);
+    },
+};
+// Snowflakes in screen space: they fall, sway and wrap around.
+function drawSnow(c,W,H,t,size,count,alpha,seed){
+    c.fillStyle='#ffffff';
+    for(let i=0;i<count;i++){
+        const speed=.4+hash(i+seed)*.7,y=((t*speed+hash(i*3+seed)*(H+20))%(H+20))-10;
+        const x=((hash(i*5+seed)*W+Math.sin(t*.02+i)*18+t*.15)%(W+20))-10;
+        c.globalAlpha=alpha*(.6+.4*hash(i*9+seed));c.fillRect(x,y,size,size);
+    }
+    c.globalAlpha=1;
+}
+
+// --------------------------------------------------------- Tidal Utopia
+// A white-and-blue city on the sea in bright daylight: marble towers with
+// blue domes and gold spires on the islands, floating isles pouring
+// waterfalls, and a marble plaza to fight on behind a balustrade. Out on the
+// water dolphins, mantas, flying fish and a far-off whale leap in and out
+// with splashes, fountains play at both ends of the plaza, and gulls wheel.
+const utopia={
+    paint(c,W,H,F){
+        const rnd=random(57);
+        c.fillStyle=gradient(c,0,0,0,F,[[0,'#2f7fd6'],[.5,'#7fbef0'],[.8,'#d4ecff'],[1,'#ffffff']]);
+        c.fillRect(0,0,W,H);
+        glow(c,W*.2,90,240,'rgba(255,255,240,.8)',.9);
+        c.fillStyle='#fffdf0';c.beginPath();c.arc(W*.2,90,40,0,Math.PI*2);c.fill();
+        for(const [x,y,w] of [[260,150,260],[820,90,320],[1320,160,280],[1600,70,220],[60,60,180]]){
+            c.fillStyle='rgba(255,255,255,.9)';
+            for(let b=0;b<5;b++){c.beginPath();c.ellipse(x+b*w/5,y-(b%2)*12,w/4,24-(b%2)*6,0,0,Math.PI*2);c.fill();}
+            c.fillStyle='rgba(200,225,250,.7)';c.fillRect(x-w/8,y+10,w*1.1,8);
+        }
+        // The sea, from the horizon to the plaza's balustrade.
+        const horizon=F-212,sea=F-40;
+        c.fillStyle=gradient(c,0,horizon,0,sea,[[0,'#9fd6f2'],[.3,'#3aa0d8'],[1,'#1667b3']]);
+        c.fillRect(0,horizon,W,sea-horizon+40);
+        c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=2;
+        for(let i=0;i<60;i++){const y=horizon+8+Math.pow(rnd(),1.6)*(sea-horizon),x=rnd()*W,w=20+rnd()*60*(y-horizon)/(sea-horizon);c.beginPath();c.moveTo(x,y);c.lineTo(x+w,y);c.stroke();}
+        // Island cities: white towers, blue domes, gold spires, arches.
+        const island=(cx,w,seed)=>{
+            const g=random(seed),base=horizon+18;
+            c.fillStyle='#e9f0f7';c.beginPath();c.ellipse(cx,base,w/2,16,0,Math.PI,0);c.fill();
+            c.fillStyle='#cfdce9';c.fillRect(cx-w/2,base,w,6);
+            for(let i=0;i<9;i++){
+                const x=cx-w*.42+i*w*.105+(g()-.5)*10,h=40+g()*110,tw=14+g()*16;
+                c.fillStyle=i%2?'#f7fbff':'#e4edf6';c.fillRect(x-tw/2,base-h,tw,h);
+                c.fillStyle='#bcd0e4';for(let r=1;r<h/16;r++)c.fillRect(x-tw/4,base-h+r*16,tw/2,5);
+                c.fillStyle='#2f6fc0';c.beginPath();c.arc(x,base-h,tw*.55,Math.PI,0);c.fill();
+                c.fillStyle='#e8c25a';c.fillRect(x-1,base-h-tw*.55-16,2,16);c.beginPath();c.arc(x,base-h-tw*.55-17,3,0,Math.PI*2);c.fill();
+            }
+            c.strokeStyle='#f7fbff';c.lineWidth=5;
+            for(let a=0;a<3;a++){const x=cx-w*.25+a*w*.25;c.beginPath();c.arc(x,base-6,16,Math.PI,0);c.stroke();}
+        };
+        island(W*.12,300,3);island(W*.84,360,7);island(W*.5,200,11);
+        // Floating isles with waterfalls pouring into the sea.
+        const falls=[];
+        for(const [x,y,w] of [[W*.33,120,150],[W*.68,96,180]]){
+            c.fillStyle='#8a9db3';c.beginPath();c.moveTo(x-w/2,y);c.lineTo(x+w/2,y);c.lineTo(x+w*.2,y+60);c.lineTo(x,y+84);c.lineTo(x-w*.25,y+50);c.closePath();c.fill();
+            c.fillStyle='#76c66b';c.fillRect(x-w/2,y-8,w,10);
+            c.fillStyle='#f7fbff';c.fillRect(x-30,y-58,22,50);c.fillRect(x+6,y-40,30,32);
+            c.fillStyle='#2f6fc0';c.beginPath();c.arc(x-19,y-58,13,Math.PI,0);c.fill();c.beginPath();c.arc(x+21,y-40,16,Math.PI,0);c.fill();
+            falls.push([x+w*.32,y+4,horizon+20]);
+            c.fillStyle=gradient(c,0,y,0,horizon+20,[[0,'rgba(255,255,255,.95)'],[1,'rgba(220,240,255,.7)']]);c.fillRect(x+w*.32-7,y+4,14,horizon+20-y-4);
+        }
+        // A faint rainbow over the left waterfall.
+        c.save();c.globalAlpha=.22;c.lineWidth=6;
+        ['#ff6b6b','#ffd36b','#7be07b','#6bb8ff','#b36bff'].forEach((col,i)=>{c.strokeStyle=col;c.beginPath();c.arc(W*.33+50,horizon+30,150-i*6,Math.PI*1.05,Math.PI*1.95);c.stroke();});
+        c.restore();
+        // The balustrade at the back of the plaza.
+        c.fillStyle='#f4f8fc';c.fillRect(0,sea-6,W,12);
+        for(let x=10;x<W;x+=26){c.fillStyle='#e2ebf4';c.fillRect(x,sea+6,12,30);c.fillStyle='#f7fbff';c.fillRect(x+2,sea+8,4,26);}
+        c.fillStyle='#d4e0ec';c.fillRect(0,sea+34,W,8);
+        // The marble plaza: white slabs with blue inlay and a mosaic disc.
+        c.fillStyle=gradient(c,0,F-2,0,H,[[0,'#f6f9fc'],[1,'#c9d8e8']]);c.fillRect(0,F-2,W,H-F+2);
+        c.fillStyle='#e6eef7';c.fillRect(0,F-8,W,8);
+        floorLines(c,W,H,F,'#9fb7d2',.45,6,26);
+        c.save();c.translate(W/2,F+44);c.scale(1,.24);
+        for(const [r,col] of [[230,'#2f6fc0'],[214,'#f6f9fc'],[190,'#5fa8e6'],[150,'#f6f9fc'],[130,'#2f6fc0']]){c.fillStyle=col;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill();}
+        c.strokeStyle='#ffffff';c.lineWidth=8;for(let i=0;i<8;i++){c.beginPath();c.arc(Math.cos(i*Math.PI/4)*170,Math.sin(i*Math.PI/4)*170,22,0,Math.PI);c.stroke();}
+        c.restore();
+        // Fountains at both ends: a basin and a pillar (the water moves).
+        const fountains=[[150,F+46],[W-150,F+46]];
+        for(const [x,b] of fountains){
+            c.fillStyle='#e2ebf4';c.beginPath();c.ellipse(x,b,92,20,0,0,Math.PI*2);c.fill();
+            c.fillStyle='#4aa3e0';c.beginPath();c.ellipse(x,b-4,78,13,0,0,Math.PI*2);c.fill();
+            c.fillStyle='#f4f8fc';c.fillRect(x-10,b-70,20,64);c.fillStyle='#e8c25a';c.fillRect(x-14,b-76,28,8);
+        }
+        return {W,F,horizon,sea,falls,fountains};
+    },
+    animate(c,v,front,data){
+        const t=v.state.tick,k=v.k;
+        if(front)return;
+        // Waterfalls stream and foam where they land.
+        for(const [x,top,bottom] of data.falls){
+            for(let i=0;i<6;i++){const y=top+((t*3+i*23)%(bottom-top)),[px,py]=v.at(x-5+i*2,y);c.fillStyle='rgba(255,255,255,.8)';c.fillRect(px,py,1.5*k,10*k);}
+            const [fx,fy]=v.at(x,bottom);c.fillStyle='rgba(255,255,255,.6)';c.beginPath();c.ellipse(fx,fy,(26+Math.sin(t*.2)*4)*k,6*k,0,0,Math.PI*2);c.fill();
+        }
+        // Gulls wheel over the sea.
+        for(let i=0;i<5;i++){
+            const x=((t*(.5+i*.08)+i*400)%(data.W+200))-100,y=70+i*26+Math.sin(t*.03+i)*12,[gx,gy]=v.at(x,y),flap=Math.sin(t*.25+i)*4*k;
+            c.strokeStyle='#ffffff';c.lineWidth=2*k;c.beginPath();c.moveTo(gx-8*k,gy-flap);c.quadraticCurveTo(gx-3*k,gy-4*k,gx,gy);c.quadraticCurveTo(gx+3*k,gy-4*k,gx+8*k,gy-flap);c.stroke();
+        }
+        // Sea creatures leap out of the water and dive back in.
+        // size scales the creature so it reads at fight distance.
+        const leap=(x0,span,height,period,offset,draw,waterY,dir=1,size=1.8)=>{
+            const phase=((t+offset)%period)/period;
+            if(phase>.32)return;
+            const p=phase/.32,x=x0+dir*span*p,y=waterY-Math.sin(Math.PI*p)*height,angle=-Math.atan2(height*Math.PI*Math.cos(Math.PI*p),span)*dir;
+            const [sx,sy]=v.at(x,y),[ex]=v.at(x0,waterY),[,wy]=v.at(x0,waterY),[lx]=v.at(x0+dir*span,waterY);
+            if(p<.18||p>.82)splash(c,p<.5?ex:lx,wy,k,p<.5?p/.18:(1-p)/.18);
+            c.save();c.translate(sx,sy);c.rotate(dir>0?angle:Math.PI+angle);if(dir<0)c.scale(1,-1);draw(c,k*size);c.restore();
+        };
+        const dolphin=(c,k)=>{
+            c.fillStyle='#5f7f9e';c.beginPath();c.ellipse(0,0,26*k,8*k,0,0,Math.PI*2);c.fill();
+            c.fillStyle='#dfe9f2';c.beginPath();c.ellipse(4*k,3*k,18*k,4*k,0,0,Math.PI*2);c.fill();
+            c.fillStyle='#5f7f9e';c.beginPath();c.moveTo(24*k,-1*k);c.lineTo(34*k,0);c.lineTo(24*k,2*k);c.closePath();c.fill();
+            c.beginPath();c.moveTo(-2*k,-7*k);c.lineTo(-10*k,-16*k);c.lineTo(-10*k,-6*k);c.closePath();c.fill();
+            c.beginPath();c.moveTo(-24*k,0);c.lineTo(-34*k,-8*k);c.lineTo(-30*k,0);c.lineTo(-34*k,8*k);c.closePath();c.fill();
+            c.fillStyle='#14304f';c.fillRect(16*k,-3*k,2*k,2*k);
+        };
+        const manta=(c,k)=>{
+            c.fillStyle='#284f7c';c.beginPath();c.moveTo(18*k,0);c.quadraticCurveTo(0,-26*k,-12*k,-30*k);c.quadraticCurveTo(-4*k,-6*k,-14*k,0);c.quadraticCurveTo(-4*k,6*k,-12*k,30*k);c.quadraticCurveTo(0,26*k,18*k,0);c.fill();
+            c.strokeStyle='#284f7c';c.lineWidth=2*k;c.beginPath();c.moveTo(-14*k,0);c.lineTo(-40*k,0);c.stroke();
+            c.fillStyle='#e6eef7';c.beginPath();c.ellipse(4*k,0,8*k,3*k,0,0,Math.PI*2);c.fill();
+        };
+        const fish=(c,k)=>{
+            c.fillStyle='#7fd3ff';c.beginPath();c.ellipse(0,0,8*k,3*k,0,0,Math.PI*2);c.fill();
+            c.fillStyle='rgba(220,245,255,.85)';c.beginPath();c.moveTo(0,0);c.lineTo(-6*k,-9*k);c.lineTo(3*k,-2*k);c.closePath();c.fill();
+            c.beginPath();c.moveTo(-8*k,0);c.lineTo(-13*k,-4*k);c.lineTo(-13*k,4*k);c.closePath();c.fill();
+        };
+        const sea=data.sea-6,far=data.horizon+40;
+        // A whale breaches far out, then falls back in a big splash.
+        const whaleCycle=t%900;
+        if(whaleCycle<120){
+            const p=whaleCycle/120,rise=Math.sin(Math.PI*Math.min(1,p*1.4))*70,[wx,wy]=v.at(data.W*.58,far-rise+30);
+            c.save();c.translate(wx,wy);c.rotate(-.9+p*1.2);
+            c.fillStyle='#3b5b7e';c.beginPath();c.ellipse(0,0,60*k,18*k,0,0,Math.PI*2);c.fill();
+            c.fillStyle='#e6eef7';c.beginPath();c.ellipse(8*k,8*k,44*k,7*k,0,0,Math.PI*2);c.fill();
+            c.fillStyle='#3b5b7e';c.beginPath();c.moveTo(-10*k,10*k);c.lineTo(-30*k,34*k);c.lineTo(-2*k,14*k);c.closePath();c.fill();
+            c.restore();
+            const [sx,sy]=v.at(data.W*.58,far+30);splash(c,sx,sy,k*1.8,p<.2?p/.2:p>.7?(p-.7)/.3:.3);
+        }
+        leap(330,220,90,260,0,dolphin,sea,1);
+        leap(380,200,70,260,40,dolphin,sea,1);
+        leap(1480,240,96,300,120,dolphin,sea,-1);
+        leap(1080,180,60,420,200,manta,sea-20,-1);
+        for(let i=0;i<6;i++)leap(640+i*26,170,44,340,260+i*8,fish,sea-10,1,1.6);
+        // Fountain jets rise and fall.
+        for(const [i,[x,b]] of data.fountains.entries()){
+            for(let j=0;j<10;j++){
+                const life=((t*1.6+j*9+i*30)%60)/60,side=(j%2?1:-1)*(10+j*4),px=x+side*life,py=b-76-Math.sin(Math.PI*life)*60+life*40;
+                const [dx,dy]=v.at(px,py);c.fillStyle='rgba(220,240,255,.9)';c.fillRect(dx,dy,2.5*k,2.5*k);
+            }
+        }
+    },
+};
+// White water where a creature breaks the surface: a ring and droplets.
+function splash(c,x,y,k,amount){
+    c.strokeStyle='rgba(255,255,255,'+(.7*amount).toFixed(2)+')';c.lineWidth=2*k;
+    c.beginPath();c.ellipse(x,y,(10+20*(1-amount))*k,(3+4*(1-amount))*k,0,0,Math.PI*2);c.stroke();
+    c.fillStyle='rgba(255,255,255,'+(.9*amount).toFixed(2)+')';
+    for(let i=0;i<7;i++){const a=Math.PI*(.15+.7*i/6),r=(6+16*(1-amount))*k;c.fillRect(x+Math.cos(a)*r,y-Math.sin(a)*r*1.4,2.5*k,2.5*k);}
+}
+
+export const STAGE_PAINTERS={'night-rooftop':rooftop,'underground-arena':arena,'sunset-ruins':ruins,'cherry-blossom':cherry,'frozen-lake':frozen,'tidal-utopia':utopia};
 // The title screen's own scene, painted like a stage but not in the stage list.
 export const TITLE_SCENE={id:'cherry-blossom',name:'Cherry Blossom Garden',width:1560,backdrop:{painter:'cherry-blossom',floor:.84,bleed:128}};
 

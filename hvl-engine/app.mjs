@@ -332,7 +332,7 @@ function setFighters(){
 }
 // Players pick from Tokyo Station and the three painted stages. Legacy
 // fighters stay hidden from every roster.
-const PLAYABLE_STAGES=['tokyo-station','night-rooftop','underground-arena','sunset-ruins'];
+const PLAYABLE_STAGES=['tokyo-station','night-rooftop','underground-arena','sunset-ruins','frozen-lake','tidal-utopia'];
 const HIDDEN_FIGHTERS=['pulseforge','velastrike'];
 let menu;
 function playableStages(){
