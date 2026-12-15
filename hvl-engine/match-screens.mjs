@@ -1,4 +1,4 @@
-// Screens around a match: the Arcade "STAGE n/4" VS card, the victory
+// Screens around a match: the Battle Tower (Arcade) "FLOOR n/4" VS card, the victory
 // screen (Rematch / Character Select / Main Menu), Continue / Quit after an
 // Arcade loss and the Champion screen. DOM-only; app.mjs decides the flow.
 
@@ -89,10 +89,10 @@ export function createMatchScreens({root,project,asset=url=>url}){
     return {
         hide,
         get open(){return !root.hidden;},
-        // Arcade: "STAGE n/4", both portraits; goes on by itself or on Enter.
+        // Battle Tower: "FLOOR n/4", both portraits; goes on by itself or on Enter.
         versus({stage,total,player,rival,cpuLevel},go){
             const screen=el('div','menu-screen result-screen result-versus');
-            screen.append(el('span','menu-mode','ARCADE'),el('h2','result-stage','STAGE '+stage+'/'+total));
+            screen.append(el('span','menu-mode','BATTLE TOWER'),el('h2','result-stage','FLOOR '+stage+'/'+total));
             const row=el('div','result-row');
             const side=(id,label,className)=>{
                 const box=el('div','result-fighter '+className);
@@ -142,7 +142,7 @@ export function createMatchScreens({root,project,asset=url=>url}){
         // Arcade loss: retry the same opponent or give up.
         continue({player,rival,stage,total},pick){
             const screen=el('div','menu-screen result-screen result-continue');
-            screen.append(el('span','menu-mode','ARCADE · STAGE '+stage+'/'+total),el('h2','result-title','CONTINUE?'));
+            screen.append(el('span','menu-mode','BATTLE TOWER · FLOOR '+stage+'/'+total),el('h2','result-title','CONTINUE?'));
             const row=el('div','result-row');
             const lost=portrait(player,'result-large result-defeated');
             row.append(lost,el('span','result-vs','VS'),portrait(rival));
@@ -152,7 +152,7 @@ export function createMatchScreens({root,project,asset=url=>url}){
         // Arcade cleared.
         champion({player,continues=0},done){
             const screen=el('div','menu-screen result-screen result-champion');
-            screen.append(el('span','menu-mode','ARCADE CLEAR'),portrait(player,'result-large result-gold'),
+            screen.append(el('span','menu-mode','TOWER CLEARED'),portrait(player,'result-large result-gold'),
                 el('h2','result-title',name(player).toUpperCase()),el('p','result-crown','CHAMPION'),
                 el('p','menu-help',continues?continues+(continues===1?' continue':' continues')+' used':'Flawless run — no continues'));
             open(screen,{pick:()=>done(),choices:[{id:'title',label:'Back to Title'}]});

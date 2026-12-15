@@ -158,7 +158,12 @@ test('the title screen shows a cherry blossom garden with falling petals',()=>{
 import {MENU_GROUPS,MENU_MODES} from '../menu.mjs';
 
 test('the title shows four mode tiles; Versus and Training open their choices',()=>{
-    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Arcade','Versus','Training','Studio']);
+    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Battle Tower','Scrap Box','Training','Studio']);
+    // Arcade is called the Battle Tower on screen; its stages are floors.
+    const screens=read('../match-screens.mjs');
+    for(const text of ["'BATTLE TOWER'","'FLOOR '","'BATTLE TOWER · FLOOR '","'TOWER CLEARED'"])assert(screens.includes(text),text);
+    assert(!/'ARCADE/.test(screens),'no ARCADE labels left on screen');
+    assert(menu.includes('selectMode.textContent=(choice.header??choice.label).toUpperCase();'),'the select screen shows the group name');
     const byId=id=>MENU_GROUPS.find(group=>group.id===id);
     assert.deepEqual(byId('versus').modes,['versus','team']);
     assert.equal(byId('versus').opponent,true,'Versus can be against a person or the CPU');

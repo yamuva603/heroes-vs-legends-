@@ -8,11 +8,11 @@ export const TIME_OPTIONS=[30,60,99,null];
 export const timeLabel=seconds=>seconds===null?'∞':String(seconds);
 
 export const MENU_MODES=[
-    {id:'arcade',label:'Arcade',hint:'One player against the CPU',mode:'versus',cpu:true},
-    {id:'versus',label:'Versus',hint:'One fighter each',mode:'versus'},
-    {id:'versus-cpu',label:'Versus CPU',hint:'One fighter each, against the CPU',mode:'versus',cpu:true},
-    {id:'team',label:'Team Versus',hint:'2 v 2 with tags and assists',mode:'team',team:true},
-    {id:'team-cpu',label:'Team vs CPU',hint:'Your pair against a CPU pair',mode:'team',team:true,cpu:true},
+    {id:'arcade',label:'Battle Tower',hint:'Climb the tower against the CPU',mode:'versus',cpu:true},
+    {id:'versus',label:'Versus',header:'Scrap Box',hint:'One fighter each',mode:'versus'},
+    {id:'versus-cpu',label:'Versus CPU',header:'Scrap Box · vs CPU',hint:'One fighter each, against the CPU',mode:'versus',cpu:true},
+    {id:'team',label:'Team Versus',header:'Scrap Box · Team',hint:'2 v 2 with tags and assists',mode:'team',team:true},
+    {id:'team-cpu',label:'Team vs CPU',header:'Scrap Box · Team vs CPU',hint:'Your pair against a CPU pair',mode:'team',team:true,cpu:true},
     {id:'training',label:'Training',hint:'Practice against a dummy',mode:'training'},
     {id:'team-training',label:'Team Training',hint:'Practice tags and assists',mode:'team-training',team:true},
     {id:'studio',label:'Studio',hint:'Edit fighters, moves and stages'},
@@ -20,8 +20,8 @@ export const MENU_MODES=[
 // The title screen's tiles. A group with more than one mode opens a list of
 // them; Versus also lets Player 2 be a person or the CPU.
 export const MENU_GROUPS=[
-    {id:'arcade',label:'Arcade',icon:'★',hint:'Beat the CPU ladder',modes:['arcade']},
-    {id:'versus',label:'Versus',icon:'VS',hint:'A friend or the CPU',modes:['versus','team'],opponent:true},
+    {id:'arcade',label:'Battle Tower',icon:'♜',hint:'Climb it floor by floor',modes:['arcade']},
+    {id:'versus',label:'Scrap Box',icon:'VS',hint:'Fight a friend or the CPU',modes:['versus','team'],opponent:true},
     {id:'training',label:'Training',icon:'⚔',hint:'Solo or as a team',modes:['training','team-training']},
     {id:'studio',label:'Studio',icon:'✎',hint:'Edit the game',modes:['studio']},
 ];
@@ -358,7 +358,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     }
     function paintSelect(){
         const side=picking(),entry=entries[cursor];
-        selectMode.textContent=choice.label.toUpperCase();
+        selectMode.textContent=(choice.header??choice.label).toUpperCase();
         const who=side===1&&choice.cpu?'the CPU':side===1&&choice.mode.includes('training')?'the training dummy':'Player '+(side+1);
         const which=perSide()===2?(picks[side].length?'the partner':'the lead fighter'):'a fighter';
         selectPrompt.textContent='Choose '+which+' for '+who;
