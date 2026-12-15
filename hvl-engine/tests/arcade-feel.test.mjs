@@ -54,9 +54,9 @@ test('audience outfits recolour clothes and keep outlines and shading',()=>{
 
 test('painted maps carry their moving details',()=>{
     const source=read('../core/stage-painters.mjs');
-    for(const detail of ['Searchlights','airship','billboard','Steam','lightning'])assert(source.toLowerCase().includes(detail.toLowerCase()),'rooftop '+detail);
-    for(const detail of ['Camera flashes','spotlight roams','Sparks drip'])assert(source.includes(detail),'arena '+detail);
-    for(const detail of ['Banners hang','Brazier fire','Lit clouds'])assert(source.includes(detail),'ruins '+detail);
+    for(const detail of ['Searchlights','airship','billboard','Steam','lightning','lattice tower','elevated railway','vending machines','helipad'])assert(source.toLowerCase().includes(detail.toLowerCase()),'rooftop '+detail);
+    for(const detail of ['Camera flashes','spotlight roams','Sparks drip','Odds and purse boards','Burning oil drums','cash rains','Colored bulbs'])assert(source.includes(detail),'arena '+detail);
+    for(const detail of ['Banners hang','Brazier fire','Lit clouds','waterfall','Ivy climbing','fallen statue head','Sky lanterns','Butterflies'])assert(source.includes(detail),'ruins '+detail);
     assert.equal(typeof STAGE_PAINTERS['underground-arena'].behind,'function','the far crowd sits behind the audience');
     assert.match(render,/if\(art\.painter\.behind\)animateStage\(art,stageView,'behind'\);/);
     assert(render.indexOf("animateStage(art,stageView,'behind')")<render.indexOf('audience.people.forEach'),'drawn before the audience');

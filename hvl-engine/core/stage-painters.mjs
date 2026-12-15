@@ -33,6 +33,21 @@ function glow(c,x,y,r,color,alpha=1){
     c.save();c.globalCompositeOperation='lighter';c.globalAlpha=alpha;
     c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();c.restore();
 }
+// A small fire: tongues of flame that flicker every few ticks, with a glow.
+function flames(c,x,y,k,t,seed,size=1){
+    glow(c,x,y-12*k*size,95*k*size,'rgba(255,140,50,.6)',.45+.15*Math.sin(t*.3+seed));
+    for(let f=0;f<7;f++){
+        const flick=hash(Math.floor(t/3)+f*13+seed*50),h=(20+flick*24)*k*size,fx=x+(f-3)*5*k*size;
+        c.fillStyle=f%3===0?'#fff0b0':f%2?'#ffb02a':'#ff5a1a';
+        c.beginPath();c.moveTo(fx-6*k*size,y);c.quadraticCurveTo(fx+(flick-.5)*10*k,y-h*.6,fx+(flick-.5)*6*k,y-h);
+        c.quadraticCurveTo(fx+4*k*size,y-h*.5,fx+6*k*size,y);c.closePath();c.fill();
+    }
+    for(let s=0;s<4;s++){
+        const life=((t*.8+s*17+seed*9)%60)/60;
+        c.globalAlpha=1-life;c.fillStyle='#ffcf6a';
+        c.fillRect(x+Math.sin(life*7+s)*10*k,y-(16+life*90)*k*size,2,2);c.globalAlpha=1;
+    }
+}
 // A floor that recedes: seams across, and lines fanning out from the middle.
 function floorLines(c,W,H,F,color,alpha,across=7,fan=30){
     c.save();c.strokeStyle=color;c.globalAlpha=alpha;c.lineWidth=1;c.beginPath();
@@ -60,6 +75,24 @@ const rooftop={
         c.fillStyle='rgba(150,160,210,.35)';
         for(const [dx,dy,r] of [[-10,-8,7],[9,6,5],[-4,12,4],[12,-12,3]]){c.beginPath();c.arc(moon[0]+dx,moon[1]+dy,r,0,Math.PI*2);c.fill();}
         const antennas=[],signs=[];
+        // A landmark lattice tower far off behind the city.
+        const tower=[W*.8,F-30];
+        {
+            const [tx,ty]=tower,top=ty-390;
+            c.strokeStyle='#4a1d38';c.lineWidth=3;c.beginPath();
+            c.moveTo(tx-50,ty);c.lineTo(tx-4,top);c.moveTo(tx+50,ty);c.lineTo(tx+4,top);
+            for(let i=0;i<15;i++){
+                const y0=ty-i*26,y1=ty-(i+1)*26,w0=50-46*i/15,w1=50-46*(i+1)/15;
+                c.moveTo(tx-w0,y0);c.lineTo(tx+w1,y1);c.moveTo(tx+w0,y0);c.lineTo(tx-w1,y1);
+            }
+            c.stroke();
+            c.strokeStyle='rgba(255,120,150,.35)';c.lineWidth=4;
+            for(const y of [ty-120,ty-220,ty-300]){const w=50-46*(ty-y)/390;c.beginPath();c.moveTo(tx-w,y);c.lineTo(tx+w,y);c.stroke();}
+            c.fillStyle='#3a1630';c.fillRect(tx-26,ty-246,52,18);c.fillRect(tx-14,ty-330,28,10);
+            c.fillStyle='#ffcf86';for(let x=tx-22;x<tx+22;x+=6)c.fillRect(x,ty-240,3,4);
+            c.strokeStyle='#4a1d38';c.lineWidth=2;c.beginPath();c.moveTo(tx,top);c.lineTo(tx,top-70);c.stroke();
+            glow(c,tx,ty-238,60,'rgba(255,150,120,.4)',.5);
+        }
         // Three rows of buildings, far to near, each darker and taller.
         [[F-120,90,190,'#2b1f4d',.10,'#a98cff'],[F-80,140,290,'#1b1434',.22,'#ffd27a'],[F-40,180,330,'#110c22',.3,'#7fe8ff']]
         .forEach(([base,min,max,color,lit,window],row)=>{
@@ -93,6 +126,13 @@ const rooftop={
             c.strokeRect(sign[0]-w/2+2,sign[1]-11,w-4,22);c.fillStyle='#fff3fb';c.fillText(text,sign[0],sign[1]+1);c.restore();
             glow(c,sign[0],sign[1],70,color,.35);
         });
+        // An elevated railway crosses the middle distance; trains run on it.
+        const track=F-136;
+        c.fillStyle='#0d0918';
+        for(let x=40;x<W;x+=160){c.fillRect(x,track+8,12,F-40-track);c.fillRect(x-8,track+8,28,6);}
+        c.fillStyle='#150f24';c.fillRect(0,track,W,10);
+        c.fillStyle='#24193a';c.fillRect(0,track,W,2);
+        c.fillStyle='#ff4fa3';for(let x=20;x<W;x+=80){c.globalAlpha=.6;c.fillRect(x,track+4,3,3);}c.globalAlpha=1;
         // Haze where the city meets the roof.
         c.fillStyle=gradient(c,0,F-170,0,F,[[0,'rgba(140,60,140,0)'],[1,'rgba(160,70,130,.45)']]);
         c.fillRect(0,F-170,W,170);
@@ -162,8 +202,45 @@ const rooftop={
             c.beginPath();c.ellipse(px,py,pw,5+rnd()*4,0,0,Math.PI*2);c.fill();c.restore();
         }
         c.fillStyle='rgba(255,140,220,.5)';c.fillRect(0,F,W,2);
+        // A faded helipad painted on the roof.
+        {
+            const cx=W/2,cy=F+(H-F)*.55;
+            c.save();c.globalAlpha=.3;c.strokeStyle='#e6c25a';c.lineWidth=6;
+            c.beginPath();c.ellipse(cx,cy,250,(H-F)*.36,0,0,Math.PI*2);c.stroke();
+            c.lineWidth=2;c.beginPath();c.ellipse(cx,cy,226,(H-F)*.31,0,0,Math.PI*2);c.stroke();
+            c.fillStyle='#e6c25a';c.globalAlpha=.24;
+            c.fillRect(cx-70,cy-20,18,40);c.fillRect(cx+52,cy-20,18,40);c.fillRect(cx-70,cy-5,140,10);
+            c.restore();
+        }
+        // Two vending machines glowing by the stair shed.
+        const vending=[[W-460,F-118,'#b8323c'],[W-404,F-118,'#e9ecf2']];
+        for(const [vx,vy,body] of vending){
+            c.fillStyle=body;c.fillRect(vx,vy,52,118);
+            c.fillStyle='rgba(0,0,0,.25)';c.fillRect(vx+44,vy,8,118);
+            c.fillStyle='#cfe8ff';c.fillRect(vx+5,vy+8,36,56);
+            const cans=['#ff4a5a','#4ab0ff','#ffd24a','#6aff9a','#ff8ad8','#ffffff'];
+            for(let row=0;row<4;row++)for(let col=0;col<5;col++){c.fillStyle=cans[(row*5+col*3)%cans.length];c.fillRect(vx+7+col*7,vy+11+row*14,5,9);}
+            c.fillStyle='#1b1622';c.fillRect(vx+5,vy+72,36,8);c.fillRect(vx+8,vy+92,30,16);
+            c.fillStyle='#ff4a4a';c.fillRect(vx+34,vy+74,4,4);
+        }
+        // Crates by the water tank, a satellite dish on the shed, pipes.
+        for(const [x,y,w] of [[92,F-46,46],[138,F-46,46],[110,F-88,42],[40,F-36,36]]){
+            c.fillStyle='#4a3428';c.fillRect(x,y,w,y===F-36?36:42);
+            c.strokeStyle='#2a1c16';c.lineWidth=2;c.strokeRect(x+2,y+2,w-4,(y===F-36?36:42)-4);
+            c.beginPath();c.moveTo(x+2,y+2);c.lineTo(x+w-2,(y===F-36?y+34:y+40));c.stroke();
+        }
+        {
+            const dx=shed[0]+132,dy=shed[1]-12;
+            c.fillStyle='#120d18';c.fillRect(dx-2,dy-4,5,16);
+            c.fillStyle='#6a6278';c.beginPath();c.ellipse(dx,dy-14,22,10,-.5,0,Math.PI*2);c.fill();
+            c.fillStyle='#3e384a';c.beginPath();c.ellipse(dx+3,dy-12,16,6,-.5,0,Math.PI*2);c.fill();
+            c.strokeStyle='#120d18';c.lineWidth=2;c.beginPath();c.moveTo(dx,dy-14);c.lineTo(dx+14,dy-30);c.stroke();
+        }
+        c.fillStyle=gradient(c,0,F-30,0,F-20,[[0,'#5a4c66'],[1,'#2a2236']]);c.fillRect(0,F-30,W*.18,8);
+        c.fillRect(W*.5,F-28,W*.12,6);
+        for(const x of [70,190,W*.5+40,W*.5+150]){c.fillStyle='#1c1626';c.fillRect(x,F-32,8,12);}
         const vents=[[650,F-92],[1320,F-92]];
-        return {antennas,signs,bulbs,board,vents,W,F};
+        return {antennas,signs,bulbs,board,vents,W,F,tower,track,vending,shed};
     },
     animate(c,v,front,data){
         const t=v.state.tick;
@@ -178,6 +255,41 @@ const rooftop={
                 glow(c,sx,sy,60*v.k,color,.12+.08*Math.sin(t*.05+i));
             });
             data.bulbs.forEach(([x,y],i)=>{if(hash(i+Math.floor(t/20))<.08)return;const [sx,sy]=v.at(x,y);glow(c,sx,sy,7*v.k,'rgba(255,220,150,.9)',.5);});
+            // The tower blinks and its deck lights shimmer.
+            {
+                const [tx,ty]=v.at(data.tower[0],data.tower[1]-460);
+                if(t%70<35){glow(c,tx,ty,12*v.k,'rgba(255,40,40,.95)');c.fillStyle='#ff6a6a';c.fillRect(tx-1,ty-1,3,3);}
+                const [dx,dy]=v.at(data.tower[0],data.tower[1]-238);
+                glow(c,dx,dy,30*v.k,'rgba(255,200,140,.6)',.25+.15*Math.sin(t*.05));
+            }
+            // A train rolls along the elevated track every so often.
+            {
+                const period=1100,run=t%period,len=560,x=data.W+80-run*3.4;
+                if(x>-len-40){
+                    const k=v.k;
+                    // Behind the water tank, the billboard legs and the stair shed.
+                    c.save();c.beginPath();
+                    for(const [a,b] of [[-200,174],[286,356],[576,data.shed[0]-10],[data.shed[0]+data.shed[2]+10,data.W+200]]){const [sa]=v.at(a,0),[sb]=v.at(b,0);c.rect(sa,0,sb-sa,v.H);}
+                    c.clip();
+                    for(let car=0;car<4;car++){
+                        const cx=x+car*142;if(cx>data.W+40)continue;
+                        const [sx,sy]=v.at(cx,data.track-30),[ex]=v.at(cx+136,data.track);
+                        c.fillStyle='#2a2244';c.fillRect(sx,sy,ex-sx,30*k);
+                        c.fillStyle='#4ff0ff';c.fillRect(sx,sy+22*k,ex-sx,2*k);
+                        for(let w=0;w<8;w++){c.fillStyle=hash(car*9+w)<.8?'#ffe9a8':'#4a3a60';c.fillRect(sx+(6+w*16)*k,sy+6*k,10*k,9*k);}
+                    }
+                    const [hx,hy]=v.at(x,data.track-16);
+                    glow(c,hx,hy,40*k,'rgba(255,255,220,.8)');
+                    c.restore();
+                }
+            }
+            // Vending machines hum: their fronts glow and flicker.
+            data.vending.forEach(([vx,vy],i)=>{
+                const [x,y]=v.at(vx+23,vy+40),k=v.k;
+                if(hash(Math.floor(t/5)+i*31)<.04)return;
+                glow(c,x,y,70*k,'rgba(190,230,255,.7)',.3);
+                const [fx,fy]=v.at(vx+23,data.F+20);glow(c,fx,fy,60*k,'rgba(190,230,255,.6)',.2);
+            });
             // Clouds drift past the moon.
             for(let i=0;i<4;i++){
                 const x=((hash(i+3)*data.W+t*(.06+.03*i))%(data.W+700))-350,y=40+i*26;
@@ -307,6 +419,41 @@ const arena={
             lamps.push([x,150]);
             c.strokeStyle='#050405';c.lineWidth=2;c.beginPath();c.moveTo(x,44);c.lineTo(x,138);c.stroke();
         }
+        // Odds and purse boards hang from the beams; their numbers change in animate().
+        const boards=[[380,66,240,64,'ODDS'],[W-620,66,240,64,'PURSE']];
+        for(const [x,y,w,h,label] of boards){
+            c.strokeStyle='#050405';c.lineWidth=2;c.beginPath();c.moveTo(x+20,44);c.lineTo(x+20,y);c.moveTo(x+w-20,44);c.lineTo(x+w-20,y);c.stroke();
+            c.fillStyle='#0c0a0e';c.fillRect(x-6,y-6,w+12,h+12);c.fillStyle='#1a0606';c.fillRect(x,y,w,h);
+            c.fillStyle='#ffb02a';c.font='bold 13px system-ui,sans-serif';c.textAlign='left';c.textBaseline='top';c.fillText(label,x+8,y+5);
+            c.fillStyle='rgba(255,60,40,.12)';for(let dx=0;dx<w;dx+=4)for(let dy=22;dy<h-4;dy+=4)c.fillRect(x+dx+1,y+dy,2,2);
+        }
+        // Cloth banners hanging at the edges.
+        [[70,'#7a1018','鬼','#f2e6d0'],[200,'#22324a','KO','#e8b64a'],[W-200,'#22324a','#1','#e8b64a'],[W-70,'#7a1018','拳','#f2e6d0']].forEach(([x,color,text,ink])=>{
+            c.fillStyle=color;c.beginPath();c.moveTo(x-28,44);c.lineTo(x+28,44);c.lineTo(x+28,206);c.lineTo(x,192);c.lineTo(x-28,206);c.closePath();c.fill();
+            c.fillStyle='rgba(255,255,255,.08)';c.fillRect(x-28,44,6,160);
+            c.fillStyle=ink;c.globalAlpha=.6;c.fillRect(x-24,52,48,3);c.fillRect(x-24,176,48,3);c.globalAlpha=1;
+            c.fillStyle=ink;c.font='bold 34px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,x,118);
+            c.fillStyle='#08070a';c.fillRect(x-32,42,64,6);
+        });
+        // Speaker stacks at either end of the barrier.
+        for(const x of [16,W-126]){
+            for(let i=0;i<3;i++){
+                const y=F-42-(i+1)*52;
+                c.fillStyle='#16131a';c.fillRect(x,y,110,50);c.strokeStyle='#2c2830';c.lineWidth=2;c.strokeRect(x+3,y+3,104,44);
+                for(const cx of [x+30,x+80]){c.fillStyle='#08070a';c.beginPath();c.arc(cx,y+25,17,0,Math.PI*2);c.fill();
+                    c.fillStyle='#2c2830';c.beginPath();c.arc(cx,y+25,6,0,Math.PI*2);c.fill();}
+            }
+        }
+        // Colored bulbs strung between the beams.
+        const bulbs=[];
+        for(let seg=0;seg<6;seg++){
+            const x0=seg*W/6,x1=(seg+1)*W/6;
+            c.strokeStyle='#050405';c.lineWidth=1.5;c.beginPath();
+            for(let s=0;s<=20;s++){const p=s/20,x=x0+(x1-x0)*p,y=46+Math.sin(Math.PI*p)*34;s?c.lineTo(x,y):c.moveTo(x,y);}
+            c.stroke();
+            for(let s=1;s<10;s++){const p=s/10,x=x0+(x1-x0)*p,y=50+Math.sin(Math.PI*p)*34;bulbs.push([x,y,s%4]);
+                c.fillStyle=['#ff5a6a','#ffd24f','#4ff0ff','#9aff6a'][s%4];c.beginPath();c.arc(x,y,3,0,Math.PI*2);c.fill();}
+        }
         // Concrete floor with a painted ring and stains.
         c.fillStyle=gradient(c,0,F,0,H,[[0,'#3a312c'],[1,'#1c1714']]);c.fillRect(0,F,W,H-F);
         floorLines(c,W,H,F,'#2a2320',.45,5,18);
@@ -319,7 +466,30 @@ const arena={
         c.fillStyle=gradient(c,0,F-42,0,F,[[0,'#4a1c22'],[1,'#200b10']]);c.fillRect(0,F-42,W,42);
         c.fillStyle='rgba(255,255,255,.12)';c.fillRect(0,F-42,W,2);
         c.fillStyle='rgba(0,0,0,.45)';for(let x=0;x<W;x+=96)c.fillRect(x,F-42,2,42);
-        return {lamps,sign,W,F};
+        // A painted emblem in the middle of the ring.
+        c.save();c.translate(W/2,F+(H-F)*.55);c.scale(1,.3);
+        c.fillStyle='rgba(200,40,50,.16)';c.beginPath();c.arc(0,0,150,0,Math.PI*2);c.fill();
+        c.fillStyle='rgba(235,220,200,.13)';c.font='bold 220px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('鬼',0,10);
+        c.restore();
+        // Splatters on the floor.
+        for(let i=0;i<14;i++){
+            const x=W*.2+rnd()*W*.6,y=F+20+rnd()*(H-F-30);
+            c.fillStyle=rnd()<.5?'rgba(120,20,24,.35)':'rgba(220,210,190,.12)';
+            for(let d=0;d<5;d++){c.beginPath();c.ellipse(x+(rnd()-.5)*30,y+(rnd()-.5)*6,3+rnd()*9,1+rnd()*3,0,0,Math.PI*2);c.fill();}
+        }
+        // Burning oil drums and a stack of tyres.
+        const barrels=[[170,F+30],[W-170,F+30]];
+        for(const [x,y] of barrels){
+            c.fillStyle=gradient(c,x-28,0,x+28,0,[[0,'#2a1c18'],[.35,'#6a3a28'],[1,'#1a1210']]);c.fillRect(x-28,y-72,56,72);
+            c.fillStyle='#120c0a';c.fillRect(x-30,y-74,60,6);c.fillRect(x-29,y-48,58,4);c.fillRect(x-29,y-22,58,4);
+            c.fillStyle='rgba(255,140,60,.25)';c.fillRect(x-28,y-72,8,72);
+        }
+        for(let i=0;i<4;i++){
+            const x=290,y=F+30-i*15;
+            c.fillStyle='#0e0c0e';c.beginPath();c.ellipse(x,y,40,11,0,0,Math.PI*2);c.fill();
+            c.strokeStyle='#2a262a';c.lineWidth=2;c.beginPath();c.ellipse(x,y-2,36,8,0,Math.PI,0);c.stroke();
+        }
+        return {lamps,sign,W,F,boards,bulbs,barrels};
     },
     // The fence sits in front of the crowd, so it is painted on its own.
     overlay(c,W,H,F){
@@ -376,6 +546,30 @@ const arena={
         }
         // The audience is drawn by the renderer before this; the fence goes over it.
         v.overlay(c);
+        // Fire in the drums.
+        data.barrels.forEach(([bx,by],i)=>{const [x,y]=v.at(bx,by-74);flames(c,x,y,v.k,t,i+3);});
+        // The boards flip their numbers.
+        data.boards.forEach(([bx,by,bw,bh],i)=>{
+            const [x,y]=v.at(bx+bw/2,by+bh*.62),k=v.k,n=Math.floor(t/90)+i*7;
+            const text=i?'$'+(1000*(10+Math.floor(hash(n)*89))).toLocaleString('en-US'):(1+Math.floor(hash(n)*8))+' : '+(1+Math.floor(hash(n*3)*4));
+            c.save();c.fillStyle=t%90<6?'#ffd27a':'#ff3a2a';c.shadowColor='#ff3a2a';c.shadowBlur=8;
+            c.font=`bold ${Math.round(28*k)}px ui-monospace,monospace`;c.textAlign='center';c.textBaseline='middle';c.fillText(text,x,y);c.restore();
+        });
+        // Bulbs twinkle in a chase.
+        data.bulbs.forEach(([bx,by,color],i)=>{
+            if((Math.floor(t/8)+i)%4)return;
+            const [x,y]=v.at(bx,by);glow(c,x,y,10*v.k,['rgba(255,90,106,.9)','rgba(255,210,79,.9)','rgba(79,240,255,.9)','rgba(154,255,106,.9)'][color],.7);
+        });
+        // When the place is hyped, cash rains down over the crowd.
+        if(data.hype>.25){
+            for(let i=0;i<26;i++){
+                const fall=(t*1.6+hash(i)*600)%600,[x,y]=v.at(hash(i*3)*data.W+Math.sin(t*.05+i)*20,fall-40),k=v.k;
+                if(y>v.floor-40)continue;
+                const flip=Math.abs(Math.sin(t*.12+i));
+                c.globalAlpha=Math.min(1,data.hype*1.5);c.fillStyle=i%5?'#7fc46a':'#b8e6a0';c.fillRect(x,y,12*k,6*k*flip+1);
+            }
+            c.globalAlpha=1;
+        }
         // A spotlight roams the floor.
         {
             const sx=data.W/2+Math.sin(t*.009)*data.W*.28,[x,y]=v.at(sx,data.F+40),k=v.k;
@@ -438,6 +632,14 @@ const ruins={
         for(let i=0;i<7;i++)c.fillRect(hill[0]-54+i*17,hill[1]-48,7,36);
         c.beginPath();c.moveTo(hill[0]-66,hill[1]-48);c.lineTo(hill[0],hill[1]-74);c.lineTo(hill[0]+66,hill[1]-48);c.closePath();c.fill();
         c.fillStyle=gradient(c,0,F-200,0,F,[[0,'rgba(255,180,120,0)'],[1,'rgba(255,170,110,.5)']]);c.fillRect(0,F-200,W,200);
+        // A waterfall spills off a cliff behind the arena floor.
+        const fall=[721,F-262,24,F-96];
+        // Seen through the colonnade: a far cliff in the mountains' colours.
+        c.fillStyle='#4c3360';c.beginPath();c.moveTo(600,F-90);c.lineTo(640,F-190);c.lineTo(690,F-262);c.lineTo(770,F-276);c.lineTo(820,F-220);c.lineTo(880,F-90);c.closePath();c.fill();
+        c.fillStyle='#6b4a78';c.beginPath();c.moveTo(690,F-262);c.lineTo(770,F-276);c.lineTo(764,F-262);c.lineTo(700,F-254);c.closePath();c.fill();
+        c.fillStyle='rgba(255,170,120,.25)';c.beginPath();c.moveTo(640,F-190);c.lineTo(690,F-262);c.lineTo(700,F-254);c.lineTo(652,F-186);c.closePath();c.fill();
+        c.fillStyle=gradient(c,fall[0],0,fall[0]+fall[2],0,[[0,'#b49ac8'],[.5,'#fff0e6'],[1,'#b49ac8']]);c.fillRect(fall[0],fall[1],fall[2],fall[3]-fall[1]);
+        c.fillStyle='rgba(255,236,230,.55)';c.beginPath();c.ellipse(fall[0]+12,fall[3],46,11,0,0,Math.PI*2);c.fill();
         // Columns, lit from the sun on their left edge.
         const stone=(x,y,w,h)=>{
             c.fillStyle=gradient(c,x,0,x+w,0,[[0,'#f2c08e'],[.25,'#c48d70'],[.7,'#7a5560'],[1,'#4f3a4c']]);c.fillRect(x,y,w,h);
@@ -477,6 +679,15 @@ const ruins={
         c.beginPath();c.moveTo(statue[0]-18,statue[1]-70);c.lineTo(statue[0]-24,statue[1]-160);c.lineTo(statue[0]-34,statue[1]-200);
         c.lineTo(statue[0]-12,statue[1]-215);c.lineTo(statue[0]+14,statue[1]-215);c.lineTo(statue[0]+40,statue[1]-180);c.lineTo(statue[0]+28,statue[1]-176);
         c.lineTo(statue[0]+20,statue[1]-150);c.lineTo(statue[0]+20,statue[1]-70);c.closePath();c.fill();
+        // Ivy climbing some of the columns.
+        for(const i of [0,3,4,7]){
+            const x=colonnade[i],top=base-[250,262,170,262,240,120,262,262,200][i%9]+20;
+            for(let y=base-10;y>top;y-=5){
+                const dx=Math.sin(y*.08+i)*12;
+                c.fillStyle=rnd()<.5?'#4f6b2e':'#6d8a3a';c.beginPath();c.arc(x+dx,y,3+rnd()*3,0,Math.PI*2);c.fill();
+                if(rnd()<.3){c.fillStyle='#3a5222';c.beginPath();c.arc(x+dx+(rnd()-.5)*16,y+4,3,0,Math.PI*2);c.fill();}
+            }
+        }
         // Braziers: stone bowls on pedestals; their fire burns in animate().
         const braziers=[[1000,base],[1530,base]];
         for(const [x,y] of braziers){
@@ -498,8 +709,33 @@ const ruins={
             c.stroke();
         }
         c.fillStyle='rgba(255,210,150,.55)';c.fillRect(0,F,W,2);
+        // A fallen statue head half sunk in the ground.
+        {
+            const [hx,hy]=[360,F+46];
+            c.fillStyle=gradient(c,hx-70,0,hx+70,0,[[0,'#f0c294'],[.5,'#b8846c'],[1,'#5b4250']]);
+            c.beginPath();c.ellipse(hx,hy,70,54,-.25,Math.PI*.95,Math.PI*2.05);c.fill();
+            c.fillStyle='#7a5560';c.beginPath();c.ellipse(hx+20,hy-22,9,5,-.25,0,Math.PI*2);c.fill();
+            c.strokeStyle='rgba(60,35,50,.6)';c.lineWidth=2;
+            c.beginPath();c.moveTo(hx-28,hy-30);c.quadraticCurveTo(hx-16,hy-36,hx-4,hy-32);c.stroke();
+            c.beginPath();c.moveTo(hx+30,hy-40);c.lineTo(hx+38,hy-24);c.lineTo(hx+30,hy-18);c.stroke();
+            c.beginPath();c.moveTo(hx-50,hy-14);c.lineTo(hx-30,hy-4);c.lineTo(hx-38,hy+4);c.stroke();
+            c.fillStyle='rgba(60,35,50,.35)';c.beginPath();c.ellipse(hx+10,hy+4,84,10,0,0,Math.PI*2);c.fill();
+        }
+        // Clay urns by the braziers and flowers along the old wall line.
+        for(const [x,y,s] of [[1050,F-26,1],[1080,F-26,.7],[1480,F-26,.9]]){
+            c.fillStyle=gradient(c,x-16*s,0,x+16*s,0,[[0,'#d48a5a'],[1,'#6a3a30']]);
+            c.beginPath();c.ellipse(x,y-22*s,17*s,22*s,0,0,Math.PI*2);c.fill();
+            c.fillRect(x-8*s,y-48*s,16*s,8*s);c.fillStyle='#3a2028';c.fillRect(x-9*s,y-50*s,18*s,3*s);
+        }
+        const flowers=[];
+        for(let i=0;i<40;i++){
+            const x=rnd()*W,y=F-26+rnd()*14;
+            c.fillStyle='#4f6b2e';c.beginPath();c.ellipse(x,y,10+rnd()*8,6,0,0,Math.PI*2);c.fill();
+            for(let f=0;f<4;f++){c.fillStyle=['#ff8ab0','#ffd24f','#ffffff','#c88aff'][(i+f)%4];c.fillRect(x+(rnd()-.5)*18,y-3-rnd()*6,3,3);}
+            if(i%8===0)flowers.push([x,y]);
+        }
         const banners=[[colonnade[0]+48,base-274],[colonnade[2]+48,base-274],[colonnade[6]+48,base-274]];
-        return {sun,braziers,banners,W,F};
+        return {sun,braziers,banners,W,F,fall,flowers};
     },
     animate(c,v,front,data){
         const t=v.state.tick;
@@ -549,6 +785,33 @@ const ruins={
                     const life=((t*.8+s*17+i*9)%60)/60,[sx,sy]=v.at(bx+Math.sin(life*7+s)*12,by-90-life*110);
                     c.globalAlpha=1-life;c.fillStyle='#ffcf6a';c.fillRect(sx,sy,2,2);c.globalAlpha=1;
                 }
+            });
+            // The waterfall runs and mists at its foot.
+            {
+                const [fx,top,fw,bottom]=data.fall,k=v.k;
+                for(let s=0;s<9;s++){
+                    const p=((t*2.2+s*37)%(bottom-top))/(bottom-top),[x,y]=v.at(fx+3+s*3,top+p*(bottom-top));
+                    c.fillStyle='rgba(255,255,255,.75)';c.fillRect(x,y,2*k,10*k);
+                }
+                for(let m=0;m<5;m++){
+                    const life=((t*.5+m*20)%100)/100,[x,y]=v.at(fx+15+Math.sin(m*2+life*3)*30*life,bottom-life*26);
+                    c.fillStyle=`rgba(235,240,255,${(.3*(1-life)).toFixed(3)})`;c.beginPath();c.arc(x,y,(8+life*22)*k,0,Math.PI*2);c.fill();
+                }
+            }
+            // Sky lanterns drift up into the sunset.
+            for(let i=0;i<9;i++){
+                const period=2200+hash(i)*900,p=((t+hash(i*5)*period)%period)/period;
+                const [x,y]=v.at(hash(i*7)*data.W+Math.sin(t*.01+i)*24+p*60,data.F-60-p*(data.F-20)),k=v.k*(.6+hash(i*3)*.5);
+                c.globalAlpha=Math.min(1,(1-p)*3,p*10);
+                glow(c,x,y,22*k,'rgba(255,170,70,.9)',.6);
+                c.fillStyle='#ffcf7a';c.fillRect(x-4*k,y-6*k,8*k,11*k);c.fillStyle='#ff8a3a';c.fillRect(x-4*k,y+3*k,8*k,2*k);
+                c.globalAlpha=1;
+            }
+            // Butterflies over the flowers.
+            data.flowers.forEach(([fx,fy],i)=>{
+                const [x,y]=v.at(fx+Math.sin(t*.02+i*3)*40,fy-30+Math.sin(t*.05+i)*14),k=v.k,wing=Math.abs(Math.sin(t*.4+i))*5*k+1;
+                c.fillStyle=['#ffd24f','#ff8ab0','#8ad8ff'][i%3];
+                c.fillRect(x-wing,y-2*k,wing,4*k);c.fillRect(x+1,y-2*k,wing,4*k);c.fillStyle='#2a1820';c.fillRect(x,y-2*k,1.5,5*k);
             });
             // A few birds crossing the sky.
             c.strokeStyle='rgba(40,20,40,.8)';c.lineWidth=1.5;
