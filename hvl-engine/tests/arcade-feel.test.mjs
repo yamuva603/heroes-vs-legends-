@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {AUDIENCE_LOOKS,recolorPixel,pixelPart,toHsl,toRgb,personLook} from '../core/audience-looks.mjs';
+import {STAGE_PAINTERS} from '../core/stage-painters.mjs';
+import {withPulseTuning,tunePulseforge} from '../pulse-tuning.mjs';
+
+const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+const project=JSON.parse(read('../project.json'));
+const app=read('../app.mjs'),menu=read('../menu.mjs'),css=read('../style.css'),render=read('../core/render.mjs');
+
+test('Pulseforge plays in Fast tuning with no tuning panel on screen',()=>{
+    assert(!/pulsePanel|pulseTune|pfApply/.test(app+read('../pulse-tuning.mjs')),'the panel is gone');
+    assert.match(app,/withPulseTuning\(project\)/);
+    const tuned=withPulseTuning(project).characters.find(c=>c.id==='pulseforge-reactor');
+    const fast=tunePulseforge(project.characters.find(c=>c.id==='pulseforge-reactor'));
+    assert.equal(tuned.speed,fast.speed);
+    assert.equal(tuned.moves.lp.startup,fast.moves.lp.startup);
+    assert.equal(project.characters.find(c=>c.id==='pulseforge-reactor').speed,5,'the project itself is untouched');
+});
+
+test('the menus fill the screen: press start, a moving stage behind, a VS splash',()=>{
+    assert.match(css,/body:has\(#intro:not\(\[hidden\]\)\) header[^{]*\{display:none\}/);
+    assert.match(css,/\.menu\{position:fixed;inset:0;/);
+    assert.match(menu,/'PRESS START'/);
+    assert.match(menu,/el\('canvas','menu-backdrop'\)/);
+    assert.match(menu,/const splash=el\('div','menu-screen menu-splash'\)/);
+    // Arcade keeps its own VS card and training goes straight in.
+    assert.match(menu,/if\(choice\.id==='arcade'\|\|choice\.mode\.includes\('training'\)\)\{sfx\('start'\);onStart\(picked\);return;\}/);
+    // Any key or pad button skips the splash.
+    assert.match(menu,/if\(screen==='splash'\)\{if\(action==='ok'\|\|action==='back'\)launch\(\);return;\}/);
+});
+
+test('audience outfits recolour clothes and keep outlines and shading',()=>{
+    assert(AUDIENCE_LOOKS.length>=6);
+    assert.deepEqual(AUDIENCE_LOOKS[0],{},'look 0 is the original art');
+    const navy=[40,44,92],outline=[18,18,22];
+    assert.equal(pixelPart(...toHsl(...navy),0),'suit');
+    const red=recolorPixel(...navy,0,AUDIENCE_LOOKS[4]);
+    const [h,,l]=toHsl(...red);
+    assert(h>330||h<10,'suit turned burgundy');
+    assert(Math.abs(l-toHsl(...navy)[2])<.08,'lightness (shading) kept');
+    assert.equal(recolorPixel(...outline,0,AUDIENCE_LOOKS[6]),null,'outlines below the head stay');
+    assert.deepEqual(toRgb(...toHsl(200,120,40)),[200,120,40]);
+    // Neighbours in the crowd wear different looks, the same on every load.
+    for(const stage of [project.stage,...project.stages].filter(s=>s.audience)){
+        const looks=stage.audience.people.map(personLook);
+        assert.deepEqual(looks,stage.audience.people.map(personLook));
+        assert(new Set(looks).size>=5,stage.id+' crowd has variety');
+        assert(looks.slice(1).filter((look,i)=>look===looks[i]).length<looks.length/4,stage.id+' neighbours differ');
+    }
+    assert.match(render,/const sheet=audienceSheet\(peopleImage,personLook\(person,index\)\);/);
+});
+
+test('painted maps carry their moving details',()=>{
+    const source=read('../core/stage-painters.mjs');
+    for(const detail of ['Searchlights','airship','billboard','Steam','lightning'])assert(source.toLowerCase().includes(detail.toLowerCase()),'rooftop '+detail);
+    for(const detail of ['Camera flashes','spotlight roams','Sparks drip'])assert(source.includes(detail),'arena '+detail);
+    for(const detail of ['Banners hang','Brazier fire','Lit clouds'])assert(source.includes(detail),'ruins '+detail);
+    assert.equal(typeof STAGE_PAINTERS['underground-arena'].behind,'function','the far crowd sits behind the audience');
+    assert.match(render,/if\(art\.painter\.behind\)animateStage\(art,stageView,'behind'\);/);
+    assert(render.indexOf("animateStage(art,stageView,'behind')")<render.indexOf('audience.people.forEach'),'drawn before the audience');
+});

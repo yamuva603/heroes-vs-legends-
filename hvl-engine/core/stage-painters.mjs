@@ -135,6 +135,15 @@ const rooftop={
             for(let t=.04;t<1;t+=.08){const x=x0+(x1-x0)*t,y=y0+(y1-y0)*t+Math.sin(Math.PI*t)*46+5;bulbs.push([x,y]);
                 c.fillStyle='#ffe7b0';c.beginPath();c.arc(x,y,2.6,0,Math.PI*2);c.fill();glow(c,x,y,14,'rgba(255,200,120,.8)',.6);}
         }
+        // Rooftop billboard on steel legs; its screen is lit in animate().
+        const board=[330,F-272,240,96];
+        c.fillStyle='#120e1a';
+        for(const dx of [30,116,202]){c.fillRect(board[0]+dx,board[1]+board[3],8,F-34-board[1]-board[3]);}
+        c.strokeStyle='#120e1a';c.lineWidth=3;c.beginPath();
+        c.moveTo(board[0]+34,board[1]+board[3]+10);c.lineTo(board[0]+120,F-40);c.moveTo(board[0]+120,board[1]+board[3]+10);c.lineTo(board[0]+206,F-40);c.stroke();
+        c.fillStyle='#1d1728';c.fillRect(board[0]-8,board[1]-8,board[2]+16,board[3]+16);
+        c.fillStyle='#05040a';c.fillRect(...board);
+        c.fillStyle='#2c2238';for(let x=board[0];x<board[0]+board[2];x+=30)c.fillRect(x,board[1]-14,4,6);
         // Railing and parapet at the back of the roof.
         c.fillStyle='#16121f';
         for(let x=6;x<W;x+=58)c.fillRect(x,F-74,4,42);
@@ -153,7 +162,8 @@ const rooftop={
             c.beginPath();c.ellipse(px,py,pw,5+rnd()*4,0,0,Math.PI*2);c.fill();c.restore();
         }
         c.fillStyle='rgba(255,140,220,.5)';c.fillRect(0,F,W,2);
-        return {antennas,signs,bulbs};
+        const vents=[[650,F-92],[1320,F-92]];
+        return {antennas,signs,bulbs,board,vents,W,F};
     },
     animate(c,v,front,data){
         const t=v.state.tick;
@@ -168,6 +178,73 @@ const rooftop={
                 glow(c,sx,sy,60*v.k,color,.12+.08*Math.sin(t*.05+i));
             });
             data.bulbs.forEach(([x,y],i)=>{if(hash(i+Math.floor(t/20))<.08)return;const [sx,sy]=v.at(x,y);glow(c,sx,sy,7*v.k,'rgba(255,220,150,.9)',.5);});
+            // Clouds drift past the moon.
+            for(let i=0;i<4;i++){
+                const x=((hash(i+3)*data.W+t*(.06+.03*i))%(data.W+700))-350,y=40+i*26;
+                const [cx,cy]=v.at(x,y),k=v.k;
+                c.fillStyle=i%2?'rgba(40,24,70,.35)':'rgba(70,40,95,.28)';
+                for(let j=0;j<5;j++){c.beginPath();c.ellipse(cx+(j-2)*60*k,cy+Math.sin(j*1.7)*6*k,(90-Math.abs(j-2)*18)*k,(16-Math.abs(j-2)*3)*k,0,0,Math.PI*2);c.fill();}
+            }
+            // Searchlights sweeping the sky from the city.
+            c.save();c.globalCompositeOperation='lighter';
+            [[data.W*.18,data.F-90],[data.W*.62,data.F-120],[data.W*.9,data.F-80]].forEach(([bx,by],i)=>{
+                const [x,y]=v.at(bx,by),angle=-Math.PI/2+Math.sin(t*.006+i*2.1)*.55,len=700*v.k,spread=.045;
+                const g=c.createLinearGradient(x,y,x+Math.cos(angle)*len,y+Math.sin(angle)*len);
+                g.addColorStop(0,'rgba(200,190,255,.16)');g.addColorStop(1,'rgba(200,190,255,0)');c.fillStyle=g;
+                c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(angle-spread)*len,y+Math.sin(angle-spread)*len);
+                c.lineTo(x+Math.cos(angle+spread)*len,y+Math.sin(angle+spread)*len);c.closePath();c.fill();
+            });
+            c.restore();
+            // Distant lightning now and then: the sky flickers and a bolt forks down.
+            const storm=t%840;
+            if(storm<12&&storm%5<3){
+                const seed=Math.floor(t/840);
+                c.save();c.globalCompositeOperation='lighter';c.fillStyle='rgba(170,150,255,.13)';
+                const [,skyBottom]=v.at(0,data.F-150);c.fillRect(0,0,v.W,skyBottom);
+                c.strokeStyle='rgba(235,230,255,.85)';c.lineWidth=2;c.beginPath();
+                let [bx,by]=v.at(data.W*(.15+hash(seed)*.7),0);c.moveTo(bx,by);
+                for(let s=1;s<9;s++){bx+=(hash(seed*9+s)-.5)*40*v.k;by+=skyBottom/12;c.lineTo(bx,by);}
+                c.stroke();c.restore();
+            }
+            // An airship drifts across with a scrolling light strip.
+            {
+                const period=2600,p=(t%period)/period,[x,y]=v.at(-260+p*(data.W+520),150+Math.sin(t*.01)*4),k=v.k;
+                c.fillStyle='#1a1428';c.beginPath();c.ellipse(x,y,95*k,26*k,0,0,Math.PI*2);c.fill();
+                c.fillStyle='#2a2140';c.beginPath();c.ellipse(x,y-6*k,88*k,14*k,0,0,Math.PI*2);c.fill();
+                c.fillStyle='#120e1c';c.fillRect(x-22*k,y+22*k,44*k,10*k);
+                c.beginPath();c.moveTo(x+80*k,y);c.lineTo(x+108*k,y-22*k);c.lineTo(x+108*k,y+22*k);c.closePath();c.fill();
+                const colors=['#ff4fa3','#4ff0ff','#ffd24f'];
+                for(let i=0;i<14;i++){
+                    const lit=Math.floor(t/6+i)%7<4;
+                    c.fillStyle=lit?colors[Math.floor(t/90)%3]:'#2a1f3a';c.fillRect(x+(-63+i*9)*k,y+2*k,6*k,5*k);
+                }
+                glow(c,x,y,70*k,colors[Math.floor(t/90)%3],.12);
+                if(t%50<25){c.fillStyle='#ff4a4a';c.fillRect(x-96*k,y-2*k,3,3);}else{c.fillStyle='#5aff7a';c.fillRect(x+104*k,y-2*k,3,3);}
+            }
+            // The billboard cycles through ads.
+            {
+                const [bx,by,bw,bh]=data.board,[x,y]=v.at(bx,by),[x2,y2]=v.at(bx+bw,by+bh);
+                const ads=[['MYTHS &','MAYHEM','#ffb02a'],['FIGHT','TONIGHT','#ff4fa3'],['PULSE','ENERGY','#4ff0ff'],['RAMEN','24 H','#ffd24f']];
+                const slot=Math.floor(t/200),ad=ads[slot%ads.length],fade=Math.min(1,(t%200)/12);
+                c.fillStyle='#0a0714';c.fillRect(x,y,x2-x,y2-y);
+                c.save();c.globalAlpha=fade;
+                const g=c.createLinearGradient(x,y,x2,y2);g.addColorStop(0,ad[2]);g.addColorStop(1,'#2a1438');
+                c.globalAlpha=.45*fade;c.fillStyle=g;c.fillRect(x,y,x2-x,y2-y);c.globalAlpha=fade;
+                c.fillStyle=ad[2];c.textAlign='center';c.textBaseline='middle';
+                c.font=`italic 900 ${Math.round((y2-y)*.34)}px "Arial Black",Impact,sans-serif`;
+                c.fillText(ad[0],(x+x2)/2,y+(y2-y)*.32);c.fillText(ad[1],(x+x2)/2,y+(y2-y)*.72);
+                c.fillStyle='rgba(0,0,0,.25)';for(let sy=y;sy<y2;sy+=3)c.fillRect(x,sy,x2-x,1);
+                c.restore();
+                glow(c,(x+x2)/2,(y+y2)/2,(x2-x)*.7,ad[2],.12);
+            }
+            // Steam from the air conditioners.
+            data.vents.forEach(([vx,vy],n)=>{
+                for(let i=0;i<6;i++){
+                    const life=((t*.6+i*22+n*40)%130)/130;
+                    const [x,y]=v.at(vx+Math.sin(life*5+i)*10+life*30,vy-life*120),r=(6+life*26)*v.k;
+                    c.fillStyle=`rgba(210,200,230,${(.22*(1-life)).toFixed(3)})`;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+                }
+            });
             return;
         }
         // Light rain in front of everything, with splashes on the roof.
@@ -242,7 +319,7 @@ const arena={
         c.fillStyle=gradient(c,0,F-42,0,F,[[0,'#4a1c22'],[1,'#200b10']]);c.fillRect(0,F-42,W,42);
         c.fillStyle='rgba(255,255,255,.12)';c.fillRect(0,F-42,W,2);
         c.fillStyle='rgba(0,0,0,.45)';for(let x=0;x<W;x+=96)c.fillRect(x,F-42,2,42);
-        return {lamps,sign};
+        return {lamps,sign,W,F};
     },
     // The fence sits in front of the crowd, so it is painted on its own.
     overlay(c,W,H,F){
@@ -255,6 +332,28 @@ const arena={
         c.fillRect(0,top,W,5);c.fillRect(0,bottom-4,W,5);
         c.restore();
     },
+    // The far crowd on the top bleachers, under the audience: silhouettes that
+    // bob, pump their fists and wave lights, harder after a hit.
+    behind(c,v,front,data){
+        const t=v.state.tick,hype=data.hype??0;
+        for(const [row,base] of [[0,data.F-222],[1,data.F-168]]){
+            for(let i=0;i<data.W/26;i++){
+                const n=i+row*97,bx=i*26+hash(n)*10+(row?13:0),jump=Math.max(0,Math.sin(t*.25+n))*(2+hype*7);
+                const [x,y]=v.at(bx,base-jump),k=v.k,tall=(28+hash(n*3)*10)*k,body=row?'#1a1218':'#130d12';
+                c.fillStyle=body;
+                c.beginPath();c.moveTo(x-10*k,y);c.lineTo(x-9*k,y-tall+12*k);c.quadraticCurveTo(x,y-tall+6*k,x+9*k,y-tall+12*k);c.lineTo(x+10*k,y);c.closePath();c.fill();
+                c.beginPath();c.arc(x,y-tall+3*k,5.5*k,0,Math.PI*2);c.fill();
+                if(hash(n*7)<.35+hype*.4){
+                    const up=Math.sin(t*.3+n)>0?15:10,side=hash(n)<.5?-1:1;
+                    c.fillRect(x+side*7*k-1.5*k,y-tall-up*k+12*k,3.5*k,up*k);
+                    c.beginPath();c.arc(x+side*7*k,y-tall-up*k+11*k,2.5*k,0,Math.PI*2);c.fill();
+                }
+                if(hash(n*11)<.07){c.fillStyle=Math.floor(t/20+n)%2?'#ff5a6a':'#ffd24f';c.fillRect(x-12*k,y-tall-6*k,3*k,7*k);}
+                c.fillStyle='rgba(255,70,90,.22)';c.fillRect(x-10*k,y-tall+12*k,2*k,tall-12*k);
+                c.beginPath();c.arc(x-2*k,y-tall+2*k,3*k,Math.PI,Math.PI*1.5);c.fill();
+            }
+        }
+    },
     animate(c,v,front,data){
         const t=v.state.tick;
         if(front){
@@ -266,8 +365,33 @@ const arena={
             }
             return;
         }
+        // Hits fire up the place: hype rises on a hit and settles again.
+        if(v.state.events?.some(e=>e.kind==='hit'||e.kind==='ground-impact'))data.hype=1;
+        data.hype=Math.max(0,(data.hype??0)*.985);
+        // Camera flashes in the crowd, more of them when the hype is up.
+        for(let i=0;i<3+Math.round(data.hype*6);i++){
+            const slot=Math.floor(t/7)+i*31;if(hash(slot)>.22+data.hype*.3)continue;
+            const [x,y]=v.at(hash(slot*3)*data.W,data.F-240+hash(slot*5)*90);
+            glow(c,x,y,14*v.k,'rgba(255,255,255,.95)');c.fillStyle='#fff';c.fillRect(x-1,y-1,3,3);
+        }
         // The audience is drawn by the renderer before this; the fence goes over it.
         v.overlay(c);
+        // A spotlight roams the floor.
+        {
+            const sx=data.W/2+Math.sin(t*.009)*data.W*.28,[x,y]=v.at(sx,data.F+40),k=v.k;
+            c.save();c.globalCompositeOperation='lighter';
+            const g=c.createRadialGradient(x,y,0,x,y,140*k);g.addColorStop(0,'rgba(255,240,210,.2)');g.addColorStop(1,'rgba(255,240,210,0)');
+            c.fillStyle=g;c.beginPath();c.ellipse(x,y,160*k,34*k,0,0,Math.PI*2);c.fill();c.restore();
+        }
+        // Sparks drip from a lamp now and then.
+        data.lamps.forEach(([lx,ly],i)=>{
+            const cycle=(t+i*190)%420;if(cycle>40)return;
+            for(let s=0;s<6;s++){
+                const life=cycle/40,[x,y]=v.at(lx+(hash(s+i*7)-.5)*40*life,ly+10+life*life*260+s*6);
+                c.fillStyle=s%2?'#ffd27a':'#ff8a3a';c.globalAlpha=1-life;c.fillRect(x,y,2,2);
+            }
+            c.globalAlpha=1;
+        });
         // Lamps swing a little and throw light down onto the floor.
         data.lamps.forEach(([lx,ly],i)=>{
             const swing=Math.sin(t*.018+i*1.7)*6;
@@ -353,6 +477,14 @@ const ruins={
         c.beginPath();c.moveTo(statue[0]-18,statue[1]-70);c.lineTo(statue[0]-24,statue[1]-160);c.lineTo(statue[0]-34,statue[1]-200);
         c.lineTo(statue[0]-12,statue[1]-215);c.lineTo(statue[0]+14,statue[1]-215);c.lineTo(statue[0]+40,statue[1]-180);c.lineTo(statue[0]+28,statue[1]-176);
         c.lineTo(statue[0]+20,statue[1]-150);c.lineTo(statue[0]+20,statue[1]-70);c.closePath();c.fill();
+        // Braziers: stone bowls on pedestals; their fire burns in animate().
+        const braziers=[[1000,base],[1530,base]];
+        for(const [x,y] of braziers){
+            stone(x-12,y-64,24,64);stone(x-20,y-10,40,10);
+            c.fillStyle=gradient(c,x-30,0,x+30,0,[[0,'#d9a07a'],[1,'#5a3e4c']]);
+            c.beginPath();c.moveTo(x-32,y-70);c.lineTo(x+32,y-70);c.lineTo(x+20,y-86+28);c.lineTo(x-20,y-86+28);c.closePath();c.fill();
+            c.fillStyle='#2a1820';c.fillRect(x-30,y-74,60,5);
+        }
         // Ground: worn flagstones, rubble, grass.
         c.fillStyle=gradient(c,0,F-30,0,H,[[0,'#a9775e'],[.4,'#7a5050'],[1,'#3e2834']]);c.fillRect(0,F-30,W,H-F+30);
         floorLines(c,W,H,F,'#4a2e38',.5,6,24);
@@ -366,7 +498,8 @@ const ruins={
             c.stroke();
         }
         c.fillStyle='rgba(255,210,150,.55)';c.fillRect(0,F,W,2);
-        return {sun};
+        const banners=[[colonnade[0]+48,base-274],[colonnade[2]+48,base-274],[colonnade[6]+48,base-274]];
+        return {sun,braziers,banners,W,F};
     },
     animate(c,v,front,data){
         const t=v.state.tick;
@@ -382,6 +515,41 @@ const ruins={
                 c.lineTo(sx+Math.cos(angle+spread)*len,sy+Math.sin(angle+spread)*len);c.closePath();c.fill();
             }
             c.restore();
+            // Lit clouds drift slowly across the sky.
+            for(let i=0;i<5;i++){
+                const x=((hash(i*5+1)*data.W+t*(.04+.02*(i%3)))%(data.W+600))-300,y=60+hash(i*2)*150;
+                const [cx,cy]=v.at(x,y),k=v.k;
+                c.fillStyle='rgba(255,170,140,.22)';c.beginPath();c.ellipse(cx,cy,(110+hash(i)*80)*k,(9+hash(i*3)*6)*k,0,0,Math.PI*2);c.fill();
+                c.fillStyle='rgba(255,220,170,.18)';c.beginPath();c.ellipse(cx+10*k,cy+4*k,(80+hash(i)*50)*k,4*k,0,0,Math.PI*2);c.fill();
+            }
+            // Banners hang between the columns and flutter in the wind.
+            for(const [bx,by] of data.banners){
+                const k=v.k,len=120,w=34,pts=[];
+                for(let s=0;s<=10;s++){const d=s/10,wave=Math.sin(t*.07-d*4+bx)*7*d+Math.sin(t*.023)*4*d;pts.push([d,wave]);}
+                c.fillStyle='#8c1f2c';c.beginPath();
+                pts.forEach(([d,wave],s)=>{const [x,y]=v.at(bx-w/2+wave,by+d*len);s?c.lineTo(x,y):c.moveTo(x,y);});
+                for(let s=pts.length-1;s>=0;s--){const [d,wave]=pts[s];const [x,y]=v.at(bx+w/2+wave,by+d*len+(s===pts.length-1?-10:0));c.lineTo(x,y);}
+                c.closePath();c.fill();
+                c.fillStyle='rgba(255,190,140,.3)';const [hx,hy]=v.at(bx-w/2+pts[3][1],by);c.fillRect(hx,hy,4*k,len*k*.9);
+                const [ex,ey]=v.at(bx+pts[4][1],by+len*.38);
+                c.fillStyle='#e8b64a';c.beginPath();c.arc(ex,ey,8*k,0,Math.PI*2);c.fill();
+                c.fillStyle='#8c1f2c';c.beginPath();c.arc(ex,ey,4*k,0,Math.PI*2);c.fill();
+                const [rx,ry]=v.at(bx-w/2-4,by-4),[rx2]=v.at(bx+w/2+4,by);c.fillStyle='#3a2430';c.fillRect(rx,ry,rx2-rx,4*k);
+            }
+            // Brazier fire.
+            data.braziers.forEach(([bx,by],i)=>{
+                const [x,y]=v.at(bx,by-74),k=v.k;
+                glow(c,x,y-10*k,110*k,'rgba(255,150,60,.55)',.5+.15*Math.sin(t*.3+i));
+                for(let f=0;f<7;f++){
+                    const flick=hash(Math.floor(t/3)+f*13+i*50),h=(22+flick*26)*k,fx=x+(f-3)*6*k;
+                    c.fillStyle=f%3===0?'#fff0b0':f%2?'#ffb02a':'#ff5a1a';
+                    c.beginPath();c.moveTo(fx-6*k,y);c.quadraticCurveTo(fx+(flick-.5)*10*k,y-h*.6,fx+(flick-.5)*6*k,y-h);c.quadraticCurveTo(fx+4*k,y-h*.5,fx+6*k,y);c.closePath();c.fill();
+                }
+                for(let s=0;s<4;s++){
+                    const life=((t*.8+s*17+i*9)%60)/60,[sx,sy]=v.at(bx+Math.sin(life*7+s)*12,by-90-life*110);
+                    c.globalAlpha=1-life;c.fillStyle='#ffcf6a';c.fillRect(sx,sy,2,2);c.globalAlpha=1;
+                }
+            });
             // A few birds crossing the sky.
             c.strokeStyle='rgba(40,20,40,.8)';c.lineWidth=1.5;
             for(let i=0;i<5;i++){

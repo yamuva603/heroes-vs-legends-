@@ -1,7 +1,7 @@
 // Arcade front end: title menu -> hexagon character select -> stage select.
 // DOM-only wiring kept apart from app.mjs; it hands the finished choice back
 // through onStart and never touches the match itself.
-import {paintedThumbnail} from './core/stage-painters.mjs';
+import {paintedThumbnail,paintedBackdrop} from './core/stage-painters.mjs';
 
 export const MENU_MODES=[
     {id:'arcade',label:'Arcade',hint:'One player against the CPU',mode:'versus',cpu:true},
@@ -39,19 +39,95 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     const portrait=id=>asset('assets/portraits/'+id+'.png');
     root.replaceChildren();
 
+    // ---- Sound --------------------------------------------------------
+    // Short synth blips for moving, choosing and going back, at the
+    // project's effects volume. The context starts on the first key or click.
+    let audio=null;
+    const BLIPS={move:['square',700,700,.045,.035],ok:['square',520,1040,.11,.05],back:['triangle',420,200,.1,.06],
+        start:['sawtooth',180,900,.4,.045],pick:['square',330,990,.16,.05]};
+    function sfx(kind){
+        const volume=(project.audio?.master??1)*(project.audio?.effects??1);
+        if(!volume||typeof AudioContext==='undefined')return;
+        try{
+            audio??=new AudioContext();if(audio.state==='suspended')void audio.resume();
+            const [type,from,to,length,level]=BLIPS[kind],t=audio.currentTime;
+            const osc=audio.createOscillator(),gain=audio.createGain();
+            osc.type=type;osc.frequency.setValueAtTime(from,t);osc.frequency.exponentialRampToValueAtTime(to,t+length);
+            gain.gain.setValueAtTime(level*volume,t);gain.gain.exponentialRampToValueAtTime(.0001,t+length);
+            osc.connect(gain).connect(audio.destination);osc.start(t);osc.stop(t+length+.02);
+        }catch{}
+    }
+
+    // ---- Moving backdrop ----------------------------------------------
+    // The stages drift past behind every menu screen, one after another,
+    // with embers rising through them.
+    const backdrop=el('canvas','menu-backdrop');backdrop.width=480;backdrop.height=270;
+    const scenes=stages.map(item=>{
+        if(item.backdrop?.painter)return ()=>paintedBackdrop(item)?.canvas??null;
+        const src=item.backdrop?.image;if(!src)return null;
+        const img=new Image();img.src=asset(src);
+        return ()=>img.complete&&img.naturalWidth?img:null;
+    }).filter(Boolean);
+    const SCENE_MS=9000,FADE_MS=1400;
+    const embers=Array.from({length:46},(_,i)=>({x:(i*97)%480,speed:.18+(i*37%17)/40,size:1+i%2,hue:i%3}));
+    function drawScene(c,source,progress,alpha){
+        const w=source.naturalWidth??source.width,h=source.naturalHeight??source.height;
+        const sh=h*.92,sw=Math.min(w,sh*16/9),sx=(w-sw)*(.08+.84*progress);
+        c.globalAlpha=alpha;c.drawImage(source,sx,(h-sh)*.4,sw,sh,0,0,backdrop.width,backdrop.height);c.globalAlpha=1;
+    }
+    function drawBackdrop(now){
+        const c=backdrop.getContext('2d'),W=backdrop.width,H=backdrop.height;
+        c.imageSmoothingEnabled=false;c.fillStyle='#05070f';c.fillRect(0,0,W,H);
+        if(scenes.length){
+            const index=Math.floor(now/SCENE_MS),into=now%SCENE_MS;
+            const current=scenes[index%scenes.length](),previous=scenes[(index+scenes.length-1)%scenes.length]();
+            if(previous&&into<FADE_MS)drawScene(c,previous,1,1);
+            if(current)drawScene(c,current,into/SCENE_MS,into<FADE_MS&&previous?into/FADE_MS:1);
+        }
+        // Darken toward the edges so the menus read over any stage.
+        const shade=c.createRadialGradient(W/2,H*.45,H*.2,W/2,H*.45,W*.62);
+        shade.addColorStop(0,'rgba(6,8,20,.5)');shade.addColorStop(1,'rgba(4,5,12,.94)');
+        c.fillStyle=shade;c.fillRect(0,0,W,H);
+        for(const [i,e] of embers.entries()){
+            const y=H-((now*e.speed*.06+i*53)%(H+20)),x=e.x+Math.sin(now/900+i)*6;
+            c.globalAlpha=.35+.45*Math.abs(Math.sin(now/400+i));
+            c.fillStyle=['#ffb02a','#ff6a3a','#ffe7a0'][e.hue];c.fillRect(Math.round(x),Math.round(y),e.size,e.size);
+        }
+        c.globalAlpha=1;
+    }
+
     // ---- Title screen -------------------------------------------------
-    const title=el('div','menu-screen menu-title');
+    // Opens on PRESS START; the first key, click or pad button brings in the
+    // mode list. Two random fighters stand either side.
+    const title=el('div','menu-screen menu-title awaiting');
     const logo=el('div','menu-logo');
     logo.append(el('span','menu-logo-top','MYTHS'),el('span','menu-logo-amp','&'),el('span','menu-logo-bottom','MAYHEM'));
+    const press=el('p','menu-press','PRESS START');
     const list=el('div','menu-list');list.setAttribute('role','menu');
     const titleButtons=MENU_MODES.map((mode,index)=>{
         const button=el('button','menu-item');button.setAttribute('role','menuitem');
+        button.style.setProperty('--i',String(index));
         button.append(el('b','',mode.label),el('small','',mode.hint));
-        button.onmouseenter=()=>{titleIndex=index;paintTitle();};
-        button.onclick=()=>{titleIndex=index;pickMode();};
+        button.onmouseenter=()=>{if(titleIndex!==index&&!title.classList.contains('awaiting'))sfx('move');titleIndex=index;paintTitle();};
+        button.onclick=event=>{event.stopPropagation();titleIndex=index;pickMode();};
         list.append(button);return button;
     });
-    title.append(logo,list,el('p','menu-help','W / S or arrows to move · Enter or U to choose'));
+    const heroes=[0,1].map(side=>{const canvas=el('canvas','menu-hero menu-hero-'+(side?'right':'left'));canvas.width=320;canvas.height=300;return {canvas,fighter:null};});
+    const middle=el('div','menu-title-middle');
+    middle.append(logo,press,list,el('p','menu-help','W / S or arrows to move · Enter or U to choose'));
+    title.append(heroes[0].canvas,middle,heroes[1].canvas);
+    title.onclick=()=>wake();
+    function wake(){
+        if(!title.classList.contains('awaiting'))return false;
+        title.classList.remove('awaiting');sfx('start');
+        titleButtons[titleIndex].focus({preventScroll:true});
+        return true;
+    }
+    function rollHeroes(){
+        const pool=[...fighters];
+        heroes.forEach(hero=>{hero.fighter=pool.splice(Math.floor(Math.random()*pool.length),1)[0]??fighters[0];});
+        heroes.forEach(hero=>{hero.canvas.style.animation='none';void hero.canvas.offsetWidth;hero.canvas.style.animation='';});
+    }
 
     // ---- Character select ---------------------------------------------
     const select=el('div','menu-screen menu-select');
@@ -113,21 +189,29 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     stageFoot.append(stageBack,fight);
     stage.append(stageHead,versus,stageRow,stageFoot);
 
-    root.append(title,select,stage);
+    // ---- Versus splash -------------------------------------------------
+    // Versus and team modes slam both sides together before the fight.
+    const splash=el('div','menu-screen menu-splash');
+    let splashTimer=0,launching=null;
+
+    root.append(backdrop,title,select,stage,splash);
 
     // ---- Flow ---------------------------------------------------------
     const perSide=()=>choice.team?2:1;
     const picking=()=>picks[0].length<perSide()?0:1;
     function show(name){
-        screen=name;
-        title.hidden=name!=='title';select.hidden=name!=='select';stage.hidden=name!=='stage';
-        if(name==='title')paintTitle();
-        if(name==='select'){paintSelect();loop();}
+        const from=screen;screen=name;
+        title.hidden=name!=='title';select.hidden=name!=='select';stage.hidden=name!=='stage';splash.hidden=name!=='splash';
+        if(name==='title'){if(from!=='title'||!heroes[0].fighter)rollHeroes();paintTitle();}
+        if(name==='select')paintSelect();
         if(name==='stage')paintStage();
+        loop();
     }
     function pickMode(){
+        title.classList.remove('awaiting');
         choice=MENU_MODES[titleIndex];
         if(choice.id==='studio'){onStudio?.();return;}
+        sfx('ok');
         picks=[[],[]];cursor=Math.max(0,entries.findIndex(entry=>entry.id===picks[0][0]));
         show('select');
     }
@@ -142,12 +226,15 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         const side=picking();
         if(entry!==RANDOM&&picks[side].includes(entry.id))return; // a team needs two different fighters
         picks[side].push(resolve(entry,side));
+        sfx('pick');
+        cells[cursor].classList.remove('picked');void cells[cursor].offsetWidth;cells[cursor].classList.add('picked');
         // Arcade: the ladder picks the CPU opponents, on the only playable stage.
         if(choice.id==='arcade'){start();return;}
         if(picks[1].length===perSide()){show('stage');return;}
         paintSelect();
     }
     function goBack(){
+        if(screen==='select'||screen==='stage')sfx('back');
         if(screen==='stage'){picks[1].pop();show('select');return;}
         if(screen==='select'){
             const side=picks[1].length?1:0;
@@ -157,12 +244,35 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     }
     function start(){
         const [p1,p2]=picks;
-        onStart({mode:choice.mode,menu:choice.id,cpu:!!choice.cpu,ids:[p1[0],p2[0]],
-            teams:choice.team?[p1,p2]:null,stageId:stages[stageIndex]?.id});
+        const picked={mode:choice.mode,menu:choice.id,cpu:!!choice.cpu,ids:[p1[0],p2[0]],
+            teams:choice.team?[p1,p2]:null,stageId:stages[stageIndex]?.id};
+        // Arcade has its own VS card and training goes straight in.
+        if(choice.id==='arcade'||choice.mode.includes('training')){sfx('start');onStart(picked);return;}
+        launching=picked;paintSplash();show('splash');sfx('start');
+        clearTimeout(splashTimer);splashTimer=setTimeout(launch,1500);
+    }
+    function launch(){
+        clearTimeout(splashTimer);
+        const picked=launching;launching=null;
+        if(picked)onStart(picked);
     }
 
     // ---- Painting -----------------------------------------------------
     function paintTitle(){titleButtons.forEach((button,index)=>button.classList.toggle('active',index===titleIndex));}
+    function paintSplash(){
+        const stageName=stages[stageIndex]?.name??'';
+        const sidesView=[0,1].map(side=>{
+            const team=el('div','menu-splash-side menu-splash-p'+(side+1));
+            picks[side].forEach((id,slot)=>{
+                const card=el('div','menu-splash-portrait'+(slot?' partner':''));
+                card.style.setProperty('--tint',spec(id)?.color??'#66e8e3');
+                const img=el('img');img.src=portrait(id);img.alt='';card.append(img);team.append(card);
+            });
+            team.append(el('b','menu-splash-name',picks[side].map(id=>spec(id)?.name??id).join(' + ')),el('small','',sideLabel(side)));
+            return team;
+        });
+        splash.replaceChildren(sidesView[0],el('span','menu-splash-vs','VS'),sidesView[1],el('p','menu-splash-stage',stageName),el('div','menu-splash-flash'));
+    }
     const spec=id=>fighters.find(fighter=>fighter.id===id);
     function sideLabel(side){
         if(side===1&&choice.cpu)return 'CPU';
@@ -213,21 +323,24 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         const sentence=String(text).split(/(?<=\.)\s/)[0];
         return sentence.length>150?sentence.slice(0,147)+'…':sentence;
     }
-    // Idle animation in each side panel, mirrored for P2.
+    // One animation loop while the menu shows: the moving backdrop, the title
+    // fighters and the idle animation in each side panel, mirrored for P2.
     const images=new Map();
     const image=src=>{let img=images.get(src);if(!img){img=new Image();img.src=asset(src);images.set(src,img);}return img.complete&&img.naturalWidth?img:null;};
     function loop(){
         cancelAnimationFrame(animation);
         const started=performance.now();
         const frame=()=>{
-            if(screen!=='select'||root.hidden)return;
-            const tick=Math.floor((performance.now()-started)/1000*60);
-            sides.forEach((view,side)=>drawIdle(view.canvas,view.shown,tick,side));
+            if(root.hidden)return;
+            const now=performance.now(),tick=Math.floor((now-started)/1000*60);
+            drawBackdrop(now);
+            if(screen==='title')heroes.forEach((hero,side)=>drawIdle(hero.canvas,hero.fighter,tick,side,1.6));
+            if(screen==='select')sides.forEach((view,side)=>drawIdle(view.canvas,view.shown,tick,side));
             animation=requestAnimationFrame(frame);
         };
         frame();
     }
-    function drawIdle(canvas,fighter,tick,side){
+    function drawIdle(canvas,fighter,tick,side,zoom=1.12){
         const c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);
         if(!fighter)return;
         const frames=fighter.animations?.idle?.frames??[];
@@ -235,7 +348,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         let t=tick%total,current=frames[0];
         for(const f of frames){if(t<(f.ticks??6)){current=f;break;}t-=f.ticks??6;}
         const img=current&&image(current.image);if(!img)return;
-        const scale=(fighter.scale??1)*1.12,[ax,ay]=current.anchor??[img.width/2,img.height];
+        const scale=(fighter.scale??1)*zoom,[ax,ay]=current.anchor??[img.width/2,img.height];
         c.save();c.imageSmoothingEnabled=!!fighter.smoothSprites;
         c.translate(canvas.width/2,canvas.height-8);if(side)c.scale(-1,1);
         c.drawImage(img,-ax*scale,-ay*scale,img.width*scale,img.height*scale);
@@ -256,7 +369,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
             const score=len*(2-along);
             if(score<bestScore){bestScore=score;best=index;}
         });
-        if(best>=0){cursor=best;paintSelect();}
+        if(best>=0){cursor=best;sfx('move');paintSelect();}
     }
     function onKey(event){
         if(root.hidden||event.repeat&&nav[event.code]==='ok')return;
@@ -266,19 +379,25 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         act(action);
     }
     function act(action){
+        if(screen==='splash'){if(action==='ok'||action==='back')launch();return;}
         if(screen==='title'){
+            if(wake())return;
+            const before=titleIndex;
             if(action==='up')titleIndex=(titleIndex+MENU_MODES.length-1)%MENU_MODES.length;
             if(action==='down')titleIndex=(titleIndex+1)%MENU_MODES.length;
+            if(titleIndex!==before)sfx('move');
             if(action==='ok')pickMode();else paintTitle();
             titleButtons[titleIndex].focus({preventScroll:true});
         }else if(screen==='select'){
             if(action==='ok')confirmPick();else if(action==='back')goBack();else moveCursor(action);
         }else if(screen==='stage'){
+            const before=stageIndex;
             if(action==='left')stageIndex=Math.max(0,stageIndex-1);
             if(action==='right')stageIndex=Math.min(stages.length-1,stageIndex+1);
             // The cards sit two to a row.
             if(action==='up'&&stageIndex>=2)stageIndex-=2;
             if(action==='down'&&stageIndex+2<stages.length)stageIndex+=2;
+            if(stageIndex!==before)sfx('move');
             if(action==='ok')start();else if(action==='back')goBack();else paintStage();
         }
     }

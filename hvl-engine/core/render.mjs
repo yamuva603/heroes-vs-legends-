@@ -3,6 +3,7 @@ import {alterImage} from './alter-form.mjs';
 import {createFx} from './fx.mjs';
 import {drawTrainingRig} from './training-rig.mjs';
 import {paintedBackdrop} from './stage-painters.mjs';
+import {audienceSheet,personLook} from './audience-looks.mjs';
 
 export function assetCache(request=()=>new Image()) {
     const images=new Map(),failures=new Map();
@@ -518,7 +519,8 @@ export function renderGame(canvas, cache){
             stagePixels=Object.assign(document.createElement('canvas'),{width:w,height:h});
         const p=stagePixels.getContext('2d');
         p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,w,h);p.setTransform(1/P,0,0,1/P,0,0);
-        p.save();art.painter.animate?.(p,{...view,overlay:()=>view.overlay(c)},front,art.data);p.restore();
+        const draw=front==='behind'?(...args)=>art.painter.behind(...args):art.painter.animate;
+        p.save();draw?.(p,{...view,overlay:()=>view.overlay(c)},front===true,art.data);p.restore();
         c.save();c.imageSmoothingEnabled=false;c.setTransform(1,0,0,1,0,0);c.drawImage(stagePixels,0,0,w*P,h*P);c.restore();
     }
     function drawLayers(stage,foreground){
@@ -640,21 +642,6 @@ export function renderGame(canvas, cache){
             c.fillRect(0,0,W,H);
             c.drawImage(backdropImage,0,0,sourceWidth,sourceFloor,left,0,span,floorLine);
             c.drawImage(backdropImage,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,H-floorLine);
-            const audience=stage.audience,peopleImage=audience&&cache(audience.image);
-            if(peopleImage){
-                const railY=Math.round(floorLine*audience.rail/backdrop.floor);
-                const feetY=floorLine*audience.baseline/backdrop.floor;
-                c.save();
-                c.beginPath();c.rect(0,0,W,railY);c.clip();
-                for(const person of audience.people){
-                    const pose=audiencePose(person,stage,state.tick,cheer);
-                    const frame=audience.clips[person.clip][pose.frame];
-                    sprite(c,{...frame,image:audience.image},screenX(pose.x),feetY+pose.bob,
-                        person.facing,person.scale*zoom,cache);
-                }
-                c.restore();
-            }
-            drawLayers(stage,false);
             if(art){
                 // Painted stages move: at() turns backdrop pixels into screen pixels.
                 const kx=span/sourceWidth,ky=floorLine/sourceFloor,kf=(H-floorLine)/(sourceHeight-sourceFloor);
@@ -663,8 +650,27 @@ export function renderGame(canvas, cache){
                     ctx.drawImage(art.overlay,0,0,sourceWidth,sourceFloor,left,0,span,floorLine);
                     ctx.drawImage(art.overlay,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,H-floorLine);};
                 stageView={...fxView,k:kx,at,overlay};
-                animateStage(art,stageView,false);
+                // A painter's behind() layer sits under the audience (a far crowd).
+                if(art.painter.behind)animateStage(art,stageView,'behind');
             }
+            const audience=stage.audience,peopleImage=audience&&cache(audience.image);
+            if(peopleImage){
+                const railY=Math.round(floorLine*audience.rail/backdrop.floor);
+                const feetY=floorLine*audience.baseline/backdrop.floor;
+                c.save();
+                c.beginPath();c.rect(0,0,W,railY);c.clip();
+                // Each spectator wears their own outfit (core/audience-looks.mjs).
+                audience.people.forEach((person,index)=>{
+                    const pose=audiencePose(person,stage,state.tick,cheer);
+                    const frame=audience.clips[person.clip][pose.frame];
+                    const sheet=audienceSheet(peopleImage,personLook(person,index));
+                    sprite(c,{...frame,image:audience.image},screenX(pose.x),feetY+pose.bob,
+                        person.facing,person.scale*zoom,()=>sheet);
+                });
+                c.restore();
+            }
+            drawLayers(stage,false);
+            if(art)animateStage(art,stageView,false);
         }
         fx.stageBack(c,fxView);
         for(const assist of state.assists??[]){
