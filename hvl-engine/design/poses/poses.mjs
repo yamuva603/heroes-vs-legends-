@@ -58,6 +58,39 @@ export function attackPlan(move,frameCount,contact){
     return plan;
 }
 
+// How many drawings the sprite standard asks for in states that are not attacks.
+export const STATE_DRAWINGS={idle:8,walk:8,'back-walk':8,jump:3,rise:2,'recovery-roll':2};
+
+// The most telling frame of a one-drawing state: the pose farthest from where
+// the clip starts (a hit at full recoil, a crouch at the bottom, a knockdown
+// lying flat), summed over every joint relative to the hips.
+export function extremeFrame(library,clip){
+    const P=library.points,frames=library.clips[clip].frames,hips=P.indexOf('Hips');
+    const shape=f=>f.map(([x,y])=>[x-f[hips][0],y-f[hips][1]]);
+    const start=shape(frames[0]);
+    const change=f=>{const s=shape(f);return s.reduce((sum,[x,y],i)=>sum+Math.hypot(x-start[i][0],y-start[i][1]),0)+Math.abs(f[hips][1]-frames[0][hips][1]);};
+    let best=0;
+    frames.forEach((f,i)=>{if(change(f)>change(frames[best]))best=i;});
+    return best;
+}
+
+// Clip frames for a state that is not an attack, with their file names:
+// loops evenly spread, a jump as rising, peak and falling (the peak is where
+// the hips are highest), two-drawing states at a third and two thirds, and
+// one-drawing states on their most telling frame.
+export function statePlan(library,clip,state){
+    const frames=library.clips[clip].frames,M=frames.length,count=STATE_DRAWINGS[state]??1;
+    let picks;
+    if(state==='jump'){
+        const hips=library.points.indexOf('Hips');
+        let peak=0;frames.forEach((f,i)=>{if(f[hips][1]<frames[peak][hips][1])peak=i;});
+        picks=[Math.round(peak/2),peak,Math.round((peak+M-1)/2)];
+    }else if(count===1)picks=[extremeFrame(library,clip)];
+    else if(count===2)picks=[Math.round((M-1)/3),Math.round(2*(M-1)/3)];
+    else picks=spread([...Array(M).keys()],count);
+    return picks.map((frame,i)=>({frame,name:`${state}-${i+1}.png`}));
+}
+
 // File names the sprite standard uses for a phase's drawings.
 export function phaseNames(state,phase,count){
     return Array.from({length:count},(_,i)=>`${state}-${phase}${i?'-'+(i+1):''}.png`);

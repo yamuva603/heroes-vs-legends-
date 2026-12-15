@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {contactFrame,attackPlan,phaseNames,placement,spread,PHASES,MAX_PER_PHASE} from '../design/poses/poses.mjs';
+import {contactFrame,attackPlan,statePlan,extremeFrame,phaseNames,placement,spread,PHASES,MAX_PER_PHASE,STATE_DRAWINGS} from '../design/poses/poses.mjs';
 
 const read=path=>JSON.parse(readFileSync(new URL(path,import.meta.url)));
 const project=read('../project.json');
@@ -61,4 +61,30 @@ test('guides are named and placed as the sprite standard asks',()=>{
     for(const file of ['poses.html','export-joints.py'])
         assert(existsSync(new URL('../design/poses/'+file,import.meta.url)),file);
     assert.match(readFileSync(new URL('../docs/SPRITE_STANDARD.md',import.meta.url),'utf8'),/design\/poses\/poses\.html/);
+});
+
+test('states that are not attacks get the drawings the standard asks for',()=>{
+    const names=(clip,state)=>statePlan(library,clip,state).map(p=>p.name);
+    assert.deepEqual(names('idle','idle'),Array.from({length:8},(_,i)=>`idle-${i+1}.png`));
+    assert.equal(STATE_DRAWINGS.walk,8);
+    // Jump: rising, peak (hips highest), falling, in order.
+    const jump=statePlan(library,'jump','jump').map(p=>p.frame);
+    const hips=library.points.indexOf('Hips'),y=i=>library.clips.jump.frames[i][hips][1];
+    assert.equal(jump.length,3);
+    assert(jump[0]<jump[1]&&jump[1]<jump[2]);
+    assert.equal(y(jump[1]),Math.min(...library.clips.jump.frames.map(f=>f[hips][1])));
+    assert.equal(statePlan(library,'rise','rise').length,2);
+    // One-drawing states use their most telling pose: a knockdown lying flat.
+    const down=library.clips.knockdown.frames[extremeFrame(library,'knockdown')];
+    const head=down[library.points.indexOf('Head')][1],feet=down[library.points.indexOf('RightFoot')][1];
+    assert(Math.abs(head-feet)<40,'knockdown pose is lying down');
+    assert.deepEqual(names('hit','hit'),['hit-1.png']);
+});
+
+test('the intake page overlays each delivered frame with its pose guide',()=>{
+    const intake=readFileSync(new URL('../design/intake.html',import.meta.url),'utf8');
+    assert.match(intake,/poses\/\$\{fighter\.id\}\/\$\{name\}/);
+    assert.match(intake,/id="guides"/);
+    for(const name of ['lp-contact.png','idle-1.png','pulse-beam-contact.png','knockdown-1.png'])
+        assert(existsSync(new URL('../design/poses/pulseforge-reactor/'+name,import.meta.url)),name);
 });

@@ -13,7 +13,7 @@
     h2{margin:0 0 6px;font-size:14px;color:#ffd35a;display:flex;gap:10px;align-items:baseline}
     h2 small{color:#9fb0c8;font-weight:normal}
     .row{display:flex;flex-wrap:wrap;gap:8px}
-    figure{margin:0;width:260px;background:#262d39;border:1px solid #333d4d;border-radius:4px;overflow:hidden}
+    figure{margin:0;width:260px;position:relative;background:#262d39;border:1px solid #333d4d;border-radius:4px;overflow:hidden}
     figure.fail{border-color:#c8484d}figure.pass{border-color:#3c8a5a}
     figure canvas{display:block;width:260px;image-rendering:pixelated;
         background:repeating-conic-gradient(#4a5160 0 25%,#3d4350 0 50%) 0 0/16px 16px}
@@ -22,11 +22,14 @@
     .issue{color:#ff9a9e}.ok{color:#8fe0a8}.note{color:#9fb0c8}
     pre{background:#10151d;border:1px solid #2c3442;padding:8px;max-height:320px;overflow:auto;font-size:11px}
     .empty{color:#9fb0c8}
+    .guide{position:absolute;left:0;top:0;width:260px;opacity:.55;pointer-events:none}
+    body.no-guides .guide{display:none}
 </style>
 </head>
 <body>
 <header><b>Frame intake</b>
     <label>Fighter <select id="fighter"></select></label>
+    <label title="Overlay the pose reference (design/poses) for each delivered frame"><input type="checkbox" id="guides" checked> Pose guides</label>
     <span id="status">loading…</span>
     <span class="note">Rules: docs/SPRITE_STANDARD.md · drop frames in design/incoming/&lt;fighter-id&gt;/</span>
 </header>
@@ -34,7 +37,7 @@
 <script type="module">
 // Finds frames delivered to design/incoming/<fighter-id>/ by their standard
 // names, checks each one (design/intake.mjs) over a faint copy of the frame it
-// would replace, and builds the clips they would become. Exposes
+// would replace, with its pose reference (design/poses) on top when there is one, and builds the clips they would become. Exposes
 // window.intakeReport, window.intakePlan and window.intakeDone for Claude.
 import {candidateNames,isAirborne,analyzeFrame,checkFrame,planAttack,planLoop,groupPhases,missingPhases} from './intake.mjs';
 
@@ -46,6 +49,8 @@ const fighter=fighters.find(character=>character.id===id)??fighters[0];
 const select=document.getElementById('fighter'),report=document.getElementById('report'),status=document.getElementById('status');
 for(const character of fighters)select.append(new Option(`${character.name} (${character.id})`,character.id,false,character.id===fighter.id));
 select.onchange=()=>{params.set('fighter',select.value);location.search=params;};
+const guideToggle=document.getElementById('guides');
+guideToggle.onchange=()=>document.body.classList.toggle('no-guides',!guideToggle.checked);
 
 const bust='?'+Date.now();
 const loadImage=async src=>{const image=new Image();image.src=src;await image.decode();return image;};
@@ -81,7 +86,7 @@ const effects=(manifest.effects??[]).map(name=>`effects/${name}`);
 const result={fighter:fighter.id,canvas,folder,standHeight,states:{},effects:[],ok:true};
 const plan={fighter:fighter.id,copies:[],animations:{}};
 
-function frameCard(label,image,issues,reference){
+function frameCard(label,image,issues,reference,guide=null){
     const fig=document.createElement('figure');fig.className=issues.length?'fail':'pass';
     const view=document.createElement('canvas');view.width=canvas.width;view.height=canvas.height;
     const x=view.getContext('2d');
@@ -92,6 +97,12 @@ function frameCard(label,image,issues,reference){
     cap.innerHTML=`<code>${label}</code>`;
     for(const issue of issues){const p=document.createElement('span');p.className='issue';p.textContent='✗ '+issue.text;cap.append(p);}
     if(!issues.length){const p=document.createElement('span');p.className='ok';p.textContent='✓ passes';cap.append(p);}
+    if(guide){
+        // The pose reference this frame was drawn from, over the drawing (design/poses).
+        const over=document.createElement('canvas');over.width=canvas.width;over.height=canvas.height;over.className='guide';
+        over.getContext('2d').drawImage(guide,0,0);fig.append(view,over,cap);
+        const p=document.createElement('span');p.className='note';p.textContent='pose guide overlaid';cap.append(p);return fig;
+    }
     fig.append(view,cap);return fig;
 }
 async function check(path,{state,idle=false}){
@@ -114,10 +125,12 @@ for(const state of states){
     const entry={files:{},issues:stateIssues};
     for(const [k,name] of files.entries()){
         const {image,issues}=await check(`${incoming}/${name}`,{state,idle:state==='idle'&&k===0});
+        const guide=await loadImage(`poses/${fighter.id}/${name}${bust}`).catch(()=>null);
         if(alterFound&&!alterFound.has(name))issues.push({level:'error',text:`no alter copy (alter/${name})`});
         entry.files[name]=issues.map(issue=>issue.text);
         total++;if(issues.length)failed++;
-        row.append(frameCard(name,image,issues,reference));
+        entry.guides=(entry.guides??0)+(guide?1:0);
+        row.append(frameCard(name,image,issues,reference,guide));
     }
     const ok=!stateIssues.length&&Object.values(entry.files).every(list=>!list.length);
     entry.ok=ok;result.states[state]=entry;if(!ok)result.ok=false;

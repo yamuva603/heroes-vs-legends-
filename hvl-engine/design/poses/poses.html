@@ -32,7 +32,7 @@
 <main id="main"></main>
 <script type="module">
 import {analyzeFrame} from '../intake.mjs';
-import {attackPlan,contactFrame,phaseNames,guideCanvas,PHASES} from './poses.mjs';
+import {attackPlan,contactFrame,statePlan,phaseNames,guideCanvas,PHASES} from './poses.mjs';
 
 const NORMALS=['lp','hp','lk','hk','crouch-lp','crouch-hp','crouch-lk','crouch-hk','air-lp','air-hp','air-lk','air-hk'];
 const json=url=>fetch(url,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(url+' '+r.status);return r.json();});
@@ -71,8 +71,8 @@ function guidesFor(fighter,canvas,state){
                 caption:`${clip} frame ${frame+1}/${frames} · ticks ${ticks[0]}–${ticks.at(-1)}${frame===hit.frame?` · contact (${hit.striker.replace(/Middle4|_End/,'')})`:''}`};
         }));
     }
-    return library.clips[clip].frames.map((_,i)=>({name:`${state}-${i+1}.png`,
-        canvas:guideCanvas(document,library,clip,i,canvas,`${state}-${i+1}.png`),caption:`${clip} frame ${i+1}/${frames}`}));
+    return statePlan(library,clip,state).map(({frame,name})=>({name,
+        canvas:guideCanvas(document,library,clip,frame,canvas,name),caption:`${clip} frame ${frame+1}/${frames}`}));
 }
 
 async function render(){

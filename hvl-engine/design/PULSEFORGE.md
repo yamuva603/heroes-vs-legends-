@@ -17,13 +17,17 @@ still need dedicated hand-drawn art:
 - **Normals**: a pulled-back cross-punch wind-up (Piston Cross borrows
   `beam-load`) and a high kick chamber (Arc Kick borrows `knee`).
 
-## Normal attacks redraw from pose references (2026-12-15)
-Redraw all 12 normal attacks over the pose guides in
-[`design/poses/pulseforge-reactor/`](poses/pulseforge-reactor/) (overview:
-`pulseforge-reactor-normals.png`; live page:
-[`design/poses/poses.html?fighter=pulseforge-reactor`](poses/poses.html)).
-States: lp, hp, lk, hk, crouch-lp, crouch-hp, crouch-lk, crouch-hk, air-lp,
-air-hp, air-lk, air-hk (96 drawings).
+## Full redraw from pose references (2026-12-15)
+Redraw every state over the pose guides in
+[`design/poses/pulseforge-reactor/`](poses/pulseforge-reactor/), 218 drawings
+for 40 states. Overview sheets: `pulseforge-reactor-normals.png` (12 normals,
+96), `pulseforge-reactor-specials.png` (specials and throws, 79) and
+`pulseforge-reactor-movement.png` (movement, guard and reactions, 43). Live
+page: [`design/poses/poses.html?fighter=pulseforge-reactor&show=all`](poses/poses.html).
+The normals come first if the set is split.
+- **Pulse Blast** follows the Studio's two-handed `blast` clip, not the
+  crouched wind-up and rising uppercut described above: check which one the
+  move should be before drawing it.
 - One drawing per guide, same file name (`lp-startup.png`, `lp-contact.png`,
   `lp-recovery-2.png`, …), delivered to `design/incoming/pulseforge-reactor/`.
 - Follow the guide's pose, limb positions and foot placement; draw Pulseforge
