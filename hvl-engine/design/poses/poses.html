@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pose references</title>
+<style>
+    body{margin:0;background:#1b1f27;color:#dfe5ee;font:13px/1.4 system-ui,sans-serif}
+    header{padding:10px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #2c3442}
+    header b{font-size:15px}
+    select{background:#10151d;color:inherit;border:1px solid #3a4558;padding:3px 6px}
+    #status{color:#9fb0c8}
+    main{padding:10px 14px;display:grid;gap:18px}
+    h2{margin:0 0 6px;font-size:14px;color:#ffd35a;display:flex;gap:10px;align-items:baseline}
+    h2 small{color:#9fb0c8;font-weight:normal}
+    h3{margin:4px 0;font-size:12px;color:#9fb0c8;font-weight:normal}
+    .row{display:flex;flex-wrap:wrap;gap:8px}
+    figure{margin:0;width:260px;background:#262d39;border:1px solid #333d4d;border-radius:4px;overflow:hidden}
+    figure canvas{display:block;width:260px;background:#11151c}
+    figcaption{padding:5px 7px;display:flex;justify-content:space-between;gap:6px}
+    figcaption code{font-size:12px;color:#fff}
+    a{color:#8fc8ff}
+    .note{color:#9fb0c8;max-width:900px}
+</style>
+</head>
+<body>
+<header>
+    <b>Pose references</b>
+    <label>Fighter <select id="fighter"></select></label>
+    <label>Show <select id="show"><option value="normals">Normal attacks</option><option value="attacks">All attacks</option><option value="all">Every state</option></select></label>
+    <span id="status">loading…</span>
+</header>
+<main id="main"></main>
+<script type="module">
+import {analyzeFrame} from '../intake.mjs';
+import {attackPlan,contactFrame,phaseNames,guideCanvas,PHASES} from './poses.mjs';
+
+const NORMALS=['lp','hp','lk','hk','crouch-lp','crouch-hp','crouch-lk','crouch-hk','air-lp','air-hp','air-lk','air-hk'];
+const json=url=>fetch(url,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(url+' '+r.status);return r.json();});
+const [project,clips,library]=await Promise.all([json('../../project.json'),json('clips.json'),json('joints.json')]);
+const fighters=project.characters.filter(c=>clips.fighters[c.id]);
+const pick=document.getElementById('fighter'),show=document.getElementById('show'),main=document.getElementById('main');
+for(const c of fighters)pick.add(new Option(`${c.name} (${c.id})`,c.id));
+const params=new URLSearchParams(location.search);
+pick.value=params.get('fighter')??'pulseforge-reactor';
+show.value=params.get('show')??'normals';
+
+const image=src=>new Promise((ok,fail)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>fail(Error(src));i.src='../../'+src.replace(/^\.\//,'');});
+
+// The fighter's canvas, ground point and standing height, read from its idle frame.
+async function canvasOf(fighter){
+    const frame=fighter.animations.idle.frames[0];
+    const img=await image(frame.image);
+    const [sx,sy,w,h]=frame.crop??[0,0,img.naturalWidth,img.naturalHeight];
+    const c=Object.assign(document.createElement('canvas'),{width:w,height:h}).getContext('2d');
+    c.drawImage(img,sx,sy,w,h,0,0,w,h);
+    const stats=analyzeFrame(c.getImageData(0,0,w,h));
+    return {width:w,height:h,ground:[...frame.anchor],standHeight:stats.standing};
+}
+
+// Every guide a fighter state needs, as [{name,canvas,caption}] in order.
+function guidesFor(fighter,canvas,state){
+    const clip=clips.fighters[fighter.id][state];
+    const frames=library.clips[clip].frames.length;
+    const move=fighter.moves?.[state];
+    if(move?.startup!=null){
+        const hit=contactFrame(library,clip);
+        const plan=attackPlan(move,frames,hit.frame);
+        return PHASES.flatMap(phase=>phaseNames(state,phase,plan[phase].length).map((name,i)=>{
+            const {frame,ticks}=plan[phase][i];
+            return {name,phase,canvas:guideCanvas(document,library,clip,frame,canvas,name),
+                caption:`${clip} frame ${frame+1}/${frames} · ticks ${ticks[0]}–${ticks.at(-1)}${frame===hit.frame?` · contact (${hit.striker.replace(/Middle4|_End/,'')})`:''}`};
+        }));
+    }
+    return library.clips[clip].frames.map((_,i)=>({name:`${state}-${i+1}.png`,
+        canvas:guideCanvas(document,library,clip,i,canvas,`${state}-${i+1}.png`),caption:`${clip} frame ${i+1}/${frames}`}));
+}
+
+async function render(){
+    const fighter=fighters.find(c=>c.id===pick.value);
+    const canvas=await canvasOf(fighter);
+    const map=clips.fighters[fighter.id];
+    const states=show.value==='normals'?NORMALS.filter(s=>map[s]):
+        show.value==='attacks'?Object.keys(map).filter(s=>fighter.moves?.[s]?.startup!=null):Object.keys(map);
+    main.replaceChildren(Object.assign(document.createElement('p'),{className:'note',innerHTML:
+        `Drawing guides from the Motion Studio mannequin motion, on ${fighter.name}'s ${canvas.width} × ${canvas.height} canvas: `+
+        `ground row ${canvas.ground[1]} (yellow) and standing height ${canvas.standHeight} px (green). Lighter limbs are nearer the camera. `+
+        `Each attack lists the clip frames that play during its startup, contact and recovery ticks, named as the sprite standard asks. `+
+        `Draw ${fighter.name} over them, facing right, and deliver to <code>design/incoming/${fighter.id}/</code>.`}));
+    for(const state of states){
+        const section=document.createElement('section');
+        const move=fighter.moves?.[state];
+        section.innerHTML=`<h2>${move?.name??state}<small>${state} · clip ${map[state]}${move?.startup!=null?` · ${move.startup}/${move.active}/${move.recovery} ticks`:''}</small></h2>`;
+        const row=document.createElement('div');row.className='row';
+        for(const g of guidesFor(fighter,canvas,state)){
+            const fig=document.createElement('figure');
+            const a=Object.assign(document.createElement('a'),{href:g.canvas.toDataURL('image/png'),download:g.name,textContent:'png'});
+            const cap=document.createElement('figcaption');
+            cap.innerHTML=`<span><code>${g.name}</code><br><span class="note">${g.caption}</span></span>`;cap.append(a);
+            fig.append(g.canvas,cap);row.append(fig);
+        }
+        section.append(row);main.append(section);
+    }
+    document.getElementById('status').textContent=`${states.length} states`;
+    window.poseGuides={fighter:fighter.id,canvas,states,
+        files:()=>states.flatMap(s=>guidesFor(fighter,canvas,s)).map(g=>({name:g.name,png:g.canvas.toDataURL('image/png')}))};
+}
+pick.onchange=show.onchange=()=>{history.replaceState(null,'',`?fighter=${pick.value}&show=${show.value}`);render();};
+render();
+</script>
+</body>
+</html>

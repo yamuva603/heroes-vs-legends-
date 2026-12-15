@@ -49,6 +49,23 @@ Vera Strike, Guy and Pulseforge Reactor use the older 320 × 256 canvas with
 the ground point at (144, 236). Frames for those fighters keep their existing
 canvas; the intake page reads each fighter's canvas from its current idle frame.
 
+### Pose references
+
+[`design/poses/poses.html`](../design/poses/poses.html) shows what to draw for
+each state of a fighter. It takes the Motion Studio mannequin motion for that
+state, places it on the fighter's own canvas (ground row, standing height),
+and lists the frames that play during the move's startup, contact and
+recovery ticks under the file names below. Draw the fighter over these
+guides; the mannequin is a reference for pose, timing and foot placement, not
+art to trace into the frame or to render. One clip can serve several
+fighters (a jab is a jab), and a signature move gets its own clip.
+
+The guides come from `design/poses/joints.json`, the Studio clips' joint
+positions, and `design/poses/clips.json`, which clip each fighter state
+follows. Rebuild `joints.json` with
+[`export-joints.py`](../design/poses/export-joints.py) in Blender after
+the Studio changes a clip.
+
 ## 3. File names and delivery
 
 Put new frames in `design/incoming/<fighter-id>/` (for B:
