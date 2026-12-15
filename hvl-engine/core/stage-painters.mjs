@@ -1167,51 +1167,95 @@ const utopia={
             const x=((t*(.5+i*.08)+i*400)%(data.W+200))-100,y=70+i*26+Math.sin(t*.03+i)*12,[gx,gy]=v.at(x,y),flap=Math.sin(t*.25+i)*4*k;
             c.strokeStyle='#ffffff';c.lineWidth=2*k;c.beginPath();c.moveTo(gx-8*k,gy-flap);c.quadraticCurveTo(gx-3*k,gy-4*k,gx,gy);c.quadraticCurveTo(gx+3*k,gy-4*k,gx+8*k,gy-flap);c.stroke();
         }
-        // Sea creatures leap out of the water and dive back in.
-        // size scales the creature so it reads at fight distance.
-        const leap=(x0,span,height,period,offset,draw,waterY,dir=1,size=1.8)=>{
-            const phase=((t+offset)%period)/period;
-            if(phase>.32)return;
-            const p=phase/.32,x=x0+dir*span*p,y=waterY-Math.sin(Math.PI*p)*height,angle=-Math.atan2(height*Math.PI*Math.cos(Math.PI*p),span)*dir;
-            const [sx,sy]=v.at(x,y),[ex]=v.at(x0,waterY),[,wy]=v.at(x0,waterY),[lx]=v.at(x0+dir*span,waterY);
-            if(p<.18||p>.82)splash(c,p<.5?ex:lx,wy,k,p<.5?p/.18:(1-p)/.18);
-            c.save();c.translate(sx,sy);c.rotate(dir>0?angle:Math.PI+angle);if(dir<0)c.scale(1,-1);draw(c,k*size);c.restore();
+        // Sea creatures leap out of the water and dive back in. Each is clipped
+        // at its waterline, so it rises out of the sea and slips back under
+        // rather than appearing on top of it; spray trails behind in the air.
+        const aboveWater=(waterY,draw)=>{
+            const [,wy]=v.at(0,waterY);
+            c.save();c.beginPath();c.rect(-1e4,-1e4,3e4,wy+1e4);c.clip();draw();c.restore();
+        };
+        const leap=(x0,span,height,period,offset,draw,waterY,dir=1,size=1.8,turn=true)=>{
+            const phase=((t+offset)%period)/period,air=.34;
+            if(phase>air)return;
+            const p=phase/air,x=x0+dir*span*p,y=waterY+10-Math.sin(Math.PI*p)*(height+10);
+            const slope=-(height+10)*Math.PI*Math.cos(Math.PI*p)/span,angle=Math.atan2(slope,1);
+            const [sx,sy]=v.at(x,y),[ex,wy]=v.at(x0,waterY),[lx]=v.at(x0+dir*span,waterY);
+            if(p<.2)splash(c,ex,wy,k*size*.7,1-p/.2);
+            if(p>.8)splash(c,lx,wy,k*size*.7,(p-.8)/.2);
+            aboveWater(waterY,()=>{
+                // Spray falling off the body.
+                c.fillStyle='rgba(255,255,255,.8)';
+                for(let d=0;d<4;d++){const back=(d+1)*7*size*k,[dx,dy]=[sx-dir*back,sy+back*.3*Math.abs(slope)+d*2*k];c.fillRect(dx,dy,1.8*k,1.8*k);}
+                c.save();c.translate(sx,sy);
+                if(turn){c.rotate(angle*dir);if(dir<0)c.scale(-1,1);}else c.rotate(angle*.25*dir);
+                draw(c,k*size,p);c.restore();
+            });
         };
         const dolphin=(c,k)=>{
-            c.fillStyle='#5f7f9e';c.beginPath();c.ellipse(0,0,26*k,8*k,0,0,Math.PI*2);c.fill();
-            c.fillStyle='#dfe9f2';c.beginPath();c.ellipse(4*k,3*k,18*k,4*k,0,0,Math.PI*2);c.fill();
-            c.fillStyle='#5f7f9e';c.beginPath();c.moveTo(24*k,-1*k);c.lineTo(34*k,0);c.lineTo(24*k,2*k);c.closePath();c.fill();
-            c.beginPath();c.moveTo(-2*k,-7*k);c.lineTo(-10*k,-16*k);c.lineTo(-10*k,-6*k);c.closePath();c.fill();
-            c.beginPath();c.moveTo(-24*k,0);c.lineTo(-34*k,-8*k);c.lineTo(-30*k,0);c.lineTo(-34*k,8*k);c.closePath();c.fill();
-            c.fillStyle='#14304f';c.fillRect(16*k,-3*k,2*k,2*k);
+            // Side view, head to the right: grey-blue back, pale belly.
+            c.fillStyle='#4d6f93';c.beginPath();
+            c.moveTo(34*k,1*k);c.quadraticCurveTo(28*k,-3*k,22*k,-5*k);c.quadraticCurveTo(18*k,-11*k,6*k,-10*k);
+            c.quadraticCurveTo(-14*k,-9*k,-28*k,-2*k);c.lineTo(-34*k,0);c.lineTo(-28*k,2*k);
+            c.quadraticCurveTo(-12*k,8*k,8*k,8*k);c.quadraticCurveTo(24*k,7*k,34*k,1*k);c.fill();
+            c.fillStyle='#e4eef7';c.beginPath();c.moveTo(31*k,2*k);c.quadraticCurveTo(16*k,8*k,-2*k,7*k);c.quadraticCurveTo(-14*k,6*k,-22*k,3*k);
+            c.quadraticCurveTo(-6*k,3*k,8*k,3*k);c.quadraticCurveTo(22*k,2*k,31*k,2*k);c.fill();
+            c.fillStyle='#3d5d80';
+            c.beginPath();c.moveTo(0,-9*k);c.quadraticCurveTo(-6*k,-20*k,-13*k,-21*k);c.quadraticCurveTo(-9*k,-14*k,-10*k,-8*k);c.closePath();c.fill();
+            c.beginPath();c.moveTo(12*k,6*k);c.quadraticCurveTo(6*k,13*k,2*k,15*k);c.quadraticCurveTo(4*k,9*k,5*k,6*k);c.closePath();c.fill();
+            c.beginPath();c.moveTo(-32*k,0);c.quadraticCurveTo(-40*k,-4*k,-45*k,-10*k);c.quadraticCurveTo(-41*k,-1*k,-38*k,0);
+            c.quadraticCurveTo(-41*k,1*k,-45*k,10*k);c.quadraticCurveTo(-40*k,4*k,-32*k,0);c.fill();
+            c.fillStyle='#0d1f33';c.beginPath();c.arc(20*k,-3.5*k,1.4*k,0,Math.PI*2);c.fill();
+            c.strokeStyle='rgba(13,31,51,.5)';c.lineWidth=1*k;c.beginPath();c.moveTo(34*k,1*k);c.quadraticCurveTo(28*k,2*k,24*k,1*k);c.stroke();
         };
-        const manta=(c,k)=>{
-            c.fillStyle='#284f7c';c.beginPath();c.moveTo(18*k,0);c.quadraticCurveTo(0,-26*k,-12*k,-30*k);c.quadraticCurveTo(-4*k,-6*k,-14*k,0);c.quadraticCurveTo(-4*k,6*k,-12*k,30*k);c.quadraticCurveTo(0,26*k,18*k,0);c.fill();
-            c.strokeStyle='#284f7c';c.lineWidth=2*k;c.beginPath();c.moveTo(-14*k,0);c.lineTo(-40*k,0);c.stroke();
-            c.fillStyle='#e6eef7';c.beginPath();c.ellipse(4*k,0,8*k,3*k,0,0,Math.PI*2);c.fill();
+        const manta=(c,k,p)=>{
+            // Seen from the front as it leaps, wings beating.
+            const flap=Math.sin(p*Math.PI*6)*8*k;
+            c.fillStyle='#22476f';c.beginPath();c.moveTo(0,-6*k);
+            c.quadraticCurveTo(-20*k,-10*k,-46*k,-4*k-flap);c.quadraticCurveTo(-26*k,4*k,-8*k,8*k);
+            c.lineTo(8*k,8*k);c.quadraticCurveTo(26*k,4*k,46*k,-4*k-flap);c.quadraticCurveTo(20*k,-10*k,0,-6*k);c.fill();
+            c.fillStyle='#e9f1f8';c.beginPath();c.ellipse(0,3*k,11*k,5*k,0,0,Math.PI*2);c.fill();
+            c.fillStyle='#22476f';c.beginPath();c.moveTo(-6*k,-5*k);c.lineTo(-9*k,-13*k);c.lineTo(-3*k,-6*k);c.closePath();c.fill();
+            c.beginPath();c.moveTo(6*k,-5*k);c.lineTo(9*k,-13*k);c.lineTo(3*k,-6*k);c.closePath();c.fill();
+            c.strokeStyle='#22476f';c.lineWidth=1.5*k;c.beginPath();c.moveTo(0,8*k);c.quadraticCurveTo(3*k,18*k,-2*k,28*k);c.stroke();
         };
-        const fish=(c,k)=>{
-            c.fillStyle='#7fd3ff';c.beginPath();c.ellipse(0,0,8*k,3*k,0,0,Math.PI*2);c.fill();
-            c.fillStyle='rgba(220,245,255,.85)';c.beginPath();c.moveTo(0,0);c.lineTo(-6*k,-9*k);c.lineTo(3*k,-2*k);c.closePath();c.fill();
-            c.beginPath();c.moveTo(-8*k,0);c.lineTo(-13*k,-4*k);c.lineTo(-13*k,4*k);c.closePath();c.fill();
+        const flyingFish=(c,k,p)=>{
+            // Silver body with big glassy wing fins spread to glide.
+            const beat=Math.sin(p*Math.PI*10)*2*k;
+            c.fillStyle='rgba(190,230,255,.75)';
+            c.beginPath();c.moveTo(3*k,-1*k);c.lineTo(-7*k,-11*k-beat);c.lineTo(-3*k,-1*k);c.closePath();c.fill();
+            c.beginPath();c.moveTo(3*k,1*k);c.lineTo(-6*k,9*k+beat);c.lineTo(-3*k,1*k);c.closePath();c.fill();
+            c.fillStyle='#7fa9cf';c.beginPath();c.moveTo(10*k,0);c.quadraticCurveTo(4*k,-3.5*k,-8*k,-1*k);c.lineTo(-8*k,1*k);c.quadraticCurveTo(4*k,3*k,10*k,0);c.fill();
+            c.fillStyle='#e8f4ff';c.fillRect(-6*k,0,14*k,1.2*k);
+            c.fillStyle='#7fa9cf';c.beginPath();c.moveTo(-8*k,0);c.lineTo(-14*k,-5*k);c.lineTo(-11*k,0);c.lineTo(-15*k,4*k);c.closePath();c.fill();
+            c.fillStyle='#0d1f33';c.fillRect(6*k,-1*k,1.2*k,1.2*k);
         };
         const sea=data.sea-6,far=data.horizon+40;
-        // A whale breaches far out, then falls back in a big splash.
+        // A humpback breaches far out: it rises nearly upright, rolls, and
+        // falls back in a tall splash.
         const whaleCycle=t%900;
-        if(whaleCycle<120){
-            const p=whaleCycle/120,rise=Math.sin(Math.PI*Math.min(1,p*1.4))*70,[wx,wy]=v.at(data.W*.58,far-rise+30);
-            c.save();c.translate(wx,wy);c.rotate(-.9+p*1.2);
-            c.fillStyle='#3b5b7e';c.beginPath();c.ellipse(0,0,60*k,18*k,0,0,Math.PI*2);c.fill();
-            c.fillStyle='#e6eef7';c.beginPath();c.ellipse(8*k,8*k,44*k,7*k,0,0,Math.PI*2);c.fill();
-            c.fillStyle='#3b5b7e';c.beginPath();c.moveTo(-10*k,10*k);c.lineTo(-30*k,34*k);c.lineTo(-2*k,14*k);c.closePath();c.fill();
-            c.restore();
-            const [sx,sy]=v.at(data.W*.58,far+30);splash(c,sx,sy,k*1.8,p<.2?p/.2:p>.7?(p-.7)/.3:.3);
+        if(whaleCycle<140){
+            const p=whaleCycle/140,rise=Math.sin(Math.PI*Math.min(1,p*1.25)),wx=data.W*.58;
+            const [px,py]=v.at(wx+p*30,far+34-rise*80),[,wy]=v.at(0,far+34),s=k*1.3;
+            aboveWater(far+34,()=>{
+                c.save();c.translate(px,py);c.rotate(-1.35+p*1.9);
+                c.fillStyle='#34557a';c.beginPath();c.moveTo(52*s,0);c.quadraticCurveTo(40*s,-14*s,0,-15*s);c.quadraticCurveTo(-40*s,-12*s,-60*s,-2*s);
+                c.lineTo(-60*s,3*s);c.quadraticCurveTo(-30*s,14*s,10*s,14*s);c.quadraticCurveTo(44*s,12*s,52*s,0);c.fill();
+                c.fillStyle='#e3edf6';c.beginPath();c.moveTo(48*s,4*s);c.quadraticCurveTo(20*s,14*s,-20*s,9*s);c.quadraticCurveTo(10*s,6*s,48*s,4*s);c.fill();
+                c.strokeStyle='rgba(52,85,122,.6)';c.lineWidth=1.2*s;for(let g=0;g<4;g++){c.beginPath();c.moveTo(40*s,5*s+g*2*s);c.lineTo(10*s,9*s+g*1.5*s);c.stroke();}
+                c.fillStyle='#e3edf6';c.beginPath();c.moveTo(16*s,8*s);c.quadraticCurveTo(0,30*s,-18*s,40*s);c.quadraticCurveTo(-4*s,24*s,6*s,8*s);c.closePath();c.fill();
+                c.fillStyle='#34557a';c.beginPath();c.moveTo(-58*s,0);c.lineTo(-74*s,-14*s);c.lineTo(-68*s,0);c.lineTo(-74*s,14*s);c.closePath();c.fill();
+                c.fillStyle='#0d1f33';c.beginPath();c.arc(36*s,-2*s,1.6*s,0,Math.PI*2);c.fill();
+                c.restore();
+            });
+            const [sx]=v.at(wx,far+34);splash(c,sx,wy,k*2.4,p<.2?1-p/.2:p>.62?Math.min(1,(p-.62)/.2):.25);
         }
-        leap(330,220,90,260,0,dolphin,sea,1);
-        leap(380,200,70,260,40,dolphin,sea,1);
-        leap(1480,240,96,300,120,dolphin,sea,-1);
-        leap(1080,180,60,420,200,manta,sea-20,-1);
-        for(let i=0;i<6;i++)leap(640+i*26,170,44,340,260+i*8,fish,sea-10,1,1.6);
+        // A pod of three dolphins leaping in turn, another going the other way.
+        leap(300,230,96,280,0,dolphin,sea,1);
+        leap(350,230,86,280,26,dolphin,sea,1);
+        leap(400,230,78,280,52,dolphin,sea,1);
+        leap(1500,250,100,320,140,dolphin,sea,-1);
+        leap(1060,160,70,460,220,manta,sea-18,-1,1.6,false);
+        for(let i=0;i<6;i++)leap(640+i*26,190,40,340,260+i*7,flyingFish,sea-8,1,1.7);
         // Fountain jets rise and fall.
         for(const [i,[x,b]] of data.fountains.entries()){
             for(let j=0;j<10;j++){
@@ -1231,7 +1275,8 @@ function splash(c,x,y,k,amount){
 
 export const STAGE_PAINTERS={'night-rooftop':rooftop,'underground-arena':arena,'sunset-ruins':ruins,'cherry-blossom':cherry,'frozen-lake':frozen,'tidal-utopia':utopia};
 // The title screen's own scene, painted like a stage but not in the stage list.
-export const TITLE_SCENE={id:'cherry-blossom',name:'Cherry Blossom Garden',width:1560,backdrop:{painter:'cherry-blossom',floor:.84,bleed:128}};
+// The scene behind the title and every menu screen.
+export const TITLE_SCENE={id:'tidal-utopia',name:'Tidal Utopia',width:1560,backdrop:{painter:'tidal-utopia',floor:.84,bleed:128}};
 
 // Pixel-art finish, so painted stages match the fighters' sprites rather than
 // looking like smooth vector art: the painting is shrunk to chunky pixels,

@@ -1,7 +1,7 @@
 // Arcade front end: title menu -> hexagon character select -> stage select.
 // DOM-only wiring kept apart from app.mjs; it hands the finished choice back
 // through onStart and never touches the match itself.
-import {paintedThumbnail,paintedBackdrop,drawPetals,TITLE_SCENE} from './core/stage-painters.mjs';
+import {paintedThumbnail,paintedBackdrop,TITLE_SCENE} from './core/stage-painters.mjs';
 
 // Stage cards per row on the stage screen (style.css .menu-stages matches).
 export const STAGE_COLUMNS=3;
@@ -75,46 +75,25 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     }
 
     // ---- Moving backdrop ----------------------------------------------
-    // The stages drift past behind every menu screen, one after another,
-    // with embers rising through them.
+    // Every menu screen sits over Tidal Utopia. The scene pans slowly back and
+    // forth and runs live, so dolphins, the whale, the manta and flying fish
+    // leap in and out of the sea behind the menus.
     const backdrop=el('canvas','menu-backdrop');backdrop.width=480;backdrop.height=270;
-    const scenes=stages.map(item=>{
-        if(item.backdrop?.painter)return ()=>paintedBackdrop(item)?.canvas??null;
-        const src=item.backdrop?.image;if(!src)return null;
-        const img=new Image();img.src=asset(src);
-        return ()=>img.complete&&img.naturalWidth?img:null;
-    }).filter(Boolean);
-    const SCENE_MS=9000,FADE_MS=1400;
-    const embers=Array.from({length:46},(_,i)=>({x:(i*97)%480,speed:.18+(i*37%17)/40,size:1+i%2,hue:i%3}));
-    function drawScene(c,source,progress,alpha){
-        const w=source.naturalWidth??source.width,h=source.naturalHeight??source.height;
-        const sh=h*.92,sw=Math.min(w,sh*16/9),sx=(w-sw)*(.08+.84*progress);
-        c.globalAlpha=alpha;c.drawImage(source,sx,(h-sh)*.4,sw,sh,0,0,backdrop.width,backdrop.height);c.globalAlpha=1;
-    }
     function drawBackdrop(now){
         const c=backdrop.getContext('2d'),W=backdrop.width,H=backdrop.height;
-        c.imageSmoothingEnabled=false;c.fillStyle='#05070f';c.fillRect(0,0,W,H);
-        // The title screen has its own scene: a cherry blossom garden that pans
-        // slowly back and forth while petals fall. Other screens show the stages.
-        const garden=screen==='title'&&paintedBackdrop(TITLE_SCENE)?.canvas;
-        if(garden)drawScene(c,garden,.5-.5*Math.cos(now/24000),1);
-        else if(scenes.length){
-            const index=Math.floor(now/SCENE_MS),into=now%SCENE_MS;
-            const current=scenes[index%scenes.length](),previous=scenes[(index+scenes.length-1)%scenes.length]();
-            if(previous&&into<FADE_MS)drawScene(c,previous,1,1);
-            if(current)drawScene(c,current,into/SCENE_MS,into<FADE_MS&&previous?into/FADE_MS:1);
+        c.imageSmoothingEnabled=false;c.fillStyle='#0d2a52';c.fillRect(0,0,W,H);
+        const art=paintedBackdrop(TITLE_SCENE);
+        if(art?.canvas){
+            const source=art.canvas,w=source.width,h=source.height,sh=h*.92,sw=Math.min(w,sh*16/9);
+            const sx=(w-sw)*(.08+.84*(.5-.5*Math.cos(now/30000))),sy=(h-sh)*.4,s=W/sw;
+            c.drawImage(source,sx,sy,sw,sh,0,0,W,H);
+            const view={W,H,k:s,state:{tick:Math.floor(now/(1000/60)),events:[]},at:(x,y)=>[(x-sx)*s,(y-sy)*s]};
+            art.painter.animate?.(c,view,false,art.data);art.painter.animate?.(c,view,true,art.data);
         }
-        // Darken toward the edges so the menus read over any stage.
-        const shade=c.createRadialGradient(W/2,H*.45,H*.2,W/2,H*.45,W*.62);
-        shade.addColorStop(0,garden?'rgba(20,8,30,.12)':'rgba(6,8,20,.5)');shade.addColorStop(1,garden?'rgba(14,6,22,.78)':'rgba(4,5,12,.94)');
+        // A soft sea-blue vignette so the frosted menus stand out.
+        const shade=c.createRadialGradient(W/2,H*.45,H*.25,W/2,H*.45,W*.62);
+        shade.addColorStop(0,'rgba(10,50,100,.04)');shade.addColorStop(1,'rgba(8,34,74,.5)');
         c.fillStyle=shade;c.fillRect(0,0,W,H);
-        if(garden){drawPetals(c,W,H,now,.7,60);return;}
-        for(const [i,e] of embers.entries()){
-            const y=H-((now*e.speed*.06+i*53)%(H+20)),x=e.x+Math.sin(now/900+i)*6;
-            c.globalAlpha=.35+.45*Math.abs(Math.sin(now/400+i));
-            c.fillStyle=['#ffb02a','#ff6a3a','#ffe7a0'][e.hue];c.fillRect(Math.round(x),Math.round(y),e.size,e.size);
-        }
-        c.globalAlpha=1;
     }
 
     // ---- Title screen -------------------------------------------------

@@ -144,15 +144,16 @@ test('the results screen shows the pose, the round score and both sides\' number
 
 import {TITLE_SCENE} from '../core/stage-painters.mjs';
 
-test('the title screen shows a cherry blossom garden with falling petals',()=>{
-    assert.equal(TITLE_SCENE.backdrop.painter,'cherry-blossom');
-    assert.equal(typeof STAGE_PAINTERS['cherry-blossom'].paint,'function');
-    assert(!project.stages.some(stage=>stage.id==='cherry-blossom'),'the garden is the title scene, not a fighting stage');
-    const painters=read('../core/stage-painters.mjs');
-    for(const part of ['torii','pagoda','Stone lanterns','cherry trees','snow cap','arched red bridge','Falling cherry petals'])
-        assert(painters.includes(part),part);
-    assert.match(menu,/const garden=screen==='title'&&paintedBackdrop\(TITLE_SCENE\)\?\.canvas;/);
-    assert.match(menu,/if\(garden\)\{drawPetals\(c,W,H,now,\.7,60\);return;\}/);
+test('the title and every menu screen sit over Tidal Utopia, in a white-and-blue theme',()=>{
+    assert.equal(TITLE_SCENE.backdrop.painter,'tidal-utopia');
+    assert.equal(typeof STAGE_PAINTERS['tidal-utopia'].animate,'function');
+    // The scene runs live behind the menus, so its sea creatures leap.
+    assert(menu.includes('const art=paintedBackdrop(TITLE_SCENE);'));
+    assert(menu.includes('art.painter.animate?.(c,view,false,art.data)'));
+    assert(css.includes('/* Tidal theme:'));
+    assert(css.includes('--sky:#3fa9f5'));
+    // Creatures rise out of the water: they are clipped at the waterline.
+    assert(read('../core/stage-painters.mjs').includes('const aboveWater=(waterY,draw)=>'));
 });
 
 import {MENU_GROUPS,MENU_MODES} from '../menu.mjs';
@@ -196,5 +197,5 @@ test('Frozen Lake and Tidal Utopia are painted stages in blues and whites',()=>{
     }
     const painters=read('../core/stage-painters.mjs');
     for(const part of ['Aurora','shooting star','Glints across the ice','Cracks in the ice','Near snow drifts','frozen wooden pier'])assert(painters.includes(part),part);
-    for(const part of ['Sea creatures leap','dolphin','manta','fish','whale breaches','Fountain jets','Gulls wheel','Floating isles with waterfalls'])assert(painters.includes(part),part);
+    for(const part of ['Sea creatures leap','dolphin','manta','fish','humpback breaches','Fountain jets','Gulls wheel','Floating isles with waterfalls'])assert(painters.includes(part),part);
 });

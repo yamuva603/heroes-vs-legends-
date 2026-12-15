@@ -306,3 +306,42 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 /* Six stages: three cards to a row, sized so two rows and the footer fit the screen. */
 .menu-stages{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .menu-stage .menu-stages{width:min(960px,94vw,max(360px,calc((100vh - 410px)*2.42)))}
+/* Tidal theme: the menus sit over Tidal Utopia, so boxes are frosted sea glass
+   with white edges, text is deep sea blue, and highlights glow bright sky blue
+   instead of gold. Player 1 and Player 2 keep their cyan and red. */
+.menu{--ice:rgba(226,241,255,.8);--ice-top:rgba(248,252,255,.95);--sea:#1667b3;--deep:#0d2a52;--sky:#3fa9f5;--glow:rgba(63,169,245,.65);background:#0d2a52}
+.menu .menu-item,.menu .menu-tile,.menu .menu-stage-card,.menu .menu-stage-card:hover,.menu .menu-time,.menu .menu-back{
+  background:linear-gradient(165deg,var(--ice-top),var(--ice));border-color:#fff;color:var(--deep);box-shadow:0 4px 14px rgba(8,40,90,.28),inset 0 1px 0 #fff;backdrop-filter:blur(6px)}
+.menu .menu-item b,.menu .menu-tile b,.menu .menu-stage-card b,.menu .menu-back{color:var(--deep)}
+.menu .menu-item small,.menu .menu-tile small{color:#3d6390}
+.menu .menu-item.active,.menu .menu-item:focus-visible,.menu .menu-tile.active,.menu .menu-tile:focus-visible,.menu .menu-stage-card.active,.menu .menu-time.active{
+  background:linear-gradient(165deg,#ffffff,#c4e6ff);border-color:var(--sky);box-shadow:0 0 0 2px #fff,0 0 24px var(--glow);color:var(--deep)}
+.menu .menu-item.active b,.menu .menu-tile.active b{color:#0a3f7a}
+.menu .menu-tile.active small{color:#2a5d94}
+.menu .menu-item.active::after{background:linear-gradient(100deg,transparent,rgba(255,255,255,.7),transparent)}
+.menu .menu-item.active b::before{color:var(--sky)}
+.menu .menu-tile-icon,.menu .menu-toggle-value,.menu .menu-time-label{color:var(--sea);text-shadow:0 2px 0 #fff}
+.menu .menu-sub-back b{color:#4a6f99}
+.menu .menu-time button{background:#fff;border-color:var(--sky);color:var(--sea)}
+.menu .menu-stage-art{border:1px solid #fff}
+/* Logo and headings: white with sea-blue depth, readable over the bright sky. */
+.menu .menu-logo span{background:linear-gradient(#ffffff,#d6efff 55%,#5fb6f2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.menu .menu-logo{filter:drop-shadow(0 5px 0 #0d2a52) drop-shadow(0 0 26px rgba(120,200,255,.6))}
+.menu .menu-press{color:#fff;text-shadow:0 3px 0 #0d2a52,0 0 18px rgba(120,200,255,.8)}
+.menu .menu-help,.menu .menu-side-bio{color:#eaf5ff;text-shadow:0 1px 3px #0d2a52}
+.menu .menu-mode,.menu .menu-side-role{color:#bfe6ff;text-shadow:0 1px 3px #0d2a52}
+.menu .menu-head .menu-prompt,.menu .menu-side-name,.menu .menu-versus-team b,.menu .menu-splash-name{color:#fff;text-shadow:0 3px 0 #0d2a52,0 0 16px rgba(8,40,90,.7)}
+.menu .menu-versus-vs,.menu .menu-splash-vs{color:#fff;text-shadow:0 5px 0 #1667b3,0 0 30px rgba(120,200,255,.8)}
+.menu .menu-splash-side small{color:#bfe6ff}
+.menu .menu-side{background:linear-gradient(180deg,transparent,rgba(8,40,90,.45))}
+/* Character grid: white-rimmed hexes over sea-blue glass; Random is sky blue. */
+.menu .menu-cell{background:#e6f2ff}
+.menu .menu-cell::before{background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--tint,#66e8e3) 45%,#1d4f86),#123a6b 78%)}
+.menu .menu-cell.locked,.menu .menu-cell.locked:hover{background:#9fbcd9}.menu .menu-cell.locked::before{background:#2a4d78}
+.menu .menu-cell.menu-cell-random:not(.cursor-p1):not(.cursor-p2){background:#ffffff}
+.menu .menu-cell-random::before{background:radial-gradient(circle,#4fb3f5,#1667b3 80%)!important}
+.menu .menu-cell-random .menu-random,.menu .menu-cell-random .menu-cell-name{color:#fff;text-shadow:0 3px 0 #0d2a52,0 0 14px rgba(160,220,255,.8)}
+.menu .menu-slot{background:rgba(226,241,255,.6);border-color:#fff}.menu .menu-slot.filled{border-color:var(--sky)}
+/* FIGHT! is a bright sea-blue button with a white edge. */
+.menu .menu-fight{background:linear-gradient(165deg,#5fc0ff,#1667b3);border:2px solid #fff;color:#fff;text-shadow:0 2px 0 #0d2a52;box-shadow:0 0 22px var(--glow)}
+.menu .menu-time,.menu .menu-time b,.menu .menu-time-value{color:var(--deep);text-shadow:none}
