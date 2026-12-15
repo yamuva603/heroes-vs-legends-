@@ -1,0 +1,821 @@
+{
+  "forms": [
+    "violet",
+    "crimson"
+  ],
+  "tile": [
+    768,
+    768
+  ],
+  "columns": 4,
+  "anchor": [
+    384,
+    608
+  ],
+  "motions": [
+    {
+      "file": "advance.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "aim.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airarc.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airback.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "aircrossing.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airdraw.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airelbow.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airguard.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airhurt.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airjab.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airknee.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airlock.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airpalm.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airpalmthrow.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airpoke.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airreverse.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airrevlock.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airrevpalm.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airrevtumble.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airside.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airslice.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airtoss.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "airtumble.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "ambush.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "ankle.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "arc.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "ascend.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "awaken.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "axe.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "backdash.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "backfist.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "backwalk.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": true
+    },
+    {
+      "file": "beam.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "blast.png",
+      "frames": 16,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "block.png",
+      "frames": 10,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "bodyhit.png",
+      "frames": 12,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "burst.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "cast.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "cataclysm.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "charge.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "cinder.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "cleave.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "counter.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "crescent.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "crimsondraw.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "crimsonlance.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "crimsonrush.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "crossing.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "crouch.png",
+      "frames": 12,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "crouchjump.png",
+      "frames": 20,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "dash.png",
+      "frames": 10,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "dashstrike.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "dive.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "divepoke.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "draw.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "edge.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "elbow.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "falling.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "fangdrop.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "flipjab.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "flurry.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "grab.png",
+      "frames": 16,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "heel.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "hit.png",
+      "frames": 10,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "hits.png",
+      "frames": 20,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "hook.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "idle.png",
+      "frames": 16,
+      "fps": 12,
+      "loop": true
+    },
+    {
+      "file": "jab.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "jet.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "jump.png",
+      "frames": 16,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "kick.png",
+      "frames": 14,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "knee.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "knockdown.png",
+      "frames": 16,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "lance.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "land.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "launched.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "lockthrow.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "long.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "lowdraw.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "lowelbow.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "lowfeint.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "lowguard.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "lowjab.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "lowkick.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "lowpalm.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "lowpoke.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "lowswing.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "meteor.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "needle.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "palm.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "palmthrow.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "phantom.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "pillar.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "piston.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "plunge.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "poke.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "punch.png",
+      "frames": 12,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "retreat.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "reversal.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "reverse.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "revlock.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "revpalm.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "revtumble.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "rise.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "rising.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "roll.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "round.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "rush.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "scythe.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "side.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "skyward.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "smoke.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "snap.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "spark.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "spin.png",
+      "frames": 12,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "spinsweep.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "starfall.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "stomp.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "storm.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "sweep.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "teep.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "thrust.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "toss.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "tumble.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "twin.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "twinrush.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "upper.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "violetdive.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "violetrush.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "walk.png",
+      "frames": 16,
+      "fps": 12,
+      "loop": true
+    },
+    {
+      "file": "wave.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "whip.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "wingcast.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    {
+      "file": "wings.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    }
+  ]
+}
