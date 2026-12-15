@@ -13,7 +13,7 @@ node --run test
 node --run build
 ```
 
-The test command validates the project and art references, then runs the test files in `hvl-engine/tests`. The validator counts all stored fighters including two retired entries. Six appear in the menu. A comparison against Engine 001 is skipped unless `HVL_BASELINE_ENGINE` holds a file URL to that version's engine module.
+The test command validates the project and art references, then runs the test files in `hvl-engine/tests`. The validator counts all stored fighters including two retired entries. Seven appear in the menu. A comparison against Engine 001 is skipped unless `HVL_BASELINE_ENGINE` holds a file URL to that version's engine module.
 
 For a focused test, use `node --test hvl-engine/tests/menu.test.mjs`.
 

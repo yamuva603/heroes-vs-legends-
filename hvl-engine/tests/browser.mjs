@@ -71,6 +71,15 @@ try{
             document.querySelector('.menu-fight').click()`);
         await when('hvl.match.state.tick>0');
     };
+    await enter('Training',['Volt','Guy']);
+    await when("hvl.match.state.fighters[0].spec.id==='volt'");
+    if(process.env.HVL_VOLT_SCREENSHOT){
+        await when('hvl.match.state.tick>45');
+        const shot=await command('Page.captureScreenshot',{format:'png'});
+        const {writeFile}=await import('node:fs/promises');
+        await writeFile(process.env.HVL_VOLT_SCREENSHOT,Buffer.from(shot.data,'base64'));
+    }
+    await js("document.getElementById('mainMenu').click()");
     await enter();
     await when("hvl.match.state.tick>0 && document.getElementById('game').hidden===false");
     assert(await js("hvl.match.state.fighters.every(actor=>actor.spec.id==='guy')"));
@@ -140,7 +149,7 @@ try{
     await js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Semicolon'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'Semicolon'}));");
     await when("hvl.match.state.fighters[0].spec.id==='pulseforge-reactor'");
     await when("hvl.match.state.fighters[0].state==='idle'&&!hvl.match.state.fighters[0].tagMotion");
-    await js("hvl.match.state.fighters[1].x+=120;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyH'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyH'}));");
+    await js("hvl.match.state.fighters[1].x+=120;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyY'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyY'}));");
     await when("hvl.match.state.projectiles.some(p=>p.move.name==='Reactor Burst')");
     await js("document.getElementById('restart').click()");
     await when("hvl.flow.phase==='fight'");
