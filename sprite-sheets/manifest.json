@@ -1,0 +1,2146 @@
+[
+  {
+    "file": "advance.png",
+    "name": "advance",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "aim.png",
+    "name": "aim",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airarc.png",
+    "name": "airarc",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airback.png",
+    "name": "airback",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "aircrossing.png",
+    "name": "aircrossing",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airdraw.png",
+    "name": "airdraw",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airelbow.png",
+    "name": "airelbow",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airguard.png",
+    "name": "airguard",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airhurt.png",
+    "name": "airhurt",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airjab.png",
+    "name": "airjab",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airknee.png",
+    "name": "airknee",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airlock.png",
+    "name": "airlock",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airpalm.png",
+    "name": "airpalm",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airpalmthrow.png",
+    "name": "airpalmthrow",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airpoke.png",
+    "name": "airpoke",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airreverse.png",
+    "name": "airreverse",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airrevlock.png",
+    "name": "airrevlock",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airrevpalm.png",
+    "name": "airrevpalm",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airrevtumble.png",
+    "name": "airrevtumble",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airside.png",
+    "name": "airside",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airslice.png",
+    "name": "airslice",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airtoss.png",
+    "name": "airtoss",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "airtumble.png",
+    "name": "airtumble",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "ambush.png",
+    "name": "ambush",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "ankle.png",
+    "name": "ankle",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "arc.png",
+    "name": "arc",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "ascend.png",
+    "name": "ascend",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "awaken.png",
+    "name": "awaken",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "axe.png",
+    "name": "axe",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "backdash.png",
+    "name": "backdash",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "backfist.png",
+    "name": "backfist",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "backwalk.png",
+    "name": "backwalk",
+    "frames": 8,
+    "fps": 18,
+    "loop": true,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "beam.png",
+    "name": "beam",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "blast.png",
+    "name": "blast",
+    "frames": 16,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "block.png",
+    "name": "block",
+    "frames": 10,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "bodyhit.png",
+    "name": "bodyhit",
+    "frames": 12,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "burst.png",
+    "name": "burst",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "cast.png",
+    "name": "cast",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "cataclysm.png",
+    "name": "cataclysm",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "charge.png",
+    "name": "charge",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "cinder.png",
+    "name": "cinder",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "cleave.png",
+    "name": "cleave",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "counter.png",
+    "name": "counter",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "crescent.png",
+    "name": "crescent",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "crimsondraw.png",
+    "name": "crimsondraw",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "crimsonlance.png",
+    "name": "crimsonlance",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "crimsonrush.png",
+    "name": "crimsonrush",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "crossing.png",
+    "name": "crossing",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "crouch.png",
+    "name": "crouch",
+    "frames": 12,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "crouchjump.png",
+    "name": "crouchjump",
+    "frames": 20,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "dash.png",
+    "name": "dash",
+    "frames": 10,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "dashstrike.png",
+    "name": "dashstrike",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "dive.png",
+    "name": "dive",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "divepoke.png",
+    "name": "divepoke",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "draw.png",
+    "name": "draw",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "edge.png",
+    "name": "edge",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "elbow.png",
+    "name": "elbow",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "falling.png",
+    "name": "falling",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "fangdrop.png",
+    "name": "fangdrop",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "flipjab.png",
+    "name": "flipjab",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "flurry.png",
+    "name": "flurry",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "grab.png",
+    "name": "grab",
+    "frames": 16,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "heel.png",
+    "name": "heel",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "hit.png",
+    "name": "hit",
+    "frames": 10,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "hits.png",
+    "name": "hits",
+    "frames": 20,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "hook.png",
+    "name": "hook",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "idle.png",
+    "name": "idle",
+    "frames": 16,
+    "fps": 18,
+    "loop": true,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "jab.png",
+    "name": "jab",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "jet.png",
+    "name": "jet",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "jump.png",
+    "name": "jump",
+    "frames": 16,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "kick.png",
+    "name": "kick",
+    "frames": 14,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "knee.png",
+    "name": "knee",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "knockdown.png",
+    "name": "knockdown",
+    "frames": 16,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "lance.png",
+    "name": "lance",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "land.png",
+    "name": "land",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "launched.png",
+    "name": "launched",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "lockthrow.png",
+    "name": "lockthrow",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "long.png",
+    "name": "long",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "lowdraw.png",
+    "name": "lowdraw",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "lowelbow.png",
+    "name": "lowelbow",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "lowfeint.png",
+    "name": "lowfeint",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "lowguard.png",
+    "name": "lowguard",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "lowjab.png",
+    "name": "lowjab",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "lowkick.png",
+    "name": "lowkick",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "lowpalm.png",
+    "name": "lowpalm",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "lowpoke.png",
+    "name": "lowpoke",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "lowswing.png",
+    "name": "lowswing",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "meteor.png",
+    "name": "meteor",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "needle.png",
+    "name": "needle",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "palm.png",
+    "name": "palm",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "palmthrow.png",
+    "name": "palmthrow",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "phantom.png",
+    "name": "phantom",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "pillar.png",
+    "name": "pillar",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "piston.png",
+    "name": "piston",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "plunge.png",
+    "name": "plunge",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "poke.png",
+    "name": "poke",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "punch.png",
+    "name": "punch",
+    "frames": 12,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "retreat.png",
+    "name": "retreat",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "reversal.png",
+    "name": "reversal",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "reverse.png",
+    "name": "reverse",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "revlock.png",
+    "name": "revlock",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "revpalm.png",
+    "name": "revpalm",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "revtumble.png",
+    "name": "revtumble",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "rise.png",
+    "name": "rise",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "rising.png",
+    "name": "rising",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "roll.png",
+    "name": "roll",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "round.png",
+    "name": "round",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "rush.png",
+    "name": "rush",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "scythe.png",
+    "name": "scythe",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "side.png",
+    "name": "side",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "skyward.png",
+    "name": "skyward",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "smoke.png",
+    "name": "smoke",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "snap.png",
+    "name": "snap",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "spark.png",
+    "name": "spark",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "spin.png",
+    "name": "spin",
+    "frames": 12,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "spinsweep.png",
+    "name": "spinsweep",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "starfall.png",
+    "name": "starfall",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "stomp.png",
+    "name": "stomp",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "storm.png",
+    "name": "storm",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "sweep.png",
+    "name": "sweep",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "teep.png",
+    "name": "teep",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "thrust.png",
+    "name": "thrust",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "toss.png",
+    "name": "toss",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "tumble.png",
+    "name": "tumble",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "twin.png",
+    "name": "twin",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "twinrush.png",
+    "name": "twinrush",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "upper.png",
+    "name": "upper",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "violetdive.png",
+    "name": "violetdive",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "violetrush.png",
+    "name": "violetrush",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "walk.png",
+    "name": "walk",
+    "frames": 16,
+    "fps": 18,
+    "loop": true,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "wave.png",
+    "name": "wave",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "whip.png",
+    "name": "whip",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "wingcast.png",
+    "name": "wingcast",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  },
+  {
+    "file": "wings.png",
+    "name": "wings",
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "size": [
+      256,
+      256
+    ],
+    "anchor": [
+      128,
+      240
+    ],
+    "columns": 4
+  }
+]
