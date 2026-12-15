@@ -5,7 +5,7 @@ import {createMatch} from '../core/engine.mjs';
 import {startSession,recordTick,replaySession} from '../core/diagnostics.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const settings={ids:['guy','pulseforge-reactor'],stageId:'guy-dojo',bots:[true,true]};
+const settings={ids:['guy','pulseforge-reactor'],stageId:'tokyo-station',bots:[true,true]};
 
 test('both CPU slots reproduce a live matchup and Guy finishes a five-hit air route',()=>{
     let trace=[];
@@ -70,7 +70,7 @@ test('lively CPUs space out, guard and use abilities instead of pressing every t
     const ids=['guy','pulseforge-reactor','vera-strike','astrid','synth-dual-saber'];
     for(let i=0;i<ids.length;i++){
         const pair=[ids[i],ids[(i+1)%ids.length]];
-        const match=createMatch(project,{ids:pair,stageId:'guy-dojo',bots:[true,true],
+        const match=createMatch(project,{ids:pair,stageId:'tokyo-station',bots:[true,true],
             training:{enabled:true,infiniteHealth:true,infiniteBoth:true}});
         const seen=[{},{}],previous=['',''];
         for(let tick=0;tick<1800;tick++){
@@ -96,7 +96,7 @@ test('lively CPUs space out, guard and use abilities instead of pressing every t
 
 test('Ronin-7 CPU follows Force Saber Dash routes',()=>{
     const names=new Set();
-    const match=createMatch(project,{ids:['synth-dual-saber','guy'],stageId:'guy-dojo',bots:[true,true],
+    const match=createMatch(project,{ids:['synth-dual-saber','guy'],stageId:'tokyo-station',bots:[true,true],
         training:{enabled:true,infiniteHealth:true,infiniteBoth:true}});
     let dashes=0,previous='';
     for(let tick=0;tick<3600;tick++){
@@ -112,7 +112,7 @@ test('Ronin-7 CPU follows Force Saber Dash routes',()=>{
 
 test('CPU difficulty: Normal is the default and Hard beats Easy while guarding more',()=>{
     const run=(cpuLevel,ticks)=>{
-        const match=createMatch(project,{ids:['vera-strike','synth-dual-saber'],stageId:'guy-dojo',bots:[true,true],
+        const match=createMatch(project,{ids:['vera-strike','synth-dual-saber'],stageId:'tokyo-station',bots:[true,true],
             ...(cpuLevel?{cpuLevel}:{})});
         for(let tick=0;tick<ticks;tick++)match.step();
         return match.state.fighters.map(fighter=>[fighter.x,fighter.y,fighter.life,fighter.state].join('/')).join(' ');
@@ -122,7 +122,7 @@ test('CPU difficulty: Normal is the default and Hard beats Easy while guarding m
 
     const wins={easy:0,hard:0};
     for(const id of ['guy','synth-dual-saber'])for(const levels of [['hard','easy'],['easy','hard']]){
-        const match=createMatch(project,{ids:[id,id],stageId:'guy-dojo',bots:[true,true],cpuLevel:levels});
+        const match=createMatch(project,{ids:[id,id],stageId:'tokyo-station',bots:[true,true],cpuLevel:levels});
         for(let tick=0;match.state.phase==='fight'&&tick<99*60;tick++)match.step();
         const [a,b]=match.state.fighters;
         if(a.life!==b.life)wins[a.life>b.life?levels[0]:levels[1]]++;
@@ -130,7 +130,7 @@ test('CPU difficulty: Normal is the default and Hard beats Easy while guarding m
     assert.ok(wins.hard>=3&&wins.hard>wins.easy,'mirror wins '+JSON.stringify(wins));
 
     const guards=level=>{
-        const match=createMatch(project,{ids:['pulseforge-reactor','guy'],stageId:'guy-dojo',bots:[true,true],cpuLevel:[level,'normal'],
+        const match=createMatch(project,{ids:['pulseforge-reactor','guy'],stageId:'tokyo-station',bots:[true,true],cpuLevel:[level,'normal'],
             training:{enabled:true,infiniteHealth:true,infiniteBoth:true}});
         let count=0,previous='';
         for(let tick=0;tick<1800;tick++){
@@ -147,7 +147,7 @@ test('CPU difficulty: Normal is the default and Hard beats Easy while guarding m
 
 test('CPU difficulty replays deterministically at every level',()=>{
     for(const cpuLevel of ['easy','normal','hard']){
-        const settings={ids:['astrid','vera-strike'],stageId:'guy-dojo',bots:[true,true],cpuLevel};
+        const settings={ids:['astrid','vera-strike'],stageId:'tokyo-station',bots:[true,true],cpuLevel};
         const match=createMatch(project,settings);
         const session=startSession(project,settings,match.state);
         for(let tick=0;tick<600;tick++){match.step({}, {});recordTick(session,match,[{},{}],[]);}

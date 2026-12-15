@@ -76,8 +76,8 @@ textarea {width:100%;font:inherit;font-family:monospace;resize:vertical;}
 .menu-versus-team b{font:italic 900 16px "Arial Black",Impact,sans-serif;text-transform:uppercase;margin:0 6px}
 .menu-versus-p2{flex-direction:row-reverse}
 .menu-versus-vs{font:italic 900 34px "Arial Black",Impact,sans-serif;color:#ffd23a}
-.menu-stages{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-self:center}
-.menu-stage-card{display:grid;gap:8px;padding:8px;width:min(520px,86vw);border-radius:10px;border:2px solid #2b3c62;background:#0b1326;cursor:pointer}
+.menu-stages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:min(720px,92vw);align-self:center}
+.menu-stage-card{display:grid;gap:8px;padding:8px;width:100%;border-radius:10px;border:2px solid #2b3c62;background:#0b1326;cursor:pointer}
 .menu-stage-card.active{border-color:#ffd23a;box-shadow:0 0 24px rgba(255,210,58,.3)}
 .menu-stage-art{aspect-ratio:16/9;border-radius:6px;background:#132138 center/cover no-repeat;image-rendering:pixelated}
 .menu-stage-card b{font:italic 900 20px "Arial Black",Impact,sans-serif;text-transform:uppercase}

@@ -5,7 +5,7 @@ import {createMatch} from '../core/engine.mjs';
 import {startSession,recordTick,replaySession} from '../core/diagnostics.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const setup={ids:['guy','guy'],stageId:'guy-dojo'};
+const setup={ids:['guy','guy'],stageId:'tokyo-station'};
 
 test('launcher shows a launch pose, airborne fall, and then clears the reaction',()=>{
     const match=createMatch(project,setup),victim=match.state.fighters[1];

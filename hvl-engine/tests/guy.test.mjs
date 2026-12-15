@@ -17,7 +17,7 @@ test('Guy’s individual PNG frames have alpha and one canvas size',()=>{
 });
 function spar(){
     const log=[];
-    const match=createMatch(project,{ids:['guy','guy'],stageId:'guy-dojo',training:{enabled:true,infiniteHealth:true},
+    const match=createMatch(project,{ids:['guy','guy'],stageId:'tokyo-station',training:{enabled:true,infiniteHealth:true},
         observe:event=>log.push(event)});
     return {match,log};
 }
@@ -123,7 +123,7 @@ test('Guy CPU anti-airs with Skyward Cut and ambushes out of Smoke Veil',()=>{
     const seen={};
     for(const ids of [['guy','vera-strike'],['astrid','guy'],['guy','pulseforge-reactor']]){
         const side=ids.indexOf('guy');
-        const match=createMatch(project,{ids,stageId:'guy-dojo',bots:[true,true],
+        const match=createMatch(project,{ids,stageId:'tokyo-station',bots:[true,true],
             training:{enabled:true,infiniteHealth:true,infiniteBoth:true},
             observe:event=>{if(event.kind==='action'&&event.side===side)seen[event.move]=(seen[event.move]??0)+1;}});
         for(let tick=0;tick<3600;tick++)match.step();

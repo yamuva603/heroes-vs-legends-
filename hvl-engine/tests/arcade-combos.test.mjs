@@ -5,7 +5,7 @@ import {createMatch} from '../core/engine.mjs';
 import {comboRecipes} from '../combo-recipes.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const stageId='guy-dojo';
+const stageId='tokyo-station';
 const opponent=id=>id==='guy'?'pulseforge-reactor':'guy';
 
 for(const recipe of comboRecipes)test(recipe.fighter+' / '+recipe.name,()=>{

@@ -7,7 +7,7 @@ import {comboRecipes} from '../combo-recipes.mjs';
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const ronin=project.characters.find(character=>character.id==='synth-dual-saber');
 const start=()=>{
-    const match=createMatch(project,{ids:['synth-dual-saber','guy'],stageId:'guy-dojo'});
+    const match=createMatch(project,{ids:['synth-dual-saber','guy'],stageId:'tokyo-station'});
     return {match,actor:match.state.fighters[0],target:match.state.fighters[1]};
 };
 const until=(match,done,limit=120)=>{for(let i=0;i<limit&&!done();i++)match.step();};
@@ -117,7 +117,7 @@ test('Storm Fang: 214+HP crosses both sabers in three hits and chains from Snap 
     for(const from of ['lk','crouch-lk'])assert.ok(ronin.moves[from].cancelRules.some(rule=>rule.to==='storm-fang'),from);
     const frames=ronin.animations['storm-fang'].frames.map(frame=>frame.image.split('/').pop());
     assert.deepEqual(frames.filter(pose=>pose.includes('contact')),['storm-fang-contact.png','storm-fang-contact-2.png','storm-fang-contact-3.png']);
-    const log=[],match=createMatch(project,{ids:['synth-dual-saber','guy'],stageId:'guy-dojo',observe:event=>log.push(event)});
+    const log=[],match=createMatch(project,{ids:['synth-dual-saber','guy'],stageId:'tokyo-station',observe:event=>log.push(event)});
     const [actor,target]=match.state.fighters;
     target.x=actor.x+80;
     match.step({press:['lk']});
@@ -132,7 +132,7 @@ test('Storm Fang: 214+HP crosses both sabers in three hits and chains from Snap 
 
 test('Ronin-7 CPU finishes combos with Storm Fang',()=>{
     let used=false;
-    const match=createMatch(project,{ids:['synth-dual-saber','guy'],stageId:'guy-dojo',bots:[true,false],
+    const match=createMatch(project,{ids:['synth-dual-saber','guy'],stageId:'tokyo-station',bots:[true,false],
         training:{enabled:true,dummy:'idle',infiniteHealth:true,infiniteBoth:true},
         observe:event=>{if(event.side===0&&event.move==='storm-fang'&&event.outcome==='hit')used=true;}});
     for(let tick=0;tick<4800&&!used;tick++)match.step({},{});

@@ -22,7 +22,7 @@ test('every shipped Guy pose uses the same detailed art family on both sides',()
 test('grab beats ground guard inside reach and puts the defender into knockdown',()=>{
     for(const side of [0,1]){
         const events=[];
-        const match=createMatch(project,{ids:['guy','guy'],stageId:'guy-dojo',observe:event=>events.push(event)});
+        const match=createMatch(project,{ids:['guy','guy'],stageId:'tokyo-station',observe:event=>events.push(event)});
         match.state.fighters[0].x=620;match.state.fighters[1].x=670;
         const input=[{},{}],away=side===0?'right':'left';
         input[side]={press:['throw']};input[1-side]={[away]:true};
@@ -37,7 +37,7 @@ test('grab beats ground guard inside reach and puts the defender into knockdown'
 test('standing light kick hits at the recorded 50-pixel spacing on both sides',()=>{
     for(const side of [0,1]){
         const events=[];
-        const match=createMatch(project,{ids:['guy','guy'],stageId:'guy-dojo',observe:event=>events.push(event)});
+        const match=createMatch(project,{ids:['guy','guy'],stageId:'tokyo-station',observe:event=>events.push(event)});
         match.state.fighters[0].x=620;match.state.fighters[1].x=670;
         const input=[{},{}];input[side]={press:['lk']};match.step(...input);
         for(let tick=0;tick<12;tick++)match.step();

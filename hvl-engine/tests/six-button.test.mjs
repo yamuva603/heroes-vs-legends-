@@ -9,7 +9,7 @@ const app=readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
 const roster=['guy','pulseforge-reactor','vera-strike','astrid','synth-dual-saber','arcane-katana-mage'];
 const MEDIUMS=['mp','mk','crouch-mp','crouch-mk','air-mp','air-mk'];
 const states=(id,steps,ticks=40)=>{
-    const match=createMatch(project,{ids:[id,'guy'],stageId:'guy-dojo'}),seen=[];
+    const match=createMatch(project,{ids:[id,'guy'],stageId:'tokyo-station'}),seen=[];
     for(let tick=0;tick<ticks;tick++){match.step(steps(tick),{});seen.push(match.state.fighters[0].state);}
     return [...new Set(seen)];
 };
@@ -68,7 +68,7 @@ test('MP and MK come out standing and crouching, and light chains into medium in
         assert.ok(states(id,tick=>tick===5?{press:['mk']}:{}).includes('mk'),id+' mk');
         assert.ok(states(id,tick=>tick===5?{press:['mp'],down:true}:{down:true}).includes('crouch-mp'),id+' crouch-mp');
         assert.ok(states(id,tick=>tick===5?{press:['mk'],down:true}:{down:true}).includes('crouch-mk'),id+' crouch-mk');
-        const match=createMatch(project,{ids:[id,'guy'],stageId:'guy-dojo',training:{enabled:true,spacing:70,infiniteHealth:true}});
+        const match=createMatch(project,{ids:[id,'guy'],stageId:'tokyo-station',training:{enabled:true,spacing:70,infiniteHealth:true}});
         const fighter=match.state.fighters[0],order=[];let next=0;
         for(let tick=0;tick<120;tick++){
             const ready=next===0?fighter.state==='idle':fighter.hit&&fighter.state===['lp','mp'][next-1];

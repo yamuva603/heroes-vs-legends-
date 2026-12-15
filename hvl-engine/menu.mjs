@@ -1,6 +1,7 @@
 // Arcade front end: title menu -> hexagon character select -> stage select.
 // DOM-only wiring kept apart from app.mjs; it hands the finished choice back
 // through onStart and never touches the match itself.
+import {paintedThumbnail} from './core/stage-painters.mjs';
 
 export const MENU_MODES=[
     {id:'arcade',label:'Arcade',hint:'One player against the CPU',mode:'versus',cpu:true},
@@ -98,7 +99,8 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         const card=el('button','menu-stage-card');
         const art=el('div','menu-stage-art');
         const image=item.backdrop?.image??item.layers?.find(layer=>layer.image)?.image;
-        if(image)art.style.backgroundImage='url("'+asset(image)+'")';
+        const picture=image?asset(image):item.backdrop?.painter?paintedThumbnail(item):null;
+        if(picture)art.style.backgroundImage='url("'+picture+'")';
         card.append(art,el('b','',item.name));
         card.onmouseenter=()=>{stageIndex=index;paintStage();};
         card.onclick=()=>{stageIndex=index;start();};
@@ -274,6 +276,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         }else if(screen==='stage'){
             if(action==='left')stageIndex=Math.max(0,stageIndex-1);
             if(action==='right')stageIndex=Math.min(stages.length-1,stageIndex+1);
+            // The cards sit two to a row.
+            if(action==='up'&&stageIndex>=2)stageIndex-=2;
+            if(action==='down'&&stageIndex+2<stages.length)stageIndex+=2;
             if(action==='ok')start();else if(action==='back')goBack();else paintStage();
         }
     }

@@ -40,7 +40,7 @@ test('B and Ronin-7 drawn idle and walk loops keep their timing',()=>{
 });
 
 test('Tokyo Station describes its lamps, reflection and petals',()=>{
-    const stage=project.stages.find(stage=>stage.id==='tokyo-station');
+    const stage=[project.stage,...project.stages].find(stage=>stage.id==='tokyo-station');
     const ambience=stage.ambience;
     assert.ok(ambience.reflection>0&&ambience.reflection<=.5);
     assert.ok(ambience.petals);

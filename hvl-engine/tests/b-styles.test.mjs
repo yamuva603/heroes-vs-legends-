@@ -9,7 +9,7 @@ const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)
 const b=project.characters.find(character=>character.id==='arcane-katana-mage');
 const start=(options={})=>{
     const log=[];
-    const match=createMatch(project,{ids:['arcane-katana-mage','guy'],stageId:'guy-dojo',observe:event=>log.push(event),...options});
+    const match=createMatch(project,{ids:['arcane-katana-mage','guy'],stageId:'tokyo-station',observe:event=>log.push(event),...options});
     return {match,log,actor:match.state.fighters[0],target:match.state.fighters[1]};
 };
 const until=(match,done,limit=120)=>{for(let i=0;i<limit&&!done();i++)match.step();};

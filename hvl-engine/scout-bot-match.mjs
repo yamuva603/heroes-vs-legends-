@@ -2,7 +2,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {createMatch} from './core/engine.mjs';
 
 const project=JSON.parse(await readFile(new URL('./project.json',import.meta.url)));
-const stageId='guy-dojo';
+const stageId='tokyo-station';
 const lineups=[
     {name:'Close',gap:64}, {name:'Close, reversed',gap:64,reverse:true},
     {name:'Mid-range',gap:108}, {name:'Mid-range, reversed',gap:108,reverse:true},

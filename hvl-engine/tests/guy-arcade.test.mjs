@@ -4,7 +4,7 @@ import test from 'node:test';
 import {createMatch} from '../core/engine.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const settings={ids:['guy','guy'],stageId:'guy-dojo'};
+const settings={ids:['guy','guy'],stageId:'tokyo-station'};
 
 test('down then up produces a taller jump for Guy while ordinary jumps keep their speed',()=>{
     const normal=createMatch(project,settings),superJump=createMatch(project,settings);

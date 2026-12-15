@@ -4,7 +4,7 @@ import test from 'node:test';
 import {createMatch} from '../core/engine.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const setup={ids:['guy','guy'],stageId:'guy-dojo'};
+const setup={ids:['guy','guy'],stageId:'tokyo-station'};
 function until(match,condition){
     for(let i=0;i<48&&!condition();i++)match.step();
     assert(condition());
@@ -56,7 +56,7 @@ test('forward and reverse throws release in the intended direction from either f
 test('blocked attacks report zero damage and do not raise combo damage',()=>{
     const results=[];
     const match=createMatch(project,{...setup,observe:e=>{if(e.outcome==='blocked')results.push(e);}});
-    match.state.fighters[1].x=665;
+    match.state.fighters[1].x=match.state.fighters[0].x+55;
     match.step({press:['lp']},{right:true});
     for(let i=0;i<10&&!results.length;i++)match.step({}, {right:true});
     assert.equal(results[0]?.damage,0);

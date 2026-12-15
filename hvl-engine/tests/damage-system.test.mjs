@@ -37,7 +37,7 @@ test('fighters take many more hits before a knockout',()=>{
     const round=rules=>{
         const project=structuredClone(config);project.rules={...project.rules,...rules};
         let hits=0;
-        const g=createMatch(project,{ids:['guy','vera-strike'],stageId:'guy-dojo',bots:[true,true],
+        const g=createMatch(project,{ids:['guy','vera-strike'],stageId:'tokyo-station',bots:[true,true],
             observe:e=>{if(e.outcome==='hit')hits++;}});
         let t=0;for(;t<60*99&&g.state.phase!=='finish';t++)g.step();
         return {t,hits};

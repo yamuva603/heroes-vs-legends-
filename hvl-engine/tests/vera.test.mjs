@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createMatch} from '../core/engine.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const ids=['vera-strike','pulseforge-reactor'],stageId='guy-dojo';
+const ids=['vera-strike','pulseforge-reactor'],stageId='tokyo-station';
 const hasHit=(e,move)=>e.outcome==='hit'&&e.move===move;
 function wait(match,predicate){
     for(let tick=0;tick<55&&!predicate();tick++)match.step();

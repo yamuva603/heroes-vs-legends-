@@ -7,7 +7,7 @@ const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)
 const ids=['guy','guy'];
 
 function contact(move,stance,side){
-    const match=createMatch(project,{ids,stageId:'guy-dojo'});
+    const match=createMatch(project,{ids,stageId:'tokyo-station'});
     const [a,b]=match.state.fighters;
     a.x=620;b.x=700;
     const toward=side?'left':'right',away=toward;
@@ -36,7 +36,7 @@ test('lows, overheads and mids register with the correct ground guards on both s
 
 test('Guy’s air guard ignores crouch input for an aerial overhead',()=>{
     const events=[];
-    const match=createMatch(project,{ids,stageId:'guy-dojo',observe:e=>events.push(e)});
+    const match=createMatch(project,{ids,stageId:'tokyo-station',observe:e=>events.push(e)});
     const [a,b]=match.state.fighters;
     a.x=610;b.x=716;a.y=-65;b.y=-65;
     match.step({press:['lp']},{right:true,down:true});

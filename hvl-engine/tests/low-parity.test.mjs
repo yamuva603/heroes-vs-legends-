@@ -8,7 +8,7 @@ const roster=['guy','pulseforge-reactor'];
 
 function kick(attackerId,defenderId,button,defense={}){
     const contacts=[];
-    const match=createMatch(project,{ids:[attackerId,defenderId],stageId:'guy-dojo',
+    const match=createMatch(project,{ids:[attackerId,defenderId],stageId:'tokyo-station',
         observe:event=>{if(event.kind==='contact'&&event.outcome)contacts.push(event);}});
     const [attacker,defender]=match.state.fighters;
     defender.x=attacker.x+67;

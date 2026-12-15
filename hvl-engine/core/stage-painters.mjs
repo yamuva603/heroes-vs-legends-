@@ -1,0 +1,420 @@
+// Stages drawn in code. A stage whose backdrop names a painter instead of an
+// image gets its backdrop painted once into a canvas the size of a painted
+// backdrop, so the renderer frames, zooms and scrolls it exactly like Tokyo
+// Station's picture. Each painter can also add a moving layer every frame
+// (lights, crowd, rain, dust), behind and in front of the fighters, drawn in
+// backdrop pixels through view.at().
+//
+// Painters are pure canvas drawing with a seeded random source, so a stage
+// looks the same on every load. Nothing here touches the DOM until a backdrop
+// is first painted, so the module also loads under Node.
+
+// Backdrop size in drawing pixels: the stage width plus its bleed on both
+// sides, and a height that keeps the picture close to its true shape at the
+// usual zoom.
+export const PAINTED_HEIGHT=600;
+export function paintedSize(stage){
+    return [Math.round(stage.width+2*(stage.backdrop?.bleed??0)),PAINTED_HEIGHT];
+}
+
+function random(seed){
+    let a=seed>>>0;
+    return ()=>{a=a+0x6d2b79f5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};
+}
+const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);};
+function gradient(c,x0,y0,x1,y1,stops){
+    const g=c.createLinearGradient(x0,y0,x1,y1);
+    for(const [at,color] of stops)g.addColorStop(at,color);
+    return g;
+}
+function glow(c,x,y,r,color,alpha=1){
+    const g=c.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,color);g.addColorStop(1,'rgba(0,0,0,0)');
+    c.save();c.globalCompositeOperation='lighter';c.globalAlpha=alpha;
+    c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();c.restore();
+}
+// A floor that recedes: seams across, and lines fanning out from the middle.
+function floorLines(c,W,H,F,color,alpha,across=7,fan=30){
+    c.save();c.strokeStyle=color;c.globalAlpha=alpha;c.lineWidth=1;c.beginPath();
+    for(let i=1;i<=across;i++){const y=F+(H-F)*Math.pow(i/across,1.6);c.moveTo(0,y);c.lineTo(W,y);}
+    for(let i=-fan;i<=fan;i++){const x=W/2+i*W/fan/2;c.moveTo(W/2+(x-W/2)*.55,F);c.lineTo(W/2+(x-W/2)*1.6,H);}
+    c.stroke();c.restore();
+}
+
+// ---------------------------------------------------------------- Rooftop
+// A wet city rooftop at night: neon skyline, water tank, stair shed, string
+// lights; rain, blinking antennas and flickering signs move.
+const rooftop={
+    paint(c,W,H,F){
+        const rnd=random(41);
+        c.fillStyle=gradient(c,0,0,0,F,[[0,'#060818'],[.42,'#171037'],[.78,'#45204f'],[1,'#7c3463']]);
+        c.fillRect(0,0,W,F);
+        for(let i=0;i<150;i++){
+            c.globalAlpha=.25+rnd()*.6;c.fillStyle=rnd()<.2?'#ffd9f2':'#e6ecff';
+            c.fillRect(rnd()*W,rnd()*F*.42,rnd()<.15?2:1,rnd()<.15?2:1);
+        }
+        c.globalAlpha=1;
+        const moon=[W*.74,92];
+        glow(c,...moon,170,'rgba(190,200,255,.35)');
+        c.fillStyle='#eef1ff';c.beginPath();c.arc(...moon,34,0,Math.PI*2);c.fill();
+        c.fillStyle='rgba(150,160,210,.35)';
+        for(const [dx,dy,r] of [[-10,-8,7],[9,6,5],[-4,12,4],[12,-12,3]]){c.beginPath();c.arc(moon[0]+dx,moon[1]+dy,r,0,Math.PI*2);c.fill();}
+        const antennas=[],signs=[];
+        // Three rows of buildings, far to near, each darker and taller.
+        [[F-120,90,190,'#2b1f4d',.10,'#a98cff'],[F-80,140,290,'#1b1434',.22,'#ffd27a'],[F-40,180,330,'#110c22',.3,'#7fe8ff']]
+        .forEach(([base,min,max,color,lit,window],row)=>{
+            for(let x=-30;x<W+30;){
+                const w=46+rnd()*74,h=min+rnd()*(max-min),top=base-h;
+                c.fillStyle=color;c.fillRect(x,top,w,F-top);
+                if(rnd()<.35){c.fillRect(x+w*.2,top-12,w*.6,12);}
+                for(let wy=top+10;wy<F-10;wy+=11)for(let wx=x+6;wx<x+w-6;wx+=9){
+                    if(rnd()<lit){c.globalAlpha=.35+rnd()*.55;c.fillStyle=rnd()<.25?'#ff9fd2':window;c.fillRect(wx,wy,4,5);}
+                }
+                c.globalAlpha=1;
+                if(rnd()<.3){
+                    const ax=x+w*(.3+rnd()*.4),ah=18+rnd()*36;
+                    c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.moveTo(ax,top);c.lineTo(ax,top-ah);c.stroke();
+                    antennas.push([ax,top-ah,rnd()*90]);
+                }
+                if(row===1&&rnd()<.28)signs.push([x+w/2,top+30+rnd()*50]);
+                x+=w+2+rnd()*8;
+            }
+        });
+        const words=['RAMEN','HOTEL','BAR','24H','KARAOKE','神'];
+        const colors=['#ff4fa3','#4ff0ff','#ffd24f','#9a6bff','#ff6b4f'];
+        c.textAlign='center';c.textBaseline='middle';
+        signs.forEach((sign,i)=>{
+            const color=colors[i%colors.length],text=words[i%words.length];
+            sign.push(color);
+            c.font='bold 17px system-ui,sans-serif';
+            const w=c.measureText(text).width+16;
+            c.fillStyle='rgba(10,6,20,.85)';c.fillRect(sign[0]-w/2,sign[1]-13,w,26);
+            c.save();c.shadowColor=color;c.shadowBlur=14;c.strokeStyle=color;c.lineWidth=2;
+            c.strokeRect(sign[0]-w/2+2,sign[1]-11,w-4,22);c.fillStyle='#fff3fb';c.fillText(text,sign[0],sign[1]+1);c.restore();
+            glow(c,sign[0],sign[1],70,color,.35);
+        });
+        // Haze where the city meets the roof.
+        c.fillStyle=gradient(c,0,F-170,0,F,[[0,'rgba(140,60,140,0)'],[1,'rgba(160,70,130,.45)']]);
+        c.fillRect(0,F-170,W,170);
+        // Water tank on stilts.
+        const tank=[230,F-178];
+        c.strokeStyle='#120e1c';c.lineWidth=5;
+        for(const dx of [-36,-12,12,36]){c.beginPath();c.moveTo(tank[0]+dx,tank[1]+86);c.lineTo(tank[0]+dx*1.2,F-30);c.stroke();}
+        c.lineWidth=2;c.beginPath();c.moveTo(tank[0]-40,F-80);c.lineTo(tank[0]+40,F-50);c.moveTo(tank[0]+40,F-80);c.lineTo(tank[0]-40,F-50);c.stroke();
+        c.fillStyle=gradient(c,tank[0]-48,0,tank[0]+48,0,[[0,'#3a2a3a'],[.4,'#5a4150'],[1,'#22182a']]);
+        c.fillRect(tank[0]-48,tank[1],96,88);
+        c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=1;
+        for(let i=-40;i<48;i+=9){c.beginPath();c.moveTo(tank[0]+i,tank[1]);c.lineTo(tank[0]+i,tank[1]+88);c.stroke();}
+        c.fillStyle='#1c1424';c.fillRect(tank[0]-50,tank[1]+22,100,4);c.fillRect(tank[0]-50,tank[1]+62,100,4);
+        c.fillStyle='#2a1e30';c.beginPath();c.moveTo(tank[0]-54,tank[1]);c.lineTo(tank[0],tank[1]-38);c.lineTo(tank[0]+54,tank[1]);c.closePath();c.fill();
+        c.fillStyle='rgba(255,120,200,.25)';c.fillRect(tank[0]+30,tank[1],18,88);
+        // Stair shed with a lit doorway and a wall lamp.
+        const shed=[W-330,F-150,170,150];
+        c.fillStyle=gradient(c,shed[0],0,shed[0]+shed[2],0,[[0,'#2c2436'],[1,'#191422']]);c.fillRect(...shed);
+        c.fillStyle='#120d18';c.fillRect(shed[0]-8,shed[1]-10,shed[2]+16,12);
+        c.fillStyle=gradient(c,0,shed[1]+40,0,F,[[0,'#ffcf86'],[1,'#a8602e']]);c.fillRect(shed[0]+40,shed[1]+40,46,shed[3]-40);
+        c.fillStyle='#3a2e44';c.fillRect(shed[0]+40,shed[1]+40,16,shed[3]-40);
+        glow(c,shed[0]+120,shed[1]+34,90,'rgba(255,200,120,.7)',.8);
+        c.fillStyle='#ffe2a8';c.fillRect(shed[0]+114,shed[1]+28,12,9);
+        // Air conditioners.
+        for(const ax of [560,1230]){
+            c.fillStyle='#4a4458';c.fillRect(ax,F-92,110,62);c.fillStyle='#2e2a3a';c.fillRect(ax,F-92,110,8);
+            c.strokeStyle='#1f1b28';c.lineWidth=3;c.beginPath();c.arc(ax+38,F-58,20,0,Math.PI*2);c.stroke();
+            c.lineWidth=1;for(let r=6;r<20;r+=5){c.beginPath();c.arc(ax+38,F-58,r,0,Math.PI*2);c.stroke();}
+            for(let i=0;i<6;i++)c.fillRect(ax+70,F-80+i*7,30,2);
+            c.fillStyle='rgba(255,90,170,.18)';c.fillRect(ax,F-92,8,62);
+        }
+        // String lights from the tank to the shed.
+        const bulbs=[];
+        const a=[tank[0]+48,tank[1]+10],b=[shed[0],shed[1]+8];
+        for(let seg=0;seg<3;seg++){
+            const x0=a[0]+(b[0]-a[0])*seg/3,x1=a[0]+(b[0]-a[0])*(seg+1)/3,y0=a[1]+(b[1]-a[1])*seg/3,y1=a[1]+(b[1]-a[1])*(seg+1)/3;
+            c.strokeStyle='#0d0a14';c.lineWidth=1.5;c.beginPath();
+            for(let t=0;t<=1.001;t+=.02){const x=x0+(x1-x0)*t,y=y0+(y1-y0)*t+Math.sin(Math.PI*t)*46;t?c.lineTo(x,y):c.moveTo(x,y);}
+            c.stroke();
+            for(let t=.04;t<1;t+=.08){const x=x0+(x1-x0)*t,y=y0+(y1-y0)*t+Math.sin(Math.PI*t)*46+5;bulbs.push([x,y]);
+                c.fillStyle='#ffe7b0';c.beginPath();c.arc(x,y,2.6,0,Math.PI*2);c.fill();glow(c,x,y,14,'rgba(255,200,120,.8)',.6);}
+        }
+        // Railing and parapet at the back of the roof.
+        c.fillStyle='#16121f';
+        for(let x=6;x<W;x+=58)c.fillRect(x,F-74,4,42);
+        c.fillRect(0,F-76,W,4);c.fillRect(0,F-54,W,2);
+        c.fillStyle=gradient(c,0,F-34,0,F,[[0,'#3a3248'],[1,'#231d2e']]);c.fillRect(0,F-34,W,34);
+        c.fillStyle='#5a4c6c';c.fillRect(0,F-34,W,3);
+        c.fillStyle='#2a2236';c.fillRect(0,F-18,W,5);
+        // Roof surface: wet concrete with neon reflections.
+        c.fillStyle=gradient(c,0,F,0,H,[[0,'#2b2438'],[1,'#141019']]);c.fillRect(0,F,W,H-F);
+        floorLines(c,W,H,F,'#4b3d5e',.55);
+        signs.forEach(([x,,color])=>{c.save();c.globalCompositeOperation='lighter';c.globalAlpha=.22;
+            c.fillStyle=gradient(c,0,F,0,H,[[0,color],[1,'rgba(0,0,0,0)']]);c.fillRect(x-14,F,28,H-F);c.restore();});
+        for(let i=0;i<9;i++){
+            const px=rnd()*W,py=F+12+rnd()*(H-F-20),pw=40+rnd()*90;
+            c.save();c.globalAlpha=.35;c.fillStyle=gradient(c,0,py-5,0,py+5,[[0,'#6a4f8c'],[1,'#1b1626']]);
+            c.beginPath();c.ellipse(px,py,pw,5+rnd()*4,0,0,Math.PI*2);c.fill();c.restore();
+        }
+        c.fillStyle='rgba(255,140,220,.5)';c.fillRect(0,F,W,2);
+        return {antennas,signs,bulbs};
+    },
+    animate(c,v,front,data){
+        const t=v.state.tick;
+        if(!front){
+            data.antennas.forEach(([x,y,phase])=>{
+                if((t+phase)%90<45){const [sx,sy]=v.at(x,y);glow(c,sx,sy,10*v.k,'rgba(255,40,40,.9)');c.fillStyle='#ff5a5a';c.fillRect(sx-1,sy-1,3,3);}
+            });
+            data.signs.forEach(([x,y,color],i)=>{
+                const [sx,sy]=v.at(x,y);
+                // One sign stutters now and then, the rest breathe.
+                if(i%4===1&&hash(Math.floor(t/4)+i)<.12){c.fillStyle='rgba(8,4,16,.75)';c.fillRect(sx-40*v.k,sy-14*v.k,80*v.k,28*v.k);return;}
+                glow(c,sx,sy,60*v.k,color,.12+.08*Math.sin(t*.05+i));
+            });
+            data.bulbs.forEach(([x,y],i)=>{if(hash(i+Math.floor(t/20))<.08)return;const [sx,sy]=v.at(x,y);glow(c,sx,sy,7*v.k,'rgba(255,220,150,.9)',.5);});
+            return;
+        }
+        // Light rain in front of everything, with splashes on the roof.
+        c.save();c.strokeStyle='rgba(190,210,255,.22)';c.lineWidth=1;c.beginPath();
+        for(let i=0;i<70;i++){
+            const speed=9+hash(i)*5,x0=hash(i*3)*(v.W+120),y=((t*speed+hash(i*7)*1000)%(v.H+60))-30,x=(x0-t*2.2)%(v.W+120);
+            const xx=x<0?x+v.W+120:x;c.moveTo(xx,y);c.lineTo(xx-3,y+13);
+        }
+        c.stroke();c.fillStyle='rgba(200,220,255,.35)';
+        for(let i=0;i<14;i++){const life=(t+i*7)%14;if(life>5)continue;
+            const x=hash(i*13+Math.floor((t+i*7)/14))*v.W,y=v.floor+6+hash(i*5+Math.floor((t+i*7)/14))*(v.H-v.floor-10);
+            c.globalAlpha=.4*(1-life/5);c.beginPath();c.ellipse(x,y,2+life*1.6,1+life*.4,0,0,Math.PI*2);c.fill();}
+        c.restore();
+    },
+};
+
+// ---------------------------------------------------------------- Arena
+// An underground fight club: steel beams, hanging cage lamps, a crowd behind
+// a chain-link fence, a red FIGHT NIGHT sign and a padded barrier. The crowd is
+// the stage's audience (Tokyo Station's people); lamps sway and smoke drifts.
+const arena={
+    paint(c,W,H,F){
+        const rnd=random(77);
+        c.fillStyle=gradient(c,0,0,0,F,[[0,'#0b0a0e'],[.5,'#1b171d'],[1,'#2a2224']]);c.fillRect(0,0,W,F);
+        // Concrete wall panels with rust.
+        for(let x=0;x<W;x+=160){
+            c.fillStyle=`rgba(255,255,255,${(.015+rnd()*.03).toFixed(3)})`;c.fillRect(x+2,70,156,F-260);
+            c.fillStyle='rgba(0,0,0,.5)';c.fillRect(x,70,2,F-260);
+            if(rnd()<.6){c.fillStyle=gradient(c,0,90,0,F-200,[[0,'rgba(120,60,30,.25)'],[1,'rgba(120,60,30,0)']]);c.fillRect(x+20+rnd()*100,90,10+rnd()*20,F-300);}
+        }
+        // Graffiti: loose painted strokes.
+        for(const [x,color] of [[150,'#3fd0c4'],[W-260,'#e0d14a'],[W*.62,'#d14ad0']]){
+            c.save();c.globalAlpha=.4;c.strokeStyle=color;c.lineWidth=7;c.lineCap='round';c.beginPath();
+            let px=x,py=200+rnd()*40;c.moveTo(px,py);
+            for(let i=0;i<7;i++){px+=12+rnd()*18;py+=(rnd()-.5)*50;c.quadraticCurveTo(px-8,py-30*(i%2?1:-1),px,py);}
+            c.stroke();c.restore();
+        }
+        // Red neon sign.
+        c.textAlign='center';c.textBaseline='middle';c.font='bold 34px system-ui,sans-serif';
+        const sign=[W/2,112];
+        c.fillStyle='#120608';c.fillRect(sign[0]-170,sign[1]-30,340,60);
+        c.save();c.shadowColor='#ff2a3a';c.shadowBlur=22;c.fillStyle='#ffd6da';c.fillText('FIGHT  NIGHT',...sign);
+        c.strokeStyle='#ff3a4a';c.lineWidth=3;c.strokeRect(sign[0]-162,sign[1]-24,324,48);c.restore();
+        glow(c,...sign,260,'rgba(255,40,60,.55)',.6);
+        // Bleachers rising behind the fence.
+        const tiers=[F-60,F-115,F-170,F-225];
+        tiers.forEach((y,i)=>{c.fillStyle=['#2a2226','#241d21','#1e181c','#19141a'][i];c.fillRect(0,y,W,58);c.fillStyle='rgba(255,255,255,.05)';c.fillRect(0,y,W,3);});
+        // Steel beams and trusses overhead.
+        c.fillStyle='#08070a';c.fillRect(0,18,W,26);c.fillRect(0,0,W,10);
+        c.strokeStyle='#08070a';c.lineWidth=6;c.beginPath();
+        for(let x=0;x<W;x+=120){c.moveTo(x,44);c.lineTo(x+60,10);c.lineTo(x+120,44);}
+        c.stroke();
+        c.fillStyle='#2c2830';for(let x=8;x<W;x+=24)c.fillRect(x,28,3,3);
+        // Pipes along the wall.
+        c.fillStyle=gradient(c,0,56,0,72,[[0,'#3c3438'],[.5,'#5a4c4e'],[1,'#221c20']]);c.fillRect(0,56,W,14);
+        c.fillStyle='#1a1418';for(let x=60;x<W;x+=210)c.fillRect(x,52,10,22);
+        // Lamps: cables and shades; the light itself moves.
+        const lamps=[];
+        for(const x of [W*.17,W*.39,W*.61,W*.83]){
+            lamps.push([x,150]);
+            c.strokeStyle='#050405';c.lineWidth=2;c.beginPath();c.moveTo(x,44);c.lineTo(x,138);c.stroke();
+        }
+        // Concrete floor with a painted ring and stains.
+        c.fillStyle=gradient(c,0,F,0,H,[[0,'#3a312c'],[1,'#1c1714']]);c.fillRect(0,F,W,H-F);
+        floorLines(c,W,H,F,'#2a2320',.45,5,18);
+        for(let i=0;i<10;i++){c.fillStyle='rgba(10,8,6,.35)';c.beginPath();c.ellipse(rnd()*W,F+10+rnd()*(H-F-14),20+rnd()*60,4+rnd()*6,0,0,Math.PI*2);c.fill();}
+        c.save();c.strokeStyle='rgba(200,40,50,.55)';c.lineWidth=4;c.beginPath();c.ellipse(W/2,F+(H-F)*.55,W*.3,(H-F)*.42,0,0,Math.PI*2);c.stroke();
+        c.strokeStyle='rgba(230,220,200,.25)';c.lineWidth=2;c.beginPath();c.ellipse(W/2,F+(H-F)*.55,W*.3-10,(H-F)*.42-4,0,0,Math.PI*2);c.stroke();c.restore();
+        c.fillStyle='rgba(255,90,90,.35)';c.fillRect(0,F,W,2);
+        // Padded barrier between the crowd and the floor. The crowd is the
+        // stage's audience (the same people as Tokyo Station), standing behind it.
+        c.fillStyle=gradient(c,0,F-42,0,F,[[0,'#4a1c22'],[1,'#200b10']]);c.fillRect(0,F-42,W,42);
+        c.fillStyle='rgba(255,255,255,.12)';c.fillRect(0,F-42,W,2);
+        c.fillStyle='rgba(0,0,0,.45)';for(let x=0;x<W;x+=96)c.fillRect(x,F-42,2,42);
+        return {lamps,sign};
+    },
+    // The fence sits in front of the crowd, so it is painted on its own.
+    overlay(c,W,H,F){
+        c.save();c.strokeStyle='rgba(150,150,160,.33)';c.lineWidth=1;c.beginPath();
+        const top=F-250,bottom=F-6;
+        for(let x=-260;x<W+260;x+=13){c.moveTo(x,bottom);c.lineTo(x+(bottom-top),top);c.moveTo(x,bottom);c.lineTo(x-(bottom-top),top);}
+        c.stroke();
+        c.fillStyle='#16131a';
+        for(let x=0;x<W;x+=180)c.fillRect(x,top,6,bottom-top);
+        c.fillRect(0,top,W,5);c.fillRect(0,bottom-4,W,5);
+        c.restore();
+    },
+    animate(c,v,front,data){
+        const t=v.state.tick;
+        if(front){
+            // Smoke drifting through the lights.
+            for(let i=0;i<5;i++){
+                const x=((hash(i)*v.W+t*(.15+hash(i*3)*.25))%(v.W+400))-200,y=v.H*(.25+hash(i*5)*.4);
+                const g=c.createRadialGradient(x,y,0,x,y,220);g.addColorStop(0,'rgba(200,190,200,.06)');g.addColorStop(1,'rgba(200,190,200,0)');
+                c.fillStyle=g;c.fillRect(x-220,y-220,440,440);
+            }
+            return;
+        }
+        // The audience is drawn by the renderer before this; the fence goes over it.
+        v.overlay(c);
+        // Lamps swing a little and throw light down onto the floor.
+        data.lamps.forEach(([lx,ly],i)=>{
+            const swing=Math.sin(t*.018+i*1.7)*6;
+            const [x,y]=v.at(lx+swing,ly),k=v.k;
+            c.save();c.globalCompositeOperation='lighter';
+            const cone=c.createLinearGradient(0,y,0,v.floor);cone.addColorStop(0,'rgba(255,220,160,.22)');cone.addColorStop(1,'rgba(255,220,160,0)');
+            c.fillStyle=cone;c.beginPath();c.moveTo(x-12*k,y);c.lineTo(x+12*k,y);c.lineTo(x+150*k+swing*3,v.floor+30);c.lineTo(x-150*k+swing*3,v.floor+30);c.closePath();c.fill();
+            c.restore();
+            glow(c,x,v.floor+8,150*k,'rgba(255,210,150,.25)');
+            c.fillStyle='#1c181a';c.beginPath();c.moveTo(x-20*k,y);c.lineTo(x+20*k,y);c.lineTo(x+10*k,y-14*k);c.lineTo(x-10*k,y-14*k);c.closePath();c.fill();
+            glow(c,x,y+2*k,24*k,'rgba(255,230,180,.95)');
+        });
+        const [sx,sy]=v.at(...data.sign);
+        if(hash(Math.floor(t/6))<.07){c.fillStyle='rgba(10,4,6,.6)';c.fillRect(sx-170*v.k,sy-30*v.k,340*v.k,60*v.k);}
+    },
+};
+
+// ---------------------------------------------------------------- Ruins
+// Ancient ruins at sunset: a low sun, burning clouds, far mountains and a hill
+// temple, broken columns, an arch and a statue; god rays and birds move.
+const ruins={
+    paint(c,W,H,F){
+        const rnd=random(9);
+        c.fillStyle=gradient(c,0,0,0,F,[[0,'#1f2a58'],[.3,'#5a4579'],[.6,'#c9657a'],[.82,'#f39a5e'],[1,'#ffd08a']]);c.fillRect(0,0,W,F);
+        const sun=[W*.6,F-245];
+        glow(c,...sun,420,'rgba(255,190,110,.55)');
+        glow(c,...sun,140,'rgba(255,235,180,.8)');
+        c.fillStyle='#fff3cf';c.beginPath();c.arc(...sun,52,0,Math.PI*2);c.fill();
+        // Long lit clouds.
+        for(let i=0;i<14;i++){
+            const x=rnd()*W,y=40+rnd()*(F*.5),w=120+rnd()*260,h=8+rnd()*14;
+            c.fillStyle=gradient(c,0,y-h,0,y+h,[[0,'rgba(120,70,120,.55)'],[.6,'rgba(255,150,120,.55)'],[1,'rgba(255,200,150,.7)']]);
+            c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fill();
+        }
+        // Far mountains in two hazy layers, with a temple on a hill.
+        [[F-150,'#6b4a78',70],[F-100,'#4c3360',55]].forEach(([base,color,amp],layer)=>{
+            c.fillStyle=color;c.beginPath();c.moveTo(0,F);
+            for(let x=0;x<=W;x+=40){const y=base-amp*(.4+.6*Math.abs(Math.sin(x*.004+layer*2)))-rnd()*18;c.lineTo(x,y);}
+            c.lineTo(W,F);c.closePath();c.fill();
+        });
+        const hill=[W*.78,F-150];
+        c.fillStyle='#3e2a52';c.beginPath();c.ellipse(hill[0],F-60,220,110,0,Math.PI,0);c.fill();
+        c.fillStyle='#4a335f';c.fillRect(hill[0]-60,hill[1]-12,120,10);
+        for(let i=0;i<7;i++)c.fillRect(hill[0]-54+i*17,hill[1]-48,7,36);
+        c.beginPath();c.moveTo(hill[0]-66,hill[1]-48);c.lineTo(hill[0],hill[1]-74);c.lineTo(hill[0]+66,hill[1]-48);c.closePath();c.fill();
+        c.fillStyle=gradient(c,0,F-200,0,F,[[0,'rgba(255,180,120,0)'],[1,'rgba(255,170,110,.5)']]);c.fillRect(0,F-200,W,200);
+        // Columns, lit from the sun on their left edge.
+        const stone=(x,y,w,h)=>{
+            c.fillStyle=gradient(c,x,0,x+w,0,[[0,'#f2c08e'],[.25,'#c48d70'],[.7,'#7a5560'],[1,'#4f3a4c']]);c.fillRect(x,y,w,h);
+            c.fillStyle='rgba(60,35,50,.25)';for(let fx=x+w*.3;fx<x+w-3;fx+=w/6)c.fillRect(fx,y,1.5,h);
+        };
+        const column=(x,base,h,w,broken)=>{
+            stone(x-w/2-6,base-12,w+12,12);
+            stone(x-w/2,base-h,w,h-12);
+            if(broken){
+                c.fillStyle='#d7a07c';c.beginPath();c.moveTo(x-w/2,base-h);
+                for(let i=0;i<=5;i++)c.lineTo(x-w/2+w*i/5,base-h-(i%2?14:2)-rnd()*10);
+                c.lineTo(x+w/2,base-h);c.closePath();c.fill();
+            }else stone(x-w/2-8,base-h-14,w+16,14);
+            // Long evening shadow on the ground.
+            c.save();c.globalAlpha=.28;c.fillStyle='#2a1830';c.beginPath();
+            c.moveTo(x-w/2,base);c.lineTo(x+w/2,base);c.lineTo(x+w/2+h*.9,base+18);c.lineTo(x-w/2+h*.9,base+18);c.closePath();c.fill();c.restore();
+        };
+        const base=F-26;
+        const colonnade=[];
+        for(let x=110;x<W*.52;x+=96)colonnade.push(x);
+        colonnade.forEach((x,i)=>column(x,base,[250,262,170,262,240,120,262,262,200][i%9],40,[2,5,8].includes(i%9)));
+        stone(colonnade[0]-30,base-262-34,colonnade[4]-colonnade[0]+60,22);
+        stone(colonnade[6]-30,base-262-34,colonnade[7]-colonnade[6]+60,22);
+        // Arch on the right.
+        const arch=[W*.72,base];
+        c.save();c.fillStyle=gradient(c,arch[0]-120,0,arch[0]+120,0,[[0,'#e9b88a'],[.5,'#9c6c64'],[1,'#56404e']]);
+        c.beginPath();c.moveTo(arch[0]-120,arch[1]);c.lineTo(arch[0]-120,arch[1]-220);c.lineTo(arch[0]+120,arch[1]-220);c.lineTo(arch[0]+120,arch[1]);
+        c.lineTo(arch[0]+70,arch[1]);c.lineTo(arch[0]+70,arch[1]-120);c.arc(arch[0],arch[1]-120,70,0,Math.PI,true);c.lineTo(arch[0]-70,arch[1]);c.closePath();c.fill();
+        c.strokeStyle='rgba(60,35,50,.35)';c.lineWidth=1;
+        for(let y=arch[1]-200;y<arch[1];y+=26){c.beginPath();c.moveTo(arch[0]-120,y);c.lineTo(arch[0]-72,y);c.moveTo(arch[0]+72,y);c.lineTo(arch[0]+120,y);c.stroke();}
+        c.fillStyle='#d9a581';c.beginPath();c.moveTo(arch[0]+20,arch[1]-220);for(let i=0;i<=6;i++)c.lineTo(arch[0]+20+i*17,arch[1]-232+(i%2?-14:0));c.lineTo(arch[0]+120,arch[1]-220);c.fill();
+        c.restore();
+        // Statue on a plinth, its head long gone.
+        const statue=[W*.9,base];
+        stone(statue[0]-40,statue[1]-70,80,70);
+        c.fillStyle=gradient(c,statue[0]-30,0,statue[0]+30,0,[[0,'#f0c294'],[1,'#5b4250']]);
+        c.beginPath();c.moveTo(statue[0]-18,statue[1]-70);c.lineTo(statue[0]-24,statue[1]-160);c.lineTo(statue[0]-34,statue[1]-200);
+        c.lineTo(statue[0]-12,statue[1]-215);c.lineTo(statue[0]+14,statue[1]-215);c.lineTo(statue[0]+40,statue[1]-180);c.lineTo(statue[0]+28,statue[1]-176);
+        c.lineTo(statue[0]+20,statue[1]-150);c.lineTo(statue[0]+20,statue[1]-70);c.closePath();c.fill();
+        // Ground: worn flagstones, rubble, grass.
+        c.fillStyle=gradient(c,0,F-30,0,H,[[0,'#a9775e'],[.4,'#7a5050'],[1,'#3e2834']]);c.fillRect(0,F-30,W,H-F+30);
+        floorLines(c,W,H,F,'#4a2e38',.5,6,24);
+        c.strokeStyle='rgba(40,20,30,.5)';c.lineWidth=1;
+        for(let i=0;i<26;i++){const x=rnd()*W,y=F+rnd()*(H-F);c.beginPath();c.moveTo(x,y);c.lineTo(x+8+rnd()*20,y+(rnd()-.5)*8);c.lineTo(x+20+rnd()*20,y+(rnd()-.5)*8);c.stroke();}
+        for(const [x,len] of [[W*.58,90],[W*.12,60]]){stone(x,F-22,len,20);c.fillStyle='rgba(60,35,50,.4)';c.beginPath();c.ellipse(x+len,F-12,6,10,0,0,Math.PI*2);c.fill();}
+        for(let i=0;i<60;i++){
+            const x=rnd()*W,y=F-26+rnd()*(H-F+20),h=6+rnd()*12;
+            c.strokeStyle=rnd()<.5?'#6b7a3a':'#8a8a42';c.lineWidth=1.4;c.beginPath();
+            for(let b=-2;b<=2;b++){c.moveTo(x+b*2,y);c.lineTo(x+b*3+(rnd()-.5)*3,y-h);}
+            c.stroke();
+        }
+        c.fillStyle='rgba(255,210,150,.55)';c.fillRect(0,F,W,2);
+        return {sun};
+    },
+    animate(c,v,front,data){
+        const t=v.state.tick;
+        if(!front){
+            const [sx,sy]=v.at(...data.sun);
+            c.save();c.globalCompositeOperation='lighter';
+            for(let i=0;i<7;i++){
+                const angle=-.2+i*.32+Math.sin(t*.006+i)*.03,len=v.W*.9,spread=.05+hash(i)*.05;
+                c.globalAlpha=.05+.03*Math.sin(t*.02+i*1.3);
+                const g=c.createLinearGradient(sx,sy,sx+Math.cos(angle)*len,sy+Math.sin(angle)*len);
+                g.addColorStop(0,'rgba(255,220,150,1)');g.addColorStop(1,'rgba(255,220,150,0)');c.fillStyle=g;
+                c.beginPath();c.moveTo(sx,sy);c.lineTo(sx+Math.cos(angle-spread)*len,sy+Math.sin(angle-spread)*len);
+                c.lineTo(sx+Math.cos(angle+spread)*len,sy+Math.sin(angle+spread)*len);c.closePath();c.fill();
+            }
+            c.restore();
+            // A few birds crossing the sky.
+            c.strokeStyle='rgba(40,20,40,.8)';c.lineWidth=1.5;
+            for(let i=0;i<5;i++){
+                const period=1500+hash(i)*900,p=((t+hash(i*3)*period)%period)/period;
+                const x=-40+p*(v.W+80),y=v.floor*(.18+hash(i*7)*.25)+Math.sin(p*20+i)*6,flap=Math.sin(t*.3+i*2)*3;
+                c.beginPath();c.moveTo(x-6,y-flap);c.quadraticCurveTo(x-2,y-2,x,y);c.quadraticCurveTo(x+2,y-2,x+6,y-flap);c.stroke();
+            }
+        }
+    },
+};
+
+export const STAGE_PAINTERS={'night-rooftop':rooftop,'underground-arena':arena,'sunset-ruins':ruins};
+
+// Paints a stage's backdrop (and overlay, if its painter has one) once per
+// stage and painter; returns null without a document or for an unknown painter.
+const painted=new Map();
+export function paintedBackdrop(stage){
+    const name=stage?.backdrop?.painter,painter=STAGE_PAINTERS[name];
+    if(!painter||typeof document==='undefined')return null;
+    const [W,H]=paintedSize(stage),F=Math.round(H*stage.backdrop.floor),key=[stage.id,name,W,H,F].join(':');
+    if(!painted.has(key)){
+        const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+        const data=painter.paint(canvas.getContext('2d'),W,H,F)??{};
+        let overlay=null;
+        if(painter.overlay){overlay=document.createElement('canvas');overlay.width=W;overlay.height=H;painter.overlay(overlay.getContext('2d'),W,H,F);}
+        painted.set(key,{canvas,overlay,data,painter});
+    }
+    return painted.get(key);
+}
+// A small picture of a painted stage for menus.
+export function paintedThumbnail(stage,width=320){
+    const art=paintedBackdrop(stage);if(!art)return null;
+    const t=document.createElement('canvas');t.width=width;t.height=Math.round(width*art.canvas.height/art.canvas.width);
+    const x=t.getContext('2d');x.drawImage(art.canvas,0,0,t.width,t.height);if(art.overlay)x.drawImage(art.overlay,0,0,t.width,t.height);
+    return t.toDataURL('image/png');
+}

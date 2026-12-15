@@ -5,7 +5,7 @@ import {createMatch} from '../core/engine.mjs';
 import {smartSparInput} from '../core/smart-spar.mjs';
 
 const config=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const guy='guy',pulse='pulseforge-reactor',stageId='guy-dojo';
+const guy='guy',pulse='pulseforge-reactor',stageId='tokyo-station';
 
 for(const fighter of [guy,pulse])test(fighter+' projectile can be ducked but still hits standing opponents',()=>{
     for(const side of [0,1])for(const down of [false,true]){

@@ -20,7 +20,7 @@ test('every built-in special is free and limited by its cooldown instead',()=>{
 
 test('specials come out with an empty meter',()=>{
     for(const id of builtIn){
-        const match=createMatch(project,{ids:[id,'guy'],stageId:'guy-dojo'});
+        const match=createMatch(project,{ids:[id,'guy'],stageId:'tokyo-station'});
         const actor=match.state.fighters[0];
         assert.equal(actor.meter,0);
         match.step({press:['signature']});
@@ -31,7 +31,7 @@ test('specials come out with an empty meter',()=>{
 
 test("Astrid's Wing Shot only fires in flight and hits as its own move",()=>{
     const events=[];
-    const match=createMatch(project,{ids:['astrid','guy'],stageId:'guy-dojo',observe:e=>events.push(e)});
+    const match=createMatch(project,{ids:['astrid','guy'],stageId:'tokyo-station',observe:e=>events.push(e)});
     const [astrid,guy]=match.state.fighters;
     guy.x=astrid.x+150;
     // A normal jump: P does not fire a Wing Shot.
@@ -59,7 +59,7 @@ test("Astrid's Wing Shot only fires in flight and hits as its own move",()=>{
 test('CPU fighters use Wing Shot, Violet Dive and their free specials',()=>{
     const seen={};
     for(const [a,b] of [['astrid','pulseforge-reactor'],['vera-strike','pulseforge-reactor'],['guy','astrid'],['pulseforge-reactor','vera-strike']]){
-        const match=createMatch(project,{ids:[a,b],stageId:'guy-dojo',bots:[true,true],
+        const match=createMatch(project,{ids:[a,b],stageId:'tokyo-station',bots:[true,true],
             training:{enabled:true,infiniteHealth:true,infiniteBoth:true},
             observe:e=>{if(e.kind==='action')seen[e.move]=(seen[e.move]??0)+1;}});
         for(let tick=0;tick<5400;tick++)match.step();
@@ -69,7 +69,7 @@ test('CPU fighters use Wing Shot, Violet Dive and their free specials',()=>{
 });
 
 test('moves that had only the SP shortcut also have motion inputs',()=>{
-    const start=id=>{const match=createMatch(project,{ids:[id,'guy'],stageId:'guy-dojo'}),[actor,target]=match.state.fighters;target.x=actor.x+240;return {match,actor};};
+    const start=id=>{const match=createMatch(project,{ids:[id,'guy'],stageId:'tokyo-station'}),[actor,target]=match.state.fighters;target.x=actor.x+240;return {match,actor};};
     const states=(match,actor,frames=8)=>{const seen=new Set();for(let i=0;i<frames;i++){seen.add(actor.state);match.step({});}return seen;};
     // Ronin-7: Force Saber Dash on quarter circle forward + LK.
     let {match,actor}=start('synth-dual-saber');

@@ -5,7 +5,7 @@ import {createMatch} from '../core/engine.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const id='pulseforge-reactor';
-const settings={ids:[id,'guy'],stageId:'guy-dojo'};
+const settings={ids:[id,'guy'],stageId:'tokyo-station'};
 function until(match,condition){
     for(let tick=0;tick<50&&!condition();tick++)match.step();
     assert(condition());
@@ -47,7 +47,7 @@ test('Pulseforge can jump-cancel his uppercut into an aerial chain',()=>{
 });
 
 test('Guy and Pulseforge assist, tag, and replace a knocked-out teammate in stock team mode',()=>{
-    const match=createMatch(project,{stageId:'guy-dojo',teamPlay:true,teams:project.teamMode.rosters});
+    const match=createMatch(project,{stageId:'tokyo-station',teamPlay:true,teams:project.teamMode.rosters});
     const guy=match.state.fighters[0];
     guy.life-=120;
     match.step({press:['assist']});
@@ -80,7 +80,7 @@ test('Piston Cross can cancel into Arc Kick on hit only',()=>{
 test('adaptive spar is deterministic and uses a real multi-hit chain',()=>{
     const run=()=>{
         const hits=[];
-        const match=createMatch(project,{ids:['guy',id],stageId:'guy-dojo',training:{enabled:true,dummy:'smart-spar'},observe:e=>{
+        const match=createMatch(project,{ids:['guy',id],stageId:'tokyo-station',training:{enabled:true,dummy:'smart-spar'},observe:e=>{
             if(e.side===1&&e.outcome==='hit')hits.push([e.move,e.combo]);
         }});
         for(let tick=0;tick<420;tick++)match.step();
@@ -93,7 +93,7 @@ test('adaptive spar is deterministic and uses a real multi-hit chain',()=>{
 
 test('Pulseforge directional throws release forward or behind from either facing',()=>{
     for(const side of [0,1])for(const air of [false,true])for(const reverse of [false,true]){
-        const match=createMatch(project,{ids:[id,id],stageId:'guy-dojo'});
+        const match=createMatch(project,{ids:[id,id],stageId:'tokyo-station'});
         const [left,right]=match.state.fighters;
         right.x=left.x+55;
         if(air)left.y=right.y=-115;
@@ -181,7 +181,7 @@ test('every Pulseforge move clip lasts exactly its frame data and the CPU uses b
     const seen={};
     for(const ids of [[id,'vera-strike'],['guy',id],[id,'synth-dual-saber']]){
         const side=ids.indexOf(id);
-        const match=createMatch(project,{ids,stageId:'guy-dojo',bots:[true,true],
+        const match=createMatch(project,{ids,stageId:'tokyo-station',bots:[true,true],
             training:{enabled:true,infiniteHealth:true,infiniteBoth:true},
             observe:event=>{if(event.kind==='action'&&event.side===side)seen[event.move]=(seen[event.move]??0)+1;}});
         for(let tick=0;tick<3600;tick++)match.step();

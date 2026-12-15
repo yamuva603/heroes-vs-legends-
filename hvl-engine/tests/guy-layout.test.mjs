@@ -4,7 +4,7 @@ import test from 'node:test';
 import {createMatch} from '../core/engine.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const setup={ids:['guy','guy'],stageId:'guy-dojo'};
+const setup={ids:['guy','guy'],stageId:'tokyo-station'};
 
 test('O selects Guy’s standing, directional and aerial moves from either facing',()=>{
     for(const side of [0,1]){

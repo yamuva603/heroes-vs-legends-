@@ -202,12 +202,5 @@ for(const [key,clip] of Object.entries(animations)){
 }
 project.characters=[...project.characters.filter(character=>character.id!=='guy'),guy];
 project.defaultFighters=['guy','guy'];
-project.defaultTrainingStage='guy-dojo';
-project.stages=[...(project.stages??[]).filter(stage=>stage.id!=='guy-dojo'),{
-    id:'guy-dojo',name:'Guy Training Yard',width:1340,ground:430,spawn:[610,718],
-    palette:['#374050','#65717c','#4a525e','#343846'],
-    camera:{smoothing:.25,zoomSmoothing:.20,minZoom:.72,maxZoom:1.31,neutralDistance:590,
-        verticalTracking:.42,verticalLimit:84,shake:.30},
-}];
 await writeFile(projectFile,JSON.stringify(project)+'\n');
 console.log('Built '+rawRows.length+' transparent Guy cels on '+width+'×'+height+' atlas.');

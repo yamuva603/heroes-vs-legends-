@@ -2,6 +2,7 @@ import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {alterImage} from './alter-form.mjs';
 import {createFx} from './fx.mjs';
 import {drawTrainingRig} from './training-rig.mjs';
+import {paintedBackdrop} from './stage-painters.mjs';
 
 export function assetCache(request=()=>new Image()) {
     const images=new Map(),failures=new Map();
@@ -585,7 +586,11 @@ export function renderGame(canvas, cache){
         const screenX=x=>W/2+(x-camera)*zoom+Math.round(Math.sin(state.tick*2)*shock);
         const screenY=y=>floor+y*zoom;
         const fxView={W,H,state,stage,screenX,screenY,floor,zoom};
-        const backdrop=stage.backdrop,backdropImage=backdrop&&cache(backdrop.image);
+        // A painted stage (backdrop.painter) is drawn in code once and then
+        // framed exactly like a backdrop picture.
+        const backdrop=stage.backdrop,art=backdrop?.painter?paintedBackdrop(stage):null;
+        const backdropImage=art?.canvas??(backdrop?.image?cache(backdrop.image):null);
+        let stageView=null;
         if(!backdropImage){
             const sky=c.createLinearGradient(0,0,0,floor);
             sky.addColorStop(0,palette[0]);sky.addColorStop(1,palette[1]);c.fillStyle=sky;c.fillRect(0,0,W,H);
@@ -614,7 +619,7 @@ export function renderGame(canvas, cache){
             const bleed=backdrop.bleed??0;
             const width=(stage.width+bleed*2)*zoom;
             const left=Math.round(screenX(-bleed)),span=Math.ceil(width);
-            const sourceWidth=backdropImage.naturalWidth,sourceHeight=backdropImage.naturalHeight;
+            const sourceWidth=backdropImage.naturalWidth??backdropImage.width,sourceHeight=backdropImage.naturalHeight??backdropImage.height;
             const sourceFloor=Math.round(sourceHeight*backdrop.floor);
             const floorLine=Math.round(floor);
             c.fillStyle=palette[0];
@@ -636,6 +641,16 @@ export function renderGame(canvas, cache){
                 c.restore();
             }
             drawLayers(stage,false);
+            if(art){
+                // Painted stages move: at() turns backdrop pixels into screen pixels.
+                const kx=span/sourceWidth,ky=floorLine/sourceFloor,kf=(H-floorLine)/(sourceHeight-sourceFloor);
+                const at=(x,y)=>[left+x*kx,y<=sourceFloor?y*ky:floorLine+(y-sourceFloor)*kf];
+                const overlay=ctx=>{if(!art.overlay)return;
+                    ctx.drawImage(art.overlay,0,0,sourceWidth,sourceFloor,left,0,span,floorLine);
+                    ctx.drawImage(art.overlay,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,H-floorLine);};
+                stageView={...fxView,k:kx,at,overlay};
+                c.save();art.painter.animate?.(c,stageView,false,art.data);c.restore();
+            }
         }
         fx.stageBack(c,fxView);
         for(const assist of state.assists??[]){
@@ -830,6 +845,7 @@ export function renderGame(canvas, cache){
         }
         c.globalAlpha=1;c.globalCompositeOperation='source-over';
         fx.front(c,fxView);
+        if(stageView){c.save();art.painter.animate?.(c,stageView,true,art.data);c.restore();}
         drawLayers(stage,true);
         fx.post(c,fxView);
         // Every mode uses the same life bar and portrait; team modes stack

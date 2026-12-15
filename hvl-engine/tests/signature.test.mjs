@@ -5,7 +5,7 @@ import {createMatch,validate} from '../core/engine.mjs';
 import {startSession,recordTick,replaySession} from '../core/diagnostics.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const pulse='pulseforge-reactor',guy='guy',stageId='guy-dojo';
+const pulse='pulseforge-reactor',guy='guy',stageId='tokyo-station';
 const fire={press:['signature']};
 function until(match,predicate,limit=95){
     for(let tick=0;!predicate()&&tick<limit;tick++)match.step();

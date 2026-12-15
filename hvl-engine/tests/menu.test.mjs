@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {hexLayout,MENU_MODES} from '../menu.mjs';
+import {STAGE_PAINTERS} from '../core/stage-painters.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const app=readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
@@ -30,10 +31,15 @@ test('every selectable fighter has a head portrait and an idle animation',()=>{
     }
 });
 
-test('the menu offers every mode and Tokyo Station is the only playable stage',()=>{
+test('the menu offers every mode and four stages: Tokyo Station and the three painted maps',()=>{
     assert.deepEqual(MENU_MODES.map(mode=>mode.id),['arcade','versus','team','team-cpu','training','team-training','studio']);
-    assert.match(app,/const PLAYABLE_STAGES=\['tokyo-station'\];/);
-    assert.ok([project.stage,...(project.stages??[])].some(stage=>stage.id==='tokyo-station'));
+    const stages=['tokyo-station','night-rooftop','underground-arena','sunset-ruins'];
+    assert.match(app,new RegExp(`const PLAYABLE_STAGES=\\[${stages.map(id=>`'${id}'`).join(',')}\\];`));
+    assert.deepEqual([project.stage,...(project.stages??[])].map(stage=>stage.id),stages);
+    assert.equal(project.defaultTrainingStage,'tokyo-station');
+    // The old Skyline Dock and Guy Training Yard are gone and leave saved projects.
+    assert.match(app,/const RETIRED_STAGES=\['skyline-dock','guy-dojo'\];/);
+    for(const stage of project.stages)assert.ok(STAGE_PAINTERS[stage.backdrop.painter],stage.id+' painter');
     assert.match(html,/<section id="intro" class="menu"/);
     assert.match(app,/import \{createMenu\} from '\.\/menu\.mjs';/);
 });

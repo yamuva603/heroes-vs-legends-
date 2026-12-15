@@ -14,7 +14,7 @@ const recipe=[
 
 export function searchCombos(project,distance,{depth=6,width=14,guard='none'}={}){
     const fresh=observe=>{
-        const match=createMatch(project,{ids:[fighter,'guy'],stageId:'guy-dojo',observe});
+        const match=createMatch(project,{ids:[fighter,'guy'],stageId:'tokyo-station',observe});
         match.state.fighters[1].x=match.state.fighters[0].x+distance;
         return match;
     };

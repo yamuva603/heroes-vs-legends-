@@ -6,7 +6,7 @@ import {createMatch,validate} from '../core/engine.mjs';
 import {assetReferences} from '../core/assets.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const stage=project.stages.find(s=>s.id==='tokyo-station');
+const stage=[project.stage,...project.stages].find(s=>s.id==='tokyo-station');
 
 test('Tokyo extras walk, loop and react to nearby impact cues at different times',()=>{
     const walker=stage.audience.people.find(person=>person.speed>0);
@@ -28,7 +28,7 @@ test('the audience is portable and presentation-only',()=>{
     assert(sources.includes(stage.audience.image));
     assert(sources.includes(stage.backdrop.image));
     const empty=structuredClone(project);
-    delete empty.stages.find(s=>s.id===stage.id).audience;
+    delete [empty.stage,...empty.stages].find(s=>s.id===stage.id).audience;
     const config={stageId:stage.id,ids:['guy','pulseforge-reactor'],bots:[true,true]};
     const a=createMatch(project,config),b=createMatch(empty,config);
     for(let tick=0;tick<160;tick++){a.step();b.step();}

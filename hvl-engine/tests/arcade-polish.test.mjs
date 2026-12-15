@@ -12,7 +12,7 @@ test('Guy can chain jab, knee, advancing cut and crossbow against either fighter
     for(const defender of opponentIds)for(const side of [0,1]){
         const ids=side===0?['guy',defender]:[defender,'guy'];
         const hits=[];
-        const match=createMatch(project,{ids,stageId:'guy-dojo',observe:e=>{
+        const match=createMatch(project,{ids,stageId:'tokyo-station',observe:e=>{
             if(e.side===side&&e.outcome==='hit')hits.push([e.move,e.combo,e.comboDamage]);
         }});
         const [a,b]=match.state.fighters;
@@ -44,7 +44,7 @@ test('the corner camera keeps space beyond both fighter positions during fast tr
 });
 
 test('careful CPU waits through protected wake-up and avoids panic throws into active normals',()=>{
-    const match=createMatch(project,{ids:opponentIds,stageId:'guy-dojo'});
+    const match=createMatch(project,{ids:opponentIds,stageId:'tokyo-station'});
     const [guy,pulse]=match.state.fighters;
     pulse.x=guy.x+55;
     guy.y=-43;guy.vy=10;
@@ -59,7 +59,7 @@ test('careful CPU waits through protected wake-up and avoids panic throws into a
 });
 
 test('two CPU fighters can spar with full health on both sides in training',()=>{
-    const match=createMatch(project,{ids:opponentIds,stageId:'guy-dojo',bots:[true,true],
+    const match=createMatch(project,{ids:opponentIds,stageId:'tokyo-station',bots:[true,true],
         training:{enabled:true,infiniteHealth:true,infiniteBoth:true}});
     // Lively CPUs space out and guard, so give the opening exchanges time.
     for(let tick=0;tick<1200;tick++)match.step();

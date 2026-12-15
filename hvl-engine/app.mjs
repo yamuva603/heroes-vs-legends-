@@ -16,6 +16,8 @@ const $=id=>document.getElementById(id);
 const offlineData=$('hvl-data');
 const offline=offlineData?JSON.parse(offlineData.textContent):null;
 const defaults=validate(offline?.config??await (await fetch('./project.json')).json());
+// Stages taken out of the game; saved projects drop them on load.
+const RETIRED_STAGES=['skyline-dock','guy-dojo'];
 const retiredCharacterIds=new Set(['pulseforge','velastrike']);
 defaults.characters=defaults.characters.filter(character=>!retiredCharacterIds.has(character.id));
 if(defaults.teamMode)defaults.teamMode.rosters=defaults.teamMode.rosters.map(team=>
@@ -128,21 +130,23 @@ function load(){
                 }
             }
         }
-        const tokyo=defaults.stages.find(item=>item.id==='tokyo-station');
-        if(tokyo&&saved.stage.id!==tokyo.id&&!saved.stages?.some(item=>item.id===tokyo.id))
-            saved.stages=[...(saved.stages??[]),structuredClone(tokyo)];
+        // Retired stages leave saved projects and every default stage joins them.
+        const defaultStages=[defaults.stage,...(defaults.stages??[])];
+        const kept=[saved.stage,...(saved.stages??[])].filter(item=>item&&!RETIRED_STAGES.includes(item.id));
+        for(const item of defaultStages)if(!kept.some(other=>other.id===item.id))kept.push(structuredClone(item));
+        saved.stage=kept.includes(saved.stage)?saved.stage:kept.find(item=>item.id===defaults.stage.id)??kept[0];
+        saved.stages=kept.filter(item=>item!==saved.stage);
+        const tokyo=defaultStages.find(item=>item.id==='tokyo-station');
         const savedTokyo=[saved.stage,...(saved.stages??[])].find(item=>item.id===tokyo?.id);
         if(tokyo?.audience&&savedTokyo&&!savedTokyo.audience&&savedTokyo.backdrop?.image==='assets/stages/tokyo-station.jpg'){
             savedTokyo.backdrop=structuredClone(tokyo.backdrop);
             savedTokyo.audience=structuredClone(tokyo.audience);
         }
-        const stage=defaults.stages.find(item=>item.id===defaults.defaultTrainingStage);
-        if(saved.stage.id!==stage.id&&!saved.stages?.some(item=>item.id===stage.id))saved.stages=[...(saved.stages??[]),structuredClone(stage)];
         // New ruleset keys (such as the damage system) reach projects saved
         // before they existed; rules the player already set are kept.
         saved.rules={...structuredClone(defaults.rules??{}),...(saved.rules??{})};
         saved.defaultFighters??=defaults.defaultFighters;
-        saved.defaultTrainingStage??=defaults.defaultTrainingStage;
+        if(!saved.defaultTrainingStage||RETIRED_STAGES.includes(saved.defaultTrainingStage))saved.defaultTrainingStage=defaults.defaultTrainingStage;
         return validate(saved);
     }
     catch{return structuredClone(defaults);}
@@ -309,9 +313,9 @@ function setFighters(){
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
     menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onStudio:()=>tab(true)});
 }
-// Players see Tokyo Station only; the other stages stay in project.json for
-// tests and Studio. Legacy fighters stay hidden from every roster.
-const PLAYABLE_STAGES=['tokyo-station'];
+// Players pick from Tokyo Station and the three painted stages. Legacy
+// fighters stay hidden from every roster.
+const PLAYABLE_STAGES=['tokyo-station','night-rooftop','underground-arena','sunset-ruins'];
 const HIDDEN_FIGHTERS=['pulseforge','velastrike'];
 let menu;
 function playableStages(){

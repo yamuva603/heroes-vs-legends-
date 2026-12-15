@@ -5,7 +5,7 @@ import {createMatch} from '../core/engine.mjs';
 import {signatureReadout} from '../core/render.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const ids=['pulseforge-reactor','guy'],stageId='guy-dojo';
+const ids=['pulseforge-reactor','guy'],stageId='tokyo-station';
 
 test('training spacing preserves the stage defaults and clamps overlapping spawns',()=>{
     for(const [spacing,expected] of [[undefined,108],[64,64],[320,320],[12,52]]){

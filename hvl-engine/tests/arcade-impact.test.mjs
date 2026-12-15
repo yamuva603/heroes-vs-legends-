@@ -5,7 +5,7 @@ import {createMatch,targetRecovery} from '../core/engine.mjs';
 import {assetCache,preloadFighter,readyVisual,visualPose} from '../core/render.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const settings={ids:['guy','guy'],stageId:'guy-dojo'};
+const settings={ids:['guy','guy'],stageId:'tokyo-station'};
 
 test('the walking pose retains ready artwork while its texture is decoding',()=>{
     const requested=[];

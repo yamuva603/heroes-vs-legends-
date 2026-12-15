@@ -70,8 +70,8 @@ export function validate(game,behaviors={}) {
         for(const key of ['margin','verticalTracking','verticalLimit','shake','smoothing','zoomSmoothing'])if(level.camera?.[key]!==undefined)
             number(level.camera[key],level.id+' '+key,0,['smoothing','zoomSmoothing'].includes(key)?1:8000);
         if(level.backdrop!==undefined){
-            if(!level.backdrop||typeof level.backdrop.image!=='string'||!level.backdrop.image)
-                throw Error(level.id+' backdrop requires an image');
+            const named=key=>typeof level.backdrop?.[key]==='string'&&level.backdrop[key];
+            if(!named('image')&&!named('painter'))throw Error(level.id+' backdrop requires an image or a painter');
             number(level.backdrop.floor,level.id+' backdrop floor',.1,.98);
             if(level.backdrop.bleed!==undefined)number(level.backdrop.bleed,level.id+' backdrop bleed',0,1000);
         }

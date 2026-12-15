@@ -5,7 +5,7 @@ import {createMatch} from '../core/engine.mjs';
 import {preloadFighter} from '../core/render.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
-const setup={ids:['astrid','pulseforge-reactor'],stageId:'guy-dojo'};
+const setup={ids:['astrid','pulseforge-reactor'],stageId:'tokyo-station'};
 const wait=(match,predicate,limit=160)=>{for(let i=0;i<limit&&!predicate();i++)match.step();assert(predicate());};
 
 test('Astrid presentation uses a breathing idle on one calibrated body anchor',()=>{
@@ -98,7 +98,7 @@ test('Astrid feel pass keeps normals fast without creating self-linking heavies'
 
 test('Astrid CPU mixes pokes, chains, launchers and spear throws without infinites',()=>{
     const moves=new Set(),routes=new Set(),cur=[];let longest=0;
-    const match=createMatch(project,{ids:['astrid','guy'],stageId:'guy-dojo',bots:[true,false],
+    const match=createMatch(project,{ids:['astrid','guy'],stageId:'tokyo-station',bots:[true,false],
         training:{enabled:true,dummy:'idle',infiniteHealth:true,infiniteBoth:true},observe:e=>{
             if(e.side!==0||e.outcome!=='hit')return;
             if(e.combo===1)cur.length=0;
@@ -195,9 +195,13 @@ test('Starfall Dive: Down+Special in the air dives forward as an overhead and la
 });
 
 test('Astrid CPU anti-airs with Seraph Pillar and dives in with Starfall Dive',()=>{
+    // Played on a floor the size of the retired training yard, where this CPU
+    // pattern was tuned; Tokyo Station is wider.
+    const yard={id:'test-yard',name:'Test Yard',width:1340,ground:430,spawn:[610,718]};
+    const onYard={...project,stages:[...project.stages,yard]};
     const used=new Set();
     for(const opponent of ['guy','vera-strike']){
-        const match=createMatch(project,{ids:['astrid',opponent],stageId:'guy-dojo',bots:[true,true],
+        const match=createMatch(onYard,{ids:['astrid',opponent],stageId:'test-yard',bots:[true,true],
             observe:event=>{if(event.side===0&&event.kind==='action')used.add(event.move);}});
         for(let tick=0;tick<5400&&!match.state.winner;tick++)match.step({},{});
     }

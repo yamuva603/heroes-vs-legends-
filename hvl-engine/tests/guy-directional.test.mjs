@@ -6,7 +6,7 @@ import {createMatch} from '../core/engine.mjs';
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 function training(){
     const events=[];
-    const game=createMatch(project,{ids:['guy','guy'],stageId:'guy-dojo',observe:event=>events.push(event)});
+    const game=createMatch(project,{ids:['guy','guy'],stageId:'tokyo-station',observe:event=>events.push(event)});
     return {game,events};
 }
 function until(game,condition){
