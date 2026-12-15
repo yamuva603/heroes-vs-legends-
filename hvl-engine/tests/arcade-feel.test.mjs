@@ -174,3 +174,11 @@ test('the title shows four mode tiles; Versus and Training open their choices',(
     assert.match(css,/\.menu-tiles\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\);gap:/);
     assert.match(css,/\.menu-sub\[hidden\]\{display:none\}/);
 });
+
+test('the pause menu offers Character Select in Training and Versus, not Arcade',()=>{
+    const pause=read('../pause.mjs');
+    assert.match(pause,/\.\.\.\(context\?\.select\?\[\{id:'select',label:'Character Select'\}\]:\[\]\),\n            \{id:'quit',label:'Quit to Main Menu'\}\];/);
+    assert.match(pause,/else if\(item\.id==='select'\)\{close\(false\);onSelect\?\.\(\);\}/);
+    assert.match(app,/onSelect:\(\)=>\{showMenu\(\);menu\.select\(lastChoice\.menu\);\},/);
+    assert.match(app,/select:!arcade&&!!lastChoice\?\.menu&&lastChoice\.menu!=='arcade',/);
+});

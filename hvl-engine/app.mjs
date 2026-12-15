@@ -498,6 +498,7 @@ const pauseMenu=createPauseMenu({
     onOpen:()=>{if(!paused)togglePause();clearInput();},
     onClose:resume=>{if(resume&&paused)togglePause();clearInput();scanControllers(true);},
     onQuit:showMenu,
+    onSelect:()=>{showMenu();menu.select(lastChoice.menu);},
     onTrainingSettings:()=>setupDrawer(true),
     onEscape:()=>{if(!$('game').classList.contains('setup-open'))return false;setupDrawer(false);return true;},
     getContext:()=>{
@@ -506,7 +507,7 @@ const pauseMenu=createPauseMenu({
             const spec=matchProject.characters.find(character=>character.id===id);
             return {side,id,spec,label:(isBotSide(side)?'CPU':'P'+(side+1))+' · '+(spec?.name??id)};
         })).filter(fighter=>fighter.spec);
-        return {training:trainingModes.includes($('mode').value),fighters,recipes:comboRecipes,
+        return {training:trainingModes.includes($('mode').value),select:!arcade&&!!lastChoice?.menu&&lastChoice.menu!=='arcade',fighters,recipes:comboRecipes,
             bindings:[keyBindings(0),keyBindings(1)],pad:playInput().controller?.[0]??defaultPad};
     },
 });
