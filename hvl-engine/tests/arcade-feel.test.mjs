@@ -141,3 +141,16 @@ test('the results screen shows the pose, the round score and both sides\' number
     // Round markers: bigger gems under the timer box.
     assert.match(render,/const size=26,gap=6,y=67,inner=W\/2-6;/);
 });
+
+import {TITLE_SCENE} from '../core/stage-painters.mjs';
+
+test('the title screen shows a cherry blossom garden with falling petals',()=>{
+    assert.equal(TITLE_SCENE.backdrop.painter,'cherry-blossom');
+    assert.equal(typeof STAGE_PAINTERS['cherry-blossom'].paint,'function');
+    assert(!project.stages.some(stage=>stage.id==='cherry-blossom'),'the garden is the title scene, not a fighting stage');
+    const painters=read('../core/stage-painters.mjs');
+    for(const part of ['torii','pagoda','Stone lanterns','cherry trees','snow cap','arched red bridge','Falling cherry petals'])
+        assert(painters.includes(part),part);
+    assert.match(menu,/const garden=screen==='title'&&paintedBackdrop\(TITLE_SCENE\)\?\.canvas;/);
+    assert.match(menu,/if\(garden\)\{drawPetals\(c,W,H,now,\.7,60\);return;\}/);
+});

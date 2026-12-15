@@ -824,7 +824,141 @@ const ruins={
     },
 };
 
-export const STAGE_PAINTERS={'night-rooftop':rooftop,'underground-arena':arena,'sunset-ruins':ruins};
+// ---------------------------------------------------------- Cherry blossom
+// The title screen's scene: a spring evening in a temple garden. A snow-capped
+// mountain under a pink dusk sky, a pagoda on the far hill, a red torii gate
+// over a stone path, a pond with an arched red bridge, stone lanterns, and big
+// cherry trees in full bloom framing both sides. Petals fall in front (menu.mjs
+// draws them; animate() adds them on a stage too).
+const cherry={
+    paint(c,W,H,F){
+        const rnd=random(88);
+        // Dusk sky: violet above, rose and peach at the horizon.
+        c.fillStyle=gradient(c,0,0,0,F,[[0,'#2a2150'],[.35,'#6b3f7a'],[.62,'#d27a98'],[.82,'#f5b69a'],[1,'#ffd9b0']]);
+        c.fillRect(0,0,W,H);
+        for(let i=0;i<120;i++){c.globalAlpha=.25+rnd()*.6;c.fillStyle='#fff3fb';c.fillRect(rnd()*W,rnd()*F*.4,2,2);}
+        c.globalAlpha=1;
+        // A low sun behind the mountain, and soft bands of cloud.
+        glow(c,W*.56,F-200,260,'rgba(255,220,170,.9)',.8);
+        c.fillStyle='#fff1d6';c.beginPath();c.arc(W*.56,F-200,46,0,Math.PI*2);c.fill();
+        for(const [y,x,w,a] of [[110,200,520,.35],[150,W-760,600,.3],[210,W*.3,700,.22],[60,W*.6,420,.25]]){
+            c.fillStyle=`rgba(255,214,226,${a})`;c.beginPath();c.ellipse(x+w/2,y,w/2,14,0,0,Math.PI*2);c.fill();
+            c.fillStyle=`rgba(255,240,230,${a*.8})`;c.beginPath();c.ellipse(x+w/2-40,y-6,w/3,7,0,0,Math.PI*2);c.fill();
+        }
+        // The mountain, with a snow cap and a lit western face.
+        const peak=[W*.3,F-330],mx=peak[0];
+        c.fillStyle=gradient(c,0,peak[1],0,F-60,[[0,'#6c5a9a'],[1,'#8e6fa6']]);
+        c.beginPath();c.moveTo(mx-620,F-60);c.lineTo(peak[0]-70,peak[1]+16);c.lineTo(peak[0]+70,peak[1]+16);c.lineTo(mx+620,F-60);c.closePath();c.fill();
+        c.fillStyle='#f4eefc';c.beginPath();c.moveTo(peak[0]-70,peak[1]+16);c.lineTo(peak[0]+70,peak[1]+16);c.lineTo(peak[0]+128,peak[1]+92);
+        for(let i=0;i<=8;i++)c.lineTo(peak[0]+128-i*32,peak[1]+92+(i%2?22:4));c.closePath();c.fill();
+        c.fillStyle='rgba(255,190,200,.25)';c.beginPath();c.moveTo(peak[0]-70,peak[1]+16);c.lineTo(peak[0],peak[1]+16);c.lineTo(peak[0]-40,F-60);c.lineTo(mx-620,F-60);c.closePath();c.fill();
+        // Far hills in layers of haze.
+        const hills=(base,amp,color,seed)=>{c.fillStyle=color;c.beginPath();c.moveTo(0,F);
+            for(let x=0;x<=W;x+=24)c.lineTo(x,base-amp*(.5+.5*Math.sin(x/170+seed))*(.6+.4*Math.sin(x/53+seed*3)));c.lineTo(W,F);c.closePath();c.fill();};
+        hills(F-90,60,'#9a6f9e',1);hills(F-50,46,'#7d5a8a',4);
+        // Pagoda on the far right hill.
+        const px=W*.68,pb=F-112;
+        c.fillStyle='#4a2f55';c.fillRect(px-3,pb-188,6,30);
+        for(let t=0;t<5;t++){
+            const y=pb-t*34,w=86-t*13;
+            c.fillStyle='#4a2f55';c.fillRect(px-w*.36,y-24,w*.72,24);
+            c.fillStyle='#3a2445';c.beginPath();c.moveTo(px-w*.6,y-22);c.quadraticCurveTo(px-w*.5,y-36,px,y-38);c.quadraticCurveTo(px+w*.5,y-36,px+w*.6,y-22);c.closePath();c.fill();
+            c.fillStyle='rgba(255,190,120,.7)';c.fillRect(px-6,y-16,4,6);c.fillRect(px+3,y-16,4,6);
+        }
+        // Pond with the sky in it, and a red arched bridge.
+        const pond=[W*.5-360,F-34,720,40];
+        c.fillStyle=gradient(c,0,pond[1],0,pond[1]+pond[3],[[0,'#f2b0a8'],[.5,'#b77aa0'],[1,'#5b3f6e']]);
+        c.beginPath();c.ellipse(W*.5,pond[1]+18,pond[2]/2,26,0,0,Math.PI*2);c.fill();
+        c.fillStyle='rgba(255,240,220,.6)';c.fillRect(W*.5-30,pond[1]+8,60,3);c.fillRect(W*.5-18,pond[1]+16,36,2);
+        const bx=W*.5+150,by=F-20;
+        c.strokeStyle='#c8322e';c.lineWidth=9;c.beginPath();c.moveTo(bx-110,by);c.quadraticCurveTo(bx,by-70,bx+110,by);c.stroke();
+        c.lineWidth=4;c.beginPath();c.moveTo(bx-104,by-22);c.quadraticCurveTo(bx,by-92,bx+104,by-22);c.stroke();
+        for(let i=-4;i<=4;i++){const x=bx+i*24,t=(x-bx)/110,y0=by-70*(1-t*t)*.5-2;c.lineWidth=3;c.beginPath();c.moveTo(x,y0-18);c.lineTo(x,y0+4);c.stroke();}
+        // Ground: a grassy bank under pink drifts of fallen petals, a stone path.
+        c.fillStyle=gradient(c,0,F-14,0,H,[[0,'#5e7a4e'],[.3,'#3f5a3c'],[1,'#22301f']]);
+        c.beginPath();c.moveTo(0,F-10);for(let x=0;x<=W;x+=40)c.lineTo(x,F-10-Math.sin(x/90)*4);c.lineTo(W,H);c.lineTo(0,H);c.closePath();c.fill();
+        c.fillStyle=gradient(c,0,F,0,H,[[0,'#c9b6a8'],[1,'#7b6a66']]);
+        c.beginPath();c.moveTo(W*.5-80,F);c.lineTo(W*.5+80,F);c.lineTo(W*.5+330,H);c.lineTo(W*.5-330,H);c.closePath();c.fill();
+        for(let r=0;r<7;r++){const y=F+(H-F)*Math.pow((r+1)/8,1.3),half=80+250*(y-F)/(H-F);
+            c.strokeStyle='rgba(70,50,60,.45)';c.lineWidth=2;c.beginPath();c.moveTo(W*.5-half,y);c.lineTo(W*.5+half,y);c.stroke();
+            for(let s=-3;s<=3;s++){c.beginPath();c.moveTo(W*.5+s*half/3.5+(r%2)*half/7,y);c.lineTo(W*.5+s*half/3.5+(r%2)*half/7,y-(H-F)/9);c.stroke();}}
+        for(let i=0;i<700;i++){const x=rnd()*W,y=F-6+Math.pow(rnd(),1.4)*(H-F+6);
+            c.fillStyle=['#ffd0de','#f7a8c4','#ffe6ee','#e88aae'][i%4];c.globalAlpha=.55+rnd()*.45;c.fillRect(x,y,3+rnd()*3,2+rnd()*2);}
+        c.globalAlpha=1;
+        // Red torii gate over the path.
+        const gx=W*.5,gb=F-6,gh=250,gw=300;
+        c.fillStyle='#b92a26';
+        c.fillRect(gx-gw*.36,gb-gh,22,gh);c.fillRect(gx+gw*.36-22,gb-gh,22,gh);
+        c.fillRect(gx-gw*.46,gb-gh+40,gw*.92,16);
+        c.fillStyle='#2a1a1e';c.fillRect(gx-gw*.36-4,gb-20,30,20);c.fillRect(gx+gw*.36-26,gb-20,30,20);
+        c.beginPath();c.moveTo(gx-gw*.6,gb-gh-6);c.quadraticCurveTo(gx,gb-gh+14,gx+gw*.6,gb-gh-6);c.lineTo(gx+gw*.56,gb-gh+12);c.quadraticCurveTo(gx,gb-gh+28,gx-gw*.56,gb-gh+12);c.closePath();c.fill();
+        c.fillStyle='#d4382f';c.beginPath();c.moveTo(gx-gw*.52,gb-gh+12);c.quadraticCurveTo(gx,gb-gh+28,gx+gw*.52,gb-gh+12);c.lineTo(gx+gw*.5,gb-gh+26);c.quadraticCurveTo(gx,gb-gh+40,gx-gw*.5,gb-gh+26);c.closePath();c.fill();
+        c.fillStyle='#2a1a1e';c.fillRect(gx-16,gb-gh+22,32,36);c.fillStyle='#e8c060';c.fillRect(gx-11,gb-gh+28,22,24);
+        c.fillStyle='rgba(255,255,255,.12)';c.fillRect(gx-gw*.36+3,gb-gh,5,gh);c.fillRect(gx+gw*.36-19,gb-gh,5,gh);
+        // Stone lanterns either side of the path.
+        const lanterns=[[W*.5-240,F+40],[W*.5+240,F+40]];
+        for(const [x,b] of lanterns){
+            c.fillStyle='#8d8590';c.fillRect(x-26,b-12,52,12);c.fillRect(x-9,b-62,18,50);c.fillRect(x-22,b-74,44,12);
+            c.fillStyle='#6f6873';c.fillRect(x-17,b-108,34,34);
+            c.fillStyle='#ffcf7a';c.fillRect(x-9,b-100,18,18);
+            c.fillStyle='#7c747f';c.beginPath();c.moveTo(x-36,b-108);c.quadraticCurveTo(x,b-136,x+36,b-108);c.closePath();c.fill();
+            c.fillStyle='#8d8590';c.beginPath();c.arc(x,b-136,7,0,Math.PI*2);c.fill();
+        }
+        // The cherry trees: dark trunks and branches, then layered blossom.
+        const trees=[[70,1,1.02],[W-80,-1,1.06],[330,1,.6],[W-330,-1,.58]];
+        const blossom=(x,y,r,seed)=>{
+            const g=random(seed);
+            for(let i=0;i<Math.round(r*1.3);i++){
+                const a=g()*Math.PI*2,d=Math.sqrt(g())*r,bx=x+Math.cos(a)*d*1.25,by=y+Math.sin(a)*d*.8,s=8+g()*16;
+                const shade=by>y+r*.25?0:by<y-r*.3?2:1;
+                c.fillStyle=['#d0688f','#ef9cbc','#ffd2e2'][shade];c.globalAlpha=.85;
+                c.beginPath();c.arc(bx,by,s,0,Math.PI*2);c.fill();
+            }
+            c.globalAlpha=1;
+            for(let i=0;i<Math.round(r*.4);i++){c.fillStyle='#fff3f7';c.fillRect(x+(g()-.5)*r*2.2,y-r*.6+g()*r*.6,3,3);}
+        };
+        for(const [i,[tx,dir,s]] of trees.entries()){
+            const base=i<2?H-10:F+10,top=base-430*s;
+            c.strokeStyle='#3a2228';c.lineCap='round';
+            c.lineWidth=34*s;c.beginPath();c.moveTo(tx,base);c.quadraticCurveTo(tx+dir*30*s,base-200*s,tx+dir*10*s,top+80*s);c.stroke();
+            const limbs=[[top+120*s,180,-60],[top+170*s,-120,-80],[top+90*s,260,-150],[top+60*s,70,-170],[top+210*s,300,-40]];
+            for(const [ly,lx,lh] of limbs){
+                c.lineWidth=12*s;c.beginPath();c.moveTo(tx+dir*12*s,ly);c.quadraticCurveTo(tx+dir*lx*.5*s,ly+lh*.2*s,tx+dir*lx*s,ly+lh*s);c.stroke();
+            }
+            for(const [k,[ly,lx,lh]] of limbs.entries())blossom(tx+dir*lx*s,ly+lh*s,95*s,i*40+k);
+            blossom(tx+dir*20*s,top+40*s,140*s,i*40+9);
+            c.lineCap='butt';
+        }
+        return {lanterns,F};
+    },
+    animate(c,v,front,data){
+        const t=v.state.tick,k=v.k;
+        if(!front){
+            for(const [i,[x,b]] of data.lanterns.entries()){const [sx,sy]=v.at(x,b-91);glow(c,sx,sy,60*k,'rgba(255,190,110,.8)',.5+.2*Math.sin(t*.07+i*2));}
+            return;
+        }
+        drawPetals(c,v.W??c.canvas.width,v.H??c.canvas.height,t*16.7,k*3);
+    },
+};
+// Falling cherry petals: little two-tone ovals that drift, sway and spin.
+export function drawPetals(c,W,H,now,scale=1,count=70){
+    for(let i=0;i<count;i++){
+        const speed=.018+hash(i)*.03,drift=.012+hash(i+50)*.02;
+        const y=((now*speed+hash(i+9)*(H+40))%(H+40))-20;
+        const x=((hash(i+3)*W+now*drift+Math.sin(now/900+i)*24)%(W+40))-20;
+        const spin=now/(260+hash(i+7)*400)+i,w=(3+hash(i+11)*3)*scale,h=w*.55*Math.abs(Math.cos(spin));
+        c.save();c.translate(x,y);c.rotate(spin*.7);
+        c.fillStyle=i%3?'#ffc4d8':'#ff9ec0';c.globalAlpha=.85;
+        c.beginPath();c.ellipse(0,0,w,Math.max(.6,h),0,0,Math.PI*2);c.fill();
+        c.fillStyle='#fff0f6';c.globalAlpha=.7;c.beginPath();c.ellipse(-w*.3,0,w*.4,Math.max(.4,h*.5),0,0,Math.PI*2);c.fill();
+        c.restore();
+    }
+    c.globalAlpha=1;
+}
+
+export const STAGE_PAINTERS={'night-rooftop':rooftop,'underground-arena':arena,'sunset-ruins':ruins,'cherry-blossom':cherry};
+// The title screen's own scene, painted like a stage but not in the stage list.
+export const TITLE_SCENE={id:'cherry-blossom',name:'Cherry Blossom Garden',width:1560,backdrop:{painter:'cherry-blossom',floor:.84,bleed:128}};
 
 // Pixel-art finish, so painted stages match the fighters' sprites rather than
 // looking like smooth vector art: the painting is shrunk to chunky pixels,

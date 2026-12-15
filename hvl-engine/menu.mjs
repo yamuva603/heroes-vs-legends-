@@ -1,7 +1,7 @@
 // Arcade front end: title menu -> hexagon character select -> stage select.
 // DOM-only wiring kept apart from app.mjs; it hands the finished choice back
 // through onStart and never touches the match itself.
-import {paintedThumbnail,paintedBackdrop} from './core/stage-painters.mjs';
+import {paintedThumbnail,paintedBackdrop,drawPetals,TITLE_SCENE} from './core/stage-painters.mjs';
 
 // Round time choices on the stage screen; null is no time limit.
 export const TIME_OPTIONS=[30,60,99,null];
@@ -83,7 +83,11 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     function drawBackdrop(now){
         const c=backdrop.getContext('2d'),W=backdrop.width,H=backdrop.height;
         c.imageSmoothingEnabled=false;c.fillStyle='#05070f';c.fillRect(0,0,W,H);
-        if(scenes.length){
+        // The title screen has its own scene: a cherry blossom garden that pans
+        // slowly back and forth while petals fall. Other screens show the stages.
+        const garden=screen==='title'&&paintedBackdrop(TITLE_SCENE)?.canvas;
+        if(garden)drawScene(c,garden,.5-.5*Math.cos(now/24000),1);
+        else if(scenes.length){
             const index=Math.floor(now/SCENE_MS),into=now%SCENE_MS;
             const current=scenes[index%scenes.length](),previous=scenes[(index+scenes.length-1)%scenes.length]();
             if(previous&&into<FADE_MS)drawScene(c,previous,1,1);
@@ -91,8 +95,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         }
         // Darken toward the edges so the menus read over any stage.
         const shade=c.createRadialGradient(W/2,H*.45,H*.2,W/2,H*.45,W*.62);
-        shade.addColorStop(0,'rgba(6,8,20,.5)');shade.addColorStop(1,'rgba(4,5,12,.94)');
+        shade.addColorStop(0,garden?'rgba(20,8,30,.12)':'rgba(6,8,20,.5)');shade.addColorStop(1,garden?'rgba(14,6,22,.78)':'rgba(4,5,12,.94)');
         c.fillStyle=shade;c.fillRect(0,0,W,H);
+        if(garden){drawPetals(c,W,H,now,.7,60);return;}
         for(const [i,e] of embers.entries()){
             const y=H-((now*e.speed*.06+i*53)%(H+20)),x=e.x+Math.sin(now/900+i)*6;
             c.globalAlpha=.35+.45*Math.abs(Math.sin(now/400+i));
