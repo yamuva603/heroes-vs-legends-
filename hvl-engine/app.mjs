@@ -9,7 +9,7 @@ import {assetReferences,auditAssets,mergePackageAssets,portablePackage,renameAss
 import {animationChecklist,animationRequirements,createFighterTemplate,qualityReport} from './core/content-tools.mjs';
 import {labLessons,makeCombatLab} from './combat-lab.mjs';
 import {createMenu} from './menu.mjs';
-import {createMatchFlow,createArcadeRun} from './core/match-flow.mjs';
+import {createMatchFlow,createArcadeRun,introCall} from './core/match-flow.mjs';
 import {createMatchScreens} from './match-screens.mjs';
 import {withMediumNormals} from './core/medium-normals.mjs';
 import {withPulseTuning} from './pulse-tuning.mjs';
@@ -229,7 +229,22 @@ function sound(events){
         o.connect(g);g.connect(ctx.destination);o.start();o.stop(now+.13);
     }
 }
+// A beep on each count of the round intro and a rising one on FIGHT!.
+let lastCall='';
+function countdownCue(view){
+    const call=view?.intro&&introCall(view.intro,view.label),key=call?view.round+call.text:'';
+    if(!call||key===lastCall)return;
+    lastCall=key;
+    if(call.kind==='label'||!latestAudio||latestAudio.state!=='running')return;
+    const audio=project.audio??{},volume=(audio.master??1)*(audio.effects??1);if(!volume)return;
+    const ctx=latestAudio,o=ctx.createOscillator(),g=ctx.createGain(),now=ctx.currentTime,fight=call.kind==='fight';
+    o.type='square';o.frequency.setValueAtTime(fight?520:440,now);if(fight)o.frequency.exponentialRampToValueAtTime(1040,now+.25);
+    g.gain.setValueAtTime(.05*volume,now);g.gain.exponentialRampToValueAtTime(.0005,now+(fight?.4:.14));
+    o.connect(g);g.connect(ctx.destination);o.start();o.stop(now+(fight?.42:.16));
+}
 window.addEventListener('pointerdown',()=>{try{latestAudio??=new AudioContext();void latestAudio.resume();}catch{}},{once:true});
+// Keyboard and pad players start the sound too.
+window.addEventListener('keydown',()=>{try{latestAudio??=new AudioContext();void latestAudio.resume();}catch{}},{once:true});
 function keyCommand(code,side){
     const keys=keyBindings(side),action=Object.hasOwn(keys,code)?keys[code]:null;
     if(action==='arcade-heavy'&&match?.state.fighters[side]?.spec.id!=='guy')return 'hp';
@@ -330,11 +345,15 @@ function playableRoster(){
 // Match flow: best-of-3 rounds (core/match-flow.mjs) and the screens around
 // a match (VS card, victory, continue, champion) in their own section.
 let flow,lastChoice,arcade=null,cpuOverride=null;
+// Round time picked on the stage screen (menu.mjs TIME_OPTIONS); null is no limit.
+let matchSeconds=99;
+const UNTIMED_SECONDS=9999;
 const screenRoot=Object.assign(document.createElement('section'),{className:'menu result-root',hidden:true});
 $('intro').after(screenRoot);
 const screens=createMatchScreens({root:screenRoot,project:()=>project,asset:menuAsset});
 function startFromMenu(choice){
     lastChoice=choice;arcade=null;cpuOverride=null;
+    if(choice.seconds!==undefined)matchSeconds=choice.seconds;
     if(choice.menu==='arcade'){
         arcade=createArcadeRun(choice.ids[0],playableRoster(),Date.now()>>>0);
         arcade.stageId=choice.stageId;
@@ -420,6 +439,7 @@ function reset(){
         training:{enabled:practice||trainingMode,dummy:practice?'idle':$('dummy').value,
             infiniteHealth:$('health').checked,infiniteBoth:!practice&&$('bot1').checked&&$('bot2').checked,infiniteMeter:$('meter').checked,
             quickWake:$('quickWake').checked,...(trainingSpacing===undefined?{}:{spacing:trainingSpacing})}};
+    if(!practice&&!trainingMode)matchSettings.seconds=matchSeconds??UNTIMED_SECONDS;
     if(teamMode&&project.teamMode)Object.assign(matchSettings,{
         teamPlay:true,
         teams:teamRosterSelections??project.teamMode.rosters,
@@ -540,6 +560,7 @@ function advance(){
     // Round intro/outro ticks don't step the engine; inputs are ignored.
     if(!flow.step(...inputs)){
         trace=null;
+        if(flow.phase==='intro')countdownCue(flow.view());
         if(flow.match!==match)beginRound();
         else if(flow.phase==='over'&&!flow.reported){flow.reported=true;finishMatch();}
         return;

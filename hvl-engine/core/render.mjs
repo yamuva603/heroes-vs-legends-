@@ -4,6 +4,7 @@ import {createFx} from './fx.mjs';
 import {drawTrainingRig} from './training-rig.mjs';
 import {paintedBackdrop} from './stage-painters.mjs';
 import {audienceSheet,personLook} from './audience-looks.mjs';
+import {introCall} from './match-flow.mjs';
 
 export function assetCache(request=()=>new Image()) {
     const images=new Map(),failures=new Map();
@@ -464,24 +465,31 @@ function drawRoundPips(c,rounds,side,W){
     }
     c.restore();
 }
-// "ROUND n" / "FINAL ROUND", then "FIGHT!", while inputs are ignored.
+// "ROUND n" / "FINAL ROUND", a 3-2-1 count, then "FIGHT!", while inputs are ignored.
 function drawRoundCall(c,rounds,W,H){
-    const {elapsed,total,call}=rounds.intro;
-    const fight=elapsed>=call,local=fight?elapsed-call:elapsed,span=fight?total-call:call;
-    const text=fight?'FIGHT!':rounds.label;
-    const grow=Math.min(1,local/8),fade=Math.min(1,(span-local)/8);
+    const {kind,text,local,span}=introCall(rounds.intro,rounds.label);
+    const fight=kind==='fight',count=kind==='count';
+    const grow=Math.min(1,local/(count?6:8)),fade=Math.min(1,(span-local)/8);
     c.save();
-    c.globalAlpha=Math.max(0,fade);
+    c.globalAlpha=Math.max(0,count?1:fade);
     const band=c.createLinearGradient(0,H/2-56,0,H/2+56);
     band.addColorStop(0,'rgba(5,10,24,0)');band.addColorStop(.25,'rgba(5,10,24,.78)');
     band.addColorStop(.75,'rgba(5,10,24,.78)');band.addColorStop(1,'rgba(5,10,24,0)');
     c.fillStyle=band;c.fillRect(0,H/2-56,W,112);
-    c.translate(W/2,H/2+18);c.scale(1.6-.6*grow,1.6-.6*grow);
+    if(count){
+        // A ring that closes in on the number over each beat.
+        const ring=1-local/span;
+        c.strokeStyle='rgba(255,210,58,'+(.25+.5*ring).toFixed(2)+')';c.lineWidth=5;
+        c.beginPath();c.arc(W/2,H/2-6,46+ring*60,0,Math.PI*2);c.stroke();
+    }
+    c.globalAlpha=Math.max(0,fade);
+    const scale=count?2.3-1.3*grow:1.6-.6*grow;
+    c.translate(W/2,H/2+(count?26:18));c.scale(scale,scale);
     c.textAlign='center';c.lineJoin='round';
-    c.font='italic 900 '+(fight?64:52)+'px '+HUD_FONT;c.lineWidth=8;c.strokeStyle=fight?'#3a0d0a':'#071022';
+    c.font='italic 900 '+(fight?64:count?80:52)+'px '+HUD_FONT;c.lineWidth=8;c.strokeStyle=fight||count?'#3a0d0a':'#071022';
     c.strokeText(text,0,0);
-    const fill=c.createLinearGradient(0,-48,0,4);
-    if(fight){fill.addColorStop(0,'#fff8c8');fill.addColorStop(1,'#ff6a2a');}
+    const fill=c.createLinearGradient(0,-60,0,4);
+    if(fight||count){fill.addColorStop(0,'#fff8c8');fill.addColorStop(1,count?'#ffb02a':'#ff6a2a');}
     else{fill.addColorStop(0,'#ffffff');fill.addColorStop(1,'#9fe8ff');}
     c.fillStyle=fill;c.fillText(text,0,0);
     c.restore();
@@ -882,7 +890,8 @@ export function renderGame(canvas, cache){
             c.fillStyle='#081423e8';c.fillRect(28,teamHud?122:86,width,21);
             c.fillStyle='#f2dfb0';c.fillText(trainingHint,35,teamHud?137:101);
         }
-        drawTimer(c,state.training?'∞':String(Math.ceil(state.roundTime/HZ)),W);
+        // Training and untimed rounds (a limit past 999 s) show the infinity sign.
+        drawTimer(c,state.training||state.roundTime>999*HZ?'∞':String(Math.ceil(state.roundTime/HZ)),W);
         fx.hud(c,fxView);
         if(state.phase==='finish')drawFinish(c,state,fighters,W,H);
         if(rounds){

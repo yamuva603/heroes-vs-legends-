@@ -61,3 +61,36 @@ test('painted maps carry their moving details',()=>{
     assert.match(render,/if\(art\.painter\.behind\)animateStage\(art,stageView,'behind'\);/);
     assert(render.indexOf("animateStage(art,stageView,'behind')")<render.indexOf('audience.people.forEach'),'drawn before the audience');
 });
+
+import {introCall,ROUND_INTRO_TICKS,ROUND_CALL_TICKS,COUNT_BEAT_TICKS,createMatchFlow} from '../core/match-flow.mjs';
+import {TIME_OPTIONS,timeLabel} from '../menu.mjs';
+
+test('rounds open with ROUND n, a 3-2-1 count and FIGHT!',()=>{
+    const flow=createMatchFlow(project,{ids:['guy','pulseforge-reactor']});
+    const calls=[];
+    for(let i=0;i<ROUND_INTRO_TICKS;i++){
+        const call=introCall(flow.view().intro,flow.view().label);
+        if(calls.at(-1)!==call.text)calls.push(call.text);
+        flow.step({},{});
+    }
+    assert.deepEqual(calls,['ROUND 1','3','2','1','FIGHT!']);
+    assert.equal(flow.phase,'fight');
+    assert.equal(ROUND_INTRO_TICKS,ROUND_CALL_TICKS+3*COUNT_BEAT_TICKS+Math.round(60*.6));
+    // A shortened intro skips the count.
+    const quick=createMatchFlow(project,{},{introTicks:10});
+    assert.notEqual(introCall(quick.view().intro,'ROUND 1').kind,'count');
+    assert.match(app,/if\(flow\.phase==='intro'\)countdownCue\(flow\.view\(\)\);/);
+});
+
+test('the stage screen picks the round time, with no limit as an option',()=>{
+    assert.deepEqual(TIME_OPTIONS,[30,60,99,null]);
+    assert.equal(timeLabel(null),'∞');
+    assert.match(menu,/seconds:TIME_OPTIONS\[timeIndex\]/);
+    assert.match(app,/if\(!practice&&!trainingMode\)matchSettings\.seconds=matchSeconds\?\?UNTIMED_SECONDS;/);
+    assert.match(render,/state\.training\|\|state\.roundTime>999\*HZ\?'∞'/);
+});
+
+test('Random takes the centre of character select',()=>{
+    assert.match(menu,/const entries=\[RANDOM,\.\.\.fighters\];\n    const layout=\[\{q:0,r:0,x:0,y:0\},\.\.\.hexLayout\(fighters\.length\)\];/);
+    assert(!menu.includes("'VS'));\n    center"),'the VS emblem is gone');
+});

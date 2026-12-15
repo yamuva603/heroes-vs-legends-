@@ -3,6 +3,10 @@
 // through onStart and never touches the match itself.
 import {paintedThumbnail,paintedBackdrop} from './core/stage-painters.mjs';
 
+// Round time choices on the stage screen; null is no time limit.
+export const TIME_OPTIONS=[30,60,99,null];
+export const timeLabel=seconds=>seconds===null?'∞':String(seconds);
+
 export const MENU_MODES=[
     {id:'arcade',label:'Arcade',hint:'One player against the CPU',mode:'versus',cpu:true},
     {id:'versus',label:'Versus',hint:'Two players, one fighter each',mode:'versus'},
@@ -31,9 +35,10 @@ export function hexLayout(count){
 export function createMenu({root,project,roster,stages,onStart,onStudio,asset=url=>url}){
     const fighters=roster.map(id=>project.characters.find(character=>character.id===id)).filter(Boolean);
     const RANDOM={id:'random',name:'Random',color:'#d6b25a'};
-    const entries=[...fighters,RANDOM];
-    const layout=hexLayout(entries.length);
-    let screen='title',choice=MENU_MODES[0],titleIndex=0,picks=[[],[]],cursor=0,stageIndex=0,animation=0;
+    // Random sits in the centre cell; the fighters ring around it.
+    const entries=[RANDOM,...fighters];
+    const layout=[{q:0,r:0,x:0,y:0},...hexLayout(fighters.length)];
+    let screen='title',choice=MENU_MODES[0],titleIndex=0,picks=[[],[]],cursor=0,stageIndex=0,animation=0,timeIndex=2,timeFocus=false;
 
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
     const portrait=id=>asset('assets/portraits/'+id+'.png');
@@ -146,15 +151,12 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     const grid=el('div','menu-hex');
     const span=layout.reduce((m,c)=>({x:Math.max(m.x,Math.abs(c.x)),y:Math.max(m.y,Math.abs(c.y))}),{x:0,y:0});
     grid.style.setProperty('--cols',String(span.x*2+1));grid.style.setProperty('--rows',String(span.y*2+1.33));
-    const center=el('div','menu-cell menu-cell-emblem');center.append(el('span','','VS'));
-    center.style.setProperty('--x','0');center.style.setProperty('--y','0');
-    grid.append(center);
     const cells=layout.map((spot,index)=>{
         const entry=entries[index],cell=el('button','menu-cell');
         cell.style.setProperty('--x',String(spot.x));cell.style.setProperty('--y',String(spot.y));
         if(!entry){cell.classList.add('locked');cell.disabled=true;grid.append(cell);return cell;}
         cell.style.setProperty('--tint',entry.color??'#66e8e3');
-        if(entry===RANDOM)cell.append(el('span','menu-random','?'));
+        if(entry===RANDOM){cell.classList.add('menu-cell-random');cell.append(el('span','menu-random','?'));}
         else{const img=el('img');img.src=portrait(entry.id);img.alt='';cell.append(img);}
         cell.append(el('span','menu-cell-name',entry.name));
         cell.setAttribute('aria-label',entry.name);
@@ -178,7 +180,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         const picture=image?asset(image):item.backdrop?.painter?paintedThumbnail(item):null;
         if(picture)art.style.backgroundImage='url("'+picture+'")';
         card.append(art,el('b','',item.name));
-        card.onmouseenter=()=>{stageIndex=index;paintStage();};
+        card.onmouseenter=()=>{stageIndex=index;timeFocus=false;paintStage();};
         card.onclick=()=>{stageIndex=index;start();};
         stageRow.append(card);return card;
     });
@@ -186,7 +188,14 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     const stageFoot=el('div','menu-foot');
     const stageBack=el('button','menu-back','Back');stageBack.onclick=goBack;
     const fight=el('button','menu-fight primary','Fight!');fight.onclick=start;
-    stageFoot.append(stageBack,fight);
+    // Round time: arrows (or left / right on this row) step through TIME_OPTIONS.
+    const time=el('div','menu-time'),timeValue=el('span','menu-time-value');
+    const timeLess=el('button','menu-time-arrow','◀'),timeMore=el('button','menu-time-arrow','▶');
+    timeLess.setAttribute('aria-label','Less time');timeMore.setAttribute('aria-label','More time');
+    timeLess.onclick=()=>{stepTime(-1);};timeMore.onclick=()=>{stepTime(1);};
+    time.onmouseenter=()=>{timeFocus=true;paintStage();};
+    time.append(el('b','menu-time-label','TIME'),timeLess,timeValue,timeMore);
+    stageFoot.append(stageBack,time,fight);
     stage.append(stageHead,versus,stageRow,stageFoot);
 
     // ---- Versus splash -------------------------------------------------
@@ -212,7 +221,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         choice=MENU_MODES[titleIndex];
         if(choice.id==='studio'){onStudio?.();return;}
         sfx('ok');
-        picks=[[],[]];cursor=Math.max(0,entries.findIndex(entry=>entry.id===picks[0][0]));
+        picks=[[],[]];cursor=1;
         show('select');
     }
     function resolve(entry,side){
@@ -245,11 +254,16 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     function start(){
         const [p1,p2]=picks;
         const picked={mode:choice.mode,menu:choice.id,cpu:!!choice.cpu,ids:[p1[0],p2[0]],
-            teams:choice.team?[p1,p2]:null,stageId:stages[stageIndex]?.id};
+            teams:choice.team?[p1,p2]:null,stageId:stages[stageIndex]?.id,seconds:TIME_OPTIONS[timeIndex]};
         // Arcade has its own VS card and training goes straight in.
         if(choice.id==='arcade'||choice.mode.includes('training')){sfx('start');onStart(picked);return;}
         launching=picked;paintSplash();show('splash');sfx('start');
         clearTimeout(splashTimer);splashTimer=setTimeout(launch,1500);
+    }
+    function stepTime(direction){
+        const next=Math.max(0,Math.min(TIME_OPTIONS.length-1,timeIndex+direction));
+        if(next!==timeIndex){timeIndex=next;sfx('move');}
+        paintStage();
     }
     function launch(){
         clearTimeout(splashTimer);
@@ -260,7 +274,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     // ---- Painting -----------------------------------------------------
     function paintTitle(){titleButtons.forEach((button,index)=>button.classList.toggle('active',index===titleIndex));}
     function paintSplash(){
-        const stageName=stages[stageIndex]?.name??'';
+        const stageName=(stages[stageIndex]?.name??'')+'  ·  TIME '+timeLabel(TIME_OPTIONS[timeIndex]);
         const sidesView=[0,1].map(side=>{
             const team=el('div','menu-splash-side menu-splash-p'+(side+1));
             picks[side].forEach((id,slot)=>{
@@ -309,6 +323,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     }
     function paintStage(){
         stageCards.forEach((card,index)=>card.classList.toggle('active',index===stageIndex));
+        timeValue.textContent=timeLabel(TIME_OPTIONS[timeIndex]);time.classList.toggle('active',timeFocus);
         versus.replaceChildren(...[0,1].flatMap(side=>{
             const team=el('div','menu-versus-team menu-versus-p'+(side+1));
             for(const id of picks[side]){
@@ -391,13 +406,20 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         }else if(screen==='select'){
             if(action==='ok')confirmPick();else if(action==='back')goBack();else moveCursor(action);
         }else if(screen==='stage'){
-            const before=stageIndex;
-            if(action==='left')stageIndex=Math.max(0,stageIndex-1);
-            if(action==='right')stageIndex=Math.min(stages.length-1,stageIndex+1);
-            // The cards sit two to a row.
-            if(action==='up'&&stageIndex>=2)stageIndex-=2;
-            if(action==='down'&&stageIndex+2<stages.length)stageIndex+=2;
-            if(stageIndex!==before)sfx('move');
+            const before=stageIndex,wasTime=timeFocus;
+            if(timeFocus){
+                // The time row under the cards: left / right change it, up goes back.
+                if(action==='left')stepTime(-1);
+                if(action==='right')stepTime(1);
+                if(action==='up')timeFocus=false;
+            }else{
+                if(action==='left')stageIndex=Math.max(0,stageIndex-1);
+                if(action==='right')stageIndex=Math.min(stages.length-1,stageIndex+1);
+                // The cards sit two to a row; down from the last row reaches the time row.
+                if(action==='up'&&stageIndex>=2)stageIndex-=2;
+                if(action==='down'){if(stageIndex+2<stages.length)stageIndex+=2;else timeFocus=true;}
+            }
+            if(stageIndex!==before||timeFocus!==wasTime)sfx('move');
             if(action==='ok')start();else if(action==='back')goBack();else paintStage();
         }
     }

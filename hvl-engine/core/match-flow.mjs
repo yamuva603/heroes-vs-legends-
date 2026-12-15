@@ -4,8 +4,11 @@
 // semantics ('fight' -> 'finish') and existing tests are untouched.
 import {createMatch,HZ} from './engine.mjs';
 
-export const ROUND_INTRO_TICKS=Math.round(HZ*1.5);   // "ROUND n" then "FIGHT!"; inputs ignored
-export const ROUND_CALL_TICKS=Math.round(HZ*.95);    // the part of the intro that reads "ROUND n"
+export const ROUND_CALL_TICKS=Math.round(HZ*.9);     // the part of the intro that reads "ROUND n"
+export const COUNT_BEAT_TICKS=Math.round(HZ*.6);     // each of 3, 2, 1
+export const FIGHT_CALL_TICKS=Math.round(HZ*.6);     // "FIGHT!"
+// "ROUND n", a 3-2-1 count, then "FIGHT!"; inputs are ignored throughout.
+export const ROUND_INTRO_TICKS=ROUND_CALL_TICKS+3*COUNT_BEAT_TICKS+FIGHT_CALL_TICKS;
 export const ROUND_OUTRO_TICKS=Math.round(HZ*2.5);   // K.O. / TIME banner held before the next round
 
 // Training (and the combat lab) stay one endless round.
@@ -34,7 +37,9 @@ export function createMatchFlow(project,settings,options={}){
     // What the renderer needs: round pips and the intro call.
     flow.view=()=>!rounds?null:{
         round:flow.round,wins:[...flow.wins],roundsToWin,label:flow.label(),phase:flow.phase,
-        intro:flow.phase==='intro'?{elapsed:introTicks-flow.timer,total:introTicks,call:Math.min(ROUND_CALL_TICKS,introTicks)}:null,
+        intro:flow.phase==='intro'?{elapsed:introTicks-flow.timer,total:introTicks,call:Math.min(ROUND_CALL_TICKS,introTicks),
+            // A shortened intro (tests, options) skips the count.
+            beat:introTicks>=ROUND_INTRO_TICKS?COUNT_BEAT_TICKS:0}:null,
     };
     flow.step=(first,second)=>{
         if(flow.phase==='over')return false;
@@ -71,6 +76,20 @@ export function createMatchFlow(project,settings,options={}){
         flow.phase=introTicks>0?'intro':'fight';flow.timer=introTicks;
     }
     return flow;
+}
+
+// What the intro shows at its current tick: the round label, a count
+// number or FIGHT!, with how far into that call it is (for animation).
+export function introCall(intro,label){
+    const {elapsed,total,call,beat=0}=intro;
+    if(elapsed<call)return {kind:'label',text:label,local:elapsed,span:call};
+    const counted=elapsed-call;
+    if(beat&&counted<beat*3){
+        const n=Math.floor(counted/beat);
+        return {kind:'count',text:String(3-n),local:counted-n*beat,span:beat};
+    }
+    const start=call+beat*3;
+    return {kind:'fight',text:'FIGHT!',local:elapsed-start,span:Math.max(1,total-start)};
 }
 
 // ---- Arcade ladder ----------------------------------------------------
