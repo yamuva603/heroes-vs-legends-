@@ -16,3 +16,22 @@ still need dedicated hand-drawn art:
   trail, not baked art.
 - **Normals**: a pulled-back cross-punch wind-up (Piston Cross borrows
   `beam-load`) and a high kick chamber (Arc Kick borrows `knee`).
+
+## Normal attacks redraw from pose references (2026-12-15)
+Redraw all 12 normal attacks over the pose guides in
+[`design/poses/pulseforge-reactor/`](poses/pulseforge-reactor/) (overview:
+`pulseforge-reactor-normals.png`; live page:
+[`design/poses/poses.html?fighter=pulseforge-reactor`](poses/poses.html)).
+States: lp, hp, lk, hk, crouch-lp, crouch-hp, crouch-lk, crouch-hk, air-lp,
+air-hp, air-lk, air-hk (96 drawings).
+- One drawing per guide, same file name (`lp-startup.png`, `lp-contact.png`,
+  `lp-recovery-2.png`, …), delivered to `design/incoming/pulseforge-reactor/`.
+- Follow the guide's pose, limb positions and foot placement; draw Pulseforge
+  himself (dreads, dark skin, silver shoulder and forearm armour, navy pants,
+  blue sash, silver greaves, cyan reactor core) in his current arcade
+  pixel-art style, on his 320 × 256 canvas with feet on row 236 and his
+  156 px standing height. The grey mannequin is a reference only: never trace
+  or paste it into a frame.
+- Facing right, transparent background, no effects in the body cels
+  (sprite standard). Air attacks may sit above row 236.
+- Check the set with `design/intake.html` before handing it over.
