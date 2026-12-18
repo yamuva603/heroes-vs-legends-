@@ -115,6 +115,10 @@ test('controls list reads both sides\' key bindings and the gamepad map',()=>{
     const signature=table.find(row=>row.action==='signature');
     assert.deepEqual([signature.p1,signature.p2],[['B'],['Num .']]);
     assert.deepEqual(table.find(row=>row.action==='throw').p2,[]);
+    // P1's arcade heavy key and P2's HP are one "Heavy punch" row, not two.
+    const heavy=table.filter(row=>row.label==='Heavy punch (HP)');
+    assert.equal(heavy.length,1);
+    assert.deepEqual([heavy[0].p1,heavy[0].p2],[['O'],['Num 6']]);
     const pad=gamepadList({2:'lp',3:'mp',5:'hp',0:'lk',1:'mk',7:'hk',4:'special',6:'throw',8:'signature',10:'dash'});
     assert.deepEqual(pad.find(row=>row.action==='lp').keys,['X']);
     assert.ok(pad.some(row=>row.action==='pause'&&row.keys[0].includes('Start')));

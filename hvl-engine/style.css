@@ -7,6 +7,8 @@ nav,.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}button,input,sel
 label{display:grid;gap:4px;color:var(--muted);font-size:13px}label:has(input[type=checkbox]){display:flex;align-items:center;gap:7px}input[type=checkbox]{accent-color:var(--cyan)}.row label{min-width:0;flex:1}.row input{width:100%}input[type=file]{width:100%;font-size:12px}.mono{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;color:var(--cyan)}.controls{grid-column:1/-1;color:var(--muted);font-size:13px}.controls b{color:var(--text);margin-right:9px}#editorStatus{color:var(--cyan);min-height:1.4em}
 @media(max-width:750px){.workspace{grid-template-columns:1fr}.intro-grid{grid-template-columns:1fr}header{padding-top:14px;padding-bottom:14px}.controls{grid-column:auto}.team-hud{gap:4px;padding:7px 8px}.team-card-meta{font-size:8px}.team-reserve{min-width:0;grid-template-columns:18px auto;font-size:8px}.team-p2 .team-reserve{grid-template-columns:auto 18px}.team-reserve-badge{width:18px;height:18px}.team-callout{min-width:55px;font-size:9px}}
 textarea {width:100%;font:inherit;font-family:monospace;resize:vertical;}
+/* Checkbox labels in a row keep the box beside its text instead of stretching it. */
+.row input[type=checkbox]{width:auto}.row label:has(input[type=checkbox]){flex:0 0 auto;white-space:nowrap}
 /* Panels set display:grid, which would otherwise override [hidden] and leave
    the start screen stacked above a running match. */
 [hidden]{display:none!important}
@@ -56,8 +58,9 @@ textarea {width:100%;font:inherit;font-family:monospace;resize:vertical;}
 .menu-cell::before{content:"";position:absolute;inset:3px;clip-path:inherit;
   background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--tint,#66e8e3) 45%,#0b1326),#0b1326 78%)}
 .menu-cell img{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);object-fit:cover;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
-.menu-cell-name{position:absolute;left:0;right:0;bottom:20%;font:italic 900 10px "Arial Black",Impact,sans-serif;text-transform:uppercase;
-  color:#fff;text-shadow:0 1px 0 #000,0 0 4px #000;letter-spacing:.04em}
+/* Names scale with the hex so the longest (PULSEFORGE) stays inside it. */
+.menu-cell-name{position:absolute;left:4%;right:4%;bottom:22%;font:italic 900 clamp(7px,calc(var(--hw)*.1),11px)/1.05 "Arial Black",Impact,sans-serif;text-transform:uppercase;
+  text-align:center;overflow-wrap:anywhere;color:#fff;text-shadow:0 1px 0 #000,0 0 4px #000,0 0 2px #000;letter-spacing:0}
 .menu-random{position:absolute;inset:0;display:grid;place-items:center;font:900 40px "Arial Black",Impact,sans-serif;color:#ffd23a}
 .menu-cell-emblem{cursor:default;background:#d6b25a}
 .menu-cell-emblem::before{background:radial-gradient(circle,#3a2108,#120a03 80%)}
@@ -128,6 +131,11 @@ body:has(#intro:not([hidden])) main,body:has(.result-root:not([hidden])) main{ma
 .menu-side{background:linear-gradient(180deg,transparent,rgba(5,8,18,.6))}
 .menu-side.picking .menu-side-name{animation:menu-in .25s both}
 .menu-stage-card{transition:transform .12s}.menu-stage-card.active{transform:scale(1.04);background:#0b1326;color:#fff}
+/* Even cards: the picture keeps the column width (a stretched row would grow it
+   through its 16:9 ratio) and the name fits one line, sized from the card. */
+.menu-stage-card{container-type:inline-size;align-content:start}
+.menu-stage-art{width:100%;align-self:start}
+.menu-stage-card b{font-size:clamp(11px,6.2cqi,20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .menu-stage .menu-stages{width:min(720px,92vw,max(320px,calc((100vh - 330px)*1.75)))}
 .menu-fight{animation:menu-pulse 1.2s ease-in-out infinite}
 /* Versus splash before a versus or team fight. */
@@ -207,10 +215,10 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .pause-title{font:italic 900 clamp(28px,4vw,44px) "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;text-align:center;
   background:linear-gradient(#fff8c8,#ffb02a 60%,#c4561c);-webkit-background-clip:text;background-clip:text;color:transparent}
 .pause-list{display:grid;gap:8px;justify-self:center;width:min(380px,100%)}
-.pause-item{text-align:left;padding:10px 18px;border-radius:4px;border:1px solid #2b3c62;font:italic 900 18px "Arial Black","Segoe UI Black",Impact,sans-serif;
+.pause-item{width:100%;text-align:left;padding:10px 18px;border-radius:6px;border:1px solid #2b3c62;font:italic 900 18px "Arial Black","Segoe UI Black",Impact,sans-serif;
   text-transform:uppercase;color:#e9f1ff;background:linear-gradient(90deg,rgba(20,31,58,.92),rgba(13,21,42,.6));
-  clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);transition:transform .08s}
-.pause-item.active,.pause-item:hover{outline:none;transform:translateX(10px);border-color:#ffd23a;color:#fff3c4;
+  transition:border-color .08s,background .08s,box-shadow .08s}
+.pause-item.active,.pause-item:hover{outline:none;border-color:#ffd23a;box-shadow:inset 4px 0 #ffd23a;color:#fff3c4;
   background:linear-gradient(90deg,#5a3a0c,#2a1c08 70%,rgba(13,21,42,.6))}
 .pause-view{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;min-height:0}
 .pause-view-title{color:#ffd23a;font-size:13px;letter-spacing:.14em}.pause-view-title:empty{display:none}
@@ -224,6 +232,9 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .pause-table td{padding:4px 8px;border-bottom:1px solid #1d2a42}
 .pause-table td:nth-child(2){font:700 15px/1.2 "Segoe UI Symbol","Segoe UI",system-ui,sans-serif;color:var(--cyan);white-space:nowrap;letter-spacing:.02em}
 .pause-table td:nth-child(3){color:#c8d3ea;font:600 13px ui-monospace,Consolas,monospace}
+/* Controls tables: every key column in the same plain style. */
+.pause-keys th:first-child{width:40%}.pause-keys th:nth-child(2){width:30%}
+.pause-keys td:nth-child(n+2){font:600 13px ui-monospace,Consolas,monospace;color:#c8d3ea;letter-spacing:0;white-space:normal}
 .pause-routes{margin:0;padding-left:22px;display:grid;gap:6px;font-size:13px}
 .pause-routes li{display:grid;gap:2px;padding:4px 0;border-bottom:1px solid #1d2a42}
 .pause-routes span{font:700 15px/1.3 "Segoe UI Symbol","Segoe UI",system-ui,sans-serif;color:var(--cyan)}
@@ -292,6 +303,9 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .menu-tile.active b{color:#fff3c4}
 .menu-tile.active small{color:#f1d9a6}
 .menu-tiles.has-sub .menu-tile:not(.active){opacity:.4}
+/* Every tile the same size, however its label wraps. */
+.menu-title{grid-template-columns:minmax(0,1fr) minmax(300px,500px) minmax(0,1fr)}
+.menu-tiles{grid-auto-rows:1fr}.menu-tile{aspect-ratio:auto;min-height:clamp(96px,15vh,124px)}
 .menu-sub{display:grid;gap:6px;width:min(340px,100%);animation:menu-in .25s cubic-bezier(.2,1.2,.4,1) both}
 .menu-sub[hidden]{display:none}
 .menu-title .menu-sub-item{padding:6px 16px}
@@ -329,6 +343,11 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .menu .menu-logo{filter:drop-shadow(0 5px 0 #0d2a52) drop-shadow(0 0 26px rgba(120,200,255,.6))}
 .menu .menu-press{color:#fff;text-shadow:0 3px 0 #0d2a52,0 0 18px rgba(120,200,255,.8)}
 .menu .menu-help,.menu .menu-side-bio{color:#eaf5ff;text-shadow:0 1px 3px #0d2a52}
+/* The help line sits on a dark pill so it reads over the white railing. */
+.menu .menu-help{justify-self:center;padding:3px 12px;border-radius:999px;background:rgba(13,42,82,.6)}
+/* Highlighted rows stay in line with the rest; every choice row is the same height. */
+.menu .menu-item.active,.menu .menu-item:focus-visible{transform:none}
+.menu-title .menu-sub-item{min-height:50px;align-content:center}
 .menu .menu-mode,.menu .menu-side-role{color:#bfe6ff;text-shadow:0 1px 3px #0d2a52}
 .menu .menu-head .menu-prompt,.menu .menu-side-name,.menu .menu-versus-team b,.menu .menu-splash-name{color:#fff;text-shadow:0 3px 0 #0d2a52,0 0 16px rgba(8,40,90,.7)}
 .menu .menu-versus-vs,.menu .menu-splash-vs{color:#fff;text-shadow:0 5px 0 #1667b3,0 0 30px rgba(120,200,255,.8)}
