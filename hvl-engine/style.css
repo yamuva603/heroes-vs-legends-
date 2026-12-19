@@ -289,24 +289,39 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 @keyframes result-rise{from{opacity:0;transform:translateY(40px) scale(.94)}}
 @media (max-width:760px){.result-layout{grid-template-columns:1fr}.result-poses{height:38vh}}
 @media (prefers-reduced-motion:reduce){.result-pose,.result-panel,.result-victory .result-title{animation:none}}
-/* Title: the main modes as square tiles in a row, with a short list of choices under Versus and Training. */
-.menu-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.4vw,16px);width:100%}
-.menu-tile{position:relative;display:grid;align-content:center;justify-items:center;gap:3px;aspect-ratio:1;padding:8px 6px;border:2px solid #2b3c62;border-radius:10px;
-  background:linear-gradient(160deg,rgba(22,34,66,.9),rgba(8,12,26,.92));color:#e9f1ff;text-align:center;cursor:pointer;backdrop-filter:blur(3px);
-  transition:transform .15s,border-color .15s,box-shadow .15s,opacity .2s}
-.menu-tile-icon{font:italic 900 clamp(22px,4vh,34px) "Arial Black",Impact,sans-serif;line-height:1.1;color:#ffd23a;text-shadow:0 2px 0 #3a0d0a}
-.menu-tile b{font:italic 900 clamp(12px,1.9vh,15px) "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em}
-.menu-tile small{font-size:10px;line-height:1.2;color:var(--muted)}
-.menu-tile:hover{color:#e9f1ff}
-.menu-tile.active,.menu-tile:focus-visible{outline:none;transform:translateY(-6px) scale(1.05);border-color:#ffd23a;
-  background:linear-gradient(160deg,#6a440e,#2a1c08);box-shadow:0 10px 26px rgba(255,190,60,.32)}
-.menu-tile.active b{color:#fff3c4}
-.menu-tile.active small{color:#f1d9a6}
-.menu-tiles.has-sub .menu-tile:not(.active){opacity:.4}
-/* Every tile the same size, however its label wraps. */
+/* Title: the main modes are long bars running in from the left edge, with a
+   short list of choices beside Scrap Box and The Lab. The fighters stand to
+   the right. While PRESS START shows, the logo sits large in the middle. */
 .menu-title{grid-template-columns:minmax(0,1fr) minmax(300px,500px) minmax(0,1fr)}
-.menu-tiles{grid-auto-rows:1fr}.menu-tile{aspect-ratio:auto;min-height:clamp(96px,15vh,124px)}
-.menu-sub{display:grid;gap:6px;width:min(340px,100%);animation:menu-in .25s cubic-bezier(.2,1.2,.4,1) both}
+.menu-title:not(.awaiting){grid-template-columns:minmax(340px,46vw) minmax(0,1fr) minmax(0,1fr);padding-left:0}
+.menu-title:not(.awaiting)>*{grid-row:1}
+.menu-title:not(.awaiting) .menu-title-middle{grid-column:1;justify-items:start;align-self:center;z-index:3}
+.menu-title:not(.awaiting) .menu-hero-left{grid-column:2}
+.menu-title:not(.awaiting) .menu-hero-right{grid-column:3}
+.menu-title:not(.awaiting) .menu-logo{justify-self:start;margin-left:clamp(24px,3.4vw,56px)}
+.menu-title:not(.awaiting) .menu-logo-top,.menu-title:not(.awaiting) .menu-logo-bottom{font-size:clamp(38px,min(5.6vw,8vh),80px)}
+.menu-title:not(.awaiting) .menu-help{justify-self:start;margin-left:clamp(24px,3.4vw,56px)}
+.menu-title-nav{display:flex;align-items:flex-start;gap:clamp(12px,1.6vw,22px);width:max-content;max-width:96vw}
+.menu-title-nav .menu-sub{flex:none;width:clamp(240px,26vw,320px)}
+.menu-bars{display:grid;gap:clamp(8px,1.3vh,12px);flex:none}
+.menu-bar{position:relative;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px;
+  width:min(420px,40vw);height:clamp(54px,8.6vh,74px);padding:0 44px 0 clamp(24px,3.4vw,56px);
+  border:2px solid #fff;border-left:0;border-radius:0;clip-path:polygon(0 0,100% 0,calc(100% - 30px) 100%,0 100%);
+  text-align:left;cursor:pointer;transition:width .18s cubic-bezier(.2,1.2,.4,1),box-shadow .15s,opacity .2s}
+.menu-bar-icon{display:grid;place-items:center;width:clamp(36px,5.6vh,46px);aspect-ratio:1;border-radius:6px;
+  font:italic 900 clamp(17px,2.8vh,24px) "Arial Black",Impact,sans-serif;line-height:1;background:linear-gradient(165deg,#5fc0ff,#1667b3);color:#fff;text-shadow:0 2px 0 #0d2a52}
+.menu-bar-text{display:grid;gap:1px;min-width:0}
+.menu-bar b{font:italic 900 clamp(16px,2.8vh,23px) "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+.menu-bar small{font-size:clamp(10px,1.5vh,12px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu-bar.active,.menu-bar:focus-visible{outline:none;width:min(460px,44vw)}
+.menu-bar.active::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-50%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.7),transparent);animation:menu-shine 1.6s ease-in-out infinite}
+.menu-bar.active .menu-bar-icon{background:linear-gradient(165deg,#9fdcff,#3fa9f5);box-shadow:0 0 14px rgba(63,169,245,.8)}
+.menu-bars.has-sub .menu-bar:not(.active){opacity:.45}
+/* With a list open beside the bars, the fighters step back so it reads clearly. */
+.menu-title:has(.menu-sub:not([hidden])) .menu-hero{opacity:.35;transition:opacity .2s}
+@media(max-width:900px){.menu-title:not(.awaiting){grid-template-columns:1fr}.menu-bar,.menu-bar.active{width:min(440px,88vw)}.menu-title-nav{flex-direction:column}}
+.menu-sub{display:grid;gap:6px;width:min(320px,100%);animation:menu-in .25s cubic-bezier(.2,1.2,.4,1) both}
 .menu-sub[hidden]{display:none}
 .menu-title .menu-sub-item{padding:6px 16px}
 .menu-title .menu-sub-item b{font-size:clamp(13px,2.1vh,16px)}
@@ -314,9 +329,9 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .menu-title .menu-toggle{grid-template-columns:auto 1fr;align-items:center;padding-right:28px}
 .menu-toggle-value{justify-self:end;font:italic 900 14px "Arial Black",Impact,sans-serif;color:#ffd23a}
 .menu-sub-back b{color:#9fb3d4}
-.menu-title.awaiting .menu-tiles,.menu-title.awaiting .menu-sub{display:none}
-.menu-title:not(.awaiting) .menu-tile{animation:menu-in .32s cubic-bezier(.2,1.2,.4,1) both;animation-delay:calc(var(--i)*60ms)}
-@media (prefers-reduced-motion:reduce){.menu-tile,.menu-sub{animation:none!important;transition:none}}
+.menu-title.awaiting .menu-title-nav,.menu-title.awaiting .menu-sub{display:none}
+.menu-title:not(.awaiting) .menu-bar{animation:menu-from-left .34s cubic-bezier(.2,1.2,.4,1) both;animation-delay:calc(var(--i)*60ms)}
+@media (prefers-reduced-motion:reduce){.menu-bar,.menu-sub{animation:none!important;transition:none}}
 /* Six stages: three cards to a row, sized so two rows and the footer fit the screen. */
 .menu-stages{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .menu-stage .menu-stages{width:min(960px,94vw,max(360px,calc((100vh - 410px)*2.42)))}
@@ -324,17 +339,17 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
    with white edges, text is deep sea blue, and highlights glow bright sky blue
    instead of gold. Player 1 and Player 2 keep their cyan and red. */
 .menu{--ice:rgba(226,241,255,.8);--ice-top:rgba(248,252,255,.95);--sea:#1667b3;--deep:#0d2a52;--sky:#3fa9f5;--glow:rgba(63,169,245,.65);background:#0d2a52}
-.menu .menu-item,.menu .menu-tile,.menu .menu-stage-card,.menu .menu-stage-card:hover,.menu .menu-time,.menu .menu-back{
+.menu .menu-item,.menu .menu-bar,.menu .menu-stage-card,.menu .menu-stage-card:hover,.menu .menu-time,.menu .menu-back{
   background:linear-gradient(165deg,var(--ice-top),var(--ice));border-color:#fff;color:var(--deep);box-shadow:0 4px 14px rgba(8,40,90,.28),inset 0 1px 0 #fff;backdrop-filter:blur(6px)}
-.menu .menu-item b,.menu .menu-tile b,.menu .menu-stage-card b,.menu .menu-back{color:var(--deep)}
-.menu .menu-item small,.menu .menu-tile small{color:#3d6390}
-.menu .menu-item.active,.menu .menu-item:focus-visible,.menu .menu-tile.active,.menu .menu-tile:focus-visible,.menu .menu-stage-card.active,.menu .menu-time.active{
+.menu .menu-item b,.menu .menu-bar b,.menu .menu-stage-card b,.menu .menu-back{color:var(--deep)}
+.menu .menu-item small,.menu .menu-bar small{color:#3d6390}
+.menu .menu-item.active,.menu .menu-item:focus-visible,.menu .menu-bar.active,.menu .menu-bar:focus-visible,.menu .menu-stage-card.active,.menu .menu-time.active{
   background:linear-gradient(165deg,#ffffff,#c4e6ff);border-color:var(--sky);box-shadow:0 0 0 2px #fff,0 0 24px var(--glow);color:var(--deep)}
-.menu .menu-item.active b,.menu .menu-tile.active b{color:#0a3f7a}
-.menu .menu-tile.active small{color:#2a5d94}
+.menu .menu-item.active b,.menu .menu-bar.active b{color:#0a3f7a}
+.menu .menu-bar.active small{color:#2a5d94}
 .menu .menu-item.active::after{background:linear-gradient(100deg,transparent,rgba(255,255,255,.7),transparent)}
 .menu .menu-item.active b::before{color:var(--sky)}
-.menu .menu-tile-icon,.menu .menu-toggle-value,.menu .menu-time-label{color:var(--sea);text-shadow:0 2px 0 #fff}
+.menu .menu-toggle-value,.menu .menu-time-label{color:var(--sea);text-shadow:0 2px 0 #fff}
 .menu .menu-sub-back b{color:#4a6f99}
 .menu .menu-time button{background:#fff;border-color:var(--sky);color:var(--sea)}
 .menu .menu-stage-art{border:1px solid #fff}

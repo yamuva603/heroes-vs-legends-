@@ -38,7 +38,8 @@ while($listener.IsListening){
             $ctx.Response.Headers.Add('Cache-Control','no-store')
             $ctx.Response.OutputStream.Write($bytes,0,$bytes.Length)
         }else{$ctx.Response.StatusCode=404}
-    }catch{ $ctx.Response.StatusCode=500 }
-    finally { $ctx.Response.Close() }
+    }catch{ try { $ctx.Response.StatusCode=500 } catch {} }
+    # A browser that drops the connection (a reload mid-request) must not stop the server.
+    finally { try { $ctx.Response.Close() } catch {} }
 }
 } finally { $listener.Close() }

@@ -158,7 +158,7 @@ test('the title and every menu screen sit over Tidal Utopia, in a white-and-blue
 
 import {MENU_GROUPS,MENU_MODES} from '../menu.mjs';
 
-test('the title shows four mode tiles; Versus and Training open their choices',()=>{
+test('the title shows four mode bars down the left; Scrap Box and The Lab open their choices',()=>{
     assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Battle Tower','Scrap Box','The Lab','Studio']);
     // Arcade is called the Battle Tower on screen; its stages are floors.
     const screens=read('../match-screens.mjs');
@@ -176,8 +176,12 @@ test('the title shows four mode tiles; Versus and Training open their choices',(
     assert.equal(mode('versus-cpu').mode,'versus');assert(mode('versus-cpu').cpu);
     assert.equal(mode('team-cpu').mode,'team');assert(mode('team-cpu').cpu&&mode('team-cpu').team);
     assert.match(menu,/const modeFor=\(group,id\)=>group\.opponent&&opponentCpu\?\(id==='team'\?'team-cpu':'versus-cpu'\):id;/);
-    assert.match(css,/\.menu-tile\{[^}]*aspect-ratio:1/);
-    assert.match(css,/\.menu-tiles\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\);gap:/);
+    // Long bars run in from the left edge; the choices open beside them.
+    assert(menu.includes("const tiles=el('div','menu-bars');"));
+    assert(css.includes('.menu-title:not(.awaiting) .menu-title-middle{grid-column:1;justify-items:start;'));
+    assert(css.includes('clip-path:polygon(0 0,100% 0,calc(100% - 30px) 100%,0 100%)'));
+    assert(css.includes('.menu-title-nav{display:flex;'));
+    assert(menu.includes("if(action==='ok'||action==='right')"),'right opens a bar');
     assert.match(css,/\.menu-sub\[hidden\]\{display:none\}/);
 });
 

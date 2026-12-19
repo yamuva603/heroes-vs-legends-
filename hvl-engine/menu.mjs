@@ -103,14 +103,15 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     const logo=el('div','menu-logo');
     logo.append(el('span','menu-logo-top','MYTHS'),el('span','menu-logo-amp','&'),el('span','menu-logo-bottom','MAYHEM'));
     const press=el('p','menu-press','PRESS START');
-    // The main modes sit as square tiles in a row under the logo. Versus and
-    // Training open a short list underneath: 1 v 1 or teams, and for Versus
-    // whether Player 2 is a person or the CPU.
-    const tiles=el('div','menu-tiles');tiles.setAttribute('role','menu');
+    // The main modes are long bars down the left edge under the logo. Scrap Box
+    // and The Lab open a short list beside them: 1 v 1 or teams, and for Scrap
+    // Box whether Player 2 is a person or the CPU.
+    const tiles=el('div','menu-bars');tiles.setAttribute('role','menu');
     const titleButtons=MENU_GROUPS.map((group,index)=>{
-        const button=el('button','menu-tile');button.setAttribute('role','menuitem');
+        const button=el('button','menu-bar');button.setAttribute('role','menuitem');
         button.style.setProperty('--i',String(index));
-        button.append(el('span','menu-tile-icon',group.icon),el('b','',group.label),el('small','',group.hint));
+        const text=el('span','menu-bar-text');text.append(el('b','',group.label),el('small','',group.hint));
+        button.append(el('span','menu-bar-icon',group.icon),text);
         button.onmouseenter=()=>{if(sub)return;if(titleIndex!==index&&!title.classList.contains('awaiting'))sfx('move');titleIndex=index;paintTitle();};
         button.onclick=event=>{event.stopPropagation();title.classList.remove('awaiting');titleIndex=index;openGroup(group);};
         tiles.append(button);return button;
@@ -153,7 +154,8 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     }
     const heroes=[0,1].map(side=>{const canvas=el('canvas','menu-hero menu-hero-'+(side?'right':'left'));canvas.width=320;canvas.height=300;return {canvas,fighter:null};});
     const middle=el('div','menu-title-middle');
-    middle.append(logo,press,tiles,...[...subs.values()].map(entry=>entry.panel),el('p','menu-help','Arrows or WASD to move · Enter or U to choose · Esc to go back'));
+    const titleNav=el('div','menu-title-nav');titleNav.append(tiles,...[...subs.values()].map(entry=>entry.panel));
+    middle.append(logo,press,titleNav,el('p','menu-help','Arrows or WASD to move · Enter or U to choose · Esc to go back'));
     title.append(heroes[0].canvas,middle,heroes[1].canvas);
     title.onclick=()=>wake();
     function wake(){
@@ -449,16 +451,17 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
                 if(subIndex!==before)sfx('move');
                 if(row.toggle&&(action==='left'||action==='right'))row.run();
                 else if(action==='ok')row.run();
-                else if(action==='back'){closeGroup();return;}
+                else if(action==='back'||action==='left'){closeGroup();return;}
                 if(sub&&screen==='title'){paintTitle();sub.rows[subIndex].button.focus({preventScroll:true});}
                 return;
             }
-            // The tiles sit in a row: left / right (or up / down) move along it.
+            // The bars run down the left edge: up / down move along them, right
+            // (or Enter) opens one, and left closes its list again.
             const before=titleIndex,count=MENU_GROUPS.length;
-            if(action==='left'||action==='up')titleIndex=(titleIndex+count-1)%count;
-            if(action==='right'||action==='down')titleIndex=(titleIndex+1)%count;
+            if(action==='up')titleIndex=(titleIndex+count-1)%count;
+            if(action==='down')titleIndex=(titleIndex+1)%count;
             if(titleIndex!==before)sfx('move');
-            if(action==='ok')openGroup(MENU_GROUPS[titleIndex]);else paintTitle();
+            if(action==='ok'||action==='right')openGroup(MENU_GROUPS[titleIndex]);else paintTitle();
             if(!sub&&screen==='title')titleButtons[titleIndex].focus({preventScroll:true});
         }else if(screen==='select'){
             if(action==='ok')confirmPick();else if(action==='back')goBack();else moveCursor(action);
