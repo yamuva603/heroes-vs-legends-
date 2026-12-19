@@ -182,6 +182,9 @@ test('the title shows four mode bars down the left; Scrap Box and The Lab open t
     assert(css.includes('clip-path:polygon(0 0,100% 0,calc(100% - 30px) 100%,0 100%)'));
     assert(css.includes('.menu-title-nav{display:flex;'));
     assert(menu.includes("if(action==='ok'||action==='right')"),'right opens a bar');
+    // Opening a mode swaps the bars for its choices, so only one list shows.
+    assert(css.includes('.menu-bars.has-sub{display:none}'));
+    assert(menu.includes("panel.append(el('div','menu-sub-title',group.label));"));
     assert.match(css,/\.menu-sub\[hidden\]\{display:none\}/);
 });
 

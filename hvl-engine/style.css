@@ -304,7 +304,7 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .menu-title:not(.awaiting) .menu-logo-top,.menu-title:not(.awaiting) .menu-logo-bottom{font-size:clamp(38px,min(5.6vw,8vh),80px)}
 .menu-title:not(.awaiting) .menu-help{justify-self:start;margin-left:clamp(24px,3.4vw,56px)}
 .menu-title-nav{display:flex;align-items:flex-start;gap:clamp(12px,1.6vw,22px);width:max-content;max-width:96vw}
-.menu-title-nav .menu-sub{flex:none;width:clamp(240px,26vw,320px)}
+.menu-title-nav .menu-sub{flex:none}
 .menu-bars{display:grid;gap:clamp(8px,1.3vh,12px);flex:none}
 .menu-bar{position:relative;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px;
   width:min(420px,40vw);height:clamp(54px,8.6vh,74px);padding:0 44px 0 clamp(24px,3.4vw,56px);
@@ -320,8 +320,15 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
   background:linear-gradient(100deg,transparent,rgba(255,255,255,.7),transparent);animation:menu-shine 1.6s ease-in-out infinite}
 .menu-bar.active .menu-bar-icon{background:linear-gradient(165deg,#9fdcff,#3fa9f5);box-shadow:0 0 14px rgba(63,169,245,.8)}
 .menu-bars.has-sub .menu-bar:not(.active){opacity:.45}
-/* With a list open beside the bars, the fighters step back so it reads clearly. */
-.menu-title:has(.menu-sub:not([hidden])) .menu-hero{opacity:.35;transition:opacity .2s}
+/* Opening a mode swaps the bars for its choices in the same place, drawn as
+   the same long bars, so only one list is ever on screen. */
+.menu-bars.has-sub{display:none}
+.menu-title-nav .menu-sub{width:auto;gap:clamp(8px,1.3vh,12px)}
+.menu-sub-title{margin-left:clamp(24px,3.4vw,56px);font:italic 900 clamp(13px,2vh,16px) "Arial Black",Impact,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#fff;text-shadow:0 2px 0 #0d2a52,0 0 12px rgba(8,40,90,.7)}
+.menu .menu-title .menu-sub-item{width:min(420px,40vw);min-height:0;height:clamp(50px,8vh,68px);padding:0 44px 0 clamp(24px,3.4vw,56px);
+  border:2px solid #fff;border-left:0;border-radius:0;clip-path:polygon(0 0,100% 0,calc(100% - 30px) 100%,0 100%);transition:width .18s cubic-bezier(.2,1.2,.4,1)}
+.menu .menu-title .menu-sub-item.active{width:min(460px,44vw)}
+.menu-title .menu-sub-item b{font-size:clamp(15px,2.5vh,20px)}
 @media(max-width:900px){.menu-title,.menu-title:not(.awaiting){grid-template-columns:1fr}.menu-title.awaiting .menu-title-middle{grid-column:1;justify-items:center}.menu-bar,.menu-bar.active{width:min(440px,88vw)}.menu-title-nav{flex-direction:column}}
 .menu-sub{display:grid;gap:6px;width:min(320px,100%);animation:menu-in .25s cubic-bezier(.2,1.2,.4,1) both}
 .menu-sub[hidden]{display:none}

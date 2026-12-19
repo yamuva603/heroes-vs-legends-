@@ -122,6 +122,8 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     const modeFor=(group,id)=>group.opponent&&opponentCpu?(id==='team'?'team-cpu':'versus-cpu'):id;
     const subs=new Map(MENU_GROUPS.filter(group=>group.modes.length>1).map(group=>{
         const panel=el('div','menu-sub');panel.hidden=true;panel.setAttribute('role','menu');
+        // The open mode's name heads its list, which takes the bars' place.
+        panel.append(el('div','menu-sub-title',group.label));
         const entry={group,panel,rows:[]};
         for(const id of group.modes){
             const mode=MENU_MODES.find(item=>item.id===id);
