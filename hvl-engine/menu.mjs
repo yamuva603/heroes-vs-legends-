@@ -21,6 +21,8 @@ export const MENU_MODES=[
 ];
 // The title screen's tiles. A group with more than one mode opens a list of
 // them; Versus also lets Player 2 be a person or the CPU.
+// Icons for the choices inside Scrap Box and The Lab.
+const SUB_ICONS={versus:'VS',team:'2v2',training:'1P','team-training':'2v2'};
 export const MENU_GROUPS=[
     {id:'arcade',label:'Battle Tower',icon:'♜',hint:'Climb it floor by floor',modes:['arcade']},
     {id:'versus',label:'Scrap Box',icon:'VS',hint:'Fight a friend or the CPU',modes:['versus','team'],opponent:true},
@@ -122,21 +124,24 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
     const modeFor=(group,id)=>group.opponent&&opponentCpu?(id==='team'?'team-cpu':'versus-cpu'):id;
     const subs=new Map(MENU_GROUPS.filter(group=>group.modes.length>1).map(group=>{
         const panel=el('div','menu-sub');panel.hidden=true;panel.setAttribute('role','menu');
-        // The open mode's name heads its list, which takes the bars' place.
-        panel.append(el('div','menu-sub-title',group.label));
         const entry={group,panel,rows:[]};
+        // Each choice is drawn as a mode bar, icon and all, and takes the slot
+        // of the bar it replaces: the first choice sits where Battle Tower was.
+        const bar=(className,icon,label,detail)=>{
+            const button=el('button','menu-item menu-sub-item '+className),text=el('span','menu-bar-text');
+            button.setAttribute('role','menuitem');text.append(el('b','',label),detail);
+            button.append(el('span','menu-bar-icon',icon),text);return button;
+        };
         for(const id of group.modes){
             const mode=MENU_MODES.find(item=>item.id===id);
-            const button=el('button','menu-item menu-sub-item');button.setAttribute('role','menuitem');
-            button.append(el('b','',mode.label),el('small','',mode.hint));
+            const button=bar('',SUB_ICONS[id]??'▶',mode.label,el('small','',mode.hint));
             entry.rows.push({button,run:()=>pickMode(modeFor(group,id))});
         }
         if(group.opponent){
-            const button=el('button','menu-item menu-sub-item menu-toggle'),value=el('span','menu-toggle-value');
-            button.append(el('b','','Opponent'),value);
+            const value=el('small','menu-toggle-value'),button=bar('menu-toggle','⇄','Opponent',value);
             entry.rows.push({button,toggle:true,value,run:()=>{opponentCpu=!opponentCpu;sfx('move');paintTitle();}});
         }
-        const back=el('button','menu-item menu-sub-item menu-sub-back');back.append(el('b','','Back'));
+        const back=bar('menu-sub-back','◀','Back',el('small','','Return to the modes'));
         entry.rows.push({button:back,run:()=>closeGroup()});
         entry.rows.forEach((row,i)=>{
             row.button.onmouseenter=()=>{if(sub===entry){subIndex=i;paintTitle();}};

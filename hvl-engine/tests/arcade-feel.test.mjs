@@ -184,7 +184,7 @@ test('the title shows four mode bars down the left; Scrap Box and The Lab open t
     assert(menu.includes("if(action==='ok'||action==='right')"),'right opens a bar');
     // Opening a mode swaps the bars for its choices, so only one list shows.
     assert(css.includes('.menu-bars.has-sub{display:none}'));
-    assert(menu.includes("panel.append(el('div','menu-sub-title',group.label));"));
+    assert(menu.includes("button.append(el('span','menu-bar-icon',icon),text);"),'choices are drawn as bars');
     assert.match(css,/\.menu-sub\[hidden\]\{display:none\}/);
 });
 
