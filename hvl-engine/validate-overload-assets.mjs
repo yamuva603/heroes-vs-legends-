@@ -1,71 +1,65 @@
-// Check the actual game files. Optionally pack one transparent sheet per move.
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+// Inspect the live sprite atlases without modifying the artwork. No external dependencies.
+import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
 import assert from 'node:assert/strict';
-import {resolve} from 'node:path';
-import {W,H,anchor,png} from './design/overload/pixels.mjs';
-
-const read=file=>readFileSync(new URL(file,import.meta.url));
-const fighter=JSON.parse(read('./project.json')).characters.find(c=>c.id==='overload');
-const guides=JSON.parse(read('./design/overload/guides.json'));
-const dest=process.argv[2],manifest={width:W,height:H,anchor,fps:60,states:{}},sheets={};
-if(dest)mkdirSync(dest,{recursive:true});
-const seen=new Set(),heights={};
-assert.equal(fighter.scale,1);
-assert.equal(Object.keys(fighter.animations).length,40);
-assert.ok(!JSON.stringify(fighter).includes('sprite-sheets/'));
-for(const [state,clip] of Object.entries(fighter.animations)){
-    const plan=guides.plans[state],move=fighter.moves[state];
-    const width=W*clip.frames.length,strip=Buffer.alloc(width*H*4);
-    let elapsed=0;
-    heights[state]=[];
-    assert.equal(plan.drawings.length,clip.frames.length);
-    const frames=clip.frames.map((cel,i)=>{
-        const guide=plan.drawings[i],name=guide.name;
-        assert.equal(cel.image,'./assets/overload/'+name);
-        assert.ok(!seen.has(name));seen.add(name);
-        assert.deepEqual(cel.anchor,anchor);
-        assert.equal(guide.ticks,cel.ticks);
-        assert.equal(guide.guide.length,guides.points.length);
-        if(move)assert.equal(guide.phase,elapsed<move.startup?'startup':elapsed<move.startup+move.active?'contact':'recovery');
-        elapsed+=cel.ticks;
-        const file=read(cel.image);
-        assert.equal(file.readUInt32BE(16),W);assert.equal(file.readUInt32BE(20),H);
-        assert.equal(file.toString('ascii',37,41),'IDAT');
-        const raw=inflateSync(file.subarray(41,41+file.readUInt32BE(33)));
-        let count=0,top=H,bottom=0;
-        for(let y=0;y<H;y++){
-            const start=y*(W*4+1);
-            assert.equal(raw[start],0,'Expected the native sprite encoder');
-            const line=raw.subarray(start+1,start+1+W*4);
-            line.copy(strip,4*(width*y+W*i));
-            for(let x=0;x<W;x++){
-                const a=line[x*4+3];
-                if(!a)continue;
-                assert.ok(a===255&&x>1&&x<W-2&&y>1&&y<H-2,name);
-                top=Math.min(top,y);bottom=Math.max(bottom,y);count++;
+const load=name=>readFileSync(new URL(name,import.meta.url));
+const data=JSON.parse(load('project.json'));
+const cache=new Map();
+function alpha(name){
+    if(cache.has(name))return cache.get(name);
+    const b=load(name),width=b.readUInt32BE(16),height=b.readUInt32BE(20);
+    assert.equal(b[24],8);assert.equal(b[25],6);assert.equal(b[28],0);
+    const chunks=[];
+    for(let i=8;i<b.length;){
+        const len=b.readUInt32BE(i);
+        if(b.toString('ascii',i+4,i+8)==='IDAT')chunks.push(b.subarray(i+8,i+8+len));
+        i+=len+12;
+    }
+    // Reverse PNG scanline filters just for the alpha channel.
+    const raw=inflateSync(Buffer.concat(chunks)),out=Buffer.alloc(width*height);
+    for(let y=0;y<height;y++){
+        const row=y*(width*4+1),filter=raw[row];
+        assert.ok(filter<=4);
+        for(let x=0;x<width;x++){
+            const i=y*width+x,a=x?out[i-1]:0,u=y?out[i-width]:0,c=x&&y?out[i-width-1]:0;
+            const p=a+u-c,pa=Math.abs(p-a),pu=Math.abs(p-u),pc=Math.abs(p-c);
+            const predictor=filter===0?0:filter===1?a:filter===2?u:filter===3?(a+u)>>1:
+                pa<=pu&&pa<=pc?a:pu<=pc?u:c;
+            out[i]=raw[row+4*x+4]+predictor;
+        }
+    }
+    const get=(x,y)=>out[y*width+x];
+    cache.set(name,get);return get;
+}
+for(const id of ['astrid','overload']){
+    const fighter=data.characters.find(c=>c.id===id);
+    assert.equal(Object.keys(fighter.animations).length,40);
+    const seen=new Set();
+    for(const [state,clip] of Object.entries(fighter.animations)){
+        for(const frame of clip.frames){
+            const {image,pose,anchor,offset,crop,scaleX,scaleY}=frame;
+            assert.ok(pose&&crop&&offset&&scaleX===scaleY,state);
+            if(seen.has(pose))continue;
+            seen.add(pose);
+            const get=alpha(image),[sx,sy,w,h]=crop,k=scaleX*fighter.scale;
+            let top=h,bottom=-1,left=w,right=-1,count=0;
+            for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+                if(get(sx+x,sy+y)<80)continue;
+                count++;
+                top=Math.min(top,y);bottom=Math.max(bottom,y);
+                left=Math.min(left,x);right=Math.max(right,x);
+            }
+            const label=id+' '+pose;
+            assert.ok(count*k*k>1250,label+' empty');
+            const margin=Math.min(top,h-bottom-1,left,w-right-1);
+            const height=Math.round((bottom-top+1)*k),floor=Math.round((bottom+1+offset[1]-anchor[1])*k);
+            if(process.argv.includes('--details'))console.log(label,height,floor,margin);
+            assert.ok(margin>=1,label+' touches cell edge');
+            if(state==='idle'||state==='walk'||state==='back-walk'){
+                assert.ok(height>=148&&height<=185,label+' height '+height);
+                assert.ok(Math.abs(floor)<=2,label+' floor '+floor);
             }
         }
-        assert.ok(count>1600&&count<13000,name+' silhouette '+count);
-        if(!plan.air)assert.equal(bottom,anchor[1]-1,name);
-        const height=bottom-top+1;
-        heights[state].push(height);
-        if(state==='idle')assert.ok(height>=155&&height<=164,name);
-        if(state==='crouch')assert.ok(height>95&&height<130,name);
-        return {name,ticks:cel.ticks,crop:[i*W,0,W,H],phase:guide.phase};
-    });
-    if(move)assert.equal(elapsed,move.startup+move.active+move.recovery,state);
-    manifest.states[state]={image:state+'.png',loop:clip.loop,frames};
-    if(dest){
-        const sheet=png(strip,width,H);
-        writeFileSync(resolve(dest,state+'.png'),sheet);
-        sheets[state]='data:image/png;base64,'+sheet.toString('base64');
     }
-}
-assert.equal(seen.size,218);
-console.log('Validated '+seen.size+' cels, 40 clips. Idle heights '+heights.idle+' px, crouch '+heights.crouch+' px.');
-if(dest){
-    writeFileSync(resolve(dest,'manifest.json'),JSON.stringify(manifest,null,2));
-    const page=read('./design/overload/review.html').toString().replace('/*DATA*/',()=>JSON.stringify({guides,sheets,moves:fighter.moves}));
-    writeFileSync(resolve(dest,'Review.html'),page);
+    console.log(fighter.name,seen.size+' poses in 40 clips');
 }

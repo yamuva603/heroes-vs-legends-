@@ -22,10 +22,29 @@ test('Overload has one scale, one anchor and every active tick shows contact in 
             assert.equal(pose.facing,facing);
             assert.deepEqual(pose.scale,[1,1]);
             assert.deepEqual(f.anchor,[220,280]);
-            assert.ok(f.image.startsWith('./assets/overload/'));
-            assert.ok(!f.scaleX&&!f.scaleY&&!f.crop&&!f.offset);
-            if(m)assert.equal(f.image.includes('-contact'),age>=m.startup&&age<m.startup+m.active,name);
+            assert.match(f.image,/^assets\/overload\/(arcade-(pair|return|windup)|footwork|mobility|specials|technique|strikes)\.png$/);
+            assert.ok(f.scaleX>0&&f.scaleX===f.scaleY&&f.crop&&f.offset&&f.pose);
+            if(m)assert.equal(f.phase==='contact',age>=m.startup&&age<m.startup+m.active,name);
         }
+    }
+});
+
+test('Crimson Slash connects at sword range and misses beyond it in both directions',()=>{
+    for(const facing of [-1,1])for(const gap of [165,225]){
+        const game=createMatch(project,{ids:['overload','astrid']});
+        const [actor,target]=game.state.fighters;
+        actor.x=720;target.x=actor.x+gap*facing;
+        game.step();
+        assert.equal(actor.facing,facing);
+        const hp=actor.spec.moves.hp;
+        const frame=visualPose(actor.spec,'hp',hp.startup,facing).sample.frame;
+        assert.equal(frame.pose,'slash');
+        assert.equal(frame.image,'assets/overload/arcade-pair.png');
+        const life=target.life;
+        game.step({press:['hp']});
+        for(let i=0;i<60;i++)game.step();
+        assert.equal(target.life<life,gap===165,'gap '+gap+' facing '+facing);
+        assert.equal(actor.state,'idle');
     }
 });
 

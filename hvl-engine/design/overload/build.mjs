@@ -1,4 +1,4 @@
-// Run with node design/overload/build.mjs. No Blender installation needed at build time.
+// Historical study only. The playable roster uses design/roster/overload-astrid.mjs.
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {placement,statePlan,attackPlan,contactFrame,phaseNames,PHASES} from '../poses/poses.mjs';
 import {paint} from './paint.mjs';
@@ -11,7 +11,8 @@ const json=file=>JSON.parse(readFileSync(resolve(root,file)));
 const project=json('project.json'),fighter=project.characters.find(c=>c.id==='overload');
 const library=json('design/poses/joints.json'),clips=json('design/poses/clips.json').fighters.overload;
 const place=placement(library,{ground:anchor,standHeight:149});
-const dir=resolve(root,'assets/overload');
+if(!process.argv[2])throw Error('Pass an output path for the historical rig study gallery.');
+const dir=resolve(process.argv[2],'../overload-rig-study');
 mkdirSync(dir,{recursive:true});
 const plans={},animations={},requirements={},gallery=[];
 assert.deepEqual(Object.keys(clips).sort(),Object.keys(fighter.animations).sort());
@@ -57,15 +58,7 @@ for(const [state,clip] of Object.entries(clips)){
     animations[state]={frames,loop};
 }
 const guides={width:W,height:H,anchor,points:library.points,plans};
-writeFileSync(resolve(root,'design/overload/guides.json'),JSON.stringify(guides,null,0)+'\n');
-Object.assign(fighter,{scale:1,smoothSprites:false,animations,animationRequirements:requirements,
-    motionSource:'design/overload/guides.json',renderMode:'2d-pixel'});
-delete fighter.animationRegistry;
-for(const move of Object.values(fighter.moves)){
-    if(move.swingTrail)move.swingTrail.color='#ff3957';
-    if(move.effect)move.effect.color='#ff1639';
-}
-writeFileSync(resolve(root,'project.json'),JSON.stringify(project)+'\n');
+writeFileSync(resolve(dir,'guides.json'),JSON.stringify(guides)+'\n');
 console.log(gallery.length+' states, '+Object.values(animations).reduce((sum,a)=>sum+a.frames.length,0)+' drawings');
 if(process.argv[2]){
     const width=5*276,height=Math.ceil(gallery.length/5)*240;

@@ -12,12 +12,18 @@ test('Astrid presentation uses a breathing idle on one calibrated body anchor',(
     const astrid=project.characters.find(character=>character.id==='astrid');
     assert.equal(astrid.scale,.84);
     assert(astrid.animations.idle.frames.length>=3);
-    assert.equal(new Set(astrid.animations.idle.frames.map(frame=>frame.image)).size,astrid.animations.idle.frames.length-0);
+    assert.deepEqual(astrid.animations.idle.frames.map(f=>f.pose),['ready','inhale','ready','exhale']);
+    assert.equal(new Set(astrid.animations.idle.frames.map(f=>String(f.crop))).size,3);
     assert(astrid.animations.idle.frames.every(frame=>frame.ticks>=8&&frame.ticks<=24));
     assert(!JSON.stringify(astrid.animations).includes('assets/astrid/ready.png'),'ground stances use the idle pose');
     assert.equal(astrid.moves['crouch-hk'].name,'Spear Sweep');
-    for(const clip of Object.values(astrid.animations))for(const frame of clip.frames)
+    for(const clip of Object.values(astrid.animations))for(const frame of clip.frames){
         assert.deepEqual(frame.anchor,[120,236]);
+        assert.match(frame.image,/^assets\/astrid\/(technique|strikes|footwork|mobility|specials)\.png$/);
+        assert.ok(frame.crop&&frame.offset&&frame.pose&&frame.scaleX===frame.scaleY);
+    }
+    assert.equal(astrid.animations['reaction-fall'].frames[0].pose,'tumble');
+    assert.equal(astrid.animations['starfall-dive'].frames[1].pose,'plunge');
 });
 
 test('Ascension is free, allows steering and ends on a timer',()=>{
@@ -119,7 +125,7 @@ test('Astrid spear throw is a real animation with a spear-shaped projectile that
     assert.equal(frames.reduce((sum,frame)=>sum+frame.ticks,0),move.startup+move.active+move.recovery);
     let age=0,release;
     for(const frame of frames){if(age<=move.startup&&move.startup<age+frame.ticks)release=frame;age+=frame.ticks;}
-    assert.match(release.image,/thrust-low/,'spear leaves on the extended thrust pose');
+    assert.equal(release.pose,'release','spear leaves the open hand at the projectile spawn');
     assert(frames.every(frame=>frame.ticks>=3),'no one-tick poses');
     assert.equal(move.projectile.visual.frames.length,3);
     assert(move.projectile.offsetX<=100&&move.projectile.box.w>=100,'spawns in reach and the box matches the drawn spear');
@@ -132,7 +138,7 @@ test('Astrid low spear sweep animates through the floor sweep with a trail and m
     assert.equal(frames.reduce((sum,frame)=>sum+frame.ticks,0),move.startup+move.active+move.recovery);
     let age=0,active;
     for(const frame of frames){if(age<=move.startup&&move.startup<age+frame.ticks)active=frame;age+=frame.ticks;}
-    assert.match(active.image,/down-low/,'the active frame is the spear along the floor');
+    assert.equal(active.pose,'floor','the active frame is the spear along the floor');
     assert(move.box.x+move.box.w>=120&&move.box.y>=-30,'hit box reaches the drawn spear tip at floor height');
     assert(move.swingTrail.arc.length===3);
     assert(frames.length>=5);

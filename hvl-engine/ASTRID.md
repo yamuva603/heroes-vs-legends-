@@ -1,5 +1,11 @@
 # Astrid
 
+## Current arcade artwork
+
+The game uses 38 hand-registered drawings across 40 states, plus the three existing spear projectile cels. The spear leaves her hand on the projectile spawn tick. Ground sweeps, airborne casts and Starfall Dive have dedicated poses. The [pose map](design/roster/overload-astrid.mjs) preserves the per-frame hit and hurt regions and lists all shared drawings. Run `node validate-overload-assets.mjs` to check both fighters. The earlier cutting and installation scripts below describe historical art passes.
+
+## Original design notes
+
 Astrid is the Legend roster fighter: a deliberate, mid-range spear user with strong low control and a meter-gated aerial stance.
 
 `B`/signature activates `ascension` for 105 simulation frames at a cost of 40 meter. During that state, vertical steering is enabled and `wingspear` is available as a flight-only overhead knockdown. The engine clears flight immediately when Astrid is hit, keeping the defensive ability counterable.

@@ -1,28 +1,16 @@
-# Overload · 2D motion pass
+# Overload · Arcade swordsman
 
-All 40 authored clips in `guides.json` are provisional pixel art. Each entry lists the Y Bot clip, sampled frame, joint locations and duration of every drawing. The original design sheet and profile stay here as references. The Blender source remains in `3d-models/overload` at the root of the game repository.
+The playable fighter uses the six approved [Tokyo Station drawings](arcade-study.md) with supplemental poses from five transparent sheets. The game reuses 44 drawings across 40 states. The signature, command inputs, damage and startup timings carry over. Heavy punch now performs Crimson Slash. Its active rectangle extends 182 game pixels forward to the sword tip. Check spacing on either side in Training.
 
-## Rebuilding
+## Rebuilding the playable art
 
-Run these commands from `hvl-engine` with Node 24.
+From `hvl-engine`, run `node design/roster/overload-astrid.mjs` to install the pose maps for both Overload and Astrid. Run `node validate-overload-assets.mjs --details` to inspect alpha bounds, ground alignment and atlas crops. The [art prompts](../roster/OVERLOAD-ASTRID.md) describe the supplemental drawings and portraits.
 
-```sh
-node design/overload/build.mjs ../../../outputs/Overload-poses.png
-node validate-overload-assets.mjs ../../../outputs/Overload-sheets
-node --test tests/overload.test.mjs
-node pack-character.mjs overload ../../../outputs/Overload-fighter.json
-node pack-offline.mjs ../../../outputs/HVL-Overload.html
-```
+The state maps in the installer document shared poses, including throw directions and portions of aerial attacks. The engine retimes heavy animations for the medium buttons. All clips remain provisional for play balance.
 
-The first command replaces Overload's PNGs, generated guide manifest and animation records in `project.json`. Save hand edits separately before rebuilding. The second checks every generated PNG and exports a self-contained Review.html, 40 transparent strips and a manifest. The game loads individual cels from `assets/overload`. Each uses a 440 × 340 canvas, ground at (220, 280), scale 1, and integer durations at 60 ticks per second.
+## Historical rig study
 
-## How the motion works
-
-1. Map a state in `design/poses/clips.json`. The 40 mappings use the same Motion Studio library as Pulseforge Reactor. The source is the existing Blender export in `design/poses/joints.json`.
-2. Sample the move's startup, active and recovery phases in `build.mjs`. Preserve their exact tick totals. Remove vertical travel already handled by the game. The reference skeleton is 149 pixels tall before adding hair and boots.
-3. Draw at native resolution with `paint.mjs`. It draws each pose from joint coordinates using a shared palette and costume. The sword arm, low wind-up, visible knee, planted footwear, rising Pulse Blast and forward projectile release include deliberate 2D corrections. The energy blade retracts for close thrusts and disappears when both hands guard, throw or cast.
-4. Inspect a state in Review.html. Toggle the guide to see the original sampled bones. Toggle the attack box to see the base melee rectangle during contact. The viewer loops clips in place and excludes world travel, projectiles, camera and game effects. Use The Lab → Training for those.
-5. Verify the actual commands against both facings in `tests/overload.test.mjs`. The engine supplies six retimed medium attacks from the heavy drawings, giving 28 attacks in play. Movement, damage and hit timing still come from the existing fighter. A new costume needs a new drawing pass, and a new move may need a new clip or contact adjustment.
+The Y Bot joint samples in `guides.json` and the old paint scripts are design references. `node design/overload/build.mjs ../../../outputs/Overload-poses.png` writes a gallery and a separate study folder beside it. It no longer changes the playable project or live sprites.
 
 ## Two-handed cut preview
 
