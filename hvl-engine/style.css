@@ -298,7 +298,9 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .menu-title:not(.awaiting) .menu-title-middle{grid-column:1;justify-items:start;align-self:center;z-index:3}
 .menu-title:not(.awaiting) .menu-hero-left{grid-column:2}
 .menu-title:not(.awaiting) .menu-hero-right{grid-column:3}
-.menu-title:not(.awaiting) .menu-logo{justify-self:start;margin-left:clamp(24px,3.4vw,56px)}
+/* The logo stays centred at the top of the screen above the bars and fighters. */
+.menu-title:not(.awaiting) .menu-logo{position:absolute;top:clamp(12px,3vh,34px);left:0;right:0;width:max-content;margin:0 auto;z-index:4}
+.menu-title:not(.awaiting) .menu-title-middle{padding-top:clamp(120px,22vh,190px)}
 .menu-title:not(.awaiting) .menu-logo-top,.menu-title:not(.awaiting) .menu-logo-bottom{font-size:clamp(38px,min(5.6vw,8vh),80px)}
 .menu-title:not(.awaiting) .menu-help{justify-self:start;margin-left:clamp(24px,3.4vw,56px)}
 .menu-title-nav{display:flex;align-items:flex-start;gap:clamp(12px,1.6vw,22px);width:max-content;max-width:96vw}
@@ -355,6 +357,8 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .menu .menu-stage-art{border:1px solid #fff}
 /* Logo and headings: white with sea-blue depth, readable over the bright sky. */
 .menu .menu-logo span{background:linear-gradient(#ffffff,#d6efff 55%,#5fb6f2);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* Room either side so the slanted M and S are not clipped by the text fill. */
+.menu-logo span{padding:0 .16em}
 .menu .menu-logo{filter:drop-shadow(0 5px 0 #0d2a52) drop-shadow(0 0 26px rgba(120,200,255,.6))}
 .menu .menu-press{color:#fff;text-shadow:0 3px 0 #0d2a52,0 0 18px rgba(120,200,255,.8)}
 .menu .menu-help,.menu .menu-side-bio{color:#eaf5ff;text-shadow:0 1px 3px #0d2a52}
