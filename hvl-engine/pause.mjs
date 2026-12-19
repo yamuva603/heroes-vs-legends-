@@ -189,12 +189,15 @@ export function controlsList(bindings){
     return [...byAction].sort(([a],[b])=>rank(a)-rank(b)||a.localeCompare(b))
         .map(([action,keys])=>({action,label:ACTION_LABELS[action]??humanize(action),keys}));
 }
-// P1 and P2 side by side: [{action,label,p1:[...],p2:[...]}].
+// P1 and P2 side by side: [{action,label,p1:[...],p2:[...]}]. Actions with the
+// same label (P1's arcade heavy key and P2's HP) share one row.
 export function controlsTable(p1,p2){
-    const rows=new Map();
+    const rows=new Map(),byLabel=new Map();
     for(const [side,list] of [['p1',controlsList(p1)],['p2',controlsList(p2)]])for(const row of list){
-        if(!rows.has(row.action))rows.set(row.action,{action:row.action,label:row.label,p1:[],p2:[]});
-        rows.get(row.action)[side]=row.keys;
+        const existing=rows.get(row.action)??byLabel.get(row.label);
+        const target=existing??{action:row.action,label:row.label,p1:[],p2:[]};
+        if(!existing){rows.set(row.action,target);byLabel.set(row.label,target);}
+        target[side]=[...new Set([...target[side],...row.keys])];
     }
     const rank=action=>{const index=ACTION_ORDER.indexOf(action);return index<0?ACTION_ORDER.length:index;};
     return [...rows.values()].sort((a,b)=>rank(a.action)-rank(b.action)||a.action.localeCompare(b.action));
@@ -249,7 +252,12 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
             const button=el('button','pause-item'+(i===index?' active':''),item.label);
             button.type='button';button.dataset.item=item.id;
             button.onclick=()=>{index=i;choose();};
-            button.onpointerenter=()=>{if(index!==i){index=i;paintMain();}};
+            // Hover only moves the highlight: rebuilding the buttons under the
+            // pointer would swallow the click that follows.
+            button.onpointerenter=()=>{
+                index=i;
+                for(const other of list.children)other.classList.toggle('active',other===button);
+            };
             return button;
         }));
     }
@@ -271,8 +279,8 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         cells.forEach((cell,i)=>tr.append(!head&&i===1&&arrowColumn?withArrows(el('td'),cell):el(head?'th':'td','',cell)));
         return tr;
     }
-    function table(head,rows,arrowColumn=false){
-        const node=el('table','pause-table');
+    function table(head,rows,arrowColumn=false,extra=''){
+        const node=el('table','pause-table'+(extra?' '+extra:''));
         node.append(row(head,true),...rows.map(cells=>row(cells,false,arrowColumn)));
         return node;
     }
@@ -308,10 +316,10 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         const pad=gamepadList(context.pad);
         body.replaceChildren(
             el('h4','','Keyboard'),
-            table(['Action','Player 1','Player 2'],controlsTable(p1,p2).map(entry=>[entry.label,entry.p1.join(' / ')||'—',entry.p2.join(' / ')||'—'])),
+            table(['Action','Player 1','Player 2'],controlsTable(p1,p2).map(entry=>[entry.label,entry.p1.join(' / ')||'—',entry.p2.join(' / ')||'—']),false,'pause-keys'),
             el('p','pause-note','Esc pauses. Tap a direction twice to dash; ↓ then ↑ super jumps. Hold away from the opponent to guard.'),
             el('h4','','Gamepad'),
-            table(['Action','Button'],pad.map(entry=>[entry.label,entry.keys.join(' / ')])),
+            table(['Action','Button'],pad.map(entry=>[entry.label,entry.keys.join(' / ')]),false,'pause-keys'),
             el('p','pause-note','The first two connected controllers play as Player 1 and Player 2 (standard layout). Menu / Start pauses; in this menu use the D-pad, A to choose and B to go back.'));
     }
     function paintView(){
