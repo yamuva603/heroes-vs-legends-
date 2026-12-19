@@ -72,6 +72,8 @@ test('air movement limits reset on landing and hover suppresses gravity',()=>{
 
 test('multi-box collision honors masks and skips invulnerable regions',()=>{
     const config=structuredClone(project), [a,b]=config.characters;
+    // Exercise move-level regions even if P1 has more specific jab art.
+    for(const f of a.animations.lp.frames){delete f.hitboxes;delete f.hitbox;}
     a.moves.lp.hitboxes=[
         {x:0,y:-72,w:150,h:40,mask:['shield']},
         {x:0,y:-72,w:151,h:40,mask:['body']},
@@ -175,9 +177,11 @@ test('invalid imported controls and movement settings are rejected',()=>{
 });
 
 test('projectile velocity, acceleration and gravity are deterministic',()=>{
-    const config=structuredClone(project),move=config.characters[0].moves.special;
+    const config=structuredClone(project),move=config.characters.find(c=>c.id==='vera-strike').moves.special;
     Object.assign(move.projectile,{vy:-3,gravity:.5,acceleration:.25});
-    const match=createMatch(config,{training:{enabled:true,infiniteMeter:true}});
+    const match=createMatch(config,{ids:['vera-strike','guy'],training:{enabled:true,infiniteMeter:true}});
+    // Leave room to observe the projectile in flight before it touches Guy.
+    match.state.fighters[1].x=match.state.fighters[0].x+320;
     match.step();match.step({press:['special']});
     for(let i=0;i<40&&!match.state.projectiles.length;i++)match.step();
     const projectile=match.state.projectiles[0],{x,y,vx,vy}=projectile;

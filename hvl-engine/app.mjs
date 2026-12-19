@@ -20,7 +20,7 @@ const offline=offlineData?JSON.parse(offlineData.textContent):null;
 const defaults=validate(offline?.config??await (await fetch('./project.json')).json());
 // Stages taken out of the game; saved projects drop them on load.
 const RETIRED_STAGES=['skyline-dock','guy-dojo'];
-const retiredCharacterIds=new Set(['pulseforge','velastrike']);
+const retiredCharacterIds=new Set(['pulseforge','velastrike','volt']);
 defaults.characters=defaults.characters.filter(character=>!retiredCharacterIds.has(character.id));
 if(defaults.teamMode)defaults.teamMode.rosters=defaults.teamMode.rosters.map(team=>
     team.filter(id=>!retiredCharacterIds.has(id)));
@@ -147,7 +147,7 @@ function load(){
         // New ruleset keys (such as the damage system) reach projects saved
         // before they existed; rules the player already set are kept.
         saved.rules={...structuredClone(defaults.rules??{}),...(saved.rules??{})};
-        saved.defaultFighters??=defaults.defaultFighters;
+        if(!saved.defaultFighters?.every(id=>validIds.has(id)))saved.defaultFighters=structuredClone(defaults.defaultFighters);
         if(!saved.defaultTrainingStage||RETIRED_STAGES.includes(saved.defaultTrainingStage))saved.defaultTrainingStage=defaults.defaultTrainingStage;
         return validate(saved);
     }

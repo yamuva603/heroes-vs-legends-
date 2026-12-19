@@ -1,0 +1,628 @@
+{
+  "names": [
+    "Guard",
+    "Breath",
+    "Wind-up",
+    "Low cut",
+    "Impact",
+    "Finish",
+    "Recovery",
+    "Charge"
+  ],
+  "forms": [
+    {
+      "id": "eclipse",
+      "label": "Original",
+      "color": "#bb83ff",
+      "spacing": 195,
+      "frames": [
+        {
+          "image": "ve1.png",
+          "crop": [
+            0,
+            0,
+            710,
+            511
+          ],
+          "anchor": [
+            376,
+            495
+          ],
+          "ticks": 24
+        },
+        {
+          "image": "ve2.png",
+          "crop": [
+            0,
+            0,
+            728,
+            509
+          ],
+          "anchor": [
+            354,
+            497
+          ],
+          "ticks": 18
+        },
+        {
+          "image": "ve1.png",
+          "crop": [
+            722,
+            0,
+            814,
+            492
+          ],
+          "anchor": [
+            390,
+            485
+          ],
+          "ticks": 7
+        },
+        {
+          "image": "ve2.png",
+          "crop": [
+            775,
+            0,
+            761,
+            501
+          ],
+          "anchor": [
+            255,
+            491
+          ],
+          "ticks": 2
+        },
+        {
+          "image": "ve1.png",
+          "crop": [
+            0,
+            525,
+            832,
+            499
+          ],
+          "anchor": [
+            260,
+            479
+          ],
+          "ticks": 4
+        },
+        {
+          "image": "ve1.png",
+          "crop": [
+            840,
+            492,
+            696,
+            532
+          ],
+          "anchor": [
+            290,
+            515
+          ],
+          "ticks": 6
+        },
+        {
+          "image": "ve2.png",
+          "crop": [
+            0,
+            513,
+            756,
+            511
+          ],
+          "anchor": [
+            322,
+            497
+          ],
+          "ticks": 5
+        },
+        {
+          "image": "ve2.png",
+          "crop": [
+            760,
+            504,
+            776,
+            520
+          ],
+          "anchor": [
+            378,
+            506
+          ],
+          "ticks": 16
+        }
+      ],
+      "sequence": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "move": {
+        "name": "Violet Ascent",
+        "startup": 11,
+        "active": 4,
+        "recovery": 14,
+        "damage": 90,
+        "stun": 21,
+        "block": 10,
+        "stop": 7,
+        "push": 4.5,
+        "level": "mid",
+        "box": {
+          "x": 50,
+          "y": -114,
+          "w": 123,
+          "h": 46
+        },
+        "cancelRules": [],
+        "swingTrail": {
+          "arc": [
+            [
+              129,
+              -9
+            ],
+            [
+              177,
+              -55
+            ],
+            [
+              175,
+              -110
+            ]
+          ],
+          "color": "#b672ff"
+        }
+      }
+    },
+    {
+      "id": "eclipse-corrupted",
+      "label": "Corrupted",
+      "color": "#ff506a",
+      "spacing": 220,
+      "frames": [
+        {
+          "image": "re1.png",
+          "crop": [
+            0,
+            0,
+            724,
+            520
+          ],
+          "anchor": [
+            383,
+            507
+          ],
+          "ticks": 18
+        },
+        {
+          "image": "re2.png",
+          "crop": [
+            0,
+            0,
+            727,
+            505
+          ],
+          "anchor": [
+            371,
+            496
+          ],
+          "ticks": 14
+        },
+        {
+          "image": "re1.png",
+          "crop": [
+            740,
+            0,
+            796,
+            522
+          ],
+          "anchor": [
+            370,
+            505
+          ],
+          "ticks": 5
+        },
+        {
+          "image": "re2.png",
+          "crop": [
+            760,
+            0,
+            776,
+            497
+          ],
+          "anchor": [
+            247,
+            488
+          ],
+          "ticks": 4
+        },
+        {
+          "image": "re1.png",
+          "crop": [
+            0,
+            541,
+            821,
+            483
+          ],
+          "anchor": [
+            259,
+            468
+          ],
+          "ticks": 4
+        },
+        {
+          "image": "re1.png",
+          "crop": [
+            821,
+            535,
+            715,
+            489
+          ],
+          "anchor": [
+            218,
+            476
+          ],
+          "ticks": 3
+        },
+        {
+          "image": "re2.png",
+          "crop": [
+            0,
+            510,
+            743,
+            514
+          ],
+          "anchor": [
+            334,
+            496
+          ],
+          "ticks": 5
+        },
+        {
+          "image": "re2.png",
+          "crop": [
+            760,
+            498,
+            776,
+            526
+          ],
+          "anchor": [
+            363,
+            508
+          ],
+          "ticks": 16
+        }
+      ],
+      "sequence": [
+        2,
+        4,
+        5,
+        3,
+        6
+      ],
+      "move": {
+        "name": "Crimson Rush",
+        "startup": 7,
+        "active": 4,
+        "recovery": 15,
+        "damage": 98,
+        "stun": 23,
+        "block": 13,
+        "stop": 8,
+        "push": 6,
+        "level": "mid",
+        "box": {
+          "x": 58,
+          "y": -107,
+          "w": 127,
+          "h": 36
+        },
+        "cancelRules": [],
+        "movement": {
+          "start": 2,
+          "duration": 5,
+          "vx": 4,
+          "direction": "forward",
+          "posture": "ground"
+        },
+        "swingTrail": {
+          "arc": [
+            [
+              -55,
+              -76
+            ],
+            [
+              93,
+              -96
+            ],
+            [
+              186,
+              -92
+            ]
+          ],
+          "color": "#ff243c"
+        }
+      }
+    }
+  ],
+  "scale": 0.3333333333333333,
+  "animations": [
+    {
+      "id": "eclipse",
+      "idle": {
+        "loop": true,
+        "frames": [
+          {
+            "image": "ve1.png",
+            "crop": [
+              0,
+              0,
+              710,
+              511
+            ],
+            "anchor": [
+              376,
+              495
+            ],
+            "ticks": 24
+          },
+          {
+            "image": "ve2.png",
+            "crop": [
+              0,
+              0,
+              728,
+              509
+            ],
+            "anchor": [
+              354,
+              497
+            ],
+            "ticks": 18
+          }
+        ]
+      },
+      "hp": {
+        "loop": false,
+        "frames": [
+          {
+            "image": "ve2.png",
+            "crop": [
+              0,
+              0,
+              728,
+              509
+            ],
+            "anchor": [
+              354,
+              497
+            ],
+            "ticks": 2
+          },
+          {
+            "image": "ve1.png",
+            "crop": [
+              722,
+              0,
+              814,
+              492
+            ],
+            "anchor": [
+              390,
+              485
+            ],
+            "ticks": 7
+          },
+          {
+            "image": "ve2.png",
+            "crop": [
+              775,
+              0,
+              761,
+              501
+            ],
+            "anchor": [
+              255,
+              491
+            ],
+            "ticks": 2
+          },
+          {
+            "image": "ve1.png",
+            "crop": [
+              0,
+              525,
+              832,
+              499
+            ],
+            "anchor": [
+              260,
+              479
+            ],
+            "ticks": 4
+          },
+          {
+            "image": "ve1.png",
+            "crop": [
+              840,
+              492,
+              696,
+              532
+            ],
+            "anchor": [
+              290,
+              515
+            ],
+            "ticks": 6
+          },
+          {
+            "image": "ve2.png",
+            "crop": [
+              0,
+              513,
+              756,
+              511
+            ],
+            "anchor": [
+              322,
+              497
+            ],
+            "ticks": 5
+          },
+          {
+            "image": "ve1.png",
+            "crop": [
+              0,
+              0,
+              710,
+              511
+            ],
+            "anchor": [
+              376,
+              495
+            ],
+            "ticks": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "eclipse-corrupted",
+      "idle": {
+        "loop": true,
+        "frames": [
+          {
+            "image": "re1.png",
+            "crop": [
+              0,
+              0,
+              724,
+              520
+            ],
+            "anchor": [
+              383,
+              507
+            ],
+            "ticks": 18
+          },
+          {
+            "image": "re2.png",
+            "crop": [
+              0,
+              0,
+              727,
+              505
+            ],
+            "anchor": [
+              371,
+              496
+            ],
+            "ticks": 14
+          }
+        ]
+      },
+      "hp": {
+        "loop": false,
+        "frames": [
+          {
+            "image": "re2.png",
+            "crop": [
+              0,
+              0,
+              727,
+              505
+            ],
+            "anchor": [
+              371,
+              496
+            ],
+            "ticks": 2
+          },
+          {
+            "image": "re1.png",
+            "crop": [
+              740,
+              0,
+              796,
+              522
+            ],
+            "anchor": [
+              370,
+              505
+            ],
+            "ticks": 5
+          },
+          {
+            "image": "re1.png",
+            "crop": [
+              0,
+              541,
+              821,
+              483
+            ],
+            "anchor": [
+              259,
+              468
+            ],
+            "ticks": 4
+          },
+          {
+            "image": "re1.png",
+            "crop": [
+              821,
+              535,
+              715,
+              489
+            ],
+            "anchor": [
+              218,
+              476
+            ],
+            "ticks": 3
+          },
+          {
+            "image": "re2.png",
+            "crop": [
+              760,
+              0,
+              776,
+              497
+            ],
+            "anchor": [
+              247,
+              488
+            ],
+            "ticks": 4
+          },
+          {
+            "image": "re2.png",
+            "crop": [
+              0,
+              510,
+              743,
+              514
+            ],
+            "anchor": [
+              334,
+              496
+            ],
+            "ticks": 5
+          },
+          {
+            "image": "re1.png",
+            "crop": [
+              0,
+              0,
+              724,
+              520
+            ],
+            "anchor": [
+              383,
+              507
+            ],
+            "ticks": 3
+          }
+        ]
+      }
+    }
+  ]
+}

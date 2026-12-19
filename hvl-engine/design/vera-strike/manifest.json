@@ -1,0 +1,446 @@
+{
+  "idle": {
+    "frames": [
+      {
+        "image": "assets/vera-strike/guard-flight.png",
+        "crop": [
+          0,
+          0,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -263,
+          -239
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 20
+      },
+      {
+        "image": "assets/vera-strike/guard-flight.png",
+        "crop": [
+          768,
+          0,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -224,
+          -239
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 10
+      },
+      {
+        "image": "assets/vera-strike/guard-flight.png",
+        "crop": [
+          0,
+          0,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -263,
+          -239
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 14
+      },
+      {
+        "image": "assets/vera-strike/guard-flight.png",
+        "crop": [
+          768,
+          0,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -224,
+          -239
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 8
+      }
+    ],
+    "loop": true
+  },
+  "phantom-spin": {
+    "frames": [
+      {
+        "image": "assets/vera-strike/guard-flight.png",
+        "crop": [
+          0,
+          0,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -263,
+          -239
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 3
+      },
+      {
+        "image": "assets/vera-strike/dash.png",
+        "anchor": [
+          144,
+          236
+        ],
+        "ticks": 4
+      },
+      {
+        "image": "assets/vera-strike/spin.png",
+        "crop": [
+          0,
+          0,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -210,
+          -240
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 3
+      },
+      {
+        "image": "assets/vera-strike/spin.png",
+        "crop": [
+          768,
+          0,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -203,
+          -240
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 2
+      },
+      {
+        "image": "assets/vera-strike/spin.png",
+        "crop": [
+          0,
+          512,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -196,
+          -241
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 3
+      },
+      {
+        "image": "assets/vera-strike/spin.png",
+        "crop": [
+          768,
+          0,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -203,
+          -240
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 2
+      },
+      {
+        "image": "assets/vera-strike/spin.png",
+        "crop": [
+          768,
+          512,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -164,
+          -241
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 5
+      },
+      {
+        "image": "assets/vera-strike/knee.png",
+        "anchor": [
+          144,
+          236
+        ],
+        "ticks": 4
+      },
+      {
+        "image": "assets/vera-strike/guard-flight.png",
+        "crop": [
+          768,
+          0,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -224,
+          -239
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 5
+      },
+      {
+        "image": "assets/vera-strike/guard-flight.png",
+        "crop": [
+          0,
+          0,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -263,
+          -239
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 5
+      }
+    ],
+    "loop": false
+  },
+  "violet-crescent": {
+    "frames": [
+      {
+        "image": "assets/vera-strike/crouch.png",
+        "anchor": [
+          144,
+          236
+        ],
+        "ticks": 2,
+        "hurtboxes": [
+          {
+            "x": -30,
+            "y": -101,
+            "w": 65,
+            "h": 101
+          }
+        ]
+      },
+      {
+        "image": "assets/vera-strike/knee.png",
+        "anchor": [
+          144,
+          236
+        ],
+        "ticks": 2
+      },
+      {
+        "image": "assets/vera-strike/crescent.png",
+        "crop": [
+          0,
+          0,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -229,
+          -246
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 3
+      },
+      {
+        "image": "assets/vera-strike/crescent.png",
+        "crop": [
+          768,
+          0,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -150,
+          -283
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 3
+      },
+      {
+        "image": "assets/vera-strike/crescent.png",
+        "crop": [
+          0,
+          512,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -212,
+          -239
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 5
+      },
+      {
+        "image": "assets/vera-strike/jump.png",
+        "anchor": [
+          144,
+          236
+        ],
+        "ticks": 12
+      },
+      {
+        "image": "assets/vera-strike/crouch.png",
+        "anchor": [
+          144,
+          236
+        ],
+        "ticks": 4,
+        "hurtboxes": [
+          {
+            "x": -30,
+            "y": -101,
+            "w": 65,
+            "h": 101
+          }
+        ]
+      }
+    ],
+    "loop": false
+  },
+  "air-hp": {
+    "frames": [
+      {
+        "image": "assets/vera-strike/guard-flight.png",
+        "crop": [
+          0,
+          512,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -250,
+          -250
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 6
+      },
+      {
+        "image": "assets/vera-strike/crescent.png",
+        "crop": [
+          768,
+          512,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -150,
+          -260
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 4
+      },
+      {
+        "image": "assets/vera-strike/guard-flight.png",
+        "crop": [
+          768,
+          512,
+          768,
+          512
+        ],
+        "anchor": [
+          144,
+          236
+        ],
+        "offset": [
+          -206,
+          -266
+        ],
+        "scaleX": 0.324,
+        "scaleY": 0.324,
+        "ticks": 10
+      }
+    ],
+    "loop": false
+  }
+}

@@ -3,6 +3,7 @@ import {alterImage} from './alter-form.mjs';
 import {createFx} from './fx.mjs';
 import {drawTrainingRig} from './training-rig.mjs';
 import {paintedBackdrop} from './stage-painters.mjs';
+
 import {audienceSheet,personLook} from './audience-looks.mjs';
 import {introCall} from './match-flow.mjs';
 import {isMirror,mirrorCache} from './mirror-palette.mjs';
@@ -32,13 +33,13 @@ export function assetCache(request=()=>new Image()) {
 
 export function sprite(ctx, frame, x, y, facing, scale, cache, color='#74ded8',smooth=false){
     const [scaleX,scaleY]=Array.isArray(scale)?scale:[scale,scale];
-    const texture=frame&&cache(frame.image);
+    const texture=frame&&cache(frame.image),sourceCrop=frame?.crop;
     ctx.save();
     const snap=smooth?value=>value:Math.round;
     ctx.translate(snap(x),snap(y));ctx.scale(frame?.flipX?-facing:facing,1);
     if(frame?.rotation)ctx.rotate(frame.rotation*Math.PI/180);
     if(texture){
-        const [sx,sy,w,h]=frame.crop??[0,0,texture.naturalWidth,texture.naturalHeight];
+        const [sx,sy,w,h]=sourceCrop??[0,0,texture.naturalWidth,texture.naturalHeight];
         const [ax,ay]=frame.anchor, [ox,oy]=frame.offset??[0,0];
         ctx.drawImage(texture,sx,sy,w,h,snap((-ax+ox)*scaleX),snap((-ay+oy)*scaleY),snap(w*scaleX),snap(h*scaleY));
     }else{
@@ -83,13 +84,16 @@ export function readyVisual(view,previous,cache){
     const frame=view.sample?.frame;
     if(!frame)return view;
     if([frame,...(frame.layers??[])].every(cel=>cache(cel.image)))return view;
-    return previous?{...previous,facing:view.facing}:null;
+    return previous?{...previous,facing:view.facing}:view;
 }
 
 export function drawVisual(ctx,spec,state,age,facing,x,y,zoom,cache,view=visualPose(spec,state,age,facing)){
     const [dx,dy]=view.offset;
-    const scale=view.scale.map(s=>s*zoom);
     const frame=view.sample?.frame;
+    // Character sheets can use different atlas cell heights.  Apply the
+    // authored per-cel correction before the common fighter scale so feet and
+    // silhouette height stay stable across attacks, jumps, and reactions.
+    const scale=view.scale.map((s,index)=>s*zoom*(index===0?(frame?.scaleX??1):(frame?.scaleY??1)));
     sprite(ctx,frame,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites!==false);
     for(const layer of frame?.layers??[])sprite(ctx,layer,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites!==false);
 }

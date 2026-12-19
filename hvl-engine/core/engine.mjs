@@ -1045,7 +1045,7 @@ export function createMatch(config,options={}) {
             const pair=collision(hitboxes,hurtboxes);
             const ducked=p.spec.duckable&&onGround(b)&&crouching(b);
             const eligible=!ducked&&p.age>=(p.nextBurn??0)&&canHit(b,p.move);
-            const contact=observe?{kind:'contact',source:'projectile',side:p.owner,target,move:p.moveId??'special',
+            const contact=observe||refined(actors[p.owner])?{kind:'contact',source:'projectile',side:p.owner,target,move:p.moveId??'special',
                 age:p.age,...pair,hitboxes,hurtboxes,eligible,...(ducked?{ducked:true}:{})}:undefined;
             if(pair.allowed&&eligible){
                 contacts.push([actors[p.owner],b,p.move,inputs[target],p,target,contact]);

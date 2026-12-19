@@ -71,13 +71,15 @@ try{
             document.querySelector('.menu-fight').click()`);
         await when('hvl.match.state.tick>0');
     };
-    await enter('Training',['Volt','Guy']);
-    await when("hvl.match.state.fighters[0].spec.id==='volt'");
-    if(process.env.HVL_VOLT_SCREENSHOT){
+    await enter('Training',['Vera Strike','Guy']);
+    await when("hvl.match.state.fighters[0].spec.id==='vera-strike'");
+    assert(await js("!hvl.match.state.fighters[0].spec.animations['violet-crescent'].frames.some(f=>f.rotation)"));
+    assert(await js("!document.querySelector('#p1 option[value=volt]')"));
+    if(process.env.HVL_VERA_SCREENSHOT){
         await when('hvl.match.state.tick>45');
         const shot=await command('Page.captureScreenshot',{format:'png'});
         const {writeFile}=await import('node:fs/promises');
-        await writeFile(process.env.HVL_VOLT_SCREENSHOT,Buffer.from(shot.data,'base64'));
+        await writeFile(process.env.HVL_VERA_SCREENSHOT,Buffer.from(shot.data,'base64'));
     }
     await js("document.getElementById('mainMenu').click()");
     await enter();

@@ -7,7 +7,7 @@ const root=path.dirname(fileURLToPath(import.meta.url));
 const output=process.argv[2];
 if(!output)throw Error('Usage: node pack-offline.mjs output.html');
 const read=name=>fs.readFile(path.join(root,name),'utf8');
-const retiredCharacterIds=new Set(['pulseforge','velastrike']);
+const retiredCharacterIds=new Set(['pulseforge','velastrike','volt']);
 const rawConfig=JSON.parse(await read('project.json'));
 const config={...rawConfig,
     characters:rawConfig.characters.filter(character=>!retiredCharacterIds.has(character.id)),

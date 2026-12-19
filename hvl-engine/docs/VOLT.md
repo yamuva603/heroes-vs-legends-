@@ -1,4 +1,6 @@
-# Volt · Night Shift
+# Volt · Night Shift (archived)
+
+Volt has been removed from the roster. The source mannequin artwork is retained for animation reference. The controls below describe the archived prototype.
 
 Volt is a fast, 970-life fighter. Player one can use Y for Volt Blast, forward + Y for Surge, down-forward + Y for Sky Coil, B for Arc Beam, K for Circuit Spin, forward + O for Flash Step and down + K in the air for Breaker Drop. Use G for throws.
 

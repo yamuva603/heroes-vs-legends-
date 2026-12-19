@@ -103,7 +103,9 @@ test('Violet Crescent: 623+HK or Down-Toward+Special flips up into a knockdown a
     match.step({down:true,right:true,press:['special']});
     wait(match,()=>events.some(e=>hasHit(e,'violet-crescent')));
     assert.equal(pulse.state,'knockdown');
-    assert.ok(veraSpec.animations['violet-crescent'].frames.some(frame=>frame.rotation),'the crescent tilts her kick cel');
+    const frames=veraSpec.animations['violet-crescent'].frames;
+    assert.ok(frames.every(f=>!f.rotation));
+    assert.equal(new Set(frames.slice(2,5).map(f=>f.crop?.join(','))).size,3);
 });
 
 test('Phantom Spin: 214+HK or Toward+Special travels forward for three hits; Away+Special stays Violet Spark',()=>{
@@ -126,7 +128,20 @@ test('Phantom Spin: 214+HK or Toward+Special travels forward for three hits; Awa
     wait(match,()=>vera.state!=='phantom-spin');
     assert.equal(events.filter(e=>hasHit(e,'phantom-spin')).length,3);
     assert.ok(vera.x-start>50,'the spin travels');
-    assert.ok(veraSpec.animations['phantom-spin'].frames.some(frame=>frame.flipX),'mirrored cels show her back mid-spin');
+    const frames=veraSpec.animations['phantom-spin'].frames.slice(2,7);
+    assert.ok(frames.every(f=>!f.flipX&&f.image.endsWith('/spin.png')));
+    assert.equal(new Set(frames.map(f=>f.crop.join(','))).size,4);
+});
+
+test('Vera has a distinct flying backfist and a grounded idle loop',()=>{
+    const hp=veraSpec.animations['air-hp'].frames;
+    assert.equal(new Set(hp.map(f=>f.image+f.crop.join(','))).size,3);
+    assert.notEqual(hp[1].image,veraSpec.animations['air-lp'].frames[1].image);
+    for(const f of veraSpec.animations.idle.frames){
+        assert.equal(f.anchor[1]-f.offset[1],475);
+        assert.equal(f.scaleX,f.scaleY);
+        assert.equal(Math.round((475-14)*f.scaleY),149);
+    }
 });
 
 test('every Vera move clip lasts exactly its frame data and the CPU uses Crescent and Phantom Spin',()=>{

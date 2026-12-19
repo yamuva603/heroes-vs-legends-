@@ -34,7 +34,7 @@ test('B and Ronin-7 drawn idle and walk loops keep their timing',()=>{
         }
     }
     // B cycles his guard across four frames in 48 ticks.
-    assert.deepEqual(b.animations.idle.frames.map(frame=>frame.image),[1,2,3,4].map(i=>'assets/b/idle-'+i+'.png'));
+    assert.deepEqual(b.animations.idle.frames.map(frame=>frame.pose),['guard','breath','breath','guard']);
     // Ronin-7's idle breathes through his three drawings and back.
     assert.deepEqual(ronin.animations.idle.frames.map(frame=>frame.image.split('/').pop()),['idle-1.png','idle-2.png','idle-3.png','idle-2.png']);
 });
@@ -82,10 +82,10 @@ test('attack clips ease in and out without moving the hit frame',()=>{
     }
     const b=fighter('arcane-katana-mage');
     assert.equal(b.animations.hp.frames.reduce((sum,frame)=>sum+frame.ticks,0),24);
-    assert.equal(b.animations.hp.frames[0].image,'assets/b/hp-startup.png');
+    assert.equal(b.animations.hp.frames[0].pose,'coil');
     // Crouched drawings keep the crouching hurtbox.
     assert.ok(b.animations['crouch-hk'].frames[0].hurtboxes);
-    assert.ok(existsSync(new URL('../assets/b/alter/hp-startup.png',import.meta.url)));
+    assert.ok(existsSync(new URL('../assets/b/alter/first.png',import.meta.url)));
 });
 
 test('a knockout plays in slow motion for the renderer only',()=>{
@@ -116,8 +116,10 @@ test('Ronin-7 uses the hand-drawn frames cut from his delivered sheets',()=>{
     for(const [state,animation] of Object.entries(ronin.animations)){
         for(const frame of animation.frames){
             const name=frame.image.slice('assets/synth-dual-saber/'.length);
-            // Every frame is named by state and kept as source art beside its asset copy.
-            assert.match(name,new RegExp(`^${state}-(\\d|startup|contact|recovery)(-\\d)?\\.png$`),state+' '+name);
+            if(state==='hp'){
+                assert.match(name,/^crossing-(pair|contact)\.png$/);
+                assert.ok(frame.crop&&frame.scaleX===frame.scaleY);
+            }else assert.match(name,new RegExp(`^${state}-(\\d|startup|contact|recovery)(-\\d)?\\.png$`),state+' '+name);
             assert.ok(existsSync(new URL('../design/incoming/synth-dual-saber/'+name,import.meta.url)),'source '+name);
         }
     }
@@ -146,31 +148,46 @@ test('B crouches by bending his legs, not by shrinking his whole body',async()=>
     assert.ok(CUTOUT_POSES['crouch-to-sweep-load'].squat>0);
 });
 
-test('B uses the frames cut from his original 40-sequence reference sheets',()=>{
-    const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url),'utf8'));
-    const b=project.characters.find(c=>c.id==='arcane-katana-mage');
-    // The source art is the pair of delivered sheets; design/b/sheet-frames.html cuts every frame from them.
-    for(const sheet of ['B-violet.png','B-crimson.png'])
-        assert.ok(existsSync(new URL('../docs/character-sheets/'+sheet,import.meta.url)),'sheet '+sheet);
-    assert.ok(existsSync(new URL('../design/b/sheet-frames.html',import.meta.url)));
-    for(const [state,animation] of Object.entries(b.animations)){
-        for(const frame of animation.frames){
-            const name=frame.image.slice('assets/b/'.length);
-            // Every frame is named by state, with a Crimson copy in the alter folder.
-            assert.match(name,new RegExp(`^${state}-(\\d+|startup|contact|recovery)(-\\d)?\\.png$`),state+' '+name);
-            assert.ok(existsSync(new URL('../assets/b/'+name,import.meta.url)),'frame '+name);
-            assert.ok(existsSync(new URL('../assets/b/alter/'+name,import.meta.url)),'alter frame '+name);
-        }
+test('B keeps one slot and Lion Cleave connects from either side of the arena',()=>{
+    assert.deepEqual(project.characters.filter(c=>c.name==='B').map(c=>c.id),['arcane-katana-mage']);
+    for(const id of ['volt','pulseforge','velastrike','eclipse'])assert.equal(fighter(id),undefined);
+    for(const facing of [-1,1]){
+        const match=createMatch(project,{ids:['lion-blade','arcane-katana-mage']});
+        const [lion,b]=match.state.fighters;
+        lion.x=720;
+        b.x=lion.x+facing*104;
+        match.step();
+        assert.equal(lion.facing,facing);
+        const life=b.life;
+        match.step({press:['hp']});
+        assert.equal(lion.state,'hp');
+        for(let n=0;n<100;n++)match.step();
+        assert.ok(b.life<life,'Lion Cleave deals damage');
+        assert.equal(lion.state,'idle');
     }
-    // Attacks have a startup, a contact and a recovery drawing, and the hit lands on a contact drawing.
-    for(const [id,move] of Object.entries(b.moves)){
-        const frames=b.animations[id].frames.map(frame=>frame.image);
-        for(const phase of ['startup','contact','recovery'])assert.ok(frames.some(image=>image.includes(`-${phase}`)),id+' '+phase);
-        for(const [start] of move.windows??[[move.startup]]){
-            let tick=0;const shown=b.animations[id].frames.find(frame=>(tick+=frame.ticks)>start);
-            assert.match(shown.image,/-contact(-\d)?\.png$/,id+' hit at '+start);
+});
+
+test('B and Lion Blade only use their registered atlases, with aligned attack phases',()=>{
+    for(const id of ['arcane-katana-mage','lion-blade']){
+        const c=fighter(id);
+        const folder=id==='lion-blade'?'lion-blade':'b';
+        const names=folder==='b'?['first','second']:['guard-impact','breath-lift','overhead-finish','downswing-recovery'];
+        names.push('mobility','martial-contact');
+        for(const [state,clip] of Object.entries(c.animations)){
+            for(const f of clip.frames){
+                assert.ok(names.some(name=>f.image==='assets/'+folder+'/'+name+'.png'),f.image);
+                assert.ok(f.crop&&f.pose&&f.scaleX===f.scaleY,state);
+                if(c.alterForm){
+                    const red=c.alterForm.poses[f.pose];
+                    assert.ok(red&&existsSync(new URL('../'+red.image.replace('/b/','/b/alter/'),import.meta.url)),f.pose);
+                }
+            }
+            const move=c.moves[state];
+            if(!move)continue;
+            const totals={startup:0,contact:0,recovery:0};
+            for(const f of clip.frames)totals[f.phase]+=f.ticks;
+            assert.deepEqual(totals,{startup:move.startup,contact:move.active,recovery:move.recovery},state);
         }
+        assert.equal(c.animations.jump.frames[0].ticks,3);
     }
-    // The jump's take-off crouch only flashes before he rises.
-    assert.equal(b.animations.jump.frames[0].ticks,3);
 });

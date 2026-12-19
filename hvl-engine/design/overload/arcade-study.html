@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Overload • Tokyo Station</title>
+<style>
+*{box-sizing:border-box}body{background:#0b0e16;color:#fcf7f5;font:15px system-ui;margin:0}
+main{width:min(1000px,96vw);margin:4vh auto 0}header,nav,section{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:16px}
+h1{font-size:clamp(23px,4vw,36px);font-style:italic;letter-spacing:-1px;margin:3px 0}small{color:#ff8293;letter-spacing:2px;font-weight:700;font-size:11px}
+button,select{font:inherit;background:#1d2231;color:#fff;padding:10px 14px;border:1px solid #393d52;border-radius:7px;cursor:pointer}button:hover{background:#3c3f50}button[aria-pressed=true]{background:#9f243e;border-color:#ff617c}
+canvas{width:100%;display:block;background:#161927;border-radius:8px}
+section{margin:16px 0 12px}#readout{color:#fac0c8;font-size:14px;margin-left:auto}p{color:#9caac4;font-size:14px;line-height:1.6}
+</style>
+<main><header><div><small>TOKYO STATION　/　ART STUDY</small><h1>Overload vs Pulseforge</h1></div>
+<nav><button id="new" aria-pressed="true">New drawing</button><button id="old" aria-pressed="false">Current game</button></nav></header>
+<canvas id="stage" width="960" height="540" aria-label="Training fight"></canvas>
+<section><button id="play">Pause</button><button id="again">Replay slash</button>
+<select id="speed" aria-label="Playback speed"><option value="1">Game speed</option><option value=".5">Half speed</option><option value=".25">Quarter speed</option></select>
+<button id="mirror">Mirror</button><output id="readout">Loading art…</output></section>
+<nav id="poses"></nav><p>Compare the guard and heavy attack using the same stage, timing and opponent. Select a pose to hold it. The new artwork is a six-drawing study with a still guard.</p></main>
+<!--modules-->
+<script type="module">
+import {createMatch} from 'hvl/core/engine.mjs';
+import {renderGame} from 'hvl/core/render.mjs';
+const {config,images,ids,study}=/*sources*/;
+const $=id=>document.getElementById(id);
+const textures=new Map();
+await Promise.all(Object.entries(images).map(async ([key,src])=>{
+    const img=new Image();img.src=src;await img.decode();textures.set(key,img);
+}));
+const cache=key=>textures.get(key)??textures.get('./'+key)??null;
+const revised=structuredClone(config),fighter=revised.characters.find(c=>c.id==='overload');
+Object.assign(fighter,{scale:study.scale,smoothSprites:true});
+Object.assign(fighter.animations,{idle:study.idle,hp:study.hp});
+let trial=true,playing=true,mirror=false,match,draw,project,step=0,last=0,debt=0,held=null;
+const poses=[['Guard',-1],['Wind-up',4],['Downswing',7],['Contact',8],['Follow-through',14],['Recovery',18]];
+function start(){
+    project=trial?revised:config;
+    match=createMatch(project,{ids,training:{enabled:true}});
+    draw=renderGame($('stage'),cache);
+    const [a,b]=match.state.fighters;
+    a.x=mirror?841:710;b.x=mirror?710:841;
+    a.facing=mirror?-1:1;b.facing=-a.facing;
+    step=0;debt=0;
+}
+function show(){
+    const s=match.state,a=s.fighters[0];
+    draw(s,false,project);
+    $('readout').textContent=a.state==='hp'?'Heavy attack · '+Math.min(22,a.age+1)+' / 22':'Guard';
+}
+function pause(flag){
+    playing=!flag;$('play').textContent=playing?'Pause':'Play';
+    if(playing)held=null;
+}
+function hold(age){
+    start();pause(true);held=age;
+    match.step({},{});
+    if(age>=0){
+        for(let i=0;i<42;i++){
+            match.step(i?{}:{press:['hp']},{});
+            if(match.state.fighters[0].age===age)break;
+        }
+        const a=match.state.fighters[0];a.state='hp';a.age=age;
+        step=27+age;
+    }
+    show();
+}
+function refresh(){
+    if(held!==null)hold(held);else{start();show();}
+}
+for(const [title,n] of poses){
+    const b=document.createElement('button');b.textContent=title;b.onclick=()=>hold(n);$('poses').append(b);
+}
+for(const key of ['new','old'])$(key).onclick=()=>{
+    trial=key==='new';$('new').setAttribute('aria-pressed',trial);$('old').setAttribute('aria-pressed',!trial);refresh();
+};
+$('mirror').onclick=()=>{mirror=!mirror;refresh()};
+$('play').onclick=()=>pause(playing);
+$('again').onclick=()=>{start();step=19;pause(false)};
+function tick(now){
+    if(playing){
+        debt+=Math.min(100,now-last)*.06*Number($('speed').value);
+        while(debt>=1){
+            if(step===100){start();break;}
+            match.step(step===26?{press:['hp']}:{},{});step++;debt--;
+        }
+        show();
+    }
+    last=now;requestAnimationFrame(tick);
+}
+start();requestAnimationFrame(tick);
+</script></html>

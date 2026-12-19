@@ -9,7 +9,7 @@ const output=process.argv[2];
 if(!output)throw Error('Usage: node pack-project.mjs output.json [--examples]');
 const root=fileURLToPath(new URL('./',import.meta.url));
 const raw=JSON.parse(await readFile(path.join(root,'project.json'),'utf8'));
-const retiredCharacterIds=new Set(['pulseforge','velastrike']);
+const retiredCharacterIds=new Set(['pulseforge','velastrike','volt']);
 const stock={...raw,
     characters:raw.characters.filter(character=>!retiredCharacterIds.has(character.id)),
     teamMode:raw.teamMode?{

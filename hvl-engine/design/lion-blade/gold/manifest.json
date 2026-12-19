@@ -1,0 +1,334 @@
+{
+  "names": [
+    "Guard",
+    "Breath",
+    "Lift",
+    "Wind-up",
+    "Downswing",
+    "Impact",
+    "Finish",
+    "Recovery"
+  ],
+  "frames": [
+    {
+      "image": "guard-impact.png",
+      "crop": [
+        0,
+        0,
+        946,
+        724
+      ],
+      "anchor": [
+        456,
+        697
+      ],
+      "scaleX": 1,
+      "scaleY": 1,
+      "ticks": 27
+    },
+    {
+      "image": "breath-lift.png",
+      "crop": [
+        0,
+        0,
+        966,
+        793
+      ],
+      "anchor": [
+        552,
+        775
+      ],
+      "scaleX": 1.17,
+      "scaleY": 1.17,
+      "ticks": 18
+    },
+    {
+      "image": "breath-lift.png",
+      "crop": [
+        966,
+        0,
+        1018,
+        793
+      ],
+      "anchor": [
+        396,
+        775
+      ],
+      "scaleX": 1.2,
+      "scaleY": 1.2,
+      "ticks": 4
+    },
+    {
+      "image": "overhead-finish.png",
+      "crop": [
+        0,
+        0,
+        980,
+        724
+      ],
+      "anchor": [
+        492,
+        707
+      ],
+      "scaleX": 1.09,
+      "scaleY": 1.09,
+      "ticks": 7
+    },
+    {
+      "image": "downswing-recovery.png",
+      "crop": [
+        0,
+        0,
+        1055,
+        724
+      ],
+      "anchor": [
+        377,
+        705
+      ],
+      "scaleX": 1.04,
+      "scaleY": 1.04,
+      "ticks": 2
+    },
+    {
+      "image": "guard-impact.png",
+      "crop": [
+        946,
+        0,
+        1226,
+        724
+      ],
+      "anchor": [
+        284,
+        697
+      ],
+      "scaleX": 1,
+      "scaleY": 1,
+      "ticks": 5
+    },
+    {
+      "image": "overhead-finish.png",
+      "crop": [
+        980,
+        0,
+        1192,
+        724
+      ],
+      "anchor": [
+        330,
+        707
+      ],
+      "scaleX": 1.02,
+      "scaleY": 1.02,
+      "ticks": 8
+    },
+    {
+      "image": "downswing-recovery.png",
+      "crop": [
+        1055,
+        0,
+        1117,
+        724
+      ],
+      "anchor": [
+        435,
+        705
+      ],
+      "scaleX": 1.08,
+      "scaleY": 1.08,
+      "ticks": 6
+    }
+  ],
+  "scale": 0.26126126126126126,
+  "animations": {
+    "idle": {
+      "loop": true,
+      "frames": [
+        {
+          "image": "guard-impact.png",
+          "crop": [
+            0,
+            0,
+            946,
+            724
+          ],
+          "anchor": [
+            456,
+            697
+          ],
+          "scaleX": 1,
+          "scaleY": 1,
+          "ticks": 27
+        },
+        {
+          "image": "breath-lift.png",
+          "crop": [
+            0,
+            0,
+            966,
+            793
+          ],
+          "anchor": [
+            552,
+            775
+          ],
+          "scaleX": 1.17,
+          "scaleY": 1.17,
+          "ticks": 18
+        }
+      ]
+    },
+    "hp": {
+      "loop": false,
+      "frames": [
+        {
+          "image": "breath-lift.png",
+          "crop": [
+            0,
+            0,
+            966,
+            793
+          ],
+          "anchor": [
+            552,
+            775
+          ],
+          "scaleX": 1.17,
+          "scaleY": 1.17,
+          "ticks": 2
+        },
+        {
+          "image": "breath-lift.png",
+          "crop": [
+            966,
+            0,
+            1018,
+            793
+          ],
+          "anchor": [
+            396,
+            775
+          ],
+          "scaleX": 1.2,
+          "scaleY": 1.2,
+          "ticks": 4
+        },
+        {
+          "image": "overhead-finish.png",
+          "crop": [
+            0,
+            0,
+            980,
+            724
+          ],
+          "anchor": [
+            492,
+            707
+          ],
+          "scaleX": 1.09,
+          "scaleY": 1.09,
+          "ticks": 7
+        },
+        {
+          "image": "downswing-recovery.png",
+          "crop": [
+            0,
+            0,
+            1055,
+            724
+          ],
+          "anchor": [
+            377,
+            705
+          ],
+          "scaleX": 1.04,
+          "scaleY": 1.04,
+          "ticks": 2
+        },
+        {
+          "image": "guard-impact.png",
+          "crop": [
+            946,
+            0,
+            1226,
+            724
+          ],
+          "anchor": [
+            284,
+            697
+          ],
+          "scaleX": 1,
+          "scaleY": 1,
+          "ticks": 5
+        },
+        {
+          "image": "overhead-finish.png",
+          "crop": [
+            980,
+            0,
+            1192,
+            724
+          ],
+          "anchor": [
+            330,
+            707
+          ],
+          "scaleX": 1.02,
+          "scaleY": 1.02,
+          "ticks": 8
+        },
+        {
+          "image": "downswing-recovery.png",
+          "crop": [
+            1055,
+            0,
+            1117,
+            724
+          ],
+          "anchor": [
+            435,
+            705
+          ],
+          "scaleX": 1.08,
+          "scaleY": 1.08,
+          "ticks": 6
+        },
+        {
+          "image": "guard-impact.png",
+          "crop": [
+            0,
+            0,
+            946,
+            724
+          ],
+          "anchor": [
+            456,
+            697
+          ],
+          "scaleX": 1,
+          "scaleY": 1,
+          "ticks": 3
+        }
+      ]
+    }
+  },
+  "move": {
+    "name": "Lion Cleave",
+    "startup": 15,
+    "active": 5,
+    "recovery": 17,
+    "damage": 110,
+    "stun": 24,
+    "block": 12,
+    "stop": 9,
+    "push": 5.5,
+    "level": "mid",
+    "box": {
+      "x": 72,
+      "y": -107,
+      "w": 161,
+      "h": 33
+    },
+    "cancelRules": []
+  }
+}

@@ -47,14 +47,17 @@ export function createMatchScreens({root,project,asset=url=>url}){
             let img=current&&image(current.image);
             c.clearRect(0,0,canvas.width,canvas.height);
             if(img){
+                const originalCrop=current.crop;
                 if(alternate)img=mirrorTexture(img);
                 const [ax,ay]=current.anchor??[img.width/2,img.height];
-                const [sx,sy,w,h]=current.crop??[0,0,img.naturalWidth??img.width,img.naturalHeight??img.height];
+                const [sx,sy,w,h]=originalCrop??[0,0,img.naturalWidth??img.width,img.naturalHeight??img.height];
                 // Fit the pose to the canvas height, feet on the bottom edge.
-                const scale=Math.min(2.2,(canvas.height-24)/Math.max(1,ay));
+                const [ox,oy]=current.offset??[0,0];
+                const kx=current.scaleX??1,ky=current.scaleY??1;
+                const scale=Math.min(2.2,(canvas.height-24)/Math.max(1,(ay-oy)*ky));
                 c.save();c.imageSmoothingEnabled=fighter.smoothSprites!==false;
                 c.translate(canvas.width/2,canvas.height-8);if(side)c.scale(-1,1);
-                c.drawImage(img,sx,sy,w,h,-ax*scale,-ay*scale,w*scale,h*scale);c.restore();
+                c.drawImage(img,sx,sy,w,h,(ox-ax)*scale*kx,(oy-ay)*scale*ky,w*scale*kx,h*scale*ky);c.restore();
             }
             requestAnimationFrame(draw);
         };

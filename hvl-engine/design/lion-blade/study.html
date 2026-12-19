@@ -1,0 +1,93 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lion Blade & Ronin-7 • Tokyo Station</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top left,#2e1b23,transparent 60%),#100f15;color:#fff4df;font:15px system-ui}main{max-width:1040px;width:95%;margin:4vh auto}
+header,nav,section{display:flex;flex-wrap:wrap;gap:10px;align-items:center}header{justify-content:space-between;margin-bottom:18px}h1{font:italic 900 clamp(28px,4vw,40px) system-ui;margin:4px 0;letter-spacing:-1.5px}small,output{color:#e5bc84;letter-spacing:2px;font-size:11px;font-weight:800;text-transform:uppercase}
+canvas{width:100%;display:block;border-radius:8px;background:#19171e}section{margin:18px 0}
+button,select{padding:10px 14px;border-radius:6px;border:1px solid #5b4850;color:inherit;background:#28222c;font:inherit;cursor:pointer}
+#slash{color:#24180e;background:#edc48a;font-weight:bold}button:hover,button[aria-pressed=true]{border-color:#e3ae66;background:#633245}
+nav button{font-size:13px;flex:1;padding:9px 10px}p{color:#c6b8b9;font-size:14px;line-height:1.55}output{min-width:105px}
+#fighters{display:flex;gap:8px}#fighters button{display:flex;gap:9px;align-items:center;font-weight:700;padding:4px 10px 4px 4px}#fighters img{height:42px;width:42px;border-radius:4px}#fighters button[aria-pressed=true]{background:#462d22;border-color:#ffbd35}#fighters button:last-child[aria-pressed=true]{background:#501b22;border-color:#ff5555}body.ronin #slash{background:#ff7779;color:#250606}body.ronin small,body.ronin output{color:#ff9191}nav button{white-space:nowrap}
+@media(max-width:760px){nav button{flex-basis:21%}h1{font-size:26px}main{margin:2vh auto}}
+</style>
+<main><header><div><small>Tokyo Station　 /　 Weapon study</small><h1 id="name">The Lion Blade</h1></div>
+<div id="fighters"></div></header>
+<canvas width="960" height="540" id="arena" aria-label="The Lion Blade versus Pulseforge"></canvas>
+<section><button id="slash">Replay cleave</button><button id="toggle">Pause</button>
+<select aria-label="Speed" id="speed"><option value="1">Game speed</option><option value=".5">Half speed</option><option value=".25">Quarter speed</option></select>
+<button id="mirror" aria-pressed="false">Mirror</button><button id="reach" aria-pressed="false">Out of reach</button><output id="phase">Loading…</output></section>
+<nav id="poses" aria-label="Hold a pose"></nav>
+<p>Choose a drawing to hold the pose. Replay the strike against Pulseforge, or switch to Out of reach to see the full swing.</p></main>
+<!--imports-->
+<script type="module">
+import {createMatch} from 'hvl/core/engine.mjs';
+import {renderGame} from 'hvl/core/render.mjs';
+const {config,imgs,studies}=/*data*/;
+let ids,spacing,names,frames,move;
+const el=id=>document.getElementById(id);
+const tex=new Map();
+await Promise.all(Object.entries(imgs).map(async ([key,src])=>{
+    const im=new Image();im.src=src;await im.decode();tex.set(key,im);
+}));
+let game,draw,held=-1,paused=false,mirror=false,far=false,t=0,debt=0,previous=0;
+function reset(){
+    game=createMatch(config,{ids,training:{enabled:true}});
+    draw=renderGame(el('arena'),key=>tex.get(key)??tex.get(key.replace(/^\.\//,''))??null);
+    const [a,b]=game.state.fighters,side=mirror?-1:1,offset=side*(far?285:spacing)/2;
+    a.x=780-offset;b.x=780+offset;a.facing=side;b.facing=-side;
+    debt=0;t=0;
+}
+function show(){
+    const a=game.state.fighters[0],age=a.age;
+    el('phase').textContent=held>=0?names[held]:a.state==='hp'?(age<move.startup?'Wind-up':age<move.startup+move.active?'Impact':'Recovery'):'Ready';
+    draw(game.state,false,config);
+}
+function controls(){
+    el('toggle').textContent=paused?'Play':'Pause';
+    [...el('poses').children].forEach((b,i)=>b.setAttribute('aria-pressed',held===i));
+    el('mirror').setAttribute('aria-pressed',mirror);el('reach').setAttribute('aria-pressed',far);
+}
+function restart(pose=-1){
+    held=pose;paused=held>=0;reset();
+    if(paused){
+        const actor=game.state.fighters[0];
+        actor.spec={...actor.spec,animations:{...actor.spec.animations,idle:{loop:true,frames:[frames[held]]}}};
+    }
+    controls();show();
+}
+function selectFighter(i){
+    ({ids,spacing,names,frames,move}=studies[i]);
+    document.body.classList.toggle('ronin',i===1);
+    el('name').textContent=studies[i].title;
+    el('arena').setAttribute('aria-label',studies[i].title+' versus Pulseforge');
+    el('slash').textContent='Replay '+move.name;
+    [...el('fighters').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+    el('poses').replaceChildren();
+    names.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>restart(i);el('poses').append(b)});
+    restart();
+}
+studies.forEach(({title,ids},i)=>{
+    const b=document.createElement('button');
+    b.textContent=title;
+    const img=tex.get('assets/portraits/'+ids[0]+'.png');
+    img.alt='';b.prepend(img);
+    b.onclick=()=>selectFighter(i);
+    el('fighters').append(b);
+});
+el('slash').onclick=()=>{restart();t=45};
+el('mirror').onclick=()=>{mirror=!mirror;restart(held)};
+el('reach').onclick=()=>{far=!far;restart(held)};
+el('toggle').onclick=()=>{if(held>=0)restart();else{paused=!paused;controls()}};
+function loop(now){
+    if(!paused){
+        debt+=Math.min(90,now-previous)*.06*Number(el('speed').value);
+        while(debt>=1){
+            if(t>=151){reset();break}
+            game.step(t===53?{press:['hp']}:{},{});debt--;t++;
+        }
+        show();
+    }
+    previous=now;requestAnimationFrame(loop);
+}
+selectFighter(0);requestAnimationFrame(loop);
+</script></html>

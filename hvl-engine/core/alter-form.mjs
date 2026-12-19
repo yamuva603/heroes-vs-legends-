@@ -36,6 +36,9 @@ export function buildAlterSpec(spec){
     if(form.signature)alter.signature=form.signature;
     const reach=form.reachScale??1,damage=form.damageScale??1;
     for(const clip of Object.values(alter.animations))for(const frame of clip.frames){
+        // A redrawn form may register the same pose at a different atlas position.
+        const pose=form.poses?.[frame.pose];
+        if(pose)Object.assign(frame,clone(pose));
         frame.image=alterImage(frame.image,form);
         for(const layer of frame.layers??[])layer.image=alterImage(layer.image,form);
     }

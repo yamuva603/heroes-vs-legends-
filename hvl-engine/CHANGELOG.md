@@ -1,5 +1,10 @@
 # Changelog
 
+## Overload · local art pass
+
+- Added a close-up portrait and 218 provisional pixel drawings for 40 states using the exported Y Bot joint library. [Rebuild instructions and limitations](design/overload/README.md)
+- Replaced legacy sheet references and menu cleanup with transparent individual frames. Added checks for both facings, move timing, transparency and ground alignment.
+
 ## Myths v Legends v2 · Local setup
 
 - Added Windows launchers, root test and build commands, and a playable-source README.

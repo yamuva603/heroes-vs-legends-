@@ -1,0 +1,120 @@
+{
+  "animation": {
+    "frames": [
+      {
+        "anchor": [
+          220,
+          280
+        ],
+        "image": "assets/synth-dual-saber/crossing-pair.png",
+        "ticks": 7,
+        "crop": [
+          0,
+          0,
+          798,
+          887
+        ],
+        "offset": [
+          -210,
+          -531
+        ],
+        "scaleX": 0.22,
+        "scaleY": 0.22
+      },
+      {
+        "anchor": [
+          220,
+          280
+        ],
+        "image": "assets/synth-dual-saber/crossing-contact.png",
+        "ticks": 4,
+        "crop": [
+          0,
+          0,
+          1536,
+          1024
+        ],
+        "offset": [
+          -364,
+          -653
+        ],
+        "scaleX": 0.177,
+        "scaleY": 0.177
+      },
+      {
+        "anchor": [
+          220,
+          280
+        ],
+        "image": "assets/synth-dual-saber/crossing-pair.png",
+        "ticks": 10,
+        "crop": [
+          798,
+          0,
+          976,
+          887
+        ],
+        "offset": [
+          -222,
+          -531
+        ],
+        "scaleX": 0.22,
+        "scaleY": 0.22
+      }
+    ],
+    "loop": false
+  },
+  "move": {
+    "name": "Crossing Fang",
+    "startup": 7,
+    "active": 4,
+    "recovery": 10,
+    "damage": 81,
+    "stun": 22,
+    "block": 8,
+    "stop": 4,
+    "level": "mid",
+    "push": 2.2,
+    "box": {
+      "x": 56,
+      "y": -148,
+      "w": 88,
+      "h": 84
+    },
+    "cancelRules": [
+      {
+        "to": "twin-fang-rush",
+        "on": "hit"
+      },
+      {
+        "to": "special",
+        "on": "hit"
+      },
+      {
+        "to": "twin-thrust",
+        "on": "hit"
+      },
+      {
+        "to": "force-dash",
+        "on": "hit"
+      }
+    ],
+    "swingTrail": {
+      "arc": [
+        [
+          58,
+          -160
+        ],
+        [
+          128,
+          -128
+        ],
+        [
+          132,
+          -66
+        ]
+      ],
+      "color": "#ef2638"
+    }
+  }
+}

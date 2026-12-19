@@ -1,12 +1,13 @@
-# Vera Strike — art requests
+# Vera Strike
 
 Approved look: dark dreadlocks with purple highlights, white trousers, purple
 sash, violet energy. Cels live in `assets/vera-strike/` (anchor 144,236).
 
-## Ability pass art requests (2026-12)
-- **Violet Crescent**: a backflip crescent kick (2–3 airborne cels, the leg
-  arcing overhead). It currently tilts the approved `kick` and `air-kick`
-  cels (frame rotation −35°/−55°/−25°) under a violet crescent trail.
-- **Phantom Spin**: a real back-turned spin cel and a spinning heel cel. It
-  currently alternates `kick` with a mirrored (flipX) `ready` cel.
-- **Flying Backfist** (air HP) still reuses `air-jab`; it needs its own cel.
+## Playable artwork
+
+- **Violet Crescent** uses three airborne drawings from `crescent.png`.
+- **Phantom Spin** uses the turn and heel strike from `spin.png`.
+- **Flying Backfist** uses `guard-flight.png` and a dedicated contact drawing from `crescent.png`.
+- The new idle and guard drawings also live in `guard-flight.png`.
+
+See the [roster notes](roster/README.md) for the playable build.

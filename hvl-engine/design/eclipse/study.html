@@ -1,0 +1,104 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eclipse • Tokyo Station</title>
+<style>
+*{box-sizing:border-box}
+body{--accent:#c8a3ff;--tone:#361956;margin:0;background:radial-gradient(ellipse at top left,var(--tone),transparent 65%),#0f0d15;color:#f7f3ff;font:14px system-ui;min-height:100vh}
+body.red{--accent:#ff8994;--tone:#581728}
+main{max-width:1060px;width:94%;margin:auto;padding:3vh 0}
+header,nav,section,.forms{display:flex;flex-wrap:wrap;gap:8px;align-items:center}header{justify-content:space-between;margin-bottom:13px}
+h1{font:italic 950 clamp(29px,4vw,42px)/1 system-ui;margin:4px 0;letter-spacing:-1.6px;text-transform:uppercase}
+small,output{color:var(--accent);letter-spacing:2px;font-size:11px;font-weight:800;text-transform:uppercase}
+canvas{width:100%;display:block;border-radius:7px;background:#19171e}
+section{margin:14px 0}button,select{padding:10px 13px;border-radius:6px;border:1px solid #484151;color:inherit;background:#201d29;font:inherit;cursor:pointer}
+#slash{color:#160d21;background:var(--accent);font-weight:750}
+button:hover,button[aria-pressed=true]{border-color:var(--accent);background:var(--tone)}
+.forms button{display:flex;align-items:center;gap:9px;padding:4px 12px 4px 4px;font-weight:700}
+.forms button canvas{width:44px;height:44px;border-radius:4px}
+nav button{font-size:13px;flex:1;padding:9px 8px;white-space:nowrap}p{color:#beb7ca;font-size:13px;line-height:1.5}
+output{margin-left:auto}label{display:flex;align-items:center;gap:4px}input{accent-color:var(--accent)}
+@media(max-width:650px){.forms{width:100%}.forms button{flex:1}.forms button canvas{width:34px;height:34px}nav button{flex-basis:21%}section>*{font-size:13px;padding:8px}}
+</style>
+<main><header><div><small>Tokyo Station　 /　 Sword study</small><h1>Eclipse</h1></div>
+<div class="forms"><button id="original">Original</button><button id="corrupted">Corrupted</button><label><input type="checkbox" checked id="auto">Auto switch</label></div></header>
+<canvas width="960" height="540" id="arena" aria-label="Eclipse versus Pulseforge"></canvas>
+<section><button id="slash">Replay</button><button id="toggle">Pause</button>
+<select aria-label="Speed" id="speed"><option value="1">Game speed</option><option value=".5">Half speed</option><option value=".25">Quarter speed</option></select>
+<button id="mirror" aria-pressed="false">Mirror</button><button id="reach" aria-pressed="false">Out of reach</button><output id="phase">Loading…</output></section>
+<nav id="poses" aria-label="Hold a pose"></nav>
+<p>Choose a form to keep it on screen. Select any pose to hold it, or use Auto switch to compare both attacks.</p></main>
+<!--imports-->
+<script type="module">
+import {createMatch} from 'hvl/core/engine.mjs';
+import {renderGame} from 'hvl/core/render.mjs';
+const {config,imgs,target,forms,names}=/*data*/;
+const el=id=>document.getElementById(id);
+const tex=new Map();
+await Promise.all(Object.entries(imgs).map(async ([key,src])=>{
+    const im=new Image();im.src=src;await im.decode();tex.set(key,im);
+}));
+let game,draw,held=-1,paused=false,mirror=false,far=false,t=0,debt=0,previous=0,index=0;
+const atlas=tex.get('portraits.png');
+forms.forEach(({id},i)=>{
+    const head=document.createElement('canvas');
+    head.width=head.height=176;
+    head.getContext('2d').drawImage(atlas,atlas.width*i/2,0,atlas.width/2,atlas.height,0,0,176,176);
+    tex.set('assets/portraits/'+id+'.png',head);
+    const button=el(i?'corrupted':'original');
+    button.prepend(head);
+    button.onclick=()=>{index=i;el('auto').checked=false;restart(held)};
+});
+function reset(){
+    const {id,spacing}=forms[index];
+    game=createMatch(config,{ids:[id,target],training:{enabled:true}});
+    draw=renderGame(el('arena'),key=>tex.get(key)??tex.get(key.replace(/^\.\//,''))??null);
+    const [a,b]=game.state.fighters,side=mirror?-1:1,offset=side*(far?285:spacing)/2;
+    a.x=780-offset;b.x=780+offset;a.facing=side;b.facing=-side;
+    debt=0;t=0;
+}
+function show(){
+    const a=game.state.fighters[0],age=a.age,{move}=forms[index];
+    el('phase').textContent=held>=0?names[held]:t>=128&&el('auto').checked?'Charge':
+        a.state==='hp'?(age<move.startup?'Wind-up':age<move.startup+move.active?'Impact':'Recovery'):'Ready';
+    draw(game.state,false,config);
+}
+function controls(){
+    document.body.classList.toggle('red',index===1);
+    el('original').setAttribute('aria-pressed',index===0);
+    el('corrupted').setAttribute('aria-pressed',index===1);
+    el('slash').textContent='Replay '+forms[index].move.name;
+    el('toggle').textContent=paused?'Play':'Pause';
+    [...el('poses').children].forEach((b,i)=>b.setAttribute('aria-pressed',held===i));
+    el('mirror').setAttribute('aria-pressed',mirror);el('reach').setAttribute('aria-pressed',far);
+}
+function pose(i){
+    const actor=game.state.fighters[0];
+    actor.spec={...actor.spec,animations:{...actor.spec.animations,idle:{loop:true,frames:[forms[index].frames[i]]}}};
+}
+function restart(i=-1){
+    held=i;paused=i>=0;reset();
+    if(paused)pose(i);
+    controls();show();
+}
+names.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>restart(i);el('poses').append(b)});
+el('slash').onclick=()=>{restart();t=45};
+el('auto').onchange=()=>restart();
+el('mirror').onclick=()=>{mirror=!mirror;restart(held)};
+el('reach').onclick=()=>{far=!far;restart(held)};
+el('toggle').onclick=()=>{if(held>=0)restart();else{paused=!paused;controls()}};
+function loop(now){
+    if(!paused){
+        debt+=Math.min(90,now-previous)*.06*Number(el('speed').value);
+        while(debt>=1){
+            if(t>=144){
+                if(el('auto').checked)index=1-index;
+                reset();controls();break;
+            }
+            game.step(t===53?{press:['hp']}:{},{});debt--;t++;
+            if(t===128&&el('auto').checked)pose(7);
+        }
+        show();
+    }
+    previous=now;requestAnimationFrame(loop);
+}
+restart();requestAnimationFrame(loop);
+</script></html>

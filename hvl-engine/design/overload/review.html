@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overload • Animation review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121019;color:#f7eef4;font:15px system-ui;accent-color:#ff5065}
+main{width:min(940px,96%);margin:3vh auto}header,nav,footer,section{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+header{justify-content:space-between}h1{font-style:italic;font-weight:950;letter-spacing:-1px;font-size:34px;margin:0}small{color:#ffa3a9;letter-spacing:2px}
+canvas{display:block;width:100%;max-height:60vh;object-fit:contain;image-rendering:pixelated;background:radial-gradient(#534058,#262333);border-radius:12px;margin:16px auto}
+button,select{font:inherit;font-weight:600;background:#342e41;color:inherit;padding:10px 14px;border:1px solid #5f5067;border-radius:8px;cursor:pointer}
+button:hover,button[aria-current=true]{background:#752037;border-color:#ff6675}
+section{margin:18px 0}input[type=range]{min-width:100px;flex:1}footer{gap:5px}footer button{padding:6px 10px;font-size:13px}
+output{font:14px monospace;color:#ffd6cf}nav{justify-content:space-between}label{cursor:pointer}
+</style><main>
+<header><div><small>MYTHS &amp; MAYHEM　 /　 MOTION REVIEW</small><h1>OVERLOAD</h1></div>
+<select aria-label="Animation" id="state"></select></header>
+<canvas width="440" height="254" id="view"></canvas>
+<nav><button id="toggle">Pause</button><button id="step">Next drawing</button>
+<select aria-label="Speed" id="speed"><option value="1">1× speed</option><option value=".5" selected>½ speed</option><option value=".25">¼ speed</option></select>
+<label><input id="flip" type="checkbox"> Mirror</label>
+<label><input id="bones" type="checkbox"> Y Bot guide</label>
+<label><input id="box" type="checkbox"> Attack box</label></nav>
+<section><input id="seek" type="range" min="0" value="0" aria-label="Drawing"><output id="info"></output></section>
+<footer id="strip"></footer>
+</main><script>
+const {guides,sheets,moves}=/*DATA*/;
+const el=id=>document.getElementById(id),c=el('view').getContext('2d'),state=el('state'),seek=el('seek');
+const imgs={},plans=guides.plans;
+let tick=0,run=true,last=0;
+for(const [key,src] of Object.entries(sheets)){
+    imgs[key]=new Image();imgs[key].src=src;
+    state.add(new Option(moves[key]?.name||key.replaceAll('-',' '),key));
+}
+function jump(i){
+    tick=plans[state.value].drawings.slice(0,i).reduce((n,d)=>n+d.ticks,0);
+    run=false;el('toggle').textContent='Play';
+}
+function choose(){
+    const list=plans[state.value].drawings;
+    seek.max=list.length-1;tick=0;
+    el('strip').replaceChildren(...list.map((d,i)=>{
+        const b=document.createElement('button');b.textContent=(i+1)+' · '+(d.phase||'pose')+' '+d.ticks+'f';
+        b.onclick=()=>jump(i);return b;
+    }));
+}
+state.onchange=choose;choose();
+seek.oninput=()=>jump(+seek.value);
+el('step').onclick=()=>jump((+seek.value+1)%(+seek.max+1));
+el('toggle').onclick=()=>{run=!run;el('toggle').textContent=run?'Pause':'Play';};
+function draw(now){
+    const key=state.value,plan=plans[key],list=plan.drawings;
+    const total=list.reduce((n,d)=>n+d.ticks,0);
+    if(run)tick=(tick+Math.min(80,now-last)*.06*Number(el('speed').value))%total;
+    last=now;
+    let i=0,age=tick;
+    while(i<list.length-1&&age>=list[i].ticks)age-=list[i++].ticks;
+    const d=list[i];
+    seek.value=i;
+    el('info').textContent=plan.clip+' #'+(d.frame+1)+'   /   '+(i+1)+' of '+list.length+'   /   tick '+(1+Math.floor(tick))+' of '+total;
+    Array.from(el('strip').children).forEach((b,j)=>b.setAttribute('aria-current',j===i));
+    c.clearRect(0,0,440,254);c.save();
+    c.translate(220,232);c.scale(el('flip').checked?-1:1,1);
+    c.fillStyle='#ffffff35';c.fillRect(-220,0,440,1);c.fillRect(0,-4,1,9);
+    if(imgs[key].naturalWidth)c.drawImage(imgs[key],i*440,0,440,340,-220,-280,440,340);
+    if(el('bones').checked){
+        c.strokeStyle='#61ffde';c.fillStyle='#fff7aa';
+        for(const chain of [[0,1,2,3,4,5,6],[3,7,8,9,10,11,12],[0,13,14,15,16,17],[3,18,19,20,21,22,23],[0,24,25,26,27,28]]){
+            c.beginPath();
+            for(const id of chain){const [x,y]=d.guide[id];c.lineTo(x-220,y-280);c.fillRect(x-221,y-281,3,3);}
+            c.stroke();
+        }
+    }
+    const m=moves[key],b=m?.box;
+    if(el('box').checked&&d.phase==='contact'&&b){
+        c.strokeStyle='#ff8181';c.fillStyle='#ff333330';
+        c.fillRect(b.x,b.y,b.w,b.h);c.strokeRect(b.x,b.y,b.w,b.h);
+    }
+    c.restore();requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script></html>

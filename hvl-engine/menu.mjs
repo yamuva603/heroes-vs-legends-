@@ -53,6 +53,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
 
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
     const portrait=id=>asset('assets/portraits/'+id+'.png');
+    function setPortrait(img,id){img.src=portrait(id);}
     root.replaceChildren();
 
     // ---- Sound --------------------------------------------------------
@@ -191,7 +192,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         if(!entry){cell.classList.add('locked');cell.disabled=true;grid.append(cell);return cell;}
         cell.style.setProperty('--tint',entry.color??'#66e8e3');
         if(entry===RANDOM){cell.classList.add('menu-cell-random');cell.append(el('span','menu-random','?'));}
-        else{const img=el('img');img.src=portrait(entry.id);img.alt='';cell.append(img);}
+        else{const img=el('img');setPortrait(img,entry.id);img.alt='';cell.append(img);}
         cell.append(el('span','menu-cell-name',entry.name));
         cell.setAttribute('aria-label',entry.name);
         cell.onmouseenter=()=>{cursor=index;paintSelect();};
@@ -324,7 +325,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
             picks[side].forEach((id,slot)=>{
                 const card=el('div','menu-splash-portrait'+(slot?' partner':''));
                 card.style.setProperty('--tint',spec(id)?.color??'#66e8e3');
-                const img=el('img');img.src=portrait(id);img.alt='';card.append(img);team.append(card);
+                const img=el('img');setPortrait(img,id);img.alt='';card.append(img);team.append(card);
             });
             team.append(el('b','menu-splash-name',picks[side].map(id=>spec(id)?.name??id).join(' + ')),el('small','',sideLabel(side)));
             return team;
@@ -359,7 +360,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
             view.bio.textContent=index===side&&entry===RANDOM?'':shortBio(shown?.bio);
             view.slots.replaceChildren(...Array.from({length:perSide()},(_,slot)=>{
                 const id=picks[index][slot],box=el('div','menu-slot'+(id?' filled':''));
-                if(id){const img=el('img');img.src=portrait(id);img.alt=spec(id)?.name??id;box.append(img);}
+                if(id){const img=el('img');setPortrait(img,id);img.alt=spec(id)?.name??id;box.append(img);}
                 else box.append(el('span','',slot?'2':'1'));
                 return box;
             }));
@@ -371,7 +372,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         versus.replaceChildren(...[0,1].flatMap(side=>{
             const team=el('div','menu-versus-team menu-versus-p'+(side+1));
             for(const id of picks[side]){
-                const img=el('img');img.src=portrait(id);img.alt=spec(id)?.name??id;img.title=spec(id)?.name??id;team.append(img);
+                const img=el('img');setPortrait(img,id);img.alt=spec(id)?.name??id;img.title=spec(id)?.name??id;team.append(img);
             }
             team.append(el('b','',picks[side].map(id=>spec(id)?.name??id).join(' + ')));
             return side===0?[team,el('span','menu-versus-vs','VS')]:[team];
@@ -406,11 +407,15 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         const total=frames.reduce((sum,f)=>sum+(f.ticks??6),0)||1;
         let t=tick%total,current=frames[0];
         for(const f of frames){if(t<(f.ticks??6)){current=f;break;}t-=f.ticks??6;}
-        const img=current&&image(current.image);if(!img)return;
+        let img=current&&image(current.image);if(!img)return;
+        const originalCrop=current.crop;
         const scale=(fighter.scale??1)*zoom,[ax,ay]=current.anchor??[img.width/2,img.height];
         c.save();c.imageSmoothingEnabled=!!fighter.smoothSprites;
         c.translate(canvas.width/2,canvas.height-8);if(side)c.scale(-1,1);
-        c.drawImage(img,-ax*scale,-ay*scale,img.width*scale,img.height*scale);
+        const [sx,sy,w,h]=originalCrop??[0,0,img.width,img.height];
+        const [ox,oy]=current.offset??[0,0];
+        const dx=scale*(current.scaleX??1),dy=scale*(current.scaleY??1);
+        c.drawImage(img,sx,sy,w,h,(ox-ax)*dx,(oy-ay)*dy,w*dx,h*dy);
         c.restore();
     }
 

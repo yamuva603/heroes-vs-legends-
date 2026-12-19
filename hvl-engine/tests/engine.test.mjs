@@ -13,7 +13,8 @@ test('fixed simulation clock is invariant across render cadence',()=>{
 test('different fighters retain their own moves, physics and assets',async()=>{
     validate(config);assert.notEqual(config.characters[0].speed,config.characters[1].speed);
     for(const c of config.characters){
-        assert.equal(Object.keys(c.moves).length,c.id==='guy'?25:['pulseforge-reactor','volt'].includes(c.id)?22:c.id==='vera-strike'?21:c.id==='astrid'?22:c.id==='synth-dual-saber'?23:c.id==='arcane-katana-mage'?23:14);
+        const moveCounts={guy:25,'pulseforge-reactor':22,overload:22,'lion-blade':22,'vera-strike':21,astrid:22,'synth-dual-saber':23,'arcane-katana-mage':23};
+        assert.equal(Object.keys(c.moves).length,moveCounts[c.id],c.id);
         for(const a of Object.values(c.animations))for(const f of a.frames){
             const png=await readFile(new URL('../'+f.image,import.meta.url));
             if(f.image.endsWith('.svg')){assert.match(png.toString('utf8'),/<svg[^>]+width="288"[^>]+height="256"/);}
@@ -71,8 +72,8 @@ test('QCF, projectile travel and disappearance on impact',()=>{
 test('cancel buffer, combo scaling, health reset, KO and timer',()=>{
     const g=make();close(g);const [a,b]=g.state.fighters;
     g.step({press:['lp']});steps(g,a.spec.moves.lp.startup);
-    b.x=a.x+55;g.step({press:['lp']});steps(g,15);
-    assert.ok(a.combo>=2);assert.ok(b.life>=b.spec.life-a.spec.moves.lp.damage*2);
+    b.x=a.x+55;g.step({press:['lk']});steps(g,15);
+    assert.ok(a.combo>=2);assert.ok(b.life>b.spec.life-a.spec.moves.lp.damage-a.spec.moves.lk.damage);
     const ko=make();close(ko);ko.state.fighters[1].life=1;
     ko.step({press:['lp']});steps(ko,12);
     assert.equal(ko.state.phase,'finish');assert.equal(ko.state.winner,0);
@@ -91,16 +92,10 @@ test('scripted match replay is deterministic',()=>{
     assert.deepEqual(replay(),replay());
 });
 
-test('Volt has a traveling blast, signature and spinning heavy kick',()=>{
-    for(const [button,action] of [['special','special'],['signature','arc-beam'],['hk','hk']]){
-        const g=make({ids:['volt','guy']});
-        g.state.fighters[1].x=g.state.fighters[0].x+(button==='special'?280:95);
-        g.step({press:[button]});
-        assert.equal(g.state.fighters[0].state,action);
-        if(button==='special'){steps(g,13);assert.equal(g.state.projectiles.length,1);}
-        steps(g,75);
-        assert.ok(g.state.fighters[1].life<g.state.fighters[1].spec.life,action);
-    }
+test('Volt is retired from the playable roster and team defaults',()=>{
+    assert.ok(!config.characters.some(c=>c.id==='volt'));
+    assert.ok(!config.defaultFighters.includes('volt'));
+    assert.ok(!config.teamMode.rosters.flat().includes('volt'));
 });
 
 import {tunePulseforge} from '../pulse-tuning.mjs';
