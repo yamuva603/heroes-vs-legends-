@@ -2,6 +2,7 @@
 // DOM-only wiring kept apart from app.mjs; it hands the finished choice back
 // through onStart and never touches the match itself.
 import {paintedThumbnail,paintedBackdrop,TITLE_SCENE} from './core/stage-painters.mjs';
+import {drawWings} from './core/feather-wings.mjs';
 
 // Stage cards per row on the stage screen (style.css .menu-stages matches).
 export const STAGE_COLUMNS=3;
@@ -423,6 +424,11 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         c.translate(canvas.width/2,canvas.height-8);if(side)c.scale(-1,1);
         const [sx,sy,w,h]=originalCrop??[0,0,img.width,img.height];
         const [ox,oy]=current.offset??[0,0];
+        if(fighter.wings){
+            c.save();c.scale(scale,scale);
+            drawWings(c,fighter.wings,current,tick,image);
+            c.restore();
+        }
         const dx=scale*(current.scaleX??1),dy=scale*(current.scaleY??1);
         c.drawImage(img,sx,sy,w,h,(ox-ax)*dx,(oy-ay)*dy,w*dx,h*dy);
         c.restore();

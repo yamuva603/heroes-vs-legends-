@@ -98,6 +98,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     const guy=dummy.spec.id==='guy';
     const pulse=dummy.spec.id==='pulseforge-reactor';
     const astrid=dummy.spec.id==='astrid';
+    const lion=dummy.spec.id==='lion-blade'&&dummy.spec.moves['sky-hunt'];
     const synth=dummy.spec.id==='synth-dual-saber';
     const vera=(dummy.spec.id==='vera-strike'||synth)&&dummy.spec.cpuAbilityRoutes;
     const dive=dummy.spec.cpuDiveMove??'violet-dive';
@@ -204,6 +205,10 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if((guy||pulse)&&distance<95&&dummy.y<-32&&dummy.vy>2)return press('hk',{...toward,down:true});
         return toward;
     }
+    // Intercept rising opponents before the claymore would pass under them.
+    if(lion&&!onGround(opponent)&&!opponent.stun&&distance>=60&&distance<=230&&
+        opponent.y<-30&&opponent.vy<3&&(dummy.moveReady?.['sky-hunt']??0)<=state.tick)
+        return press('special',{down:true});
     // Anti-airs against a jump-in: Guy's invincible Skyward Cut, Pulseforge's Pulse Blast,
     // Vera's Violet Crescent and Astrid's Seraph Pillar.
     const antiAir=guy?'rising-slash':pulse?'pulse-blast':dummy.spec.id==='vera-strike'?'violet-crescent':astrid?'seraph-pillar':null;
@@ -229,6 +234,13 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
             return press('signature',away);
         // Veil in from mid range and slash out of the smoke with Veil Ambush.
         if(guy&&distance>=140&&distance<=230&&phase>=40&&phase<47)return press('signature',toward);
+    }
+    if(lion&&abilities&&onGround(opponent)){
+        if(signatureReady&&distance<180&&phase<20)return press('signature');
+        if(distance>=105&&distance<=225&&phase<34&&(dummy.moveReady?.['shoulder-barge']??0)<=state.tick)
+            return press('special',away);
+        if(distance>225&&distance<=345&&phase<48&&(dummy.moveReady?.special??0)<=state.tick)
+            return press('special');
     }
     // Pulseforge crashes through mid range with Reactor Charge.
     if(abilities&&pulse&&onGround(opponent)&&dummy.spec.moves['reactor-charge']&&

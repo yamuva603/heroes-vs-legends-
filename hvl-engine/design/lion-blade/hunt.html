@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../../">
+<title>Lion Blade • Special moves</title>
+<style>
+*{box-sizing:border-box}body{max-width:1024px;margin:auto;padding:18px;background:#11121a;color:#fff5dc;font:15px system-ui}
+h1{font-size:clamp(22px,4vw,32px);margin:6px 0 14px;font-weight:850}small{color:#ffce64;text-transform:uppercase;letter-spacing:2px;font-weight:700}
+canvas{display:block;width:100%;margin:14px 0;background:#181a24}
+nav,footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center}button,select{color:inherit;border:1px solid #57545d;background:#252633;padding:10px;font:inherit;cursor:pointer;border-radius:5px}
+nav button{flex:1;min-width:130px;font-weight:700}b{display:block;font-size:12px;margin-top:4px;font-weight:500}
+button[aria-pressed=true]{background:#ffcf67;color:#1d1417;border-color:#ffcf67}p{line-height:1.5;min-height:3em}output{margin-left:auto;font-variant-numeric:tabular-nums;color:#ffcf67}
+</style>
+<small>Myths &amp; Mayhem &nbsp; / &nbsp; Training</small>
+<h1>Lion Blade</h1>
+<nav aria-label="Moves"></nav>
+<canvas width="960" height="540" aria-label="Lion Blade against Guy in Tokyo Station"></canvas>
+<footer>
+<button id="pause">Pause</button><button id="step">Step</button><button id="again">Replay</button>
+<select aria-label="Speed"><option value="1">1×</option><option value=".5" selected>0.5×</option><option value=".25">0.25×</option></select>
+<button id="mirror" aria-pressed="false">Face left</button>
+<output></output>
+</footer>
+<p>Loading…</p>
+<script type="module">
+import {createMatch} from './core/engine.mjs';
+import {renderGame,preloadFighter,assetCache} from './core/render.mjs';
+const project=await (await fetch('project.json')).json();
+const el=q=>document.querySelector(q);
+const cache=assetCache(),draw=renderGame(el('canvas'),cache);
+const actions=[
+    ['sky-hunt','↓ + Y',156,'Catch a jump with the rising sword. Lion Blade leaps after it and forces the opponent back to the floor.'],
+    ['special','Y  or  → + Y',273,'Throw straight at standing opponents. A crouching opponent can duck under the sword and punish your landing.'],
+    ['shoulder-barge','← + Y',211,'Hold away from the opponent and press special. Drive through the gap with the lion pauldron and score a knockdown.'],
+    ['kings-fall','B  ·  100 meter',164,'Step forward into a two-handed overhead slam. Block standing.']
+];
+let match,chosen=0,facing=1,paused=false,age=0,budget=0;
+function reset(){
+    match=createMatch(project,{ids:['lion-blade','guy'],stageId:'tokyo-station'});
+    const [a,b]=match.state.fighters;
+    a.x=720;b.x=720+facing*actions[chosen][2];a.facing=facing;b.facing=-facing;
+    a.meter=100;
+    age=budget=0;
+    for(const actor of [a,b])preloadFighter(actor.spec,cache);
+    el('p').textContent=actions[chosen][3];
+    [...el('nav').children].forEach((button,i)=>button.ariaPressed=String(i===chosen));
+    paint();
+}
+function paint(){
+    draw(match.state,false,project);
+    const a=match.state.fighters[0];
+    el('output').textContent=(a.spec.moves[a.state]?.name??a.state)+' · '+a.age+'f';
+}
+function step(){
+    if(age===116)reset();
+    const attack={press:[chosen===3?'signature':'special']};
+    if(chosen===0)attack.down=true;
+    if(chosen===2)attack[facing===1?'left':'right']=true;
+    match.step(age===21?attack:{},chosen===0&&age===15?{press:['jump']}:{});
+    age++;paint();
+}
+function pause(value){paused=value;el('#pause').textContent=value?'Play':'Pause'}
+actions.forEach(([id,keys],i)=>{
+    const button=document.createElement('button'),label=document.createElement('b');
+    button.textContent=project.characters.find(c=>c.id==='lion-blade').moves[id].name;
+    label.textContent=keys;button.append(label);
+    button.onclick=()=>{chosen=i;reset();pause(false)};
+    el('nav').append(button);
+});
+el('#mirror').onclick=()=>{facing*=-1;el('#mirror').ariaPressed=String(facing===-1);reset()};
+el('#pause').onclick=()=>pause(!paused);
+el('#step').onclick=()=>{pause(true);step()};
+el('#again').onclick=()=>{reset();pause(false)};
+reset();
+let previous=performance.now();
+function loop(now){
+    if(!paused){
+        budget+=Math.min(100,now-previous)*.06*Number(el('select').value);
+        while(budget>=1){budget--;step()}
+    }
+    previous=now;requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</html>

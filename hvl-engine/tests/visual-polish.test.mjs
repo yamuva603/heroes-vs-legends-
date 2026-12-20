@@ -173,6 +173,7 @@ test('B and Lion Blade only use their registered atlases, with aligned attack ph
         const folder=id==='lion-blade'?'lion-blade':'b';
         const names=folder==='b'?['first','second']:['guard-impact','breath-lift','overhead-finish','downswing-recovery'];
         names.push('mobility','martial-contact');
+        if(folder==='lion-blade')names.push('hunt','catch');
         for(const [state,clip] of Object.entries(c.animations)){
             for(const f of clip.frames){
                 assert.ok(names.some(name=>f.image==='assets/'+folder+'/'+name+'.png'),f.image);

@@ -1,5 +1,21 @@
 # The Lion Blade
 
+## Ground control and anti-air specials
+
+Open the [interactive fight preview](hunt.html) from the engine server to replay the new moves against Guy. Run `node design/roster/install.mjs` from the engine directory to rebuild the roster. The kit comes from [specials.mjs](specials.mjs). The normals and throws use the common layout. The four special attacks use Lion Blade's own clips, commands and cancel rules.
+
+| Move | Right-facing P1 | Role |
+| --- | --- | --- |
+| Claymore Toss | Y or → + Y | Throw straight at chest height, then leap to the hilt. Crouching avoids it. |
+| Sky Hunt | ↓ + Y or ↘ + Y | Intercept an airborne enemy, force a fall and chase the sword. Misses grounded opponents. |
+| Shoulder Barge | ← + Y | Advance on the ground for one knockdown. Punishable if blocked. |
+| King's Fall | B with 100 meter | Step forward and slam the claymore down through low guard. |
+
+The two transparent 2D sheets in `assets/lion-blade` are generated from the gold armor art. The provisional clips use the wind-up, pitch, loft, drive, pounce and isolated sword on `hunt.png` plus horizontal reach, two catches, brace, barge and slam on `catch.png`. Existing gold armor poses cover guard transitions and the signature wind-up. No live 3D model is used.
+
+The weapon flies for 16 simulation ticks. Four ticks after release the fighter launches into a ballistic arc. Near a wall the last few ticks steer the blade to the actual hand position. The sword stays visible after contact but can only damage once. The leap itself is vulnerable. Test with `node --test tests/lion-blade.test.mjs`.
+
+
 The [playable version](../roster/README.md) wears full gold armor and has a dedicated roster slot. The studies below are earlier previews.
 
 The current [gold armor study](gold/README.md) includes Ronin-7. Build the current game with `node pack-offline.mjs ../../../outputs/Myths-Ronin-7.html` before building the study. The gunmetal art below is retained as the original design reference.

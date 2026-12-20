@@ -111,6 +111,25 @@ const shared={
 }
 {
     const {sheet,bind}=register(astrid,[120,236]);
+    // Centre of the upper back in each source drawing. The third value
+    // selects the folded, extended or airborne set of feather drawings.
+    astrid.wings={image:'assets/astrid/valkyrie-wings.png',mounts:{
+        ready:[221,104],inhale:[730,96],exhale:[1242,105],
+        step:[231,147],pass:[718,135],plant:[1220,146],stride:[221,86],
+        guard:[710,431],hit:[1201,436,'fall'],lowHit:[1252,745,'low'],
+        run:[786,91,'rush'],low:[1228,141,'low'],lowGuard:[183,739,'low'],
+        jump:[247,448,'jump'],down:[113,923,'down'],getup:[733,830,'low'],tumble:[594,645,'fall'],
+        jab:[202,131,'strike'],knee:[751,104],kick:[1202,104,'strike'],
+        poke:[170,488,'low'],sweep:[662,480,'low'],rise:[1204,470,'rise'],
+        fly:[178,755,'rush'],dive:[732,763,'dive'],reach:[1234,798,'strike'],
+        level:[207,460,'strike'],wind:[720,435,'strike'],release:[1215,435,'rush'],
+        ascend:[214,791,'rise'],lance:[693,769,'rush'],hover:[1240,739,'soar'],
+        lower:[210,185,'low'],floor:[712,232,'low'],follow:[1150,172,'low'],
+        pillar:[195,651,'rise'],cast:[672,618,'soar'],plunge:[1257,660,'dive'],
+        'normal-lp':[1228,101],'normal-mp':[212,135,'strike'],'normal-mk':[705,101,'strike'],
+        'normal-crouch-mp':[167,494,'low'],'normal-crouch-mk':[655,482,'low'],
+        'normal-air-mp':[214,748,'dive'],'normal-air-mk':[701,750,'rush'],'normal-air-lk':[1238,769,'jump']
+    }};
     // The final mobility drawing was rejected. Falling uses the dedicated footwork pose.
     sheet('mobility','stride run low jump guard hit down getup -',[0,330,677,1024],
         [[0,470,995,1536],[0,500,1015,1536],[0,536,979,1536]],.526,

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {validate} from '../../core/engine.mjs';
 import {registerNormals} from './normals.mjs';
+import {installHunt} from '../lion-blade/specials.mjs';
 const path=new URL('../../project.json',import.meta.url);
 const project=JSON.parse(fs.readFileSync(path,'utf8'));
 const b=project.characters.find(f=>f.id==='arcane-katana-mage');
@@ -103,34 +104,25 @@ Object.assign(lion,{id:'lion-blade',name:'Lion Blade',faction:'Golden Guard',cla
     color:'#ffbe28',bio:'A heavy swordsman in golden plate. Control space with Lion Cleave or break through with a charging shoulder.',
     life:1140,speed:4.4,acceleration:1.2,jump:12.9,push:25,signature:'kings-fall',assist:'hk',hurt:{x:-35,y:-164,w:70,h:164}});
 lion.mobility.abilities.dash.vx=12;
-const names={'violet-flurry':'lion-rush','arcane-lance':'sunbreaker','crescent-iai':'royal-charge',
-    'still-water':'golden-guard','crimson-cataclysm':'kings-fall'};
-const rename=id=>names[id]??id;
-const keep=id=>id!=='alter-awakening';
+// Copy shared normals, throws and movement bindings only. The four specials
+// and their alternate commands are authored in Lion Blade's own module.
+const shared=id=>/^(air-|crouch-)?[lh][pk]$/.test(id)||id.endsWith('throw');
+const excluded=new Set(Object.keys(b.moves).filter(id=>!shared(id)));
 for(const key of ['animations','moves','animationRequirements'])
-    lion[key]=Object.fromEntries(Object.entries(lion[key]).filter(([id])=>keep(id)).map(([id,v])=>[rename(id),v]));
-lion.commands=lion.commands.filter(c=>keep(c.action)).map(c=>({...c,action:rename(c.action)}));
+    for(const id of excluded)delete lion[key][id];
+lion.commands=lion.commands.filter(c=>!excluded.has(c.action));
 const labels={lp:'Gauntlet',lk:'Iron Knee',hk:'Royal Boot','crouch-lp':'Low Gauntlet','crouch-hp':'Rising Blade',
     'crouch-lk':'Shin Cut','crouch-hk':'Heel Sweep','air-lp':'Air Gauntlet','air-hp':'Falling Steel','air-lk':'Air Knee',
-    'air-hk':'Sky Boot',throw:'Lion Toss','reverse-throw':'Reverse Toss','air-throw':'Sky Toss','reverse-air-throw':'Reverse Sky Toss',
-    special:'Solar Wave','lion-rush':'Lion Rush','sunbreaker':'Sunbreaker','royal-charge':'Royal Charge','golden-guard':'Golden Guard','kings-fall':"King's Fall"};
+    'air-hk':'Sky Boot',throw:'Lion Toss','reverse-throw':'Reverse Toss','air-throw':'Sky Toss','reverse-air-throw':'Reverse Sky Toss'};
 for(const [id,m] of Object.entries(lion.moves)){
     m.name=labels[id]??m.name;
-    for(const rule of m.cancelRules)rule.to=rename(rule.to);
-    for(const fx of [m.effect,m.swingTrail,m.projectile])if(fx){
-        fx.color='#ffbc32';if(fx.core)fx.core='#fff0be';if(fx.darkCore)fx.darkCore='#84360e';
-    }
+    m.cancelRules=m.cancelRules.filter(rule=>!excluded.has(rule.to)||rule.to==='special');
 }
-const king=lion.moves['kings-fall'];
-delete king.alterOnly;king.cost=100;
-Object.assign(lion.moves['royal-charge'],{passThrough:false,movement:{start:6,duration:9,vx:10,direction:'forward',stopAtEnd:true}});
 lion.moves.hp=structuredClone(gold.move);
 lion.animations.hp=structuredClone(gold.animations.hp);
-const lionMap={...common,hp:'breath lift wind-up downswing impact finish recovery guard',special:'wind-up impact recovery',
-    'lion-rush':'lift palm grab palm grab recovery guard','sunbreaker':'wind-up impact recovery guard',
-    'royal-charge':'shield impact finish recovery','kings-fall':'lift wind-up downswing impact finish recovery breath guard',
-    'golden-guard':'guard shield breath'};
-wire(lion,makeLion(),lionMap);
+const poses=makeLion();
+wire(lion,poses,{...common,hp:'breath lift wind-up downswing impact finish recovery guard'});
+installHunt(lion,poses);
 project.characters=project.characters.filter(f=>!['pulseforge','velastrike','volt',lion.id].includes(f.id));
 project.characters.push(lion);
 registerNormals(project);

@@ -292,7 +292,18 @@ export function validate(game,behaviors={}) {
                     throw Error(id+' projectile duckable must be boolean');
                 if(m.projectile.checkMuzzle!==undefined&&typeof m.projectile.checkMuzzle!=='boolean')
                     throw Error(id+' projectile checkMuzzle must be boolean');
+                if(m.projectile.airTargetsOnly!==undefined&&typeof m.projectile.airTargetsOnly!=='boolean')
+                    throw Error(id+' projectile airTargetsOnly must be boolean');
                 if(m.projectile.visual)validateClips({[id]:m.projectile.visual},false);
+                const chase=m.projectile.pursuit;
+                if(chase!==undefined){
+                    const p=m.projectile;
+                    if(!chase||!Number.isInteger(chase.delay)||chase.delay<1||chase.delay>=p.life||
+                        !Number.isInteger(p.life)||!p.checkMuzzle||p.gravity||p.acceleration||p.linger||
+                        p.fallAfter||m.movement||m.active!==p.life||!m.groundOnly)
+                        throw Error(id+' invalid projectile pursuit');
+                    for(const key of ['handX','handY'])number(chase[key],id+' catch offset',-500,500);
+                }
             }
         }
     }
@@ -739,6 +750,22 @@ export function createMatch(config,options={}) {
             a.age<(moveMotion.start??0)+(moveMotion.duration??1);
         if(moveMotionActive)movementVelocity(a,a.moveDirection===undefined?input:{left:a.moveDirection<0,right:a.moveDirection>0},moveMotion);
         else if(moveMotion?.stopAtEnd&&a.age===(moveMotion.start??0)+(moveMotion.duration??1))a.vx=0;
+        // Launch towards the catch point after the weapon has a head start.
+        // Simulation ticks stop during hitstop, so the arc and sword stay in sync.
+        const weapon=special?.projectile,chase=weapon?.pursuit;
+        if(chase){
+            const elapsed=a.age-special.startup;
+            if(elapsed===chase.delay){
+                const blade=s.projectiles.find(p=>p.owner===index&&p.moveId===a.state);
+                if(blade){
+                    const n=weapon.life-elapsed;
+                    const dx=blade.x-a.x+a.facing*(weapon.speed*n-chase.handX);
+                    const dy=blade.y-a.y+(weapon.vy??0)*n-chase.handY;
+                    a.vx=dx/n;
+                    a.vy=dy/n-a.spec.gravity*(n-1)/2;
+                }
+            }else if(elapsed===weapon.life)a.vx=0;
+        }
         if(special?.advance!==undefined&&activeWindow(special,a.age)>=0)a.vx=a.facing*special.advance;
         if(special?.behavior)behaviors[special.behavior]({actor:a,opponent:b,move:special,tick:s.tick,input});
         if(special?.projectile&&a.age===special.startup&&!a.hit){
@@ -1026,6 +1053,8 @@ export function createMatch(config,options={}) {
             }
         });
         s.projectiles=s.projectiles.filter(p=>{
+            const chase=p.spec.pursuit,owner=actors[p.owner];
+            if(chase&&owner.state!==p.moveId)return false;
             const atMuzzle=p.spec.checkMuzzle&&p.age===0;
             p.age++;
             if(!atMuzzle)p.x+=p.vx??p.facing*p.spec.speed;
@@ -1040,15 +1069,32 @@ export function createMatch(config,options={}) {
                     p.move={...p.move,damage:Math.round(p.move.damage*.32),stun:7,stop:1,block:4,push:1};
                 }
             }
+            if(chase){
+                // Body push and arena walls can stop the fighter early. Close
+                // the remaining gap to the actual gauntlet over the last ticks.
+                const left=p.spec.life-p.age;
+                if(left<5){
+                    const weight=(5-left)/5;
+                    p.x+=(owner.x+owner.facing*chase.handX-p.x)*weight;
+                    p.y+=(owner.y+chase.handY-p.y)*weight;
+                }
+                if(p.spent)return left>0;
+            }
             const target=1-p.owner,b=actors[target];
             const hitboxes=worldRegions(p,p.spec.hitboxes??[p.spec.box]),hurtboxes=hurtRegions(b);
             const pair=collision(hitboxes,hurtboxes);
             const ducked=p.spec.duckable&&onGround(b)&&crouching(b);
-            const eligible=!ducked&&p.age>=(p.nextBurn??0)&&canHit(b,p.move);
+            const eligible=!ducked&&!(p.spec.airTargetsOnly&&onGround(b))&&p.age>=(p.nextBurn??0)&&canHit(b,p.move);
             const contact=observe||refined(actors[p.owner])?{kind:'contact',source:'projectile',side:p.owner,target,move:p.moveId??'special',
                 age:p.age,...pair,hitboxes,hurtboxes,eligible,...(ducked?{ducked:true}:{})}:undefined;
             if(pair.allowed&&eligible){
                 contacts.push([actors[p.owner],b,p.move,inputs[target],p,target,contact]);
+                if(chase){
+                    // Keep a struck or blocked sword visible until the catch,
+                    // but never grant a second collision on its return.
+                    p.spent=true;
+                    return p.age<p.spec.life;
+                }
                 if(p.spec.linger){
                     // A direct hit still drops to the floor before the first burn.
                     p.nextBurn=p.age+18;
@@ -1077,6 +1123,8 @@ export function createMatch(config,options={}) {
             return ++assist.age<move.startup+move.active+move.recovery;
         });
         contacts.forEach(c=>result(...c));
+        if(contacts.length&&s.projectiles.some(p=>p.spec.pursuit))
+            s.projectiles=s.projectiles.filter(p=>!p.spec.pursuit||actors[p.owner].state===p.moveId);
         actors.forEach(a=>{a.age++;if(a.reaction)a.reaction.age++;if(training.infiniteMeter)a.meter=a.spec.meter;});
         if(teamPlay)actors.forEach((actor,side)=>{if(actor.life===0)tag(side,true);});
         if(!training.enabled&&(--s.roundTime<=0||actors.some(a=>a.life===0))){

@@ -1,5 +1,6 @@
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {alterImage} from './alter-form.mjs';
+import {drawWings} from './feather-wings.mjs';
 import {createFx} from './fx.mjs';
 import {drawTrainingRig} from './training-rig.mjs';
 import {paintedBackdrop} from './stage-painters.mjs';
@@ -65,6 +66,7 @@ export function visualPose(spec,state,age,facing){
 }
 
 export function preloadFighter(spec,cache){
+    if(spec.wings)cache(spec.wings.image);
     const clips=[spec.animations];
     for(const model of Object.values(spec.visualModels??{}))
         clips.push(model.animations??{},model.left??{},model.right??{});
@@ -90,6 +92,14 @@ export function readyVisual(view,previous,cache){
 export function drawVisual(ctx,spec,state,age,facing,x,y,zoom,cache,view=visualPose(spec,state,age,facing)){
     const [dx,dy]=view.offset;
     const frame=view.sample?.frame;
+    if(spec.wings&&frame){
+        ctx.save();
+        ctx.translate(x+dx*facing*zoom,y+dy*zoom);
+        ctx.scale(view.facing*view.scale[0]*zoom,view.scale[1]*zoom);
+        ctx.imageSmoothingEnabled=spec.smoothSprites!==false;
+        drawWings(ctx,spec.wings,frame,age,cache);
+        ctx.restore();
+    }
     // Character sheets can use different atlas cell heights.  Apply the
     // authored per-cel correction before the common fighter scale so feet and
     // silhouette height stay stable across attacks, jumps, and reactions.
@@ -706,7 +716,7 @@ export function renderGame(canvas, cache){
             const visualEffect=timedMoveEffect(a);
             const x=screenX(a.x),y=screenY(a.y);
             fx.shadow(c,a,x,floor,zoom);
-            if(a.flightUntil>state.tick)drawFlightWings(c,x,y,zoom,a.facing,a.spec.color,state.tick);
+            if(a.flightUntil>state.tick&&!a.spec.wings)drawFlightWings(c,x,y,zoom,a.facing,a.spec.color,state.tick);
             if(a.formUntil>state.tick)drawAlterAura(c,x,y,zoom,a.facing,a.spec.color,state.tick,a.formUntil-state.tick);
             if(['veil','rush','motes'].includes(visualEffect?.effect.kind))drawMoveEffect(c,a,x,y,zoom,state.tick,visualEffect);
             if(a.spec.trainingRig)drawTrainingRig(c,a,x,y,zoom);
@@ -782,7 +792,14 @@ export function renderGame(canvas, cache){
             const sample=animationFrame(p.spec.visual,p.age);
             // Drawn only once its image has loaded: the placeholder block would
             // show as a glowing blob in additive blending.
-            if(sample){if(cache(sample.frame.image))sprite(c,sample.frame,screenX(p.x),screenY(p.y),p.facing,zoom,cache);}
+            if(sample&&p.spec.pursuit){
+                // A physical weapon needs opaque steel even against a bright stage.
+                const frame=sample.frame;
+                c.save();c.globalCompositeOperation='source-over';
+                if(cache(frame.image))sprite(c,frame,screenX(p.x),screenY(p.y),p.facing,
+                    [zoom*(frame.scaleX??1),zoom*(frame.scaleY??1)],cache,undefined,true);
+                c.restore();
+            }else if(sample){if(cache(sample.frame.image))sprite(c,sample.frame,screenX(p.x),screenY(p.y),p.facing,zoom,cache);}
             else if(p.spec.appearance==='arcane-blast'){
                 c.save();c.translate(screenX(p.x),screenY(p.y));c.scale(p.facing*zoom,zoom);
                 const hue=p.spec.color;

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../../">
+<title>Astrid · Valkyrie wings</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1024px;padding:20px;background:#101427;color:#f4f4ff;font:15px system-ui}
+header,nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header{justify-content:space-between;margin:6px 0 16px}
+small{font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#f4cc78}
+h1{margin:4px 0;font-size:28px}
+button,select{background:#252c4b;border:1px solid #535c80;color:inherit;border-radius:6px;padding:10px 15px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#f4cc78;color:#16192b}
+canvas{display:block;width:100%;margin-bottom:16px}
+output{color:#d4deff;margin-left:auto}
+p{line-height:1.6;color:#bdc7e5}
+</style>
+<header><div><small>Myths &amp; Mayhem</small><h1>Astrid · Valkyrie wings</h1></div>
+<select aria-label="Sequence"><option>Ascension</option><option>Wing Shot</option><option>Starfall Dive</option><option>Ground stance</option></select></header>
+<canvas width="960" height="540" aria-label="Astrid facing Pulseforge at Tokyo Station"></canvas>
+<nav><button id="play">Pause</button><button id="again">Replay</button>
+<button id="left" aria-pressed="false">Face left</button>
+<button id="slow" aria-pressed="false">Slow motion</button><output></output></nav>
+<p>Press B in a fight to take flight. While flying, press Y for Wing Shot or hold down and press Y for Starfall Dive.</p>
+<script type="module">
+import {createMatch} from './core/engine.mjs';
+import {assetCache,preloadFighter,renderGame} from './core/render.mjs';
+const project=await (await fetch('project.json')).json();
+const el=q=>document.querySelector(q),cache=assetCache(),draw=renderGame(el('canvas'),cache);
+let game,age=0,previous=0,budget=0,paused=false;
+const pressed=id=>el(id).ariaPressed==='true';
+function reset(){
+    game=createMatch(project,{ids:['astrid','pulseforge-reactor'],stageId:'tokyo-station'});
+    const [a,b]=game.state.fighters;
+    const d=pressed('#left')?-1:1;
+    a.x=720;b.x=a.x+d*320;a.facing=d;b.facing=-d;
+    for(const actor of [a,b])preloadFighter(actor.spec,cache);
+    age=budget=0;
+    paused=false;el('#play').textContent='Pause';
+}
+function step(){
+    if(age===244)reset();
+    const sequence=el('select').selectedIndex;
+    let input={};
+    if(sequence!==3&&age===64)input={press:['signature']};
+    if(age===125&&(sequence===1||sequence===2))input={press:['special'],down:sequence===2};
+    if(sequence===3&&age>90&&age<140)input={down:true};
+    game.step(input);
+    const a=game.state.fighters[0];
+    draw(game.state,false,project);
+    el('output').textContent=a.spec.moves[a.state]?.name??(a.flightUntil?'Flight':a.state);
+    age++;
+}
+function animate(now){
+    if(!paused){
+        budget+=Math.min(100,now-previous)*(pressed('#slow')?.022:.06);
+        while(budget>=1){budget--;step()}
+    }
+    previous=now;requestAnimationFrame(animate);
+}
+el('#play').onclick=()=>{paused=!paused;el('#play').textContent=paused?'Play':'Pause'};
+el('#again').onclick=el('select').onchange=reset;
+for(const id of ['#left','#slow'])el(id).onclick=()=>{
+    el(id).ariaPressed=String(!pressed(id));
+    if(id==='#left')reset();
+};
+reset();requestAnimationFrame(animate);
+</script>
+</html>

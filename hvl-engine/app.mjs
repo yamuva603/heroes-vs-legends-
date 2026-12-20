@@ -1,7 +1,7 @@
 import {createPauseMenu} from './pause.mjs';
 import {comboRecipes} from './combo-recipes.mjs';
 import {createMatch, validate, fixedClock, animationFrame,allBoxes,targetRecovery,HZ} from './core/engine.mjs';
-import {assetCache, sprite, renderGame, visualPose,preloadFighter,signatureReadout} from './core/render.mjs';
+import {assetCache, drawVisual, renderGame, visualPose,preloadFighter,signatureReadout} from './core/render.mjs';
 import {presentArena} from './core/arena-display.mjs';
 import {startSession, recordTick, replaySession, SESSION_LIMIT} from './core/diagnostics.mjs';
 import {makeDemo} from './demo.mjs';
@@ -55,6 +55,32 @@ function load(){
         saved.characters=saved.characters.map(fighter=>{
             const bundled=defaults.characters.find(character=>character.id===fighter.id);
             if(bundled&&staleArt(fighter))return structuredClone(bundled);
+            if(fighter.id==='lion-blade'&&bundled?.kitVersion===2&&(fighter.kitVersion??0)<2){
+                // Replace the previous specials and their bindings without
+                // discarding Studio edits to the rest of the character.
+                const retired=new Set(['lion-rush','sunbreaker','royal-charge','golden-guard']);
+                const kit=new Set(['special','sky-hunt','shoulder-barge','kings-fall']);
+                for(const key of ['moves','animations','animationRequirements']){
+                    fighter[key]??={};
+                    for(const id of retired)delete fighter[key][id];
+                    for(const id of kit)fighter[key][id]=structuredClone(bundled[key][id]);
+                }
+                fighter.commands=(fighter.commands??[]).filter(c=>!retired.has(c.action)&&!kit.has(c.action));
+                fighter.commands.push(...structuredClone(bundled.commands.filter(c=>kit.has(c.action))));
+                for(const [id,move] of Object.entries(fighter.moves)){
+                    if(!move.cancelRules)continue;
+                    move.cancelRules=move.cancelRules.filter(r=>!retired.has(r.to)&&!kit.has(r.to));
+                    for(const rule of bundled.moves[id]?.cancelRules??[])
+                        if(kit.has(rule.to))move.cancelRules.push(structuredClone(rule));
+                }
+                const {airAcceleration,landingDuration,abilities}=bundled.mobility;
+                Object.assign(fighter.mobility,{airAcceleration,landingDuration});
+                fighter.mobility.abilities['air-boost']=structuredClone(abilities['air-boost']);
+                fighter.classification=bundled.classification;
+                fighter.bio=bundled.bio;
+                fighter.kitVersion=bundled.kitVersion;
+            }
+            if(bundled?.wings&&!fighter.wings)fighter.wings=structuredClone(bundled.wings);
             if(bundled?.normalArt&&!fighter.normalArt){
                 fighter.normalArt=structuredClone(bundled.normalArt);
                 if(fighter.alterForm&&bundled.alterForm){
@@ -898,8 +924,10 @@ function renderPreview(dt){
     for(let x=0;x<w;x+=24){ctx.moveTo(x,0);ctx.lineTo(x,h);}
     for(let y=0;y<h;y+=24){ctx.moveTo(0,y);ctx.lineTo(w,y);}ctx.stroke();
     const x=w/2,y=h-56,face=$('mirror').checked?-1:1;
-    if($('onion').checked&&sample.index>0){ctx.globalAlpha=.25;sprite(ctx,animation.frames[sample.index-1],x,y,face,c.scale*1.5,cache,c.color);ctx.globalAlpha=1;}
-    sprite(ctx,sample.frame,x,y,face,c.scale*1.5,cache,c.color);
+    const show=frame=>drawVisual(ctx,c,null,previewAge,face,x,y,1.5,cache,
+        {sample:{frame},facing:face,offset:[0,0],scale:[c.scale,c.scale]});
+    if($('onion').checked&&sample.index>0){ctx.globalAlpha=.25;show(animation.frames[sample.index-1]);ctx.globalAlpha=1;}
+    show(sample.frame);
     ctx.strokeStyle='#74ffcf';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.moveTo(x,y-12);ctx.lineTo(x,y+12);ctx.stroke();
 }
 let matchSettings, session, recording=false, trace, replay, livePaused;

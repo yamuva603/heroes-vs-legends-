@@ -2,11 +2,54 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createMatch} from '../core/engine.mjs';
-import {preloadFighter} from '../core/render.mjs';
+import {preloadFighter,drawVisual} from '../core/render.mjs';
+import {wingLayers} from '../core/feather-wings.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const setup={ids:['astrid','pulseforge-reactor'],stageId:'tokyo-station'};
 const wait=(match,predicate,limit=160)=>{for(let i=0;i<limit&&!predicate();i++)match.step();assert(predicate());};
+
+test('Valkyrie wings attach to every stance, attack and reaction, including both directions',()=>{
+    const spec=createMatch(project,setup).state.fighters[0].spec;
+    const loaded=new Set();
+    preloadFighter(spec,url=>loaded.add(url));
+    assert.ok(loaded.has(spec.wings.image));
+    for(const [state,clip] of Object.entries(spec.animations))for(const frame of clip.frames){
+        const layers=wingLayers(spec.wings,frame,0);
+        assert.ok(layers.length>0,state+' '+frame.pose);
+        for(const layer of layers){
+            const [x,y,w,h]=layer.crop;
+            assert.ok(x>=0&&y>=0&&x+w<=1536&&y+h<=1024);
+            assert.ok(Number.isFinite(layer.x)&&Number.isFinite(layer.y));
+        }
+    }
+    for(const facing of [-1,1]){
+        const calls=[],scales=[];
+        const ctx={save(){},restore(){},translate(){},rotate(){},scale(x){scales.push(x)},
+            drawImage(image){calls.push(image)}};
+        drawVisual(ctx,spec,'idle',0,facing,100,200,1,url=>url);
+        assert.deepEqual(calls,[spec.wings.image,spec.wings.image,spec.animations.idle.frames[0].image]);
+        assert.equal(Math.sign(scales[0]),facing);
+    }
+});
+
+test('Ascension cycles the feather drawings while the hover body is held',()=>{
+    const spec=createMatch(project,setup).state.fighters[0].spec;
+    const frame=spec.animations.jump.frames.at(-1);
+    for(let age=0;age<30;age++){
+        const launch=wingLayers(spec.wings,spec.animations.jump.frames[0],age);
+        assert.deepEqual(launch[0].crop,launch[1].crop);
+        assert.deepEqual(launch[1].crop,wingLayers(spec.wings,frame,age)[1].crop);
+    }
+    const cycle=Array.from({length:30},(_,age)=>wingLayers(spec.wings,frame,age));
+    assert.equal(new Set(cycle.map(pair=>pair[1].crop.join(','))).size,5);
+    assert.deepEqual(cycle[0],wingLayers(spec.wings,frame,30));
+    for(const [far,near] of cycle){
+        assert.ok(far.scaleX<0&&near.scaleX>0);
+        assert.equal(near.x,cycle[0][1].x);
+        assert.equal(near.y,cycle[0][1].y);
+    }
+});
 
 test('Astrid presentation uses a breathing idle on one calibrated body anchor',()=>{
     const astrid=project.characters.find(character=>character.id==='astrid');
