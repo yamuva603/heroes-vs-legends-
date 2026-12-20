@@ -21,7 +21,9 @@ export function assetCache(request=()=>new Image()) {
             failures.set(url,record);
             if(record.tries<4&&now-record.at>1500){record.tries++;record.at=now;image=null;}
         }
-        if(!image){image=request();image.src=url;images.set(url,image);}
+        // decode() unpacks the picture off the main thread as soon as it
+        // arrives, so the first frame that draws it doesn't stall to do so.
+        if(!image){image=request();image.src=url;images.set(url,image);image.decode?.().catch(()=>{});}
         return image.complete&&image.naturalWidth ? image : null;
     };
     lookup.status=url=>{
@@ -403,6 +405,15 @@ function drawReserves(c,team,side,W,tick,project,cache){
     c.strokeText(text,tx,89);c.fillStyle=team.tagCooldown>0?'#c6d6ea':'#ffe58a';c.fillText(text,tx,89);
     c.restore();
 }
+// HUD motion kept per canvas and side, timed by the wall clock so it also runs
+// while the round banner holds the match still: meters ease up as they fill,
+// spent meter leaves a fading ghost, and a meter that turns ready flashes once.
+const hudMotion=new WeakMap();
+const hudNow=()=>typeof performance==='undefined'?0:performance.now();
+function hudState(c,key){
+    let all=hudMotion.get(c);if(!all){all={};hudMotion.set(c,all);}
+    return all[key]??={};
+}
 function drawMeter(c,a,side,info,W,H,tick){
     const w=230,h=12,y=H-28,x=side?W-HUD_EDGE-w:HUD_EDGE;
     // A special that costs no meter shows its cooldown recharge instead.
@@ -410,18 +421,35 @@ function drawMeter(c,a,side,info,W,H,tick){
     const remaining=charge?Math.max(0,(a.moveReady?.[a.spec.signature]??0)-tick):0;
     const ratio=charge?(signature.cooldown?1-remaining/signature.cooldown:1):clamp(a.meter/a.spec.meter,0,1);
     const ready=info?.phase==='ready',active=info?.phase==='active';
+    const m=hudState(c,'meter'+side),now=hudNow();
+    if(m.shown===undefined||tick<m.tick){m.shown=m.ghost=ratio;m.ready=ready;m.readyAt=-1e9;}
+    const dt=Math.min(.1,Math.max(0,(now-(m.at??now))/1000));m.at=now;m.tick=tick;
+    if(ratio<m.shown){m.ghost=Math.max(m.ghost,m.shown);m.shown=ratio;}
+    else m.shown=ratio-m.shown<.002?ratio:m.shown+(ratio-m.shown)*(1-Math.exp(-dt*14));
+    m.ghost=Math.max(m.shown,m.ghost-dt*.9);
+    if(ready&&!m.ready)m.readyAt=now;
+    m.ready=ready;
+    const shown=m.shown;
     c.save();
     c.fillStyle='rgba(6,12,26,.82)';c.fillRect(x-3,y-3,w+6,h+6);
     const fill=c.createLinearGradient(0,y,0,y+h);
     fill.addColorStop(0,'#e9fbff');fill.addColorStop(.35,a.spec.color??'#66e8e3');fill.addColorStop(1,'#1b3c72');
     c.fillStyle=fill;
-    const fw=w*ratio;c.fillRect(side?x+w-fw:x,y,fw,h);
+    const fw=w*shown;c.fillRect(side?x+w-fw:x,y,fw,h);
+    if(m.ghost>shown){
+        const gw=w*(m.ghost-shown);c.fillStyle='rgba(255,255,255,.5)';c.fillRect(side?x+w-fw-gw:x+fw,y,gw,h);
+    }
     if(ready||active){
         c.globalAlpha=.25+.2*Math.sin(tick*.2);c.fillStyle='#ffffff';c.fillRect(side?x+w-fw:x,y,fw,h);c.globalAlpha=1;
     }
     c.fillStyle='rgba(6,12,26,.9)';
     for(let i=1;i<4;i++)c.fillRect(Math.round(x+w*i/4)-1,y,2,h);
     c.strokeStyle=ready?'#ffe58a':'#8fa6c4';c.lineWidth=1.5;c.strokeRect(x-.5,y-.5,w+1,h+1);
+    const flash=(now-m.readyAt)/450;
+    if(flash>=0&&flash<1){
+        const grow=2+flash*10;c.globalAlpha=1-flash;c.strokeStyle='#ffe58a';c.lineWidth=2;
+        c.strokeRect(x-grow,y-grow,w+grow*2,h+grow*2);c.globalAlpha=1;
+    }
     c.textAlign=side?'right':'left';c.lineJoin='round';c.lineWidth=3;c.strokeStyle='#071022';
     c.font='900 15px '+HUD_FONT;
     const amount=charge?(remaining?'':'★'):String(Math.floor(a.meter)),ax=side?x-8:x+w+8;
@@ -471,9 +499,18 @@ function drawFinish(c,state,fighters,W,H){
 // slot is a dark gem; a won round lights up gold with a glow and a shine.
 function drawRoundPips(c,rounds,side,W,tick=0){
     const size=26,gap=6,y=67,inner=W/2-6;
+    // A round just won: its marker pops in large and settles, with a flash.
+    const m=hudState(c,'pips'+side),now=hudNow(),wins=rounds.wins[side];
+    if(m.wins===undefined||wins<m.wins)m.popAt=-1e9;
+    else if(wins>m.wins)m.popAt=now;
+    m.wins=wins;
+    const pop=(now-m.popAt)/420;
     c.save();
     for(let i=0;i<rounds.roundsToWin;i++){
-        const cx=side?W-inner+i*(size+gap)+size/2:inner-i*(size+gap)-size/2,won=i<rounds.wins[side];
+        const cx=side?W-inner+i*(size+gap)+size/2:inner-i*(size+gap)-size/2,won=i<wins;
+        const popping=won&&i===wins-1&&pop>=0&&pop<1;
+        c.save();
+        if(popping){const s=1+.8*(1-pop)**2;c.translate(cx,y+size/2);c.scale(s,s);c.translate(-cx,-(y+size/2));}
         const gem=()=>{c.beginPath();c.moveTo(cx,y);c.lineTo(cx+size/2,y+size/2);c.lineTo(cx,y+size);c.lineTo(cx-size/2,y+size/2);c.closePath();};
         gem();
         if(won){
@@ -488,6 +525,8 @@ function drawRoundPips(c,rounds,side,W,tick=0){
             c.lineWidth=2;c.strokeStyle='#7f95b8';c.stroke();
             c.fillStyle='rgba(127,149,184,.25)';c.beginPath();c.arc(cx,y+size/2,2.5,0,Math.PI*2);c.fill();
         }
+        if(popping){gem();c.globalAlpha=(1-pop)*.85;c.fillStyle='#ffffff';c.fill();}
+        c.restore();
     }
     c.restore();
 }

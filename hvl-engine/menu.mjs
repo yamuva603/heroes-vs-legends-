@@ -46,7 +46,7 @@ export function hexLayout(count){
     return cells;
 }
 
-export function createMenu({root,project,roster,stages,onStart,onStudio,asset=url=>url}){
+export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},asset=url=>url}){
     const fighters=roster.map(id=>project.characters.find(character=>character.id===id)).filter(Boolean);
     const RANDOM={id:'random',name:'Random',color:'#d6b25a'};
     // Random sits in the centre cell; the fighters ring around it.
@@ -258,7 +258,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         title.hidden=name!=='title';select.hidden=name!=='select';stage.hidden=name!=='stage';splash.hidden=name!=='splash';
         if(name==='title'){if(from!=='title'||!heroes[0].fighter)rollHeroes();paintTitle();}
         if(name==='select')paintSelect();
-        if(name==='stage')paintStage();
+        if(name==='stage'){paintStage();warm();}
         loop();
     }
     function pickMode(id){
@@ -296,10 +296,13 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
             if(screen==='select')paintSelect();
         }
     }
+    // Both sides are chosen: let the app start loading their sprites now.
+    function warm(){onWarm({ids:[picks[0][0],picks[1][0]].filter(Boolean),teams:choice.team?picks.map(side=>[...side]):null,stageId:stages[stageIndex]?.id});}
     function start(){
         const [p1,p2]=picks;
         const picked={mode:choice.mode,menu:choice.id,cpu:!!choice.cpu,ids:[p1[0],p2[0]],
             teams:choice.team?[p1,p2]:null,stageId:stages[stageIndex]?.id,seconds:TIME_OPTIONS[timeIndex]};
+        onWarm(picked);
         // Arcade has its own VS card and training goes straight in.
         if(choice.id==='arcade'||choice.mode.includes('training')){sfx('start');onStart(picked);return;}
         launching=picked;paintSplash();show('splash');sfx('start');
@@ -450,13 +453,29 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
         });
         if(best>=0){cursor=best;sfx('move');paintSelect();}
     }
+    // A held direction moves once, waits REPEAT_DELAY, then steps every
+    // REPEAT_RATE: steadier than the keyboard's own repeat, which differs per
+    // machine. Choose and back never repeat.
+    const REPEAT_DELAY=260,REPEAT_RATE=85,STEPS=new Set(['up','down','left','right']);
+    let repeat=null;
+    function stopRepeat(){if(repeat){clearTimeout(repeat.timer);repeat=null;}}
     function onKey(event){
-        if(root.hidden||event.repeat&&nav[event.code]==='ok')return;
+        if(root.hidden)return;
         const action=nav[event.code];if(!action)return;
         if(event.target?.matches?.('input,select,textarea'))return;
         event.preventDefault();event.stopPropagation();
+        if(event.repeat)return;
+        stopRepeat();
         act(action);
+        if(!STEPS.has(action))return;
+        const step=()=>{
+            if(root.hidden||screen==='splash'){stopRepeat();return;}
+            act(action);repeat.timer=setTimeout(step,REPEAT_RATE);
+        };
+        repeat={code:event.code,timer:setTimeout(step,REPEAT_DELAY)};
     }
+    window.addEventListener('keyup',event=>{if(repeat?.code===event.code)stopRepeat();},true);
+    window.addEventListener('blur',stopRepeat);
     function act(action){
         if(screen==='splash'){if(action==='ok'||action==='back')launch();return;}
         if(screen==='title'){
@@ -529,7 +548,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,asset=ur
                 if(since===undefined){
                     held.set(action,now);
                     if(fresh&&!root.hidden&&padActions(pad).has(action))act(action);
-                }else if(!root.hidden&&action!=='ok'&&action!=='back'&&now-since>320){held.set(action,now-200);act(action);}
+                }else if(!root.hidden&&STEPS.has(action)&&now-since>REPEAT_DELAY){held.set(action,now-REPEAT_DELAY+REPEAT_RATE);act(action);}
             }
             for(const action of [...held.keys()])if(!on.has(action))held.delete(action);
             padHeld.set(pad.index,held);

@@ -9,7 +9,10 @@ export const COUNT_BEAT_TICKS=Math.round(HZ*.6);     // each of 3, 2, 1
 export const FIGHT_CALL_TICKS=Math.round(HZ*.6);     // "FIGHT!"
 // "ROUND n", a 3-2-1 count, then "FIGHT!"; inputs are ignored throughout.
 export const ROUND_INTRO_TICKS=ROUND_CALL_TICKS+3*COUNT_BEAT_TICKS+FIGHT_CALL_TICKS;
-export const ROUND_OUTRO_TICKS=Math.round(HZ*2.5);   // K.O. / TIME banner held before the next round
+export const ROUND_OUTRO_TICKS=Math.round(HZ*2.2);   // K.O. / TIME banner held before the next round
+// Once the banner has been up this long, a button press cuts the rest short.
+export const OUTRO_SKIP_AFTER=Math.round(HZ*.75);
+const OUTRO_SKIP_LEFT=Math.round(HZ*.15);
 
 // Training (and the combat lab) stay one endless round.
 export const usesRounds=settings=>!settings?.training?.enabled;
@@ -40,6 +43,11 @@ export function createMatchFlow(project,settings,options={}){
         intro:flow.phase==='intro'?{elapsed:introTicks-flow.timer,total:introTicks,call:Math.min(ROUND_CALL_TICKS,introTicks),
             // A shortened intro (tests, options) skips the count.
             beat:introTicks>=ROUND_INTRO_TICKS?COUNT_BEAT_TICKS:0}:null,
+    };
+    // A player's press during the K.O. / TIME banner: move on almost at once.
+    flow.skip=()=>{
+        if(flow.phase!=='outro'||outroTicks-flow.timer<Math.min(OUTRO_SKIP_AFTER,outroTicks))return false;
+        flow.timer=Math.min(flow.timer,OUTRO_SKIP_LEFT);return true;
     };
     flow.step=(first,second)=>{
         if(flow.phase==='over')return false;

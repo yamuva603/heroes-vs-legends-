@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createMatchFlow,createArcadeRun,arcadeLadder,usesRounds,LADDER_LEVELS,ROUND_INTRO_TICKS} from '../core/match-flow.mjs';
+import {createMatchFlow,createArcadeRun,arcadeLadder,usesRounds,LADDER_LEVELS,ROUND_INTRO_TICKS,ROUND_OUTRO_TICKS,OUTRO_SKIP_AFTER} from '../core/match-flow.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const roster=['guy','pulseforge-reactor','vera-strike','astrid','synth-dual-saber'];
@@ -152,4 +152,19 @@ test('the app runs matches through the flow and the arcade menu picks only playe
     assert.match(app,/if\(!flow\.step\(\.\.\.inputs\)\)/);
     assert.match(menu,/if\(choice\.id==='arcade'\)\{start\(\);return;\}/);
     assert.match(render,/drawRoundPips\(c,rounds,i,W(,state\.tick)?\)/);
+});
+
+test('a press cuts the K.O. banner short, but only once it has been up a moment',()=>{
+    const {make}=scripted([0,0],2);
+    const flow=createMatchFlow(project,{ids:['guy','astrid']},{createMatch:make,introTicks:0});
+    assert.equal(flow.skip(),false,'nothing to skip mid-fight');
+    while(flow.phase==='fight')flow.step({},{});
+    assert.equal(flow.phase,'outro');
+    assert.equal(flow.timer,ROUND_OUTRO_TICKS);
+    assert.equal(flow.skip(),false,'too soon: the K.O. has only just landed');
+    for(let i=0;i<OUTRO_SKIP_AFTER;i++)flow.step({},{});
+    assert.equal(flow.skip(),true);
+    let left=0;while(flow.phase==='outro'){flow.step({},{});left++;}
+    assert.ok(left<ROUND_OUTRO_TICKS-OUTRO_SKIP_AFTER-10,'the banner ends well before its full time');
+    assert.equal(flow.round,2);
 });
