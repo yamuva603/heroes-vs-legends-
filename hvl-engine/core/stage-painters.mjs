@@ -659,7 +659,9 @@ const ruins={
         };
         const base=F-26;
         const colonnade=[];
-        for(let x=110;x<W*.52;x+=96)colonnade.push(x);
+        // The colonnade stops short of the middle, so the fighters stand against open
+        // sky and the far hills rather than in front of a column.
+        for(let i=0;i<8;i++)colonnade.push(110+i*86);
         colonnade.forEach((x,i)=>column(x,base,[250,262,170,262,240,120,262,262,200][i%9],40,[2,5,8].includes(i%9)));
         stone(colonnade[0]-30,base-262-34,colonnade[4]-colonnade[0]+60,22);
         stone(colonnade[6]-30,base-262-34,colonnade[7]-colonnade[6]+60,22);
@@ -689,7 +691,7 @@ const ruins={
             }
         }
         // Braziers: stone bowls on pedestals; their fire burns in animate().
-        const braziers=[[1000,base],[1530,base]];
+        const braziers=[[1170,base],[1530,base]];
         for(const [x,y] of braziers){
             stone(x-12,y-64,24,64);stone(x-20,y-10,40,10);
             c.fillStyle=gradient(c,x-30,0,x+30,0,[[0,'#d9a07a'],[1,'#5a3e4c']]);
@@ -722,7 +724,7 @@ const ruins={
             c.fillStyle='rgba(60,35,50,.35)';c.beginPath();c.ellipse(hx+10,hy+4,84,10,0,0,Math.PI*2);c.fill();
         }
         // Clay urns by the braziers and flowers along the old wall line.
-        for(const [x,y,s] of [[1050,F-26,1],[1080,F-26,.7],[1480,F-26,.9]]){
+        for(const [x,y,s] of [[1220,F-26,1],[1250,F-26,.7],[1480,F-26,.9]]){
             c.fillStyle=gradient(c,x-16*s,0,x+16*s,0,[[0,'#d48a5a'],[1,'#6a3a30']]);
             c.beginPath();c.ellipse(x,y-22*s,17*s,22*s,0,0,Math.PI*2);c.fill();
             c.fillRect(x-8*s,y-48*s,16*s,8*s);c.fillStyle='#3a2028';c.fillRect(x-9*s,y-50*s,18*s,3*s);
@@ -1118,7 +1120,8 @@ const utopia={
             c.strokeStyle='#f7fbff';c.lineWidth=5;
             for(let a=0;a<3;a++){const x=cx-w*.25+a*w*.25;c.beginPath();c.arc(x,base-6,16,Math.PI,0);c.stroke();}
         };
-        island(W*.12,300,3);island(W*.84,360,7);island(W*.5,200,11);
+        // The middle of the sea stays open behind the fighters.
+        island(W*.12,300,3);island(W*.84,360,7);
         // Floating isles with waterfalls pouring into the sea.
         const falls=[];
         for(const [x,y,w] of [[W*.33,120,150],[W*.68,96,180]]){
@@ -1234,7 +1237,7 @@ const utopia={
         // falls back in a tall splash.
         const whaleCycle=t%900;
         if(whaleCycle<140){
-            const p=whaleCycle/140,rise=Math.sin(Math.PI*Math.min(1,p*1.25)),wx=data.W*.58;
+            const p=whaleCycle/140,rise=Math.sin(Math.PI*Math.min(1,p*1.25)),wx=data.W*.76;
             const [px,py]=v.at(wx+p*30,far+34-rise*80),[,wy]=v.at(0,far+34),s=k*1.3;
             aboveWater(far+34,()=>{
                 c.save();c.translate(px,py);c.rotate(-1.35+p*1.9);

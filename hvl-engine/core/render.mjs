@@ -696,6 +696,7 @@ export function renderGame(canvas, cache){
             drawLayers(stage,false);
             if(art)animateStage(art,stageView,false);
         }
+        fx.haze(c,fxView);
         fx.stageBack(c,fxView);
         for(const assist of state.assists??[]){
             const spec=project.characters.find(character=>character.id===assist.id);
@@ -705,7 +706,7 @@ export function renderGame(canvas, cache){
         for(const [side,a] of fighters.entries()){
             const visualEffect=timedMoveEffect(a);
             const x=screenX(a.x),y=screenY(a.y);
-            fx.shadow(c,a,x,floor,zoom);
+            fx.shadow(c,a,x,floor,zoom,stage);
             if(a.flightUntil>state.tick)drawFlightWings(c,x,y,zoom,a.facing,a.spec.color,state.tick);
             if(a.formUntil>state.tick)drawAlterAura(c,x,y,zoom,a.facing,a.spec.color,state.tick,a.formUntil-state.tick);
             if(['veil','rush','motes'].includes(visualEffect?.effect.kind))drawMoveEffect(c,a,x,y,zoom,state.tick,visualEffect);
@@ -738,7 +739,7 @@ export function renderGame(canvas, cache){
                     }
                     if(flash[side]>=now)c.filter='brightness(2.6) saturate(.35)';
                     fx.fighter(c,fxView,ctx=>drawVisual(ctx,a.spec,stateName,age,a.facing,
-                        x+fx.shake(side,state,flash[side]>=now,zoom),y,zoom,look,fx.squash(a,view)));
+                        x+fx.shake(side,state,flash[side]>=now,zoom),y,zoom,look,fx.squash(a,view)),{x,zoom});
                     c.restore();
                 }
                 c.imageSmoothingEnabled=smoothing;
@@ -892,6 +893,7 @@ export function renderGame(canvas, cache){
         c.globalAlpha=1;c.globalCompositeOperation='source-over';
         fx.front(c,fxView);
         if(stageView)animateStage(art,stageView,true);
+        fx.foreground(c,fxView);
         drawLayers(stage,true);
         fx.post(c,fxView);
         // Every mode uses the same life bar and portrait; team modes stack

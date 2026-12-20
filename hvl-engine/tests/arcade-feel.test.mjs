@@ -206,3 +206,20 @@ test('Frozen Lake and Tidal Utopia are painted stages in blues and whites',()=>{
     for(const part of ['Aurora','shooting star','Glints across the ice','Cracks in the ice','Near snow drifts','frozen wooden pier'])assert(painters.includes(part),part);
     for(const part of ['Sea creatures leap','dolphin','manta','fish','humpback breaches','Fountain jets','Gulls wheel','Floating isles with waterfalls'])assert(painters.includes(part),part);
 });
+
+test('every painted map lights its fighters and has haze and a front layer',()=>{
+    const fx=read('../core/fx.mjs');
+    for(const part of ['function haze(c,view)','function foreground(c,view)','const FG_SHAPES={','light.keyAlpha>0','light.bounceAlpha>0','rimFrom'])assert(fx.includes(part),part);
+    for(const shape of ['grass','snow','marble','vent','crowd'])assert(fx.includes('    '+shape+'(g,dark,edge,i,t){'),shape);
+    assert(render.includes('fx.haze(c,fxView);'));
+    assert(render.includes('fx.foreground(c,fxView);'));
+    assert(render.includes('fx.shadow(c,a,x,floor,zoom,stage);'));
+    for(const id of ['night-rooftop','underground-arena','sunset-ruins','frozen-lake','tidal-utopia']){
+        const amb=project.stages.find(stage=>stage.id===id).ambience;
+        assert(amb,id+' ambience');
+        for(const key of ['rim','key','keyAlpha','bounce','shadow','haze','foreground'])assert(key in amb,id+' '+key);
+    }
+    // Heavy attacks leave a short smear; standing still breathes.
+    assert(fx.includes('(move.damage??0)>=80'));
+    assert(fx.includes("a.state==='idle'&&a.y>=0&&!a.reaction"));
+});
