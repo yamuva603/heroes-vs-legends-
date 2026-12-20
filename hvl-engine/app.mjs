@@ -9,6 +9,7 @@ import {assetReferences,auditAssets,mergePackageAssets,portablePackage,renameAss
 import {animationChecklist,animationRequirements,createFighterTemplate,qualityReport} from './core/content-tools.mjs';
 import {labLessons,makeCombatLab} from './combat-lab.mjs';
 import {createMenu} from './menu.mjs';
+import {restoreStageLighting} from './core/stage-painters.mjs';
 import {createMatchFlow,createArcadeRun,introCall} from './core/match-flow.mjs';
 import {createMatchScreens} from './match-screens.mjs';
 import {createMatchStats} from './core/match-stats.mjs';
@@ -170,6 +171,7 @@ function load(){
         // Retired stages leave saved projects and every default stage joins them.
         const defaultStages=[defaults.stage,...(defaults.stages??[])];
         const kept=[saved.stage,...(saved.stages??[])].filter(item=>item&&!RETIRED_STAGES.includes(item.id));
+        restoreStageLighting(kept,defaultStages);
         for(const item of defaultStages)if(!kept.some(other=>other.id===item.id))kept.push(structuredClone(item));
         saved.stage=kept.includes(saved.stage)?saved.stage:kept.find(item=>item.id===defaults.stage.id)??kept[0];
         saved.stages=kept.filter(item=>item!==saved.stage);

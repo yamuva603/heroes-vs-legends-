@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {AUDIENCE_LOOKS,recolorPixel,pixelPart,toHsl,toRgb,personLook} from '../core/audience-looks.mjs';
-import {STAGE_PAINTERS} from '../core/stage-painters.mjs';
+import {STAGE_PAINTERS,restoreStageLighting} from '../core/stage-painters.mjs';
 import {withPulseTuning,tunePulseforge} from '../pulse-tuning.mjs';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
@@ -205,6 +205,21 @@ test('Frozen Lake and Tidal Utopia are painted stages in blues and whites',()=>{
     const painters=read('../core/stage-painters.mjs');
     for(const part of ['Aurora','shooting star','Glints across the ice','Cracks in the ice','Near snow drifts','frozen wooden pier'])assert(painters.includes(part),part);
     for(const part of ['Sea creatures leap','dolphin','manta','fish','humpback breaches','Fountain jets','Gulls wheel','Floating isles with waterfalls'])assert(painters.includes(part),part);
+});
+
+test('old map saves inherit lighting while custom backdrops and edits survive',()=>{
+    const saved=structuredClone(project.stages);
+    for(const stage of saved)delete stage.ambience;
+    saved[0].ambience={rim:'#aa3311',reflection:0};
+    const changed={...saved[1],backdrop:{painter:'custom'}};
+    restoreStageLighting([...saved,changed],project.stages);
+    assert.equal(changed.ambience,undefined);
+    assert.equal(saved[0].ambience.rim,'#aa3311');
+    assert.equal(saved[0].ambience.reflection,0);
+    for(const [i,stage] of saved.entries()){
+        assert.equal(stage.ambience.foreground,project.stages[i].ambience.foreground);
+        assert.notEqual(stage.ambience.rimFrom,project.stages[i].ambience.rimFrom);
+    }
 });
 
 test('every painted map lights its fighters and has haze and a front layer',()=>{

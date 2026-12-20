@@ -13,6 +13,18 @@
 // sides, and a height that keeps the picture close to its true shape at the
 // usual zoom.
 export const PAINTED_HEIGHT=600;
+
+// Older Studio saves have the painter but no lighting. Only fill missing
+// lighting settings on the original backdrop, preserving custom maps.
+export function restoreStageLighting(stages,defaults){
+    for(const stage of stages){
+        const painter=stage.backdrop?.painter;
+        if(!painter)continue;
+        const bundled=defaults.find(s=>s.id===stage.id&&s.backdrop?.painter===painter);
+        if(!bundled?.ambience)continue;
+        stage.ambience={...structuredClone(bundled.ambience),...stage.ambience};
+    }
+}
 export function paintedSize(stage){
     return [Math.round(stage.width+2*(stage.backdrop?.bleed??0)),PAINTED_HEIGHT];
 }

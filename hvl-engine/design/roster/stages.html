@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../../">
+<title>Stage lighting · Myths &amp; Mayhem</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px system-ui;color:#edf2ff;background:#101321;margin:0 auto;padding:18px;max-width:1640px}
+header,nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header{justify-content:space-between;margin-bottom:12px}
+h1{margin:0;font-size:21px}
+select,button{background:#202941;color:inherit;border:1px solid #49577a;padding:8px;font:inherit;border-radius:6px;cursor:pointer}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px}
+figure{margin:0}
+canvas{width:100%;display:block}
+figcaption{font-weight:650;margin-bottom:6px;color:#bacdf0}
+@media(max-width:720px){main{grid-template-columns:1fr}}
+</style>
+<header><h1>Stage lighting</h1><nav>
+<select aria-label="Left fighter"></select><select aria-label="Right fighter"></select>
+<select aria-label="Pose"><option>Standing</option><option>Crouching</option><option>Heavy punch</option><option>Ascension &amp; sword toss</option><option>Close range</option></select>
+<button>Swap sides</button>
+</nav></header>
+<main></main>
+<script type="module">
+import {createMatch} from './core/engine.mjs';
+import {assetCache,renderGame,preloadFighter} from './core/render.mjs';
+import {withMediumNormals} from './core/medium-normals.mjs';
+const project=withMediumNormals(await (await fetch('project.json')).json());
+const [left,right,pose]=document.querySelectorAll('select');
+for(const select of [left,right])for(const c of project.characters)select.add(new Option(c.name,c.id));
+left.value='astrid';right.value='lion-blade';
+const stages=[...project.stages,project.stage];
+const views=stages.map(stage=>{
+    const figure=document.createElement('figure'),title=document.createElement('figcaption');
+    title.textContent=stage.name;
+    const canvas=document.createElement('canvas');
+    canvas.width=960;canvas.height=540;
+    figure.append(title,canvas);document.querySelector('main').append(figure);
+    return canvas;
+});
+const pending=new Set(),cache=assetCache(()=>{
+    const image=new Image();
+    pending.add(image);
+    image.onload=image.onerror=()=>{pending.delete(image);if(!pending.size)requestAnimationFrame(render)};
+    return image;
+});
+function render(){
+    const ids=[left.value,right.value];
+    for(const spec of project.characters)if(ids.includes(spec.id))preloadFighter(spec,cache);
+    stages.forEach((stage,i)=>{
+        const game=createMatch(project,{ids,stageId:stage.id});
+        const [a,b]=game.state.fighters;
+        if(pose.selectedIndex!==4){a.x=stage.width/2-159;b.x=a.x+318}
+        for(let tick=0;tick<48;tick++){
+            const inputs=[a,b].map(actor=>{
+                if(pose.selectedIndex===1)return {down:true};
+                if(pose.selectedIndex===2&&tick===47-actor.spec.moves.hp.startup)return {press:['hp']};
+                if(pose.selectedIndex===3){
+                    if(actor.spec.id==='astrid'&&tick===0)return {press:['signature']};
+                    if(actor.spec.id==='lion-blade'&&tick===29)return {press:['special']};
+                }
+                return {};
+            });
+            game.step(...inputs);
+        }
+        renderGame(views[i],cache)(game.state,false,project);
+    });
+}
+for(const select of [left,right,pose])select.onchange=render;
+document.querySelector('button').onclick=()=>{[left.value,right.value]=[right.value,left.value];render()};
+render();
+</script>
+</html>

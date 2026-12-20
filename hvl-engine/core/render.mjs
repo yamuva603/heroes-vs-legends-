@@ -710,8 +710,11 @@ export function renderGame(canvas, cache){
         fx.stageBack(c,fxView);
         for(const assist of state.assists??[]){
             const spec=project.characters.find(character=>character.id===assist.id);
-            if(spec)drawVisual(c,spec,assist.state,assist.age,assist.facing,
-                screenX(assist.x),screenY(assist.y),zoom,cache);
+            if(!spec)continue;
+            const x=screenX(assist.x),y=screenY(assist.y);
+            fx.shadow(c,{spec,y:assist.y},x,floor,zoom,stage);
+            fx.fighter(c,fxView,ctx=>drawVisual(ctx,spec,assist.state,assist.age,assist.facing,
+                x,y,zoom,cache),{x,zoom,grounded:assist.y===0});
         }
         for(const [side,a] of fighters.entries()){
             const visualEffect=timedMoveEffect(a);
@@ -749,7 +752,7 @@ export function renderGame(canvas, cache){
                     }
                     if(flash[side]>=now)c.filter='brightness(2.6) saturate(.35)';
                     fx.fighter(c,fxView,ctx=>drawVisual(ctx,a.spec,stateName,age,a.facing,
-                        x+fx.shake(side,state,flash[side]>=now,zoom),y,zoom,look,fx.squash(a,view)),{x,zoom});
+                        x+fx.shake(side,state,flash[side]>=now,zoom),y,zoom,look,fx.squash(a,view)),{x,zoom,grounded:a.y===0});
                     c.restore();
                 }
                 c.imageSmoothingEnabled=smoothing;
@@ -795,10 +798,10 @@ export function renderGame(canvas, cache){
             // show as a glowing blob in additive blending.
             if(sample&&p.spec.pursuit){
                 // A physical weapon needs opaque steel even against a bright stage.
-                const frame=sample.frame;
+                const frame=sample.frame,x=screenX(p.x);
                 c.save();c.globalCompositeOperation='source-over';
-                if(cache(frame.image))sprite(c,frame,screenX(p.x),screenY(p.y),p.facing,
-                    [zoom*(frame.scaleX??1),zoom*(frame.scaleY??1)],cache,undefined,true);
+                if(cache(frame.image))fx.fighter(c,fxView,ctx=>sprite(ctx,frame,x,screenY(p.y),p.facing,
+                    [zoom*(frame.scaleX??1),zoom*(frame.scaleY??1)],cache,undefined,true),{x,zoom});
                 c.restore();
             }else if(sample){if(cache(sample.frame.image))sprite(c,sample.frame,screenX(p.x),screenY(p.y),p.facing,zoom,cache);}
             else if(p.spec.appearance==='arcane-blast'){

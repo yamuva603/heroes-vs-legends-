@@ -220,18 +220,30 @@ export function createFx(){
         c.restore();
     }
 
-    // A soft shadow plus a darker contact core right under the feet, tinted
-    // with the stage's shadow colour so it sits in that scene's light.
+    // Broad ambient shadow. The boot contacts below follow the actual pose.
     function shadow(c,a,x,floor,zoom,stage=null){
-        const height=Math.max(0,-a.y),fade=Math.max(.25,1-height/220),w=a.spec.push*zoom*(1.25-.45*(1-fade));
+        const height=Math.max(0,-a.y),fade=Math.max(.25,1-height/220);
+        const w=a.spec.push*zoom*(1.4+1.3*fade);
         const tone=hexRgb(lighting(stage??{}).shadow);
-        const g=c.createRadialGradient(x,floor+3,1,x,floor+3,w);
-        g.addColorStop(0,`rgba(${tone},${(.55*fade).toFixed(3)})`);g.addColorStop(.7,`rgba(${tone},${(.28*fade).toFixed(3)})`);g.addColorStop(1,`rgba(${tone},0)`);
-        c.save();c.fillStyle=g;c.beginPath();c.ellipse(x,floor+3,w,w*.22,0,0,Math.PI*2);c.fill();
-        if(height<40){
-            const core=1-height/40;
-            c.globalAlpha=.5*core;c.fillStyle=`rgb(${tone})`;
-            c.beginPath();c.ellipse(x,floor+2,w*.55,w*.09,0,0,Math.PI*2);c.fill();
+        c.save();c.translate(x,floor+2);c.scale(1,.14);
+        const g=c.createRadialGradient(0,0,0,0,0,w);
+        g.addColorStop(0,`rgba(${tone},${.39*fade})`);
+        g.addColorStop(.7,`rgba(${tone},${.23*fade})`);
+        g.addColorStop(1,`rgba(${tone},0)`);
+        c.fillStyle=g;c.fillRect(-w,-w,2*w,2*w);c.restore();
+    }
+
+    // Project the bottom of the already posed silhouette onto the ground.
+    // One small reusable strip handles wide stances, steps and knockdowns.
+    function contactShadow(c,body,W,floor,zoom,tone){
+        const strip=layer('contact',W,8),g=strip.ctx;
+        g.globalCompositeOperation='source-over';g.clearRect(0,0,W,8);
+        g.drawImage(body.canvas,0,floor-10*zoom,W,11*zoom,0,0,W,8);
+        g.globalCompositeOperation='source-in';g.fillStyle=tone;g.fillRect(0,0,W,8);
+        c.save();c.filter='none';c.translate(0,floor-1);c.scale(1,-1);
+        for(const [dx,opacity] of [[-3,.14],[3,.14],[0,.45]]){
+            c.globalAlpha=opacity;
+            c.drawImage(strip.canvas,dx*zoom,-5*zoom,W,5*zoom);
         }
         c.restore();
     }
@@ -299,6 +311,7 @@ export function createFx(){
             mirror.ctx.globalCompositeOperation='destination-out';mirror.ctx.fillStyle='#000';mirror.ctx.fillRect(0,0,W,Math.ceil(floor));
             c.save();c.filter='none';c.globalAlpha=light.reflection;c.drawImage(mirror.canvas,0,0);c.restore();
         }
+        if(at?.grounded)contactShadow(c,body,W,floor,at.zoom,light.shadow);
         // Rim: silhouette pixels whose neighbour toward the light is empty.
         // rimFrom points from the fighter toward the light; rimWidth is in
         // stage pixels, so the rim keeps its size as the camera zooms.
@@ -375,6 +388,14 @@ export function createFx(){
                 const clear=g.createRadialGradient(0,0,0,0,0,230);
                 clear.addColorStop(0,'rgba(0,0,0,1)');clear.addColorStop(.62,'rgba(0,0,0,1)');clear.addColorStop(1,'rgba(0,0,0,0)');
                 g.fillStyle=clear;g.fillRect(-230,-230,460,460);g.restore();
+            }
+            // Preserve low attacks as the taller scenery scrolls past the fighters.
+            for(const actor of state.fighters){
+                const cx=screenX(actor.x),cy=view.floor-10*zoom;
+                g.save();g.translate(cx,cy);g.scale(zoom,zoom*.6);
+                const clear=g.createRadialGradient(0,0,48,0,0,132);
+                clear.addColorStop(0,'#000');clear.addColorStop(1,'#0000');
+                g.fillStyle=clear;g.fillRect(-132,-132,264,264);g.restore();
             }
             g.restore();
         }
