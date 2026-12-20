@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
+import {buildAlterSpec} from '../core/alter-form.mjs';
+import {visualPose} from '../core/render.mjs';
 import {createMatch, animationFrame, validate, BUTTONS} from '../core/engine.mjs';
 import {addMediumNormals, withMediumNormals} from '../core/medium-normals.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const app=readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
-const roster=['guy','pulseforge-reactor','vera-strike','astrid','synth-dual-saber','arcane-katana-mage'];
+const roster=project.characters.map(c=>c.id);
 const MEDIUMS=['mp','mk','crouch-mp','crouch-mk','air-mp','air-mk'];
 const states=(id,steps,ticks=40)=>{
     const match=createMatch(project,{ids:[id,'guy'],stageId:'tokyo-station'}),seen=[];
@@ -50,14 +52,49 @@ test('a medium sits between its light and heavy and never launches or knocks dow
     }
 });
 
-test('the medium hits on its contact drawing',()=>{
+test('every posture has six different strikes on every active tick, including Crimson Alter',()=>{
     const six=withMediumNormals(project);
-    for(const id of ['synth-dual-saber','arcane-katana-mage']){
-        const spec=six.characters.find(character=>character.id===id);
-        for(const move of MEDIUMS){
-            const {startup,active}=spec.moves[move];
-            for(let age=startup;age<startup+active;age++)
-                assert.match(animationFrame(spec.animations[move],age).frame.image,/-contact(-\d)?\.png$/,`${id} ${move} at ${age}`);
+    const red=buildAlterSpec(six.characters.find(c=>c.alterForm));
+    for(const spec of [...six.characters,red])for(const prefix of ['','crouch-','air-']){
+        const seen=new Set();
+        for(const button of BUTTONS.slice(0,6)){
+            const id=prefix+button,label=spec.id+' '+id;
+            const {startup,active,recovery}=spec.moves[id],clip=spec.animations[id];
+            assert.equal(clip.frames.reduce((n,f)=>n+f.ticks,0),startup+active+recovery,label);
+            const contact=animationFrame(clip,startup).frame;
+            const key=JSON.stringify([contact.image,contact.crop]);
+            assert.ok(!seen.has(key),label+' duplicate '+key);
+            seen.add(key);
+            assert.ok(existsSync(new URL('../'+contact.image,import.meta.url)),contact.image);
+            if(spec===red)assert.ok(contact.image.startsWith('assets/b/alter/'),label);
+            for(let age=startup;age<startup+active;age++)for(const facing of [-1,1]){
+                const pose=visualPose(spec,id,age,facing);
+                const frame=pose.sample.frame;
+                assert.equal(pose.facing,facing,label);
+                assert.equal(JSON.stringify([frame.image,frame.crop]),key,label+' tick '+age);
+                if(MEDIUMS.includes(id)){
+                    assert.equal(frame.pose,'normal-'+id,label);
+                    assert.equal(frame.phase,'contact',label);
+                    assert.equal(frame.scaleX,frame.scaleY,label);
+                    assert.deepEqual(frame.anchor,spec.animations.idle.frames[0].anchor,label);
+                }
+            }
+        }
+    }
+});
+
+test('all six buttons start the correct move from standing, crouch and jump in both directions',()=>{
+    const six=withMediumNormals(project);
+    for(const id of roster)for(const facing of [-1,1])for(const prefix of ['','crouch-','air-']){
+        for(const button of BUTTONS.slice(0,6)){
+            const game=createMatch(six,{ids:[id,'guy']});
+            const [a,b]=game.state.fighters;
+            a.x=720;b.x=720+facing*135;
+            game.step();
+            if(prefix==='air-')a.y=-80;
+            game.step({press:[button],down:prefix==='crouch-'});
+            assert.equal(a.facing,facing,id);
+            assert.equal(a.state,prefix+button,id+' '+prefix+button);
         }
     }
 });

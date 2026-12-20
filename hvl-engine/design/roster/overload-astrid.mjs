@@ -3,6 +3,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {validate} from '../../core/engine.mjs';
+import {registerNormals} from './normals.mjs';
 const file=new URL('../../project.json',import.meta.url);
 const project=JSON.parse(readFileSync(file));
 const overload=project.characters.find(c=>c.id==='overload');
@@ -142,5 +143,6 @@ const shared={
         'seraph-pillar':'low rise pillar ascend hover ready','starfall-dive':'jump plunge low'
     });
 }
+registerNormals(project);
 validate(project);
 writeFileSync(file,JSON.stringify(project)+'\n');

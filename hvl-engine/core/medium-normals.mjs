@@ -1,8 +1,8 @@
 // Medium punch (MP) and medium kick (MK) for the six-button layout.
 // A fighter that draws its own mp / mk moves keeps them. Otherwise each medium
 // sits between that fighter's light and heavy: timing, damage, stun and push are
-// averaged, and it reuses the heavy's drawings (and so its hitbox) on a faster
-// clock. It never launches or knocks down. Light attacks chain into the medium on
+// averaged. Built-ins use authored strike art. Imports without that art fall
+// back to a retimed heavy. Mediums never launch or knock down. Lights chain on
 // hit and the medium chains into the heavy, then into whatever the heavy cancels into.
 
 export const MEDIUM_BUTTONS=[['mp','lp','hp','Punch'],['mk','lk','hk','Kick']];
@@ -35,6 +35,48 @@ export function retimeClip(clip,from,to){
     return {...clone(clip),frames};
 }
 
+// Keep collision data on its original clock. Split a cel at phase boundaries
+// if needed so a contact drawing never leaks into startup or recovery.
+const drawingFields=['image','pose','crop','offset','anchor','scaleX','scaleY','layers'];
+function drawNormal(clip,move,art,lead,load,release){
+    const {startup:s,active:a,recovery:r}=move;
+    const contactEnd=s+a,frames=[];
+    const prep=load?Math.min(2,Math.floor(s/2)):0;
+    const settle=release?Math.min(3,Math.floor(r/2)):0;
+    let tick=0;
+    for(const source of clip.frames){
+        const end=tick+source.ticks;
+        while(tick<end){
+            const next=Math.min(end,...[prep,s,contactEnd,contactEnd+settle].filter(t=>t>tick));
+            const phase=tick<s?'startup':tick<contactEnd?'contact':'recovery';
+            const drawing=phase==='contact'?art:tick<prep?lead:tick<s?load:tick<contactEnd+settle?release:null;
+            const frame={...source,ticks:next-tick,phase};
+            if(drawing){
+                for(const key of drawingFields){
+                    if(drawing[key]===undefined)delete frame[key];
+                    else frame[key]=drawing[key];
+                }
+            }
+            frames.push(frame);
+            tick=next;
+        }
+    }
+    return {...clip,frames};
+}
+
+function mediumAnimation(character,prefix,button,lightButton,heavyButton,heavy,medium){
+    const {animations,normalArt}=character;
+    const clip=retimeClip(animations[prefix+heavyButton],heavy,medium);
+    const art=normalArt?.[prefix+button];
+    if(!clip||!art)return clip;
+    const light=animations[prefix+lightButton].frames;
+    // Draw through the chamber, strike, then recoil before returning to guard.
+    let tick=0;
+    const windup=clip.frames.find(f=>(tick+=f.ticks)>=medium.startup);
+    const chamber=prefix===''&&button==='mp'&&normalArt.load?normalArt.load:windup;
+    return drawNormal(clip,medium,art,light[0],chamber,light.at(-1));
+}
+
 // Adds the missing mediums to one character, in place. Returns the ids added.
 export function addMediumNormals(character){
     const moves=character.moves??{},animations=character.animations??{},added=[];
@@ -63,21 +105,26 @@ export function addMediumNormals(character){
             light.cancelRules.push({on:'hit',to:button});
         if(Array.isArray(light?.cancel)&&!light.cancel.includes(button))light.cancel.push(button);
         moves[id]=medium;
-        const clip=retimeClip(animations[prefix+heavyButton],heavy,medium);
+        const clip=mediumAnimation(character,prefix,button,lightButton,heavyButton,heavy,medium);
         if(clip&&!animations[id])animations[id]=clip;
         if(character.animationRequirements&&animations[id]&&!character.animationRequirements[id])
             character.animationRequirements[id]={frames:animations[id].frames.length,placeholder:false};
         added.push(id);
+    }
+    for(const [id,art] of Object.entries(character.normalArt??{})){
+        if(!moves[id]||!animations[id]||!/^(air-|crouch-)?[lh][pk]$/.test(id))continue;
+        animations[id]=drawNormal(animations[id],moves[id],art);
     }
     return added;
 }
 
 // A copy of the project in which every character has its mediums.
 export function withMediumNormals(project){
-    if(!project?.characters?.some(character=>character.moves&&
-        MEDIUM_BUTTONS.some(([button])=>!character.moves[button])))return project;
+    const missing=character=>character.moves&&MEDIUM_BUTTONS.some(([button,,heavy])=>
+        POSTURES.some(([prefix])=>character.moves[prefix+heavy]&&!character.moves[prefix+button]));
+    if(!project?.characters?.some(missing))return project;
     const copy={...project,characters:project.characters.map(character=>{
-        if(!character.moves||MEDIUM_BUTTONS.every(([button])=>character.moves[button]))return character;
+        if(!missing(character))return character;
         const next=clone(character);addMediumNormals(next);return next;
     })};
     return copy;

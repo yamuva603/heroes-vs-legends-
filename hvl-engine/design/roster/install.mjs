@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {validate} from '../../core/engine.mjs';
+import {registerNormals} from './normals.mjs';
 const path=new URL('../../project.json',import.meta.url);
 const project=JSON.parse(fs.readFileSync(path,'utf8'));
 const b=project.characters.find(f=>f.id==='arcane-katana-mage');
@@ -132,5 +133,6 @@ const lionMap={...common,hp:'breath lift wind-up downswing impact finish recover
 wire(lion,makeLion(),lionMap);
 project.characters=project.characters.filter(f=>!['pulseforge','velastrike','volt',lion.id].includes(f.id));
 project.characters.push(lion);
+registerNormals(project);
 validate(project);
 fs.writeFileSync(path,JSON.stringify(project)+'\n');

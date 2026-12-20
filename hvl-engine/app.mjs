@@ -54,7 +54,16 @@ function load(){
             !source.startsWith('data:')&&!source.startsWith('asset:')&&!shippedArt.has(source));
         saved.characters=saved.characters.map(fighter=>{
             const bundled=defaults.characters.find(character=>character.id===fighter.id);
-            return bundled&&staleArt(fighter)?structuredClone(bundled):fighter;
+            if(bundled&&staleArt(fighter))return structuredClone(bundled);
+            if(bundled?.normalArt&&!fighter.normalArt){
+                fighter.normalArt=structuredClone(bundled.normalArt);
+                if(fighter.alterForm&&bundled.alterForm){
+                    fighter.alterForm.poses??={};
+                    for(const {pose} of Object.values(fighter.normalArt))
+                        fighter.alterForm.poses[pose]=structuredClone(bundled.alterForm.poses[pose]);
+                }
+            }
+            return fighter;
         });
         if(!saved.characters.some(character=>character.id==='guy')){
             saved.characters.push(structuredClone(defaults.characters.find(character=>character.id==='guy')));

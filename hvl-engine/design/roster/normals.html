@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../../">
+<title>Normal attacks · Myths &amp; Mayhem</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:16px;max-width:1550px;background:#101323;color:#e8ecff;font:14px system-ui}
+header,nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px}header{justify-content:space-between;position:sticky;top:0;background:#101323;padding:8px 0;z-index:1}
+h1{margin:0;font-size:19px}button,select{font:inherit;background:#222a43;color:inherit;border:1px solid #455277;padding:7px 11px;border-radius:5px;cursor:pointer}
+button[aria-pressed=true]{background:#aefbea;color:#101323}
+section{display:grid;grid-template-columns:repeat(6,1fr);text-align:center;align-items:end}
+h2{font-size:13px;letter-spacing:1.5px;color:#aefbea;margin:8px 0 0}
+figure{margin:0;min-width:0;background:linear-gradient(#191e32,#303859);border-bottom:1px solid #68719b}
+canvas{width:100%;display:block}figcaption{font-weight:700;font-size:12px;padding:5px 0;background:#181d30}
+</style>
+<header>
+<h1>Normal attacks</h1>
+<nav>
+<select aria-label="Fighter" id="who"><option value="all">All fighters</option></select>
+<select aria-label="Stance" id="stance"><option value="">Standing</option><option value="crouch-">Crouching</option><option value="air-">Airborne</option></select>
+<button id="flip" aria-pressed="false">Face left</button>
+<button id="play" aria-pressed="false">Slow motion</button>
+</nav>
+</header>
+<main>Loading fighters…</main>
+<script type="module">
+import {withMediumNormals} from './core/medium-normals.mjs';
+import {buildAlterSpec} from './core/alter-form.mjs';
+import {drawVisual,assetCache,preloadFighter} from './core/render.mjs';
+const {characters}=withMediumNormals(await (await fetch('project.json')).json());
+const base=characters.find(c=>c.alterForm);
+characters.splice(characters.indexOf(base)+1,0,buildAlterSpec(base));
+const [who,stance,flip,play,main]=['#who','#stance','#flip','#play','main'].map(q=>document.querySelector(q));
+const name=c=>c.alterOf?c.name+' · '+c.formName:c.name;
+const cache=assetCache(),cells=[];
+characters.forEach((c,i)=>{who.add(new Option(name(c),i));preloadFighter(c,cache)});
+function layout(){
+    main.replaceChildren();
+    cells.length=0;
+    characters.forEach((c,i)=>{
+        if(who.value!=='all'&&Number(who.value)!==i)return;
+        const h=document.createElement('h2'),section=document.createElement('section');
+        h.textContent=name(c);
+        main.append(h,section);
+        for(const b of ['lp','mp','hp','lk','mk','hk']){
+            const state=stance.value+b,fig=document.createElement('figure'),can=document.createElement('canvas');
+            const caption=document.createElement('figcaption');
+            caption.textContent=b.toUpperCase();
+            can.width=320;can.height=212;
+            fig.append(can,caption);section.append(fig);
+            cells.push({ctx:can.getContext('2d'),c,state});
+        }
+    });
+}
+let pending;
+function redraw(){
+    cancelAnimationFrame(pending);
+    pending=requestAnimationFrame(paint);
+}
+function paint(time){
+    const facing=flip.ariaPressed==='true'?-1:1;
+    for(const {ctx,c,state} of cells){
+        const move=c.moves[state];
+        const tick=play.ariaPressed==='true'?Math.floor(time/65)%42:move.startup;
+        ctx.clearRect(0,0,320,212);
+        ctx.fillStyle='#7184a7';ctx.fillRect(0,190,320,1);
+        drawVisual(ctx,c,state,tick,facing,160-24*facing,190,.92,cache);
+    }
+    if(play.ariaPressed==='true'||cells.some(({c,state})=>c.animations[state].frames.some(f=>cache.status(f.image)==='loading')))
+        redraw();
+}
+who.onchange=stance.onchange=()=>{layout();redraw()};
+for(const b of [play,flip])b.onclick=()=>{
+    b.ariaPressed=String(b.ariaPressed!=='true');
+    redraw();
+};
+layout();redraw();
+</script>
+</html>

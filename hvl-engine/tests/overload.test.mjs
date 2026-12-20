@@ -22,7 +22,7 @@ test('Overload has one scale, one anchor and every active tick shows contact in 
             assert.equal(pose.facing,facing);
             assert.deepEqual(pose.scale,[1,1]);
             assert.deepEqual(f.anchor,[220,280]);
-            assert.match(f.image,/^assets\/overload\/(arcade-(pair|return|windup)|footwork|mobility|specials|technique|strikes)\.png$/);
+            assert.match(f.image,/^assets\/overload\/(arcade-(pair|return|windup)|footwork|mobility|specials|technique|strikes|normals|armed)\.png$/);
             assert.ok(f.scaleX>0&&f.scaleX===f.scaleY&&f.crop&&f.offset&&f.pose);
             if(m)assert.equal(f.phase==='contact',age>=m.startup&&age<m.startup+m.active,name);
         }
