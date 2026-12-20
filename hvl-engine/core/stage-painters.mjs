@@ -59,7 +59,9 @@ function floorLines(c,W,H,F,color,alpha,across=7,fan=30){
 // ---------------------------------------------------------------- Rooftop
 // A wet city rooftop at night: neon skyline, water tank, stair shed, string
 // lights; rain, blinking antennas and flickering signs move.
+const SIGN_FONT='900 16px "Arial Black","Segoe UI Black",system-ui,sans-serif';
 const rooftop={
+    finish:{levels:24,grain:3},
     paint(c,W,H,F){
         const rnd=random(41);
         c.fillStyle=gradient(c,0,0,0,F,[[0,'#060818'],[.42,'#171037'],[.78,'#45204f'],[1,'#7c3463']]);
@@ -118,12 +120,13 @@ const rooftop={
         c.textAlign='center';c.textBaseline='middle';
         signs.forEach((sign,i)=>{
             const color=colors[i%colors.length],text=words[i%words.length];
-            sign.push(color);
-            c.font='bold 17px system-ui,sans-serif';
-            const w=c.measureText(text).width+16;
-            c.fillStyle='rgba(10,6,20,.85)';c.fillRect(sign[0]-w/2,sign[1]-13,w,26);
+            // The lettering is drawn in animate(), over the pixel finish, so it stays readable.
+            c.font=SIGN_FONT;
+            const w=c.measureText(text).width+18;
+            sign.push(color,text,w);
+            c.fillStyle='rgba(10,6,20,.85)';c.fillRect(sign[0]-w/2,sign[1]-14,w,28);
             c.save();c.shadowColor=color;c.shadowBlur=14;c.strokeStyle=color;c.lineWidth=2;
-            c.strokeRect(sign[0]-w/2+2,sign[1]-11,w-4,22);c.fillStyle='#fff3fb';c.fillText(text,sign[0],sign[1]+1);c.restore();
+            c.strokeRect(sign[0]-w/2+2,sign[1]-12,w-4,24);c.restore();
             glow(c,sign[0],sign[1],70,color,.35);
         });
         // An elevated railway crosses the middle distance; trains run on it.
@@ -248,11 +251,13 @@ const rooftop={
             data.antennas.forEach(([x,y,phase])=>{
                 if((t+phase)%90<45){const [sx,sy]=v.at(x,y);glow(c,sx,sy,10*v.k,'rgba(255,40,40,.9)');c.fillStyle='#ff5a5a';c.fillRect(sx-1,sy-1,3,3);}
             });
-            data.signs.forEach(([x,y,color],i)=>{
-                const [sx,sy]=v.at(x,y);
+            data.signs.forEach(([x,y,color,text,w],i)=>{
+                const [sx,sy]=v.at(x,y),k=v.k;
                 // One sign stutters now and then, the rest breathe.
-                if(i%4===1&&hash(Math.floor(t/4)+i)<.12){c.fillStyle='rgba(8,4,16,.75)';c.fillRect(sx-40*v.k,sy-14*v.k,80*v.k,28*v.k);return;}
-                glow(c,sx,sy,60*v.k,color,.12+.08*Math.sin(t*.05+i));
+                if(i%4===1&&hash(Math.floor(t/4)+i)<.12){c.fillStyle='rgba(8,4,16,.75)';c.fillRect(sx-w/2*k,sy-14*k,w*k,28*k);return;}
+                glow(c,sx,sy,60*k,color,.12+.08*Math.sin(t*.05+i));
+                c.save();c.font=SIGN_FONT.replace(/\d+px/,Math.round(16*k)+'px');c.textAlign='center';c.textBaseline='middle';
+                c.shadowColor=color;c.shadowBlur=8*k;c.fillStyle='#fff3fb';c.fillText(text,sx,sy+1*k);c.restore();
             });
             data.bulbs.forEach(([x,y],i)=>{if(hash(i+Math.floor(t/20))<.08)return;const [sx,sy]=v.at(x,y);glow(c,sx,sy,7*v.k,'rgba(255,220,150,.9)',.5);});
             // The tower blinks and its deck lights shimmer.
@@ -378,6 +383,7 @@ const rooftop={
 // a chain-link fence, a red FIGHT NIGHT sign and a padded barrier. The crowd is
 // the stage's audience (Tokyo Station's people); lamps sway and smoke drifts.
 const arena={
+    finish:{levels:24,grain:3},
     paint(c,W,H,F){
         const rnd=random(77);
         c.fillStyle=gradient(c,0,0,0,F,[[0,'#0b0a0e'],[.5,'#1b171d'],[1,'#2a2224']]);c.fillRect(0,0,W,F);
@@ -396,7 +402,8 @@ const arena={
         }
         // Red neon sign.
         c.textAlign='center';c.textBaseline='middle';c.font='bold 34px system-ui,sans-serif';
-        const sign=[W/2,112];
+        // Low enough to clear the round markers under the timer.
+        const sign=[W/2,176];
         c.fillStyle='#120608';c.fillRect(sign[0]-170,sign[1]-30,340,60);
         c.save();c.shadowColor='#ff2a3a';c.shadowBlur=22;c.fillStyle='#ffd6da';c.fillText('FIGHT  NIGHT',...sign);
         c.strokeStyle='#ff3a4a';c.lineWidth=3;c.strokeRect(sign[0]-162,sign[1]-24,324,48);c.restore();
@@ -415,12 +422,14 @@ const arena={
         c.fillStyle='#1a1418';for(let x=60;x<W;x+=210)c.fillRect(x,52,10,22);
         // Lamps: cables and shades; the light itself moves.
         const lamps=[];
-        for(const x of [W*.17,W*.39,W*.61,W*.83]){
+        // The inner pair hangs under the middle of the odds and purse boards.
+        for(const x of [W/2-660,W/2-300,W/2+300,W/2+660]){
             lamps.push([x,150]);
             c.strokeStyle='#050405';c.lineWidth=2;c.beginPath();c.moveTo(x,44);c.lineTo(x,138);c.stroke();
         }
         // Odds and purse boards hang from the beams; their numbers change in animate().
-        const boards=[[380,66,240,64,'ODDS'],[W-620,66,240,64,'PURSE']];
+        // Close enough to the middle that their numbers are on screen at the start.
+        const boards=[[W/2-420,66,240,64,'ODDS'],[W/2+180,66,240,64,'PURSE']];
         for(const [x,y,w,h,label] of boards){
             c.strokeStyle='#050405';c.lineWidth=2;c.beginPath();c.moveTo(x+20,44);c.lineTo(x+20,y);c.moveTo(x+w-20,44);c.lineTo(x+w-20,y);c.stroke();
             c.fillStyle='#0c0a0e';c.fillRect(x-6,y-6,w+12,h+12);c.fillStyle='#1a0606';c.fillRect(x,y,w,h);
@@ -633,7 +642,9 @@ const ruins={
         c.beginPath();c.moveTo(hill[0]-66,hill[1]-48);c.lineTo(hill[0],hill[1]-74);c.lineTo(hill[0]+66,hill[1]-48);c.closePath();c.fill();
         c.fillStyle=gradient(c,0,F-200,0,F,[[0,'rgba(255,180,120,0)'],[1,'rgba(255,170,110,.5)']]);c.fillRect(0,F-200,W,200);
         // A waterfall spills off a cliff behind the arena floor.
-        const fall=[721,F-262,24,F-96];
+        // Clear of the last column (x 692-732), so it reads as falling water and
+        // not a white strip stuck to the stone.
+        const fall=[772,F-262,24,F-96];
         // Seen through the colonnade: a far cliff in the mountains' colours.
         c.fillStyle='#4c3360';c.beginPath();c.moveTo(600,F-90);c.lineTo(640,F-190);c.lineTo(690,F-262);c.lineTo(770,F-276);c.lineTo(820,F-220);c.lineTo(880,F-90);c.closePath();c.fill();
         c.fillStyle='#6b4a78';c.beginPath();c.moveTo(690,F-262);c.lineTo(770,F-276);c.lineTo(764,F-262);c.lineTo(700,F-254);c.closePath();c.fill();
@@ -1288,14 +1299,16 @@ export const TITLE_SCENE={id:'tidal-utopia',name:'Tidal Utopia',width:1560,backd
 // smoothing. Transparent overlays get hard pixel edges.
 export const PIXEL_SIZE=4,PALETTE_LEVELS=14;
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
-function pixelate(src,size=PIXEL_SIZE,levels=PALETTE_LEVELS,crispAlpha=false){
+// Dark stages can ask for finer shading and less grain (painter.finish), so
+// their night tones band smoothly instead of breaking into a dot pattern.
+function pixelate(src,size=PIXEL_SIZE,levels=PALETTE_LEVELS,crispAlpha=false,grainAmount=9){
     const w=Math.ceil(src.width/size),h=Math.ceil(src.height/size);
     const small=document.createElement('canvas');small.width=w;small.height=h;
     const sx=small.getContext('2d',{willReadFrequently:true});
     sx.imageSmoothingEnabled=true;sx.imageSmoothingQuality='high';sx.drawImage(src,0,0,w,h);
     const image=sx.getImageData(0,0,w,h),d=image.data,step=255/(levels-1),grain=random(5);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-        const i=(y*w+x)*4,dither=(BAYER[(y&3)*4+(x&3)]+.5)/16-.5,noise=(grain()-.5)*9;
+        const i=(y*w+x)*4,dither=(BAYER[(y&3)*4+(x&3)]+.5)/16-.5,noise=(grain()-.5)*grainAmount;
         for(let ch=0;ch<3;ch++)d[i+ch]=Math.round((d[i+ch]+noise)/step+dither)*step;
         if(crispAlpha)d[i+3]=d[i+3]>110?255:0;
     }
@@ -1317,7 +1330,8 @@ export function paintedBackdrop(stage){
         const data=painter.paint(canvas.getContext('2d'),W,H,F)??{};
         let overlay=null;
         if(painter.overlay){overlay=document.createElement('canvas');overlay.width=W;overlay.height=H;painter.overlay(overlay.getContext('2d'),W,H,F);}
-        painted.set(key,{canvas:pixelate(canvas),overlay:overlay&&pixelate(overlay,PIXEL_SIZE,PALETTE_LEVELS,true),data,painter});
+        const levels=painter.finish?.levels??PALETTE_LEVELS,grain=painter.finish?.grain??9;
+        painted.set(key,{canvas:pixelate(canvas,PIXEL_SIZE,levels,false,grain),overlay:overlay&&pixelate(overlay,PIXEL_SIZE,levels,true,grain),data,painter});
     }
     return painted.get(key);
 }

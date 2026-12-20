@@ -367,6 +367,16 @@ export function createFx(){
                 FG_SHAPES[kind]?.(g,dark,edge,i,t);
                 g.restore();
             }
+            // Keep the meters clear: the shapes fade out in a soft oval behind
+            // each player's bar in the bottom corners (render.mjs drawMeter).
+            g.save();g.globalCompositeOperation='destination-out';
+            for(const cx of [26+125,W-26-125]){
+                g.save();g.translate(cx,H-24);g.scale(1,.42);
+                const clear=g.createRadialGradient(0,0,0,0,0,230);
+                clear.addColorStop(0,'rgba(0,0,0,1)');clear.addColorStop(.62,'rgba(0,0,0,1)');clear.addColorStop(1,'rgba(0,0,0,0)');
+                g.fillStyle=clear;g.fillRect(-230,-230,460,460);g.restore();
+            }
+            g.restore();
         }
         const motes=amb.motes;
         if(motes){
