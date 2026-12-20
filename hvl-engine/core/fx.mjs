@@ -23,7 +23,57 @@ const make=(w,h)=>{
     if(typeof OffscreenCanvas!=='undefined')return new OffscreenCanvas(w,h);
     return Object.assign(document.createElement('canvas'),{width:w,height:h});
 };
-const DEFAULT_LIGHT={rim:'#d8e8ff',tint:'#1c2448',tintAlpha:.1,rimAlpha:.5,reflection:0};
+const DEFAULT_LIGHT={rim:'#d8e8ff',tint:'#1c2448',tintAlpha:.1,rimAlpha:.5,reflection:0,
+    rimFrom:[-1,-2],rimWidth:1,key:'#ffffff',keyAlpha:0,keySide:0,bounce:'#ffffff',bounceAlpha:0,shadow:'#000000',haze:null,hazeAlpha:0};
+const hexRgb=hex=>{const n=parseInt(String(hex).slice(1,7),16)||0;return [n>>16&255,n>>8&255,n&255].join(',');};
+
+// Front-layer shapes, drawn standing on the bottom edge of the screen at
+// (0,0), pointing up. `dark` is the silhouette colour, `edge` its lit rim.
+const FG_SHAPES={
+    // Broken stone and tufts of wild grass (Ancient Ruins).
+    grass(g,dark,edge,i,t){
+        g.fillStyle=dark;g.beginPath();g.moveTo(-110,0);g.lineTo(-96,-30);g.lineTo(-60,-40);g.lineTo(-22,-26);g.lineTo(-10,0);g.closePath();g.fill();
+        g.fillStyle=edge;g.beginPath();g.moveTo(-96,-30);g.lineTo(-60,-40);g.lineTo(-22,-26);g.lineTo(-30,-22);g.lineTo(-60,-34);g.lineTo(-92,-25);g.closePath();g.fill();
+        g.strokeStyle=dark;g.lineWidth=3;g.lineCap='round';
+        for(let b=0;b<16;b++){
+            const lean=(b-8)*3,sway=Math.sin(t*.035+b*.6+i)*4,hgt=26+hash(b+i*9)*30,bx=-6+b*7;
+            g.beginPath();g.moveTo(bx,0);g.quadraticCurveTo(bx+lean*.4,-hgt*.55,bx+lean+sway,-hgt);g.stroke();
+        }
+        g.strokeStyle=edge;g.lineWidth=2;
+        for(let b=0;b<5;b++){const bx=8+b*18,hgt=20+hash(b*3+i)*16;g.beginPath();g.moveTo(bx,0);g.lineTo(bx+4+Math.sin(t*.035+b)*3,-hgt);g.stroke();}
+    },
+    // Snow drifts with frozen reeds (Frozen Lake).
+    snow(g,dark,edge,i,t){
+        g.fillStyle=dark;g.beginPath();g.ellipse(0,6,130,46,0,Math.PI,0);g.fill();
+        g.fillStyle=edge;g.beginPath();g.ellipse(-10,0,110,30,0,Math.PI,Math.PI*1.75);g.fill();
+        g.strokeStyle=dark;g.lineWidth=2.5;g.lineCap='round';
+        for(let r=0;r<9;r++){const rx=30+r*9,hgt=18+hash(r+i*5)*26,lean=(r-4)*2.5+Math.sin(t*.03+r+i)*2;g.beginPath();g.moveTo(rx,-14);g.quadraticCurveTo(rx+lean*.3,-14-hgt*.6,rx+lean,-14-hgt);g.stroke();}
+    },
+    // A marble post with a ball finial and an urn (Tidal Utopia).
+    marble(g,dark,edge,i,t){
+        g.fillStyle=dark;g.fillRect(-26,-150,52,150);g.fillRect(-36,-162,72,14);
+        g.beginPath();g.arc(0,-178,20,0,Math.PI*2);g.fill();
+        g.fillStyle=edge;g.fillRect(-26,-150,8,150);g.fillRect(-36,-162,72,4);
+        g.fillStyle=dark;g.beginPath();g.moveTo(60,0);g.quadraticCurveTo(48,-40,70,-62);g.lineTo(110,-62);g.quadraticCurveTo(132,-40,120,0);g.closePath();g.fill();
+    },
+    // A vent box and a pipe rail on the roof edge (Night City Rooftop).
+    vent(g,dark,edge,i,t){
+        g.fillStyle=dark;g.fillRect(-90,-96,130,96);g.fillStyle=edge;g.fillRect(-90,-96,130,4);
+        for(let s=0;s<5;s++){g.fillStyle=s%2?edge:dark;g.fillRect(-80,-80+s*14,110,5);}
+        g.strokeStyle=dark;g.lineWidth=8;g.beginPath();g.moveTo(60,0);g.lineTo(60,-120);g.lineTo(200,-120);g.stroke();
+        g.fillStyle=(t+i*20)%80<40?'#ff4060':dark;g.fillRect(-20,-110,8,8);
+    },
+    // A row of crowd heads and shoulders, bobbing (Underground Arena).
+    crowd(g,dark,edge,i,t){
+        for(let p=0;p<6;p++){
+            const px=-150+p*58,bob=Math.abs(Math.sin(t*.09+p*1.3+i))*8,hgt=70+hash(p+i*11)*30;
+            g.fillStyle=dark;g.beginPath();g.ellipse(px,0,30,hgt*.45,0,Math.PI,0);g.fill();
+            g.beginPath();g.arc(px,-hgt*.45-14-bob,17,0,Math.PI*2);g.fill();
+            if(p%3===1){g.fillRect(px+12,-hgt-30-bob,7,40);}
+            g.fillStyle=edge;g.fillRect(px-10,-hgt*.45-30-bob,20,3);
+        }
+    },
+};
 
 export function createFx(){
     const layers=new Map();
@@ -170,19 +220,30 @@ export function createFx(){
         c.restore();
     }
 
-    function shadow(c,a,x,floor,zoom){
+    // A soft shadow plus a darker contact core right under the feet, tinted
+    // with the stage's shadow colour so it sits in that scene's light.
+    function shadow(c,a,x,floor,zoom,stage=null){
         const height=Math.max(0,-a.y),fade=Math.max(.25,1-height/220),w=a.spec.push*zoom*(1.25-.45*(1-fade));
+        const tone=hexRgb(lighting(stage??{}).shadow);
         const g=c.createRadialGradient(x,floor+3,1,x,floor+3,w);
-        g.addColorStop(0,`rgba(0,0,0,${(.5*fade).toFixed(3)})`);g.addColorStop(.7,`rgba(0,0,0,${(.25*fade).toFixed(3)})`);g.addColorStop(1,'rgba(0,0,0,0)');
-        c.save();c.fillStyle=g;c.beginPath();c.ellipse(x,floor+3,w,w*.22,0,0,Math.PI*2);c.fill();c.restore();
+        g.addColorStop(0,`rgba(${tone},${(.55*fade).toFixed(3)})`);g.addColorStop(.7,`rgba(${tone},${(.28*fade).toFixed(3)})`);g.addColorStop(1,`rgba(${tone},0)`);
+        c.save();c.fillStyle=g;c.beginPath();c.ellipse(x,floor+3,w,w*.22,0,0,Math.PI*2);c.fill();
+        if(height<40){
+            const core=1-height/40;
+            c.globalAlpha=.5*core;c.fillStyle=`rgb(${tone})`;
+            c.beginPath();c.ellipse(x,floor+2,w*.55,w*.09,0,0,Math.PI*2);c.fill();
+        }
+        c.restore();
     }
 
-    // Landing squash and take-off stretch, scaled about the feet.
+    // Landing squash and take-off stretch, scaled about the feet, and a
+    // slight breathing sway while standing still.
     function squash(a,view){
         let sx=1,sy=1;
         const since=lastTick-(landed.get(a)??-99);
-        if(since>=0&&since<5&&a.y>=0){const k=(5-since)/5;sx=1+.07*k;sy=1-.08*k;}
-        else if(a.y<0&&a.vy<0&&a.state==='jump'&&a.age<6){const k=(6-a.age)/6;sx=1-.05*k;sy=1+.07*k;}
+        if(since>=0&&since<6&&a.y>=0){const k=(6-since)/6;sx=1+.09*k;sy=1-.1*k;}
+        else if(a.y<0&&a.vy<0&&a.state==='jump'&&a.age<6){const k=(6-a.age)/6;sx=1-.06*k;sy=1+.08*k;}
+        else if(a.state==='idle'&&a.y>=0&&!a.reaction){const breath=Math.sin(lastTick*.075+(a.facing>0?0:1.7));sx=1-.006*breath;sy=1+.012*breath;}
         if(sx===1&&sy===1)return view;
         return {...view,scale:[view.scale[0]*sx,view.scale[1]*sy]};
     }
@@ -192,16 +253,21 @@ export function createFx(){
         return (Math.floor(performance.now()/34)%2?3:-3)*zoom;
     }
 
-    // Tinted afterimages trailing fast movement.
+    // Tinted afterimages trailing fast movement, and a short smear behind
+    // heavy attacks as they swing.
     function afterimages(c,side,a,view,drawPose){
         const trail=history[side],now=trail.at(-1);
         if(!now||a.spec.trainingRig)return;
         // The newest record at least `ticks` old (rendering can skip ticks).
         const ago=ticks=>{for(let i=trail.length-1;i>=0;i--)if(now.tick-trail[i].tick>=ticks)return trail[i];return null;};
+        const move=a.spec.moves[a.state];
+        const swinging=!!move&&(move.damage??0)>=80&&a.age>=move.startup-2&&a.age<=move.startup+(move.active??0)+1;
         const base=ago(3);
-        if(!base||now.tick-base.tick>6||Math.abs(now.x-base.x)/(now.tick-base.tick)<6.5)return;
+        const fast=base&&now.tick-base.tick<=6&&Math.abs(now.x-base.x)/(now.tick-base.tick)>=5;
+        if(!fast&&!swinging)return;
         const {W,H}=view,ghost=layer('ghost',W,H);
-        for(const [back,alpha] of [[9,.18],[6,.26],[3,.34]]){
+        const steps=fast?[[9,.18],[6,.26],[3,.34]]:[[4,.2],[2,.3]];
+        for(const [back,alpha] of steps){
             const record=ago(back);if(!record||now.tick-record.tick>back+3)continue;
             ghost.ctx.globalCompositeOperation='source-over';ghost.ctx.clearRect(0,0,W,H);
             ghost.ctx.imageSmoothingEnabled=c.imageSmoothingEnabled;
@@ -212,8 +278,10 @@ export function createFx(){
     }
 
     // Draws a fighter through the lighting pass. `draw(ctx)` paints the
-    // fighter's cel into the given context at its screen position.
-    function fighter(c,view,draw){
+    // fighter's cel into the given context at its screen position; `at` is
+    // where the fighter stands on screen ({x,zoom}), so the stage's key light
+    // can fall across the body from the side its sun or moon is on.
+    function fighter(c,view,draw,at=null){
         const {W,H,stage,floor}=view,light=lighting(stage);
         const body=layer('body',W,H),rim=layer('rim',W,H);
         body.ctx.globalCompositeOperation='source-over';body.ctx.clearRect(0,0,W,H);
@@ -232,15 +300,89 @@ export function createFx(){
             c.save();c.filter='none';c.globalAlpha=light.reflection;c.drawImage(mirror.canvas,0,0);c.restore();
         }
         // Rim: silhouette pixels whose neighbour toward the light is empty.
+        // rimFrom points from the fighter toward the light; rimWidth is in
+        // stage pixels, so the rim keeps its size as the camera zooms.
+        const zoom=at?.zoom??view.zoom??1,[lx,ly]=light.rimFrom,len=Math.hypot(lx,ly)||1,width=Math.max(1,light.rimWidth*zoom);
         rim.ctx.globalCompositeOperation='source-over';rim.ctx.clearRect(0,0,W,H);
         rim.ctx.drawImage(body.canvas,0,0);
         rim.ctx.globalCompositeOperation='source-in';rim.ctx.fillStyle=light.rim;rim.ctx.fillRect(0,0,W,H);
-        rim.ctx.globalCompositeOperation='destination-out';rim.ctx.drawImage(body.canvas,1,2);
+        rim.ctx.globalCompositeOperation='destination-out';rim.ctx.drawImage(body.canvas,Math.round(-lx/len*width),Math.round(-ly/len*width));
         // Ambient tint over the cel only.
         body.ctx.globalCompositeOperation='source-atop';body.ctx.globalAlpha=light.tintAlpha;
         body.ctx.fillStyle=light.tint;body.ctx.fillRect(0,0,W,H);body.ctx.globalAlpha=1;
         c.drawImage(body.canvas,0,0);
+        // Key light from the sun, moon or lamps, and bounce light off the
+        // floor, added onto the body only.
+        if(at&&(light.keyAlpha>0||light.bounceAlpha>0)){
+            const glow=layer('glow',W,H),g=glow.ctx;
+            g.globalCompositeOperation='source-over';g.clearRect(0,0,W,H);
+            if(light.keyAlpha>0){
+                const side=light.keySide,reach=90*zoom;
+                const ramp=side?g.createLinearGradient(at.x+side*reach,0,at.x-side*reach*.6,0):g.createLinearGradient(0,floor-230*zoom,0,floor-40*zoom);
+                ramp.addColorStop(0,light.key);ramp.addColorStop(1,light.key+'00');
+                g.globalAlpha=light.keyAlpha;g.fillStyle=ramp;g.fillRect(0,0,W,H);
+            }
+            if(light.bounceAlpha>0){
+                const up=g.createLinearGradient(0,floor,0,floor-110*zoom);
+                up.addColorStop(0,light.bounce);up.addColorStop(1,light.bounce+'00');
+                g.globalAlpha=light.bounceAlpha;g.fillStyle=up;g.fillRect(0,0,W,H);
+            }
+            g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.drawImage(body.canvas,0,0);
+            c.save();c.filter='none';c.globalCompositeOperation='lighter';c.drawImage(glow.canvas,0,0);c.restore();
+        }
         c.save();c.filter='none';c.globalAlpha*=light.rimAlpha;c.drawImage(rim.canvas,0,0);c.restore();
+    }
+
+    // Atmospheric haze over the far backdrop, thickest toward the horizon, so
+    // the busy painted scenery falls back and the fighters stand out.
+    function haze(c,view){
+        const {W,H,stage,floor}=view,light=lighting(stage);
+        if(!(light.hazeAlpha>0)||!light.haze)return;
+        const tone=hexRgb(light.haze),a=light.hazeAlpha;
+        const g=c.createLinearGradient(0,0,0,floor+50);
+        g.addColorStop(0,`rgba(${tone},${(a*.3).toFixed(3)})`);
+        g.addColorStop(.72,`rgba(${tone},${a.toFixed(3)})`);
+        g.addColorStop(floor/(floor+50),`rgba(${tone},${(a*.75).toFixed(3)})`);
+        g.addColorStop(1,`rgba(${tone},0)`);
+        c.save();c.fillStyle=g;c.fillRect(0,0,W,Math.min(H,floor+50));c.restore();
+    }
+
+    // The front layer: out-of-focus shapes along the bottom edge that slide
+    // past faster than the camera (rocks and grass, snow drifts, marble posts,
+    // rooftop vents, crowd heads), and a few motes drifting in front of the
+    // fighters. Drawn at a third of the resolution so it stays pixel art.
+    const FG_SCALE=3,FG_PARALLAX=1.35;
+    function foreground(c,view){
+        const {W,H,state,stage,screenX,zoom}=view,amb=stage.ambience;
+        if(!amb?.foreground&&!amb?.motes)return;
+        const w=Math.ceil(W/FG_SCALE),h=Math.ceil(H/FG_SCALE),fg=layer('fg',w,h),g=fg.ctx;
+        g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);g.setTransform(1/FG_SCALE,0,0,1/FG_SCALE,0,0);
+        const t=state.tick,kind=amb.foreground,dark=amb.fgColor??'#10141f',edge=amb.fgEdge??'#3a4660';
+        if(kind){
+            const spacing=amb.fgSpacing??560,bleed=stage.backdrop?.bleed??0;
+            for(let wx=-bleed-120,i=0;wx<stage.width+bleed+240;wx+=spacing,i++){
+                const x=W/2+(screenX(wx+hash(i*13)*spacing*.4)-W/2)*FG_PARALLAX,s=zoom*(amb.fgScale??1)*(1+hash(i*7)*.3);
+                if(x<-260*s||x>W+260*s)continue;
+                g.save();g.translate(x,H);g.scale(s*(i%2?-1:1),s);
+                FG_SHAPES[kind]?.(g,dark,edge,i,t);
+                g.restore();
+            }
+        }
+        const motes=amb.motes;
+        if(motes){
+            for(let i=0;i<(motes.count??14);i++){
+                const speed=.3+hash(i*5)*.5,period=Math.round((H+80)/speed);
+                const age=(t+Math.floor(hash(i*11)*period))%period;
+                const rise=motes.rise??1,y=rise>0?H+20-age*speed:-20+age*speed;
+                const x=(hash(i*3)*W+Math.sin(age*.025+i)*30+age*(motes.drift??.2))%W;
+                const twinkle=.5+.5*Math.sin(age*.12+i*2);
+                g.globalAlpha=(motes.alpha??.8)*twinkle;g.fillStyle=motes.color;
+                const r=(motes.size??3)*(.7+hash(i*9)*.6);
+                g.fillRect(x-r/2,y-r/2,r,r);
+            }
+            g.globalAlpha=1;
+        }
+        c.save();c.imageSmoothingEnabled=false;c.setTransform(1,0,0,1,0,0);c.drawImage(fg.canvas,0,0,w*FG_SCALE,h*FG_SCALE);c.restore();
     }
 
     // In front of the fighters: dust, sparks, front petals.
@@ -375,5 +517,5 @@ export function createFx(){
         return stageWidth<=half*2?stageWidth/2:camera+(target-camera)*ease;
     }
 
-    return {update,stageBack,shadow,squash,shake,afterimages,fighter,front,post,hud,displayFighters,cameraZoom,cameraFocus};
+    return {update,stageBack,haze,foreground,shadow,squash,shake,afterimages,fighter,front,post,hud,displayFighters,cameraZoom,cameraFocus};
 }
