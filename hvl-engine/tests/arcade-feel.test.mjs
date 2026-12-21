@@ -169,7 +169,7 @@ test('the title shows seven mode bars down the left; Scrap Box and The Lab open 
     const byId=id=>MENU_GROUPS.find(group=>group.id===id);
     assert.deepEqual(byId('versus').modes,['versus','team']);
     assert.equal(byId('versus').opponent,true,'Versus can be against a person or the CPU');
-    assert.deepEqual(byId('training').modes,['training','team-training']);
+    assert.deepEqual(byId('training').modes,['training','team-training','replay']);
     // Every mode is reachable, and the CPU versions match their person versions.
     const reachable=new Set(MENU_GROUPS.flatMap(group=>group.modes));
     for(const mode of MENU_MODES)assert(reachable.has(mode.id)||['versus-cpu','team-cpu'].includes(mode.id),mode.id);

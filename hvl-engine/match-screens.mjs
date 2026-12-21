@@ -151,7 +151,7 @@ export function createMatchScreens({root,project,asset=url=>url}){
                 panel.append(table);
             }
             stageRow.append(poses,panel);screen.append(stageRow);
-            const replayChoice=replay?[{id:'replay',label:'Watch Replay'}]:[];
+            const replayChoice=replay?[{id:'replay',label:'Watch Replay'},{id:'save',label:'Save Replay'}]:[];
             open(screen,{pick,into:panel,choices:online?[{id:'rematch',label:'Rematch'},{id:'lobby',label:'Back to Lobby'},...replayChoice,{id:'leave',label:'Leave Online'}]:[
                 {id:'rematch',label:'Rematch'},{id:'swap',label:'Swap Fighters'},...replayChoice,
                 {id:'select',label:'Character Select'},{id:'menu',label:'Main Menu'}]});

@@ -14,7 +14,8 @@ import {createMatchFlow,createMatchReplay,createArcadeRun,introCall} from './cor
 import {createMatchScreens} from './match-screens.mjs';
 import {createOnlineLobby} from './online.mjs';
 import {createTouchControls,isTouchScreen} from './touch.mjs';
-import {createLockstep} from './core/lockstep.mjs';
+import {createLockstep,fightFingerprint} from './core/lockstep.mjs';
+import {replayRecord,replayFileName,packReplay,unpackReplay,REPLAY_EXTENSION} from './replay-file.mjs';
 import {createMatchStats} from './core/match-stats.mjs';
 import {withMediumNormals} from './core/medium-normals.mjs';
 import {withPulseTuning} from './pulse-tuning.mjs';
@@ -457,7 +458,7 @@ function setFighters(){
     for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
     applyPlayerOptions();
-    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onHelp:openHelp,loaded:warmProgress,onStudio:()=>tab(true),
+    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onHelp:openHelp,onReplayFile:openReplayFile,loaded:warmProgress,onStudio:()=>tab(true),
         options:{get:key=>key==='cpuLevel'?$('cpuLevel').value:key in playerOptions?playerOptions[key]:project.audio?.[key]??1,set:setPlayerOption}});
     document.getElementById('boot')?.remove();
     openInviteLink();
@@ -728,6 +729,7 @@ function finishMatch(){
         if(result.online&&online&&(pick==='rematch'||pick==='lobby')){wantAgain(pick);return;}
         if(pick==='lobby'){if(online)showOnlineSelect();else showMenu();return;}
         if(pick==='leave'){showMenu();return;}
+        if(pick==='save'){void saveReplay(tapes,settings);return;}
         if(pick==='rematch'){screens.hide();reset();$('game').hidden=false;}
         else if(pick==='swap'){
             // Each side takes the other's fighter (or pair); who is the CPU stays the same.
@@ -754,6 +756,32 @@ function watchReplay(tapes,project,settings,onDone){
     livePaused=paused;if(paused)togglePause();
     watching={onDone};replayBadge.hidden=false;
     $('game').hidden=false;
+}
+// Save Replay: the match's inputs as a small file a friend can watch too
+// (replay-file.mjs). Watch a Replay in The Lab opens one.
+async function saveReplay(tapes,settings){
+    try{
+        const blob=await packReplay(replayRecord({tapes,settings,print:fightFingerprint(project)}));
+        downloadSessionFile(blob,replayFileName(settings));
+        screens.note('Replay saved to your downloads.');
+    }catch(error){screens.note('Could not save the replay: '+error.message);}
+}
+function openReplayFile(){
+    const input=Object.assign(document.createElement('input'),{type:'file',accept:REPLAY_EXTENSION});
+    input.onchange=()=>{const file=input.files?.[0];if(file)void playReplayFile(file);};
+    input.click();
+}
+async function playReplayFile(file){
+    let record;
+    try{record=await unpackReplay(file);}catch(error){alert(error.message);return;}
+    const lab=record.settings.stageId==='combat-lab';
+    const tapeProject=withMediumNormals(lab?makeCombatLab(project):withPulseTuning(project));
+    if(record.settings.ids.some(id=>!tapeProject.characters.some(character=>character.id===id))){alert('This replay uses a fighter this version of the game doesn\'t have.');return;}
+    // The fight view's overlays follow the mode: training panels only for a training replay.
+    $('mode').value=lab?'practice':record.settings.training?.enabled?'training':record.settings.teamPlay?'team':'versus';$('game').dataset.mode=$('mode').value;
+    $('intro').hidden=true;screens.hide();
+    replayBadge.textContent=record.print===fightFingerprint(project)?'REPLAY · ESC TO SKIP':'REPLAY FROM ANOTHER VERSION · MAY PLAY DIFFERENTLY · ESC TO SKIP';
+    watchReplay(record.tapes,tapeProject,record.settings,()=>{replayBadge.textContent='REPLAY · ESC TO SKIP';showMenu();});
 }
 function stopWatchingQuietly(){if(watching){watching=null;replayBadge.hidden=true;leaveReplay();}}
 function stopWatching(){
@@ -1644,4 +1672,4 @@ function keepTickingWhileHidden(){
         if(!paused&&!$('game').hidden)clock(dt);
     };
 }
-window.hvl={get netplay(){return netplay;},get match(){return match;},get flow(){return flow;},get arcade(){return arcade;},get project(){return project;},get session(){return session;}};
+window.hvl={playReplayFile,get netplay(){return netplay;},get match(){return match;},get flow(){return flow;},get arcade(){return arcade;},get project(){return project;},get session(){return session;}};
