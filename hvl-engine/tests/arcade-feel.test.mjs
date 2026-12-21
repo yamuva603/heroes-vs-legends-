@@ -159,8 +159,8 @@ test('the title and every menu screen sit over Tidal Utopia, in a white-and-blue
 
 import {MENU_GROUPS,MENU_MODES} from '../menu.mjs';
 
-test('the title shows six mode bars down the left; Scrap Box and The Lab open their choices',()=>{
-    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Battle Tower','Scrap Box','Online','The Lab','Options','Studio']);
+test('the title shows seven mode bars down the left; Scrap Box and The Lab open their choices',()=>{
+    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Battle Tower','Scrap Box','Online','The Lab','How to Play','Options','Studio']);
     // Arcade is called the Battle Tower on screen; its stages are floors.
     const screens=read('../match-screens.mjs');
     for(const text of ["'BATTLE TOWER'","'FLOOR '","'BATTLE TOWER · FLOOR '","'TOWER CLEARED'"])assert(screens.includes(text),text);

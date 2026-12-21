@@ -456,7 +456,7 @@ function setFighters(){
     for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
     applyPlayerOptions();
-    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onStudio:()=>tab(true),
+    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onHelp:openHelp,onStudio:()=>tab(true),
         options:{get:key=>key==='cpuLevel'?$('cpuLevel').value:key in playerOptions?playerOptions[key]:project.audio?.[key]??1,set:setPlayerOption}});
     openInviteLink();
 }
@@ -876,6 +876,22 @@ const pauseMenu=createPauseMenu({
             bindings:[keyBindings(0),keyBindings(1)],pad:playInput().controller?.[0]??defaultPad};
     },
 });
+// How to Play on the title: the pause panel's Move List (a tab per fighter)
+// and Controls, opened over the menu.
+let helpAsked=false;
+const helpMenu=createPauseMenu({
+    host:document.body,heading:'How to Play',
+    canOpen:()=>helpAsked,
+    itemsFor:()=>[{id:'moves',label:'Move List'},{id:'controls',label:'Controls'},{id:'resume',label:'Back'}],
+    onClose:()=>clearInput(),
+    getContext:()=>{
+        const tuned=withMediumNormals(withPulseTuning(project));
+        const fighters=playableRoster().map(id=>tuned.characters.find(character=>character.id===id)).filter(Boolean)
+            .map(spec=>({side:0,id:spec.id,spec,label:spec.name??spec.id}));
+        return {fighters,recipes:comboRecipes,bindings:[keyBindings(0),keyBindings(1)],pad:playInput().controller?.[0]??defaultPad};
+    },
+});
+function openHelp(){helpAsked=true;helpMenu.open();helpAsked=false;}
 function setupDrawer(open){
     $('game').classList.toggle('setup-open',open);
     document.activeElement?.blur?.();
@@ -1516,6 +1532,7 @@ let perfStart=previous,perfFrames=0,perfTicks=0;
 function render(now){
     lastFrame=performance.now();
     const elapsed=now-previous,dt=Math.min(.12,elapsed/1000);previous=now;
+    if(helpMenu.isOpen)helpMenu.poll(navigator.getGamepads?.());
     if(editing)renderPreview(dt);
     // While a menu or result screen covers the fight, the hidden match
     // neither runs nor draws: the menus get the whole frame to themselves.
