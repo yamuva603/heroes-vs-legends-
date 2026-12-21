@@ -138,3 +138,38 @@ test('CPU diagonal shots and airborne strikes use real commands and hit at inten
         assert.ok(hits.includes(move),move+' never hit');
     }
 });
+
+test('each technique has its own four drawings and each hit window has a distinct contact',()=>{
+    const used=new Set();
+    const base=project.characters.find(c=>c.alterForm);
+    for(const spec of [...project.characters,buildAlterSpec(base)]){
+        for(const [id,move] of Object.entries(spec.moves)){
+            if(!move.technique)continue;
+            const frames=spec.animations[id].frames;
+            const keys=new Set();
+            let age=0;
+            for(const f of frames){
+                assert.match(f.image,/\/abilities(-ii)?\.png$/);
+                assert.ok(f.pose.startsWith('ability-'+id+'-'));
+                assert.deepEqual(f.anchor,spec.animations.idle.frames[0].anchor);
+                assert.ok(f.scaleX===f.scaleY&&f.scaleX>0);
+                assert.equal(f.phase,age<move.startup?'startup':age<move.startup+move.active?'contact':'recovery');
+                age+=f.ticks;
+                const key=f.image+':'+f.crop;
+                assert.ok(!used.has(key),spec.name+' '+id+' shares '+key);
+                keys.add(key);
+            }
+            assert.equal(keys.size,4,id);
+            for(const key of keys)used.add(key);
+            const contacts=new Set();
+            for(const [start] of move.windows??[[move.startup]]){
+                let t=0;
+                const f=frames.find(f=>(t+=f.ticks)>start);
+                assert.equal(f.phase,'contact');
+                assert.ok(!contacts.has(f.pose),id+' repeats a strike');
+                contacts.add(f.pose);
+            }
+        }
+    }
+    assert.equal(used.size,184);
+});

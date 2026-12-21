@@ -145,6 +145,35 @@ function load(){
                         fighter.alterForm.poses[pose]=structuredClone(bundled.alterForm.poses[pose]);
                 }
             }
+            if(bundled?.techniqueArtVersion===1&&!fighter.techniqueArtVersion){
+                // Update only provisional animations assembled from the stock
+                // sprites. Preserve user-imported sheets and per-frame tuning.
+                const stock=new Set(Object.entries(bundled.animations)
+                    .filter(([id])=>!bundled.moves[id]?.technique)
+                    .flatMap(([,clip])=>clip.frames.map(f=>f.image)));
+                for(const [id,move] of Object.entries(bundled.moves)){
+                    if(!move.technique)continue;
+                    const next=bundled.animations[id].frames;
+                    const prior=fighter.animations[id]?.frames;
+                    if(prior&&prior.length===next.length&&prior.every(f=>stock.has(f.image))){
+                        prior.forEach((f,i)=>{
+                            const {image,pose,crop,anchor,offset,scaleX,scaleY}=next[i];
+                            Object.assign(f,structuredClone({image,pose,crop,anchor,offset,scaleX,scaleY}));
+                        });
+                    }
+                    for(const {pose} of next){
+                        if(fighter.wings&&bundled.wings?.mounts[pose]){
+                            fighter.wings.mounts??={};
+                            fighter.wings.mounts[pose]??=structuredClone(bundled.wings.mounts[pose]);
+                        }
+                        if(fighter.alterForm&&bundled.alterForm?.poses[pose]){
+                            fighter.alterForm.poses??={};
+                            fighter.alterForm.poses[pose]??=structuredClone(bundled.alterForm.poses[pose]);
+                        }
+                    }
+                }
+                fighter.techniqueArtVersion=1;
+            }
             return fighter;
         });
         if(!saved.characters.some(character=>character.id==='guy')){

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../../">
+<title>Technique gallery · Myths &amp; Mayhem</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:24px 18px 48px;background:#0c1019;color:#f4f6fc;font:15px system-ui;max-width:1500px}
+header,nav,figcaption{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,figcaption{justify-content:space-between}
+h1{font-size:clamp(24px,4vw,36px);letter-spacing:-1.3px;margin:3px 0 12px}
+small{color:#ffcd72;font:bold 12px monospace;text-transform:uppercase;letter-spacing:2px}
+button,select{cursor:pointer;background:#1d2638;color:inherit;font:inherit;border:1px solid #36465e;border-radius:6px;padding:8px 10px}
+button:hover,select:hover{border-color:#bac4db}
+[aria-pressed=true]{color:#101725;background:#ffcd72;border-color:#ffcd72}
+#fighters{padding:14px 0;border-block:1px solid #2b374a;margin:12px 0}
+p{color:#a5b4cb;font-size:14px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px}
+figure{background:#192133;border:1px solid #303f55;border-radius:10px;margin:0;overflow:hidden}
+canvas{display:block;width:100%;background:radial-gradient(ellipse at 50% 65%,#334764,#151e2e 81%)}
+figcaption{padding:12px 14px;font-size:17px;font-weight:700}
+output{font:13px monospace;color:#91e0d2}
+input{margin:10px 4%;width:92%;accent-color:#ffcd72;cursor:ew-resize}
+footer{display:flex;gap:12px;align-items:center;padding:0 14px 12px;color:#bdcee6;font:13px monospace;justify-content:space-between}
+</style>
+<header><div><small>Myths &amp; Mayhem / 42 moves + 4 variants</small><h1>Technique gallery</h1></div>
+<nav><button id="play">Pause</button><button id="step">Step +1</button>
+<select id="speed" aria-label="Playback speed"><option value=".25">¼ speed</option><option value=".5" selected>½ speed</option><option value="1">Match speed</option></select>
+<button id="face">Face left</button></nav></header>
+<nav id="fighters" aria-label="Fighters"></nav>
+<p>Drag a timeline to inspect a pose. The gold segment marks active frames. The preview keeps each fighter in place and shows body animation without combat effects.</p>
+<main>Loading artwork…</main>
+<script type="module">
+import {drawVisual,visualPose} from './core/render.mjs';
+import {buildAlterSpec} from './core/alter-form.mjs';
+const $=id=>document.getElementById(id);
+const group=document.querySelector('main');
+const {characters}=await (await fetch('project.json')).json();
+const roster=characters.flatMap(c=>c.alterForm?[c,buildAlterSpec(c)]:[c]);
+const images=new Map(),cache=path=>images.get(path);
+const sheets=new Set(roster.flatMap(c=>Object.entries(c.moves).filter(([,m])=>m.technique)
+    .flatMap(([id])=>c.animations[id].frames.map(f=>f.image))));
+for(const c of roster)if(c.wings)sheets.add(c.wings.image);
+await Promise.all([...sheets].map(async src=>{
+    const im=new Image();im.src=src;await im.decode();images.set(src,im);
+}));
+let playing=true,facing=1,cards=[],last=performance.now();
+function play(value){playing=value;$('play').textContent=value?'Pause':'Play';}
+$('play').onclick=()=>play(!playing);
+$('face').onclick=()=>{facing*=-1;$('face').textContent=facing<0?'Face right':'Face left';};
+$('step').onclick=()=>{play(false);for(const card of cards)card.time=(Math.floor(card.time)+1)%card.duration;};
+function select(fighter){
+    for(const [i,b] of [...$('fighters').children].entries())b.setAttribute('aria-pressed',roster[i]===fighter);
+    cards=[];group.replaceChildren();
+    for(const [id,move] of Object.entries(fighter.moves)){
+        if(!move.technique)continue;
+        const duration=move.startup+move.active+move.recovery;
+        const fig=document.createElement('figure');
+        fig.innerHTML='<figcaption><span></span><output></output></figcaption><canvas width="432" height="294"></canvas><input type="range" min="0" step="1"><footer><span></span><span></span></footer>';
+        fig.querySelector('span').textContent=move.name;
+        const bar=fig.querySelector('input');
+        bar.max=duration-1;bar.setAttribute('aria-label',move.name+' frame');
+        fig.querySelector('footer span').textContent='Start '+move.startup+' · Active '+move.active+' · End '+move.recovery;
+        const ctx=fig.querySelector('canvas').getContext('2d');
+        const card={duration,time:0,draw(){
+            const age=Math.floor(card.time),view=visualPose(fighter,id,age,facing);
+            const phase=view.sample.frame.phase;
+            ctx.clearRect(0,0,432,294);
+            ctx.fillStyle='#101724';ctx.fillRect(0,262,432,32);
+            ctx.fillStyle='#617598';ctx.fillRect(0,261,432,1);
+            const origin=facing===1?191:241;
+            ctx.fillStyle='#ffffff68';ctx.fillRect(origin,259,1,9);
+            drawVisual(ctx,fighter,id,age,facing,origin,261,1,cache,view);
+            ctx.fillStyle='#ffcd72';ctx.fillRect(432*move.startup/duration,290,432*move.active/duration,4);
+            ctx.fillStyle='white';ctx.fillRect(432*age/duration,284,2,10);
+            fig.querySelector('output').textContent=phase.toUpperCase();
+            fig.querySelector('footer span:last-child').textContent=(age+1)+' / '+duration;
+            bar.value=age;
+        }};
+        bar.oninput=()=>{play(false);card.time=+bar.value;};
+        cards.push(card);group.append(fig);
+    }
+}
+for(const c of roster){
+    const button=document.createElement('button');
+    button.textContent=c.alterOf?'B · Crimson':c.name;
+    button.onclick=()=>select(c);$('fighters').append(button);
+}
+select(roster.find(c=>c.id==='lion-blade'));
+function update(now){
+    const dt=Math.min(100,now-last);last=now;
+    for(const card of cards){
+        if(playing)card.time=(card.time+dt*.06*Number($('speed').value))%card.duration;
+        const key=facing+':'+Math.floor(card.time);
+        if(card.key!==key){card.draw();card.key=key;}
+    }
+    requestAnimationFrame(update);
+}
+requestAnimationFrame(update);
+</script></html>

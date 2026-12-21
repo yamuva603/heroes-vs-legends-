@@ -12,7 +12,8 @@ test('every shipped Guy pose uses the same detailed art family on both sides',()
         const ticks=clip.frames.reduce((total,frame)=>total+frame.ticks,0);
         for(let tick=0;tick<ticks;tick++)for(const facing of [-1,1]){
             const frame=visualPose(guy,state,tick,facing).sample.frame;
-            assert.match(frame.image,/^assets\/guy\/detail-/,'Old art used by '+state);
+            if(guy.moves[state]?.technique)assert.equal(frame.image,'assets/guy/abilities.png');
+            else assert.match(frame.image,/^assets\/guy\/detail-/,'Old art used by '+state);
             assert.deepEqual(frame.anchor,[144,236]);
         }
     }

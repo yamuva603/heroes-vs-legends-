@@ -117,8 +117,9 @@ test('Ronin-7 uses the hand-drawn frames cut from his delivered sheets',()=>{
         for(const frame of animation.frames){
             const name=frame.image.slice('assets/synth-dual-saber/'.length);
             if(ronin.moves[state]?.technique){
-                assert.ok(Object.entries(ronin.animations).some(([id,clip])=>!ronin.moves[id]?.technique&&
-                    clip.frames.some(source=>source.image===frame.image)),state+' uses approved drawings');
+                assert.equal(name,'abilities.png');
+                assert.ok(frame.pose.startsWith('ability-'+state+'-')&&frame.crop);
+                assert.ok(existsSync(new URL('../'+frame.image,import.meta.url)));
             }else if(state==='hp'){
                 assert.match(name,/^crossing-(pair|contact)\.png$/);
                 assert.ok(frame.crop&&frame.scaleX===frame.scaleY);
@@ -130,6 +131,11 @@ test('Ronin-7 uses the hand-drawn frames cut from his delivered sheets',()=>{
     for(const [id,move] of Object.entries(ronin.moves)){
         for(const [start] of move.windows??[[move.startup]]){
             let tick=0;const shown=ronin.animations[id].frames.find(frame=>(tick+=frame.ticks)>start);
+            if(move.technique){
+                assert.equal(shown.phase,'contact');
+                assert.ok(shown.pose.startsWith('ability-'+id+'-'));
+                continue;
+            }
             assert.match(shown.image,/-contact(-\d)?\.png$/,id+' hit at '+start);
         }
     }
@@ -175,8 +181,8 @@ test('B and Lion Blade only use their registered atlases, with aligned attack ph
         const c=fighter(id);
         const folder=id==='lion-blade'?'lion-blade':'b';
         const names=folder==='b'?['first','second']:['guard-impact','breath-lift','overhead-finish','downswing-recovery'];
-        names.push('mobility','martial-contact');
-        if(folder==='lion-blade')names.push('hunt','catch');
+        names.push('mobility','martial-contact','abilities');
+        if(folder==='lion-blade')names.push('hunt','catch','abilities-ii');
         for(const [state,clip] of Object.entries(c.animations)){
             for(const f of clip.frames){
                 assert.ok(names.some(name=>f.image==='assets/'+folder+'/'+name+'.png'),f.image);

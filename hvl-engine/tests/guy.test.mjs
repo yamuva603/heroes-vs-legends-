@@ -11,7 +11,14 @@ test('Guy’s individual PNG frames have alpha and one canvas size',()=>{
     for(const file of files){
         const png=readFileSync(new URL('../'+file,import.meta.url));
         assert.equal(png.toString('ascii',12,16),'IHDR');
-        assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[320,256]);
+        const w=png.readUInt32BE(16),h=png.readUInt32BE(20);
+        if(file==='assets/guy/abilities.png'){
+            for(const {frames} of Object.values(guy.animations))for(const frame of frames){
+                if(frame.image!==file)continue;
+                const [x,y,width,height]=frame.crop;
+                assert.ok(x>=0&&y>=0&&x+width<=w&&y+height<=h);
+            }
+        }else assert.deepEqual([w,h],[320,256]);
         assert.equal(png[25],6);
     }
 });

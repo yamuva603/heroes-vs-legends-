@@ -62,7 +62,7 @@ test('Astrid presentation uses a breathing idle on one calibrated body anchor',(
     assert.equal(astrid.moves['crouch-hk'].name,'Spear Sweep');
     for(const clip of Object.values(astrid.animations))for(const frame of clip.frames){
         assert.deepEqual(frame.anchor,[120,236]);
-        assert.match(frame.image,/^assets\/astrid\/(technique|strikes|footwork|mobility|specials)\.png$/);
+        assert.match(frame.image,/^assets\/astrid\/(abilities|technique|strikes|footwork|mobility|specials)\.png$/);
         assert.ok(frame.crop&&frame.offset&&frame.pose&&frame.scaleX===frame.scaleY);
     }
     assert.equal(astrid.animations['reaction-fall'].frames[0].pose,'tumble');
