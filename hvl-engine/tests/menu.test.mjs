@@ -55,7 +55,10 @@ test('controllers drive the menus: d-pad or stick moves, A or Start picks, B or 
     assert.match(menu,/navigator\.getGamepads/);
     assert.match(menu,/const PAD_BUTTONS=\{12:'up',13:'down',14:'left',15:'right',0:'ok',9:'ok',1:'back',8:'back'\};/);
     // Keys and pads share one action handler.
-    assert.match(menu,/act\(action\);\n    \}\n    function act\(action\)\{/);
+    assert.match(menu,/function onKey\(event\)\{[^]*?\n        act\(action\);\n[^]*?\n    function act\(action\)\{/);
+    // A held direction repeats on a fixed delay and rate, for keys and pads alike.
+    assert.match(menu,/const REPEAT_DELAY=\d+,REPEAT_RATE=\d+,STEPS=/);
+    assert.match(menu,/STEPS\.has\(action\)&&now-since>REPEAT_DELAY/);
 });
 
 test('Training shows the input log and attack frame data over the fight',()=>{

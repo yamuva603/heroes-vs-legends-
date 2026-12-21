@@ -420,7 +420,7 @@ function setFighters(){
     fill('playStage',playableStages().map(stage=>[stage.id,stage.name]),$('playStage').value||playableStages()[0]?.id);
     for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
-    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onStudio:()=>tab(true)});
+    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onStudio:()=>tab(true)});
 }
 // Players pick from Tokyo Station and the three painted stages. Legacy
 // fighters stay hidden from every roster.
@@ -454,8 +454,20 @@ function startFromMenu(choice){
     }
     launchMatch(choice);
 }
+// Start loading and decoding both sides' sprites and the stage picture while
+// the player is still on the stage screen or a VS card, so the fight opens
+// on its first frame without a stall.
+function warmMatch({ids=[],teams=null,stageId}={}){
+    for(const id of new Set([...(teams?.flat()??[]),...ids])){
+        const spec=project.characters.find(character=>character.id===id);
+        if(spec)preloadFighter(spec,cache);
+    }
+    const stage=playableStages().find(item=>item.id===stageId);
+    for(const url of [stage?.backdrop?.image,...(stage?.layers??[]).map(layer=>layer.image)])if(url)cache(url);
+}
 function showArcadeCard(){
     const rival=arcade.current();
+    warmMatch({ids:[arcade.player,rival.id],stageId:arcade.stageId});
     $('intro').hidden=true;$('game').hidden=true;
     screens.versus({stage:rival.stage,total:arcade.ladder.length,player:arcade.player,rival:rival.id,cpuLevel:rival.cpuLevel},()=>{
         cpuOverride=rival.cpuLevel;
@@ -658,7 +670,9 @@ function advance(){
     const inputs=[readInput(0),readInput(1)];
     if(!isBotSide(0))rememberDisplayInput(inputs[0],0);
     if(recording)trace=[];
-    // Round intro/outro ticks don't step the engine; inputs are ignored.
+    // Round intro/outro ticks don't step the engine; inputs are ignored,
+    // except that a player's button press cuts the K.O. / TIME banner short.
+    if(flow.phase==='outro'&&inputs.some((input,side)=>!isBotSide(side)&&input.press.some(button=>!directions.includes(button)&&button!=='up')))flow.skip();
     if(!flow.step(...inputs)){
         trace=null;
         if(flow.phase==='intro')countdownCue(flow.view());

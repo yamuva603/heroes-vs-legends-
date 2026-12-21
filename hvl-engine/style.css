@@ -393,3 +393,9 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .menu .menu-fight{background:linear-gradient(165deg,#5fc0ff,#1667b3);border:2px solid #fff;color:#fff;text-shadow:0 2px 0 #0d2a52;box-shadow:0 0 22px var(--glow)}
 .menu .menu-time,.menu .menu-time b,.menu .menu-time-value{color:var(--deep);text-shadow:none}
 .menu .menu-title .menu-sub-item.active b::before{content:none}
+/* Screen changes: every menu and result screen fades in, and a fight opens
+   out of black, so moving between screens never snaps. */
+.menu-title,.menu-splash,.result-screen{animation:menu-fade .22s ease-out both}
+#game:not([hidden]) .arena{animation:fight-in .4s ease-out both}
+@keyframes fight-in{from{filter:brightness(0)}}
+@media(prefers-reduced-motion:reduce){.result-screen,#game:not([hidden]) .arena{animation:none}}
