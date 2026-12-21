@@ -47,7 +47,13 @@ function assessRoute(actor,target,state,recipe,at,level,rules){
     if(level==='hard'&&life<=0)
         bonus+=10-hits.length-(recipe.meter?2:0);
     if(end?.meterGain>12&&actor.meter<50)bonus+=2;
-    if(end?.passThrough&&Math.abs(actor.x-target.x)>105)bonus-=3;
+    if(end?.passThrough){
+        // Side switches are most useful in the corner and at point-blank range.
+        const gap=Math.abs(actor.x-target.x);
+        const corner=Math.min(actor.x,state.stage.width-actor.x)<145;
+        if(gap>105)bonus-=3;
+        else if(hits.at(-1).move==='force-dash')bonus+=corner?5:gap<=80?2:0;
+    }
     return bonus;
 }
 export function chooseCpuRoute(actor,target,state,level='normal',rules={}){
@@ -229,21 +235,25 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         const shooting=shotReady&&!state.projectiles.some(p=>p.owner===side);
         if(shooting&&distance>=100&&distance<=360)return press('special',rise);
         // Too close to shoot safely: climb and back off, or Wingspear from above.
+        if(distance>=58&&distance<=140&&dummy.y<-68&&onGround(opponent)&&
+            dummy.spec.moves['starfall-dive']&&(dummy.moveReady?.['starfall-dive']??0)<=state.tick)
+            return press('special',{down:true});
         if(distance<100&&dummy.y<-70)return press('hp',toward);
         return {...(shooting||distance<100?away:toward),...rise};
     }
     if(!onGround(dummy)){
-        if(situational&&level!=='easy'&&dummy.vy>0&&dummy.y<-45&&onGround(opponent)&&!opponent.stun&&phase%4===0){
-            const ready=id=>dummy.spec.moves[id]&&(dummy.moveReady?.[id]??0)<=state.tick;
-            if(lion&&distance<94&&ready('anvil-drop'))return press('special',{down:true});
-            if(guy&&distance>125&&distance<225&&ready('sky-bolt'))return press('special',{down:true});
-            if(distance>130&&distance<235&&ready('seal-fall'))return press('special');
-            if(distance>=78&&distance<145&&['jet-hammer','rotor-fang','sky-split','flash-cut'].some(ready))
-                return press('special');
+        // Choose a falling attack while there is still time for startup. Roll
+        // once per jump rather than requiring a particular global clock phase.
+        const liningUp=dummy.cpuPlan?.kind==='air-shot';
+        if(situational&&dummy.vy>0&&dummy.y<-44&&onGround(opponent)&&!opponent.stun&&
+            (liningUp||roll({tick:state.tick-dummy.age},side,63)<(level==='easy'?.32:level==='hard'?.86:.7))){
+            const air=techniqueInput(dummy,opponent,state,distance,toward,away,'air',side);
+            if(air)return air;
         }
+        if(liningUp&&dummy.vy<=0)return distance<190?away:{};
         // Astrid closes the gap from a normal jump with Starfall Dive; up close she
         // uses air normals instead.
-        if(astrid&&dummy.spec.moves['starfall-dive']&&onGround(opponent)&&distance>=80&&distance<150&&dummy.y<-60&&dummy.vy>0&&
+        if(astrid&&dummy.spec.moves['starfall-dive']&&onGround(opponent)&&distance>=52&&distance<150&&dummy.y<-50&&dummy.vy>0&&
             (dummy.moveReady?.['starfall-dive']??0)<=state.tick&&phase%2===0)return press('special',{down:true});
         if(vera&&onGround(opponent)&&distance<100&&dummy.y<-40&&dummy.vy>1&&phase%2===0)return press('hk',{...toward,down:true});
         if(vera&&onGround(opponent)&&distance<92&&dummy.y<-5&&dummy.y>-92)return press('lk');
@@ -274,10 +284,12 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     }
     if(routed&&onGround(opponent)&&threat&&!opponent.stun&&opponent.age>=skill.react[0]){
         const remaining=threat.startup-opponent.age;
-        if(remaining>=4&&remaining<=8&&distance<94&&!threat.projectile&&!threat.noContact&&threat.level!=='throw'&&
-            roll({tick:state.tick-opponent.age},side,58)<skill.punish*.45){
-            if(lion&&ready('lion-parry'))return press('mp',away);
-            if(['mist-reply','flux-guard','oath-wall','heat-sink','still-water'].some(ready))return press('special',away);
+        // A parry must actually become active before the strike. Give each
+        // visible attack one chance, not another roll on every startup tick.
+        if(distance<=135&&!threat.projectile&&!threat.noContact&&threat.level!=='throw'&&
+            remaining>=3&&roll({tick:state.tick-opponent.age},side,58)<(level==='hard'?.72:.48)){
+            const counter=techniqueInput(dummy,opponent,state,distance,toward,away,'counter',side);
+            if(counter)return counter;
         }
         if(remaining+threat.active<=0&&opponent.attackOutcome!=='hit'&&distance<=78&&
             threat.recovery+remaining+threat.active>=dummy.spec.moves.lp.startup&&roll(state,side,56)<skill.punish)
@@ -295,6 +307,33 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     // In lively mode abilities come out only during plans that allow them.
     const plan=lively&&onGround(opponent)?currentPlan(dummy,opponent,state,side,distance,skill):null;
     const abilities=!plan||plan.ability;
+    // Make room for a diagonal shot when disengaging, or close the gap
+    // against a distant opponent. Recheck range on descent.
+    if(situational&&plan?.start===state.tick&&!threat&&!opponent.stun&&
+        (ready('sky-bolt')||ready('seal-fall'))&&!state.projectiles.some(p=>p.owner===side)){
+        const retreat=plan.kind==='space'&&distance>=100&&distance<=220&&
+            Math.min(dummy.x,state.stage.width-dummy.x)>200&&roll(state,side,76)<.55;
+        const advance=plan.kind==='zone'&&distance>=315&&distance<=415&&roll(state,side,75)<.45;
+        if(retreat||advance){
+            plan.kind='air-shot';
+            plan.until=state.tick;
+            return press('jump',{...(retreat?away:toward),up:true});
+        }
+    }
+    // One decision per plan. Leave room for the existing grounded confirms,
+    // defensive plans, throws and each fighter's long-range specials.
+    if(plan?.start===state.tick&&situational&&!opponent.stun&&!threat&&
+        !dummy.pending.length&&['pressure','poke','space','approach'].includes(plan.kind)){
+        const chance=level==='easy'?.18:level==='hard'?.53:.4;
+        if(roll(state,side,71)<chance){
+            const technique=techniqueInput(dummy,opponent,state,distance,toward,away,plan.kind,side);
+            if(technique){
+                plan.until=state.tick;
+                dummy.cpuLastPress=state.tick;
+                return technique;
+            }
+        }
+    }
     if(routed&&abilities&&onGround(opponent)&&!opponent.stun&&!threat){
         if(distance<91&&phase>=51&&phase<57){
             if(ready('core-launch')||ready('halo-lift'))return press('mk',toward);
@@ -405,6 +444,52 @@ const TEMPER={
     'arcane-katana-mage':{aggro:.5,zone:.5},
 };
 const roll=(state,side,salt)=>(Math.imul((state.tick+salt*977)^(side*0x9e37+salt),2654435761)>>>0)%1000/1000;
+// Read the same shortcuts as the player. Check posture, resources and reach
+// before ranking the legal techniques for the current opening.
+function techniqueInput(actor,target,state,distance,toward,away,kind,side){
+    const air=kind==='air',low=target.state==='crouch'||target.state==='block-low';
+    let best=null;
+    for(const cmd of actor.spec.commands??[]){
+        const id=cmd.action,m=actor.spec.moves[id];
+        if(!m||(!m.technique&&!(kind==='counter'&&m.counter))||cmd.motion||cmd.posture!==(air?'air':'ground')||
+            (actor.moveReady?.[id]??0)>state.tick||(m.cost??0)>actor.meter||
+            m.alterOnly&&!(actor.formUntil>state.tick)||m.flightOnly&&!(actor.flightUntil>state.tick))continue;
+        if(kind==='counter'){
+            if(!m.counter)continue;
+            const remaining=target.spec.moves[target.state].startup-target.age;
+            if(remaining<m.startup||remaining>=m.startup+m.active)continue;
+        }else if(m.counter||m.noContact)continue;
+        let score=roll(state,side,nameHash(id)%997)*3;
+        if(air){
+            if(m.projectile){
+                if(distance<130||distance>315||state.projectiles.some(p=>p.owner===side))continue;
+            }else{
+                const dive=m.movement?.vy>5;
+                if(distance>(dive?118:155)||(!dive&&distance<45))continue;
+                if(dive&&actor.y>-65)continue;
+                if(dive&&(low||distance<90))score+=3;
+            }
+        }else if(kind!=='counter'){
+            const back=m.movement?.direction==='back';
+            if(kind==='space'&&!back)continue;
+            if(m.projectile)continue; // Zoning plans handle projectiles.
+            const advance=back?-24:Math.min(65,(m.movement?.vx??0)*Math.max(0,m.startup-(m.movement?.start??0)));
+            if(distance>m.box.x+m.box.w+advance||m.passThrough&&distance>105)continue;
+            if(back&&(target.state==='walk'||target.state==='dash'))score+=3;
+            if(m.level==='overhead'&&low)score+=4;
+            if(m.level==='low')score+=low?-3:.5;
+            if(m.followJump&&distance<100)score+=1;
+            if(m.meterGain>12&&actor.meter<50)score+=2;
+            if(m.passThrough&&Math.min(actor.x,state.stage.width-actor.x)<130)score+=3;
+            if(kind==='pressure'&&m.windows)score+=1;
+        }
+        if(!best||score>best.score)best={cmd,score};
+    }
+    if(!best)return null;
+    const {direction,buttons}=best.cmd;
+    return {press:[...buttons],down:direction==='2'||direction==='3',
+        ...(direction==='4'?away:direction==='6'||direction==='3'?toward:{})};
+}
 function choosePlan(dummy,opponent,state,side,distance,skill=CPU_LEVELS.normal){
     const temper=TEMPER[dummy.spec.id]??{aggro:.5,zone:.3};
     const health=dummy.life/dummy.spec.life,theirs=opponent.life/opponent.spec.life;
@@ -429,7 +514,7 @@ function choosePlan(dummy,opponent,state,side,distance,skill=CPU_LEVELS.normal){
     const total=options.reduce((sum,option)=>sum+option.weight,0);
     let pick=roll(state,side,3)*total;
     const option=options.find(item=>(pick-=item.weight)<0)??options.at(-1);
-    return {kind:option.kind,until:state.tick+Math.round(option.min+(option.max-option.min)*roll(state,side,5)),
+    return {kind:option.kind,start:state.tick,until:state.tick+Math.round(option.min+(option.max-option.min)*roll(state,side,5)),
         low:roll(state,side,11)<.55,ability:roll(state,side,19)<.2+temper.zone*.45,gap:6+Math.round(roll(state,side,13)*14),poke:Math.floor(roll(state,side,17)*3)};
 }
 function currentPlan(dummy,opponent,state,side,distance,skill){

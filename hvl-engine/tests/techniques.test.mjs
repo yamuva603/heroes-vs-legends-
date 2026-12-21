@@ -62,3 +62,79 @@ test('hard CPU skips cooling finishers and unavailable supers and abandons a sta
     assert.ok(!a.cpuRoute);
     assert.ok(!input.press?.includes('mp'));
 });
+
+// Vary the incoming attack's start tick, since the CPU deliberately mixes
+// responses. Keep the match in which the technique actually starts.
+function cpuOpening(id,side,move,setup){
+    const ids=['lion-blade','lion-blade'];ids[side]=id;
+    for(let tick=20;tick<60;tick++){
+        const match=createMatch(project,{ids,bots:[side===0,side===1]});
+        const {fighters}=match.state,actor=fighters[side],target=fighters[1-side];
+        fighters[1].x=fighters[0].x+78;
+        match.state.tick=tick;
+        setup(actor,target,tick+1);
+        match.step();
+        if(actor.state===move)return {match,actor,target};
+    }
+    assert.fail(id+' never used '+move+' on side '+side);
+}
+
+test('Normal CPU counters a visible heavy from either side and the reply connects',()=>{
+    for(const spec of project.characters){
+        const counter=Object.keys(spec.moves).find(id=>spec.moves[id].counter);
+        if(!counter)continue;
+        for(const side of [0,1]){
+            const {match,target}=cpuOpening(spec.id,side,counter,(_,b)=>{
+                b.state='hp';b.age=5;
+            });
+            for(let tick=0;tick<15;tick++)match.step();
+            assert.ok(target.life<target.spec.life,counter+' failed to retaliate');
+        }
+    }
+});
+
+test('CPU picks a retreating kick against pursuit and a dive over a low guard',()=>{
+    for(const side of [0,1]){
+        cpuOpening('vera-strike',side,'feint-kick',(actor,target,start)=>{
+            actor.cpuPlan={kind:'space',start,until:start+10};
+            actor.cpuPlanLife=actor.life;
+            target.state='walk';
+        });
+        cpuOpening('overload',side,'ash-vault',(actor,target)=>{
+            Object.assign(actor,{state:'jump',age:18,y:-110,vy:1});
+            target.state='crouch';
+        });
+    }
+});
+
+test('CPU cannot select a cooling parry or counter a throw',()=>{
+    const match=createMatch(project,{ids:['lion-blade','lion-blade']});
+    const [actor,target]=match.state.fighters;
+    target.x=actor.x+75;
+    for(const attack of ['hp','throw']){
+        target.state=attack;target.age=5;
+        actor.moveReady={'lion-parry':attack==='hp'?200:0};
+        for(let tick=20;tick<60;tick++){
+            match.state.tick=tick;
+            const input=smartSparInput(actor,target,match.state,0,true,true,true);
+            assert.ok(!(input.left&&input.press?.includes('mp')));
+        }
+    }
+});
+
+test('CPU diagonal shots and airborne strikes use real commands and hit at intended range',()=>{
+    for(const [id,move,gap] of [['guy','sky-bolt',220],['arcane-katana-mage','seal-fall',220],
+        ['overload','ash-vault',72],['overload','flash-cut',140]]){
+        const hits=[];
+        const match=createMatch(project,{ids:[id,'lion-blade'],bots:[true,false],
+            observe:e=>{if(e.side===0&&e.outcome==='hit')hits.push(e.move);}});
+        const [actor,target]=match.state.fighters;
+        target.x=actor.x+gap;
+        Object.assign(actor,{state:'jump',age:18,y:-110,vy:1});
+        if(gap>200)actor.cpuPlan={kind:'air-shot'};
+        match.step();
+        assert.equal(actor.state,move);
+        for(let tick=0;tick<40;tick++)match.step();
+        assert.ok(hits.includes(move),move+' never hit');
+    }
+});

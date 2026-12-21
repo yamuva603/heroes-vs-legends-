@@ -154,7 +154,7 @@ export const comboRecipes=[
         ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
         ground('hp','hp','HP'),ground('violet-rush','hk','236+HK',{motion:'236'}),
     ]},
-    {fighter:'vera-strike',name:'Low Spark',gap:66,steps:[
+    {fighter:'vera-strike',name:'Low Spark',gap:66,cpuBias:4,steps:[
         ground('crouch-lp','lp','Down+LP',{down:true}),ground('crouch-lk','lk','Down+LK',{down:true}),
         ground('hp','hp','HP'),ground('special','lp','236+LP',{motion:'236'}),
     ]},
