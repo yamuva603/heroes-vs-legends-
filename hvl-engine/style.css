@@ -399,3 +399,17 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 #game:not([hidden]) .arena{animation:fight-in .4s ease-out both}
 @keyframes fight-in{from{filter:brightness(0)}}
 @media(prefers-reduced-motion:reduce){.result-screen,#game:not([hidden]) .arena{animation:none}}
+/* Options: one row per setting, the label on the left and the value with
+   its arrows on the right, every row the same height. */
+.menu-options{display:grid;justify-items:center;align-content:center;gap:18px}
+.menu-option-list{width:min(560px,92vw)}
+.menu .menu-option{grid-template-columns:1fr auto;align-items:center;min-height:58px;padding-right:30px}
+.menu-option .menu-bar-text{display:grid;gap:1px}
+.menu-option-control{display:flex;align-items:center;gap:6px}
+.menu-option-arrow{padding:2px 8px;border-radius:4px;color:#c58a10;cursor:pointer}
+.menu-option-arrow:hover{background:rgba(255,210,58,.25)}
+.menu-option-value{min-width:4.2em;text-align:center;font:italic 900 18px "Arial Black",Impact,sans-serif;color:var(--deep)}
+.menu .menu-option.active .menu-option-value{color:#b0620a}
+.menu .menu-option-back{grid-template-columns:1fr}
+.menu-options .menu-help{margin:0}
+.menu .menu-option.active small{color:#2a5d94}

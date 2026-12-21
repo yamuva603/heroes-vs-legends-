@@ -420,7 +420,9 @@ function setFighters(){
     fill('playStage',playableStages().map(stage=>[stage.id,stage.name]),$('playStage').value||playableStages()[0]?.id);
     for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
-    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onStudio:()=>tab(true)});
+    applyPlayerOptions();
+    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onStudio:()=>tab(true),
+        options:{get:key=>key==='cpuLevel'?$('cpuLevel').value:key in playerOptions?playerOptions[key]:project.audio?.[key]??1,set:setPlayerOption}});
 }
 // Players pick from Tokyo Station and the three painted stages. Legacy
 // fighters stay hidden from every roster.
@@ -453,6 +455,23 @@ function startFromMenu(choice){
         showArcadeCard();return;
     }
     launchMatch(choice);
+}
+// The title's Options screen: volumes, CPU difficulty and the starting round
+// time, saved in this browser apart from the project so Studio edits and
+// project saves never carry them.
+const OPTIONS_KEY='hvl-player-options';
+const playerOptions=(()=>{try{return JSON.parse(localStorage.getItem(OPTIONS_KEY))??{};}catch{return {};}})();
+function applyPlayerOptions(){
+    const audio={};
+    for(const key of ['master','effects'])if(typeof playerOptions[key]==='number')audio[key]=playerOptions[key];
+    if(Object.keys(audio).length)project.audio={...project.audio,...audio};
+    if(['easy','normal','hard'].includes(playerOptions.cpuLevel))$('cpuLevel').value=playerOptions.cpuLevel;
+    if('seconds' in playerOptions)matchSeconds=playerOptions.seconds;
+}
+function setPlayerOption(key,value){
+    playerOptions[key]=value;
+    try{localStorage.setItem(OPTIONS_KEY,JSON.stringify(playerOptions));}catch{}
+    applyPlayerOptions();
 }
 // Start loading and decoding both sides' sprites and the stage picture while
 // the player is still on the stage screen or a VS card, so the fight opens
@@ -1248,7 +1267,9 @@ let perfStart=previous,perfFrames=0,perfTicks=0;
 function render(now){
     const elapsed=now-previous,dt=Math.min(.12,elapsed/1000);previous=now;
     if(editing)renderPreview(dt);
-    else{
+    // While a menu or result screen covers the fight, the hidden match
+    // neither runs nor draws: the menus get the whole frame to themselves.
+    else if(!$('game').hidden){
         pauseMenu.poll(navigator.getGamepads?.());
         if(!replay&&!pauseMenu.isOpen)scanControllers();
         const speed=Number($('speed').value);
