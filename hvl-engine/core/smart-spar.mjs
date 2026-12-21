@@ -251,6 +251,14 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
             if(air)return air;
         }
         if(liningUp&&dummy.vy<=0)return distance<190?away:{};
+        // Keep room for the forward travel of a plunge. Airborne fighters
+        // keep their takeoff facing, even when the target runs underneath.
+        if(situational&&dummy.vy<=0&&onGround(opponent)&&!opponent.stun){
+            const plunge=lion?'anvil-drop':'ash-vault';
+            if(dummy.spec.moves[plunge]&&(dummy.moveReady?.[plunge]??0)<=state.tick&&
+                (opponent.x-dummy.x)*dummy.facing<65)
+                return dummy.facing===1?{left:true}:{right:true};
+        }
         // Astrid closes the gap from a normal jump with Starfall Dive; up close she
         // uses air normals instead.
         if(astrid&&dummy.spec.moves['starfall-dive']&&onGround(opponent)&&distance>=52&&distance<150&&dummy.y<-50&&dummy.vy>0&&
@@ -282,16 +290,16 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if(red&&ready('flare-rise'))return press('special',{...toward,down:true});
         if(synth&&ready('servo-riser')||ready('moon-rise'))return press('mp',away);
     }
-    if(routed&&onGround(opponent)&&threat&&!opponent.stun&&opponent.age>=skill.react[0]){
+    if(dummy.spec.abilityVersion&&situational&&onGround(opponent)&&threat&&!opponent.stun&&opponent.age>=skill.react[0]){
         const remaining=threat.startup-opponent.age;
         // A parry must actually become active before the strike. Give each
         // visible attack one chance, not another roll on every startup tick.
         if(distance<=135&&!threat.projectile&&!threat.noContact&&threat.level!=='throw'&&
-            remaining>=3&&roll({tick:state.tick-opponent.age},side,58)<(level==='hard'?.72:.48)){
+            remaining>=3&&roll({tick:state.tick-opponent.age},side,58)<(level==='easy'?.15:level==='hard'?.72:.48)){
             const counter=techniqueInput(dummy,opponent,state,distance,toward,away,'counter',side);
             if(counter)return counter;
         }
-        if(remaining+threat.active<=0&&opponent.attackOutcome!=='hit'&&distance<=78&&
+        if(routed&&remaining+threat.active<=0&&opponent.attackOutcome!=='hit'&&distance<=78&&
             threat.recovery+remaining+threat.active>=dummy.spec.moves.lp.startup&&roll(state,side,56)<skill.punish)
             return press('lp');
     }
@@ -461,12 +469,21 @@ function techniqueInput(actor,target,state,distance,toward,away,kind,side){
         }else if(m.counter||m.noContact)continue;
         let score=roll(state,side,nameHash(id)%997)*3;
         if(air){
+            const ahead=(target.x-actor.x)*actor.facing;
+            if(ahead<0)continue;
             if(m.projectile){
                 if(distance<130||distance>315||state.projectiles.some(p=>p.owner===side))continue;
             }else{
                 const dive=m.movement?.vy>5;
                 if(distance>(dive?118:155)||(!dive&&distance<45))continue;
-                if(dive&&actor.y>-65)continue;
+                if(dive){
+                    const {start=0,vx,vy}=m.movement;
+                    const travel=m.startup+1-start;
+                    // The engine moves before checking contact. Reject a dive
+                    // that would clear the target or land during its startup.
+                    if(ahead<vx*travel||
+                        actor.y+actor.vy*start+actor.spec.gravity*start*(start-1)/2+vy*travel>=0)continue;
+                }
                 if(dive&&(low||distance<90))score+=3;
             }
         }else if(kind!=='counter'){

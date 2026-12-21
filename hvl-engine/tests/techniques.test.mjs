@@ -5,6 +5,7 @@ import {createMatch} from '../core/engine.mjs';
 import {withMediumNormals} from '../core/medium-normals.mjs';
 import {withPulseTuning} from '../pulse-tuning.mjs';
 import {buildAlterSpec} from '../core/alter-form.mjs';
+import {poseAge,visualPose} from '../core/render.mjs';
 import {chooseCpuRoute,smartSparInput} from '../core/smart-spar.mjs';
 import {comboRecipes} from '../combo-recipes.mjs';
 
@@ -139,6 +140,43 @@ test('CPU diagonal shots and airborne strikes use real commands and hit at inten
     }
 });
 
+test('CPU skips dives that would cross the opponent or land during startup',()=>{
+    for(const id of ['lion-blade','overload'])for(const side of [0,1]){
+        const game=createMatch(project,{ids:[id,id],bots:[side===0,side===1]});
+        const actor=game.state.fighters[side],target=game.state.fighters[1-side];
+        for(const [distance,y,vy] of [[-72,-110,1],[5,-105,1],[72,-68,12],[72,-110,1]]){
+            actor.x=700;
+            target.x=actor.x+actor.facing*distance;
+            Object.assign(actor,{state:'jump',age:18,y,vy,cpuPlan:{kind:'air-shot'}});
+            target.state='crouch';
+            const input=smartSparInput(actor,target,game.state,side,true,true,true);
+            const plunge=actor.spec.commands.find(cmd=>cmd.action===(id==='overload'?'ash-vault':'anvil-drop')&&!cmd.motion);
+            const dives=!!input.down&&plunge.buttons.every(button=>input.press?.includes(button));
+            assert.equal(dives,distance===72&&vy===1,id+' '+[side,distance,y,vy]);
+        }
+    }
+});
+
+test('Easy can parry a slow heavy but only after its reaction delay',()=>{
+    const game=createMatch(project,{ids:['lion-blade','lion-blade']});
+    const [actor,target]=game.state.fighters;
+    target.x=actor.x+78;
+    target.state='hp';
+    const count=age=>{
+        target.age=age;
+        let n=0;
+        for(let tick=20;tick<120;tick++){
+            game.state.tick=tick;
+            const input=smartSparInput(actor,target,game.state,0,true,true,true,'easy');
+            if(input.left&&input.press?.includes('mp'))n++;
+        }
+        return n;
+    };
+    assert.equal(count(9),0);
+    const late=count(10);
+    assert.ok(late>0&&late<30);
+});
+
 test('each technique has its own four drawings and each hit window has a distinct contact',()=>{
     const used=new Set();
     const base=project.characters.find(c=>c.alterForm);
@@ -154,6 +192,12 @@ test('each technique has its own four drawings and each hit window has a distinc
                 assert.deepEqual(f.anchor,spec.animations.idle.frames[0].anchor);
                 assert.ok(f.scaleX===f.scaleY&&f.scaleX>0);
                 assert.equal(f.phase,age<move.startup?'startup':age<move.startup+move.active?'contact':'recovery');
+                for(const facing of [1,-1])for(let tick=age;tick<age+f.ticks;tick++){
+                    const view=visualPose(spec,id,poseAge(spec,id,tick+1),facing);
+                    assert.equal(view.sample.frame.pose,f.pose,id+' tick '+tick);
+                    assert.equal(view.facing,facing);
+                    if(spec.wings)assert.ok(spec.wings.mounts[f.pose],f.pose+' has no wing mount');
+                }
                 age+=f.ticks;
                 const key=f.image+':'+f.crop;
                 assert.ok(!used.has(key),spec.name+' '+id+' shares '+key);

@@ -1,4 +1,12 @@
-# Guy versus Pulseforge CPU scouting
+# CPU scouting
+
+## Roster technique coverage
+
+Run `node scout-techniques.mjs` from `hvl-engine` to play all eight fighters on both sides at four opening distances per difficulty. The 224 rounds per difficulty use the same combat tuning and input path as a match. The script reports 42 techniques plus B's four Crimson variants. Use `node scout-techniques.mjs easy --extended` for 120 additional rounds involving Lion Blade or Overload, including mirrors. These longer startups give Easy more chances to counter.
+
+Starts count successful commands. Hits and blocks count individual contacts, including multiple strikes per move. A counter switches into its reply on success, so check the counter column. A landing, interruption or successful parry can end a clip before recovery. Drawings seen counts poses reached by the simulation, without checking the actual image files.
+
+## Guy versus Pulseforge
 
 ## Watch the matchup
 

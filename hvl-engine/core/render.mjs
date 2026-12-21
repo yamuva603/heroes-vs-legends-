@@ -67,6 +67,12 @@ export function visualPose(spec,state,age,facing){
         scale:[spec.scale*(model?.scaleX??1),spec.scale*(model?.scaleY??1)],offset:model?.offset??[0,0]};
 }
 
+// step() increments age after resolving collisions. Technique clips are
+// authored in simulation ticks, including one-tick opening guard poses.
+export function poseAge(spec,state,age){
+    return spec.moves?.[state]?.technique?Math.max(0,age-1):age;
+}
+
 export function preloadFighter(spec,cache){
     if(spec.wings)cache(spec.wings.image);
     const clips=[spec.animations];
@@ -752,7 +758,7 @@ export function renderGame(canvas, cache){
             if(!spec)continue;
             const x=screenX(assist.x),y=screenY(assist.y);
             fx.shadow(c,{spec,y:assist.y},x,floor,zoom,stage);
-            fx.fighter(c,fxView,ctx=>drawVisual(ctx,spec,assist.state,assist.age,assist.facing,
+            fx.fighter(c,fxView,ctx=>drawVisual(ctx,spec,assist.state,poseAge(spec,assist.state,assist.age),assist.facing,
                 x,y,zoom,cache),{x,zoom,grounded:assist.y===0});
         }
         for(const [side,a] of fighters.entries()){
@@ -771,7 +777,7 @@ export function renderGame(canvas, cache){
                 // smooth them all by default for one consistent look; a fighter
                 // can still opt out with smoothSprites:false.
                 if(a.spec.smoothSprites!==false)c.imageSmoothingEnabled=true;
-                const stateName=a.reaction?.clip??a.state,age=a.reaction?.age??a.age;
+                const stateName=a.reaction?.clip??a.state,age=a.reaction?.age??poseAge(a.spec,a.state,a.age);
                 const requested=visualPose(a.spec,stateName,age,a.facing);
                 // If this pose's cels aren't available and nothing was drawn
                 // before (fresh tag-in, failed image), stand in with the idle
@@ -781,8 +787,9 @@ export function renderGame(canvas, cache){
                 if(view){
                     if(view===requested&&view.sample)previousReady.set(a,view);
                     fx.afterimages(c,side,a,fxView,(ctx,r)=>{
-                        const ghost=visualPose(a.spec,r.state,r.age,r.facing);
-                        if(readyVisual(ghost,null,look)===ghost)drawVisual(ctx,a.spec,r.state,r.age,r.facing,screenX(r.x),screenY(r.y),zoom,look,ghost);
+                        const ghostAge=poseAge(a.spec,r.state,r.age);
+                        const ghost=visualPose(a.spec,r.state,ghostAge,r.facing);
+                        if(readyVisual(ghost,null,look)===ghost)drawVisual(ctx,a.spec,r.state,ghostAge,r.facing,screenX(r.x),screenY(r.y),zoom,look,ghost);
                     });
                     c.save();
                     if(visualEffect?.effect.kind==='veil'){

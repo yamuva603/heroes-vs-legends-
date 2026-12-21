@@ -1,5 +1,11 @@
 # Changelog
 
+## CPU playtest and technique timing
+
+- Synced the new techniques' opening poses, impact frames and afterimages with the combat tick. Preserved the existing hitboxes and frame data.
+- Overload and Lion Blade leave space for their diving attacks and check landing time. Easy can occasionally counter a slow strike after its normal reaction delay.
+- Added a repeatable [roster playtest](CPU_SCOUTING.md) and tests for timing, aerial decisions, wing mounts and Easy parries.
+
 ## Overload · local art pass
 
 - Added a close-up portrait and 218 provisional pixel drawings for 40 states using the exported Y Bot joint library. [Rebuild instructions and limitations](design/overload/README.md)
