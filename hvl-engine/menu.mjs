@@ -16,6 +16,12 @@ export const MENU_MODES=[
     {id:'versus-cpu',label:'Versus CPU',header:'Scrap Box · vs CPU',hint:'One fighter each, against the CPU',mode:'versus',cpu:true},
     {id:'team',label:'Team Versus',header:'Scrap Box · Team',hint:'2 v 2 with tags and assists',mode:'team',team:true},
     {id:'team-cpu',label:'Team vs CPU',header:'Scrap Box · Team vs CPU',hint:'Your pair against a CPU pair',mode:'team',team:true,cpu:true},
+    {id:'trio',label:'Triple Tag',header:'Three vs three',hint:'Three fighters per team',mode:'team',team:true,size:3},
+    {id:'trio-cpu',label:'Triple Tag CPU',header:'Three vs CPU',hint:'Three fighters per team',mode:'team',team:true,size:3,cpu:true},
+    {id:'survival',label:'Survival',hint:'Carry your health into the next fight',mode:'versus',solo:true},
+    {id:'tournament',label:'Tournament',hint:'Eight fighters · single elimination',mode:'versus',solo:true},
+    {id:'boss',label:'Crown duel',hint:'Take down a Nightmare boss',mode:'versus',solo:true},
+    {id:'challenge',label:'Combo trials',hint:'Complete your fighter’s routes',mode:'training',solo:true},
     {id:'online',label:'Online Versus',hint:'Fight a friend on another computer'},
     {id:'training',label:'Training',header:'The Lab',hint:'One fighter against a dummy',mode:'training'},
     {id:'team-training',label:'Team Training',header:'The Lab · Team',hint:'Practice tags and assists',mode:'team-training',team:true},
@@ -27,10 +33,10 @@ export const MENU_MODES=[
 // Icons for the choices inside Scrap Box and The Lab.
 const SUB_ICONS={versus:'VS',team:'2v2',training:'1P','team-training':'2v2'};
 export const MENU_GROUPS=[
-    {id:'arcade',label:'Battle Tower',icon:'♜',hint:'Climb it floor by floor',modes:['arcade']},
-    {id:'versus',label:'Scrap Box',icon:'VS',hint:'Fight a friend or the CPU',modes:['versus','team'],opponent:true},
+    {id:'arcade',label:'Battle Tower',icon:'♜',hint:'Climb it floor by floor',modes:['arcade','survival','tournament','boss']},
+    {id:'versus',label:'Scrap Box',icon:'VS',hint:'Fight a friend or the CPU',modes:['versus','team','trio'],opponent:true},
     {id:'online',label:'Online',icon:'⚔',hint:'Fight a friend on another computer',modes:['online']},
-    {id:'training',label:'The Lab',icon:'⚗',hint:'Practice solo or as a team',modes:['training','team-training']},
+    {id:'training',label:'The Lab',icon:'⚗',hint:'Practice solo or as a team',modes:['training','team-training','challenge']},
     {id:'options',label:'Options',icon:'⚙',hint:'Sound, CPU and display',modes:['options']},
     {id:'studio',label:'Studio',icon:'✎',hint:'Edit the game',modes:['studio']},
 ];
@@ -132,7 +138,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     // One list per group that has choices. They stay in the page while closed,
     // so a click on a mode by name still starts it.
     let sub=null,subIndex=0,opponentCpu=false;
-    const modeFor=(group,id)=>group.opponent&&opponentCpu?(id==='team'?'team-cpu':'versus-cpu'):id;
+    const modeFor=(group,id)=>group.opponent&&opponentCpu?id+'-cpu':id;
     const subs=new Map(MENU_GROUPS.filter(group=>group.modes.length>1).map(group=>{
         const panel=el('div','menu-sub');panel.hidden=true;panel.setAttribute('role','menu');
         const entry={group,panel,rows:[]};
@@ -281,9 +287,12 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const percent=value=>Math.round(value*100)+'%';
     const VOLUMES=[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1];
     const OPTION_ROWS=[
+        {key:'music',label:'Fight music',hint:'Synth theme based on Player 1',values:[false,true],show:v=>v?'On':'Off'},
+        {key:'voices',label:'Voice calls',hint:'Requires a local English speech voice',values:[false,true],show:v=>v?'On':'Off'},
+        {key:'alt',label:'P1 colors',hint:'Win a local match to unlock',values:[false,true],show:v=>options?.get('unlocked')?(v?'Alternate':'Original'):'Locked'},
         {key:'master',label:'Master volume',hint:'Everything you hear',values:VOLUMES,show:percent},
         {key:'effects',label:'Effects volume',hint:'Hits, menus and the crowd',values:VOLUMES,show:percent},
-        {key:'cpuLevel',label:'CPU difficulty',hint:'How hard the CPU fights',values:['easy','normal','hard'],show:value=>value[0].toUpperCase()+value.slice(1)},
+        {key:'cpuLevel',label:'CPU difficulty',hint:'How hard the CPU fights',values:['easy','normal','hard','expert','nightmare'],show:value=>value[0].toUpperCase()+value.slice(1)},
         {key:'seconds',label:'Round time',hint:'Starting time on the stage screen',values:TIME_OPTIONS,show:timeLabel},
         {key:'fullscreen',label:'Fullscreen',hint:'Fill the whole screen',values:[false,true],show:value=>value?'On':'Off'},
         {key:'back',label:'Back',hint:'Return to the title'},
@@ -310,6 +319,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const optionValue=row=>row.key==='seconds'?TIME_OPTIONS[timeIndex]:row.key==='fullscreen'?!!document.fullscreenElement:options?.get(row.key);
     function stepOption(direction){
         const row=OPTION_ROWS[optionIndex];if(!row.values)return;
+        if(row.key==='alt'&&!options?.get('unlocked'))return;
         const current=row.values.findIndex(value=>value===optionValue(row));
         // Volumes stop at the ends; the short lists wrap around.
         const wrap=row.values.length<=4,count=row.values.length;
@@ -325,6 +335,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         sfx('move');paintOptions();
     }
     function paintOptions(){
+        optionButtons[optionIndex]?.scrollIntoView({block:'nearest'});
         optionButtons.forEach((button,index)=>button.classList.toggle('active',index===optionIndex));
         for(const row of OPTION_ROWS)if(row.value)row.value.textContent=row.show(optionValue(row));
     }
@@ -335,7 +346,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     root.append(backdrop,title,select,stage,splash,optionsScreen);
 
     // ---- Flow ---------------------------------------------------------
-    const perSide=()=>choice.team?2:1;
+    const perSide=()=>choice.team?choice.size??2:1;
     const picking=()=>net?net.side:picks[0].length<perSide()?0:1;
     // Online, the friend's side (guest() = this player isn't the host).
     const guest=()=>!!net&&net.side!==0;
@@ -380,6 +391,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         sfx('pick');
         cells[cursor].classList.remove('picked');void cells[cursor].offsetWidth;cells[cursor].classList.add('picked');
         // Arcade: the ladder picks the CPU opponents, on the only playable stage.
+        if(choice.solo){onStart({menu:choice.id,ids:[id],stageId:stages[stageIndex].id});return;}
         if(choice.id==='arcade'){start();return;}
         if(net?both():picks[1].length===perSide()){show('stage');return;}
         paintSelect();
@@ -487,7 +499,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         selectMode.textContent=(choice.header??choice.label).toUpperCase();
         if(net){paintOnlineSelect();return;}
         const who=side===1&&choice.cpu?'the CPU':side===1&&choice.mode.includes('training')?'the training dummy':'Player '+(side+1);
-        const which=perSide()===2?(picks[side].length?'the partner':'the lead fighter'):'a fighter';
+        const which=perSide()===3?'fighter '+(picks[side].length+1)+' of 3':perSide()===2?(picks[side].length?'the partner':'the lead fighter'):'a fighter';
         selectPrompt.textContent='Choose '+which+' for '+who;
         cells.forEach((cell,index)=>{
             const item=entries[index];
@@ -506,7 +518,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             view.slots.replaceChildren(...Array.from({length:perSide()},(_,slot)=>{
                 const id=picks[index][slot],box=el('div','menu-slot'+(id?' filled':''));
                 if(id){const img=el('img');setPortrait(img,id);img.alt=spec(id)?.name??id;box.append(img);}
-                else box.append(el('span','',slot?'2':'1'));
+                else box.append(el('span','',String(slot+1)));
                 return box;
             }));
         });
@@ -535,7 +547,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             view.slots.replaceChildren(...Array.from({length:perSide()},(_,slot)=>{
                 const id=picks[index][slot],box=el('div','menu-slot'+(id?' filled':''));
                 if(id){const img=el('img');setPortrait(img,id);img.alt=spec(id)?.name??id;box.append(img);}
-                else box.append(el('span','',slot?'2':'1'));
+                else box.append(el('span','',String(slot+1)));
                 return box;
             }));
         });

@@ -108,8 +108,8 @@ const parse=message=>{try{return JSON.parse(message);}catch{return null;}};
 
 // The host's side. offerCode is the invite code from hostOffer(); onAnswer
 // gets the friend's reply code once. Returns {code, close}.
-export async function hostRoom(offerCode,onAnswer){
-    let room=makeRoomCode(),guest=null,answered=false;
+export async function hostRoom(offerCode,onAnswer,room=makeRoomCode()){
+    let guest=null,answered=false;
     const relay=await openRelay((topic,message)=>{
         const value=parse(message);if(!value?.g)return;
         if(topic===TOPIC+room+'/join'){
@@ -125,7 +125,7 @@ export async function hostRoom(offerCode,onAnswer){
 
 // The friend's side: knocks until the host's invite arrives (or `wait` ms
 // pass), then sends the reply that makeReply(invite) gives back.
-export async function joinRoom(room,makeReply,wait=15000){
+export async function joinRoom(room,makeReply,wait=15000,signal){
     const me=Math.random().toString(36).slice(2,12);
     let knock=null,timer=null,done=false;
     let finish;const result=new Promise((resolve,reject)=>{finish={resolve,reject};});
@@ -141,10 +141,54 @@ export async function joinRoom(room,makeReply,wait=15000){
             finish.resolve();
         }catch(error){finish.reject(error);}
     });
+    if(signal?.aborted){relay.close();throw Error('cancelled');}
     relay.subscribe(TOPIC+room+'/offer');
     const send=()=>relay.publish(TOPIC+room+'/join',JSON.stringify({g:me}));
-    setTimeout(send,300);knock=setInterval(send,1500);
+    const first=setTimeout(send,300);knock=setInterval(send,1500);
+    const cancel=()=>{done=true;clearTimeout(first);clearTimeout(timer);clearInterval(knock);finish.reject(Error('cancelled'));};
+    signal?.addEventListener('abort',cancel,{once:true});
     timer=setTimeout(()=>{if(done)return;done=true;clearInterval(knock);finish.reject(Error('No match found with that code. Check it with your friend; they need to be on the Host screen.'));},wait);
     try{await result;}catch(error){relay.close();throw error;}
+    finally{signal?.removeEventListener('abort',cancel);}
     return {close:()=>{clearInterval(knock);relay.close();}};
+}
+
+// Public queue messages contain temporary IDs only. Two peers must pick
+// each other before entering a separate room. No retained broker messages.
+export async function quickMatch(version,onPair,{open=openRelay,random=Math.random,signal}={}){
+    const queue=TOPIC+'quick/'+version;
+    const id=makeRoomCode(random)+makeRoomCode(random);
+    let chosen=null,until=0,done=false,beat;
+    const send=(type,to)=>relay.publish(queue,JSON.stringify({type,id,to}));
+    const close=()=>{
+        if(done)return;
+        done=true;clearInterval(beat);relay.close();
+        signal?.removeEventListener('abort',close);
+    };
+    const relay=await open((topic,text)=>{
+        const m=parse(text);
+        if(done||topic!==queue||typeof m?.id!=='string'||m.id===id||m.id.length!==10||
+            ![...m.id].every(c=>ROOM_LETTERS.includes(c)))return;
+        if(chosen&&Date.now()>until)chosen=null;
+        if(chosen&&chosen!==m.id)return;
+        const host=id<m.id;
+        if(host&&m.type==='seek'){
+            if(!chosen){chosen=m.id;until=Date.now()+5000;}
+            send('pick',m.id);
+        }else if(!host&&m.type==='pick'&&m.to===id){
+            chosen=m.id;until=Date.now()+5000;
+            send('accept',m.id);
+        }else if(chosen===m.id&&m.to===id&&m.type===(host?'accept':'ready')){
+            if(host)send('ready',m.id);
+            const code=host?id+m.id:m.id+id;
+            close();
+            onPair({host,code});
+        }
+    });
+    if(signal?.aborted){close();return {close};}
+    signal?.addEventListener('abort',close,{once:true});
+    relay.subscribe(queue);
+    beat=setInterval(()=>send('seek'),1400);
+    send('seek');
+    return {close};
 }

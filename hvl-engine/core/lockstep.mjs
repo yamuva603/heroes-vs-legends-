@@ -13,7 +13,7 @@ export function createLockstep({side,delay=3}){
     // Nobody has pressed anything before the match, so the first `delay`
     // frames are empty on both sides.
     for(let frame=0;frame<delay;frame++){inputs[0].set(frame,EMPTY_INPUT);inputs[1].set(frame,EMPTY_INPUT);}
-    let frame=0;
+    let frame=0,lastRemote=EMPTY_INPUT;
     return {
         side,delay,
         get frame(){return frame;},
@@ -30,11 +30,23 @@ export function createLockstep({side,delay=3}){
             return {frame:at,input:copy};
         },
         receive(at,input){if(at>=frame&&!inputs[1-side].has(at))inputs[1-side].set(at,input);},
+        preview(limit=4){
+            const pairs=[];
+            let remote=lastRemote;
+            for(let at=frame;at<frame+Math.min(limit,delay+1);at++){
+                const local=inputs[side].get(at);
+                if(!local)break;
+                remote=inputs[1-side].get(at)??{...remote,press:[],release:[]};
+                pairs.push(side?[remote,local]:[local,remote]);
+            }
+            return pairs;
+        },
         ready(){return inputs[0].has(frame)&&inputs[1].has(frame);},
         // Both inputs for this frame, in side order, and moves to the next one.
         take(){
             if(!this.ready())return null;
             const pair=[inputs[0].get(frame),inputs[1].get(frame)].map(input=>structuredClone(input));
+            lastRemote=pair[1-side];
             inputs[0].delete(frame);inputs[1].delete(frame);frame++;
             return pair;
         },

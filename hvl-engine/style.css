@@ -402,7 +402,11 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 /* Options: one row per setting, the label on the left and the value with
    its arrows on the right, every row the same height. */
 .menu-options{display:grid;justify-items:center;align-content:center;gap:18px}
-.menu-option-list{width:min(560px,92vw)}
+.menu-option-list{width:min(560px,92vw);max-height:65vh;overflow-y:auto;padding-inline:12px}
+@media (prefers-reduced-motion:no-preference){
+    .result-portrait img{animation:enter-card .42s ease-out}
+    @keyframes enter-card{from{transform:translateY(7%) scale(1.1);opacity:.3}}
+}
 .menu .menu-option{grid-template-columns:1fr auto;align-items:center;min-height:58px;padding-right:30px}
 .menu-option .menu-bar-text{display:grid;gap:1px}
 .menu-option-control{display:flex;align-items:center;gap:6px}
@@ -438,6 +442,8 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 /* Online versus lobby. */
 .online-root{min-height:100vh;background:radial-gradient(ellipse at 50% 30%,#1d5c9e,#0d2a52 70%)}
 .online-screen{display:grid;justify-items:center;align-content:center;gap:16px;min-height:100vh}
+.circuit-detail{background:#101d37eb;color:#fff;border-left:5px solid #4acaff;max-width:min(660px,90vw);font:600 clamp(16px,2vw,23px)/1.5 system-ui;padding:18px 24px;margin:16px auto}
+@media(prefers-reduced-motion:no-preference){.menu-cell:is(.cursor-p1,.cursor-p2) img{animation:focus-portrait 2s ease-in-out infinite alternate}@keyframes focus-portrait{to{transform:scale(1.07) translateY(-1%)}}}
 .online-panel{display:grid;gap:10px;width:min(620px,94vw);padding:18px 20px;border-radius:14px;background:rgba(226,241,255,.92);
   box-shadow:0 10px 40px rgba(4,20,48,.45),inset 0 1px 0 #fff;color:#0d2a52}
 .online-text{margin:0;font-size:14px;line-height:1.45;color:#24496f}

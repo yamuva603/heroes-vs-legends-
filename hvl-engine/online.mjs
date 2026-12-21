@@ -11,108 +11,30 @@
 // and runs the match in lockstep (core/lockstep.mjs). Messages are small JSON:
 //   hello {print}  ping/pong {at}  sel {k,...} (menu)  in {f,i}  sum {f,s}  bye
 import {delayForRoundTrip,fightFingerprint} from './core/lockstep.mjs';
-import {hostRoom,joinRoom,cleanRoomCode} from './relay.mjs';
+import {hostRoom,joinRoom,cleanRoomCode,quickMatch} from './relay.mjs';
 
-const ICE_SERVERS=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
-const CODE_PREFIX='MM1-';
-
-// ---- Codes ------------------------------------------------------------
-// A connection offer or answer, compressed and made safe to paste anywhere.
-async function encodeCode(value){
-    const bytes=new TextEncoder().encode(JSON.stringify(value));
-    const packed=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
-    let text='';for(const byte of packed)text+=String.fromCharCode(byte);
-    return CODE_PREFIX+btoa(text).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-}
-async function decodeCode(code,kind){
-    const clean=String(code??'').replace(/\s+/g,'');
-    if(!clean.startsWith(CODE_PREFIX))throw Error('That isn\'t a Myths & Mayhem code.');
-    const text=atob(clean.slice(CODE_PREFIX.length).replace(/-/g,'+').replace(/_/g,'/'));
-    const bytes=Uint8Array.from(text,char=>char.charCodeAt(0));
-    const value=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
-    if(value?.t!==kind||typeof value.sdp!=='string')throw Error(kind==='offer'?'That\'s a reply code. Paste the host\'s invite code here.':'That\'s an invite code. Paste your friend\'s reply code here.');
-    return value.sdp;
-}
-// Waits until the browser has found its addresses, so one code holds them all.
-function gathered(peer){
-    return new Promise(resolve=>{
-        if(peer.iceGatheringState==='complete'){resolve();return;}
-        const timer=setTimeout(resolve,4000);
-        peer.addEventListener('icegatheringstatechange',()=>{if(peer.iceGatheringState==='complete'){clearTimeout(timer);resolve();}});
-    });
-}
-
-// ---- Link -------------------------------------------------------------
-// Wraps the data channel: send() objects, `on` handlers by message type,
-// onClose once when either side leaves or the connection drops.
-function createLink(peer,channel){
-    const link={on:{},onClose:null,closed:false,
-        send(message){if(!link.closed&&channel.readyState==='open')channel.send(JSON.stringify(message));},
-        close(){if(link.closed)return;link.send({t:'bye'});finish();},
-    };
-    function finish(){
-        if(link.closed)return;link.closed=true;
-        try{channel.close();}catch{}try{peer.close();}catch{}
-        link.onClose?.();
-    }
-    channel.onmessage=event=>{
-        let message;try{message=JSON.parse(event.data);}catch{return;}
-        if(message?.t==='bye'){finish();return;}
-        link.on[message?.t]?.(message);
-    };
-    channel.onclose=finish;
-    peer.addEventListener('connectionstatechange',()=>{if(['failed','closed'].includes(peer.connectionState))finish();});
-    return link;
-}
-const opened=(channel,ms=20000)=>new Promise((resolve,reject)=>{
-    if(channel.readyState==='open'){resolve();return;}
-    const timer=setTimeout(()=>reject(Error('timeout')),ms);
-    channel.addEventListener('open',()=>{clearTimeout(timer);resolve();},{once:true});
-});
-
-export async function hostOffer(){
-    const peer=new RTCPeerConnection({iceServers:ICE_SERVERS});
-    const channel=peer.createDataChannel('game',{ordered:true});
-    await peer.setLocalDescription(await peer.createOffer());
-    await gathered(peer);
-    return {
-        code:await encodeCode({t:'offer',sdp:peer.localDescription.sdp}),
-        async accept(reply){
-            await peer.setRemoteDescription({type:'answer',sdp:await decodeCode(reply,'answer')});
-            await opened(channel);
-            return createLink(peer,channel);
-        },
-        cancel(){try{peer.close();}catch{}},
-    };
-}
-export async function joinOffer(invite){
-    const sdp=await decodeCode(invite,'offer');
-    const peer=new RTCPeerConnection({iceServers:ICE_SERVERS});
-    const channel=new Promise(resolve=>{peer.ondatachannel=event=>resolve(event.channel);});
-    await peer.setRemoteDescription({type:'offer',sdp});
-    await peer.setLocalDescription(await peer.createAnswer());
-    await gathered(peer);
-    return {
-        code:await encodeCode({t:'answer',sdp:peer.localDescription.sdp}),
-        async connected(){const live=await channel;await opened(live);return createLink(peer,live);},
-        cancel(){try{peer.close();}catch{}},
-    };
-}
-
-// ---- Connect screen -----------------------------------------------------
+import {hostOffer,joinOffer} from './peer.mjs';
+import {watchMatch} from './spectator.mjs';
+import {onlineRecords} from './leaderboard.mjs';
+export {hostOffer,joinOffer};
 export function createOnlineLobby({root,project,onConnected,onLeave}){
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
     const button=(label,onclick,className='')=>{const node=el('button','menu-item online-button '+className);node.append(el('b','',label));node.onclick=onclick;return node;};
     let link=null,pending=null,room=null,side=0,step='start',message='',messageKind='',rtts=[];
     // What was typed or made survives a repaint.
     const typed={invite:'',reply:'',room:''};
+    let pulse=null,searchTimer=null,lastMode='';
 
     function show(){root.hidden=false;paint();}
     function hide(){root.hidden=true;root.replaceChildren();}
     // Stops whatever connect attempt is under way.
-    function stopPending(){pending?.cancel?.();pending=null;room?.close();room=null;}
+    function stopPending(){
+        clearTimeout(searchTimer);
+        pending?.cancel?.();pending=null;room?.close();room=null;
+    }
     // Closes the link and the screen; `quiet` when the app is already leaving.
     function leave(quiet=false){
+        clearInterval(pulse);
         stopPending();
         const was=link;link=null;
         if(was){was.onClose=null;was.close();}
@@ -137,13 +59,42 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
 
     function paint(){
         const screen=el('div','menu-screen online-screen');
-        const titles={start:'Fight a friend on another computer',host:'Host a match',join:'Join a match',long:'Connect with long codes','long-host':'Host with long codes','long-join':'Join with long codes',mismatch:'Connected'};
+        const titles={start:'Fight a friend on another computer',host:'Host a match',join:'Join a match',long:'Connect with long codes','long-host':'Host with long codes','long-join':'Join with long codes',mismatch:'Connected',quick:'Quick Match',public:'Quick Match'};
+        titles.records='My online record';
         const head=el('div','menu-head');head.append(el('span','menu-mode','ONLINE VERSUS'),el('h2','menu-prompt',titles[step]));
         const panel=el('div','online-panel');
+        panel.style.cssText='max-height:70vh;overflow:auto';
         screen.append(head,panel);
         if(step==='start'){
             panel.append(el('p','online-text','One of you hosts and gets a room code. Send it to your friend; they join with it, and you\'re in.'),
-                button('Host a match',startHost,'online-go'),button('Join a match',startJoin),button('Back',()=>leave(),'online-back'));
+                button('Host a match',()=>startHost(),'online-go'),button('Join a match',startJoin),
+                button('Quick Match',()=>{step='public';status('');paint();}),
+                button('Watch match',watchMatch));
+            if(messageKind==='bad'&&lastMode)panel.append(button('Retry '+lastMode,retry));
+            const records=el('button','online-link','My online record · This device');
+            records.onclick=()=>{step='records';status('');paint();};
+            panel.append(records,button('Back',()=>leave(),'online-back'));
+        }else if(step==='records'){
+            const table=el('table');
+            table.style.cssText='font:600 14px/1.65 system-ui;text-align:right;font-variant-numeric:tabular-nums';
+            const row=(values,tag='td')=>{
+                const tr=el('tr');
+                for(const value of values)tr.append(el(tag,'',value));
+                tr.firstChild.style.textAlign='left';
+                table.append(tr);
+            };
+            row(['Fighter','Wins','Losses','Draws','Win %'],'th');
+            for(const r of onlineRecords(project().characters)){
+                row([r.name,r.win,r.loss,r.draw,r.total?Math.round(100*r.rate)+'%':'—']);
+            }
+            panel.append(el('p','online-text','Completed online matches in this browser on this device only. Fighters are sorted by wins.'),
+                table,button('Back',cancel,'online-back'));
+        }else if(step==='public'){
+            panel.append(el('p','online-text','Find a stranger playing the same build. A direct connection can reveal your network address to the other player. Only search if you are comfortable with that.'),
+                button('Find opponent',search,'online-go'),button('Back',cancel,'online-back'));
+        }else if(step==='quick'){
+            panel.append(el('p','online-text','Looking for a player with matching game data.'),
+                button('Cancel',cancel,'online-back'));
         }else if(step==='host'){
             panel.append(el('p','online-step','Your room code'));
             const code=el('div','online-room',room?.code??'·····');
@@ -189,30 +140,61 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
     }
 
     function cancel(){stopPending();step='start';status('');paint();}
+    function failed(error){
+        stopPending();step='start';status(error.message,'bad');paint();
+    }
+    function retry(){
+        if(lastMode==='search')return search();
+        if(lastMode==='host')return startHost();
+        startJoin();
+    }
+    async function search(){
+        stopPending();lastMode='search';step='quick';status('Searching…');paint();
+        const controller=new AbortController();
+        const attempt={cancel(){controller.abort();}};pending=attempt;
+        searchTimer=setTimeout(()=>{if(pending===attempt)failed(Error('No opponent found yet. Try again.'));},45000);
+        try{
+            const queue=await quickMatch(fightFingerprint(project()),({host,code})=>{
+                if(pending!==attempt)return;
+                stopPending();
+                if(host)startHost(code);else joinRoomCode(code,true);
+            },{signal:controller.signal});
+            if(pending===attempt)room=queue;else queue.close();
+        }catch(error){if(pending===attempt)failed(error);}
+    }
     // Room codes: the host's invite waits on the brokers until a friend knocks.
-    async function startHost(){
-        stopPending();step='host';paint();status('Making your room code…');
+    async function startHost(publicCode){
+        stopPending();lastMode=publicCode?'search':'host';step=publicCode?'quick':'host';paint();
+        status(publicCode?'Opponent found. Connecting…':'Making your room code…');
+        const attempt={};pending=attempt;
         let made=null,hosted=null;
         try{
-            made=await hostOffer();if(step!=='host'){made.cancel();return;}
+            made=await hostOffer();if(pending!==attempt){made.cancel();return;}
             pending=made;
             hosted=await hostRoom(made.code,async reply=>{
                 if(pending!==made)return;
                 status('Your friend is joining…');
                 try{const live=await made.accept(reply);if(pending!==made){live.close();return;}room?.close();room=null;attach(live,0);}
-                catch(error){status(error.message==='timeout'?'Your friend found the room but the link failed. Try again, or use long codes.':error.message,'bad');}
-            });
+                catch(error){if(pending===made)failed(error.message==='timeout'?Error('The link failed. Please retry.'):error);}
+            },publicCode);
             if(pending!==made){hosted.close();return;}
+            if(publicCode){
+                room=hosted;
+                searchTimer=setTimeout(()=>{if(pending===made)failed(Error('Opponent did not connect.'));},35000);
+                return;
+            }
             room=hosted;status('Waiting for your friend…');paint();
-        }catch(error){if(pending===made||!made){stopPending();status(error.message,'bad');}}
+        }catch(error){if(pending===attempt||made&&pending===made)failed(error);}
     }
     function startJoin(){stopPending();step='join';status('');paint();}
-    async function joinRoomCode(text){
+    async function joinRoomCode(text,quick=false){
         if(pending||room)return;
-        const code=cleanRoomCode(text);
+        lastMode=quick?'search':'join';
+        const code=quick?text:cleanRoomCode(text);
         if(!code){status('Room codes are 5 letters and numbers, like K7Q2M.','bad');return;}
         status('Looking for the room…');
-        const attempt={cancel(){}};pending=attempt;
+        const controller=new AbortController();
+        const attempt={cancel(){controller.abort();}};pending=attempt;
         let waiting=null;
         try{
             const joined=await joinRoom(code,async invite=>{
@@ -220,25 +202,27 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
                 if(pending!==attempt){waiting.cancel();throw Error('cancelled');}
                 pending=waiting;status('Found it. Connecting…');
                 return waiting.code;
-            });
+            },quick?25000:15000,controller.signal);
             if(pending!==waiting){joined.close();return;}
             room=joined;
             const live=await waiting.connected();
             if(pending!==waiting){live.close();return;}
             room?.close();room=null;attach(live,1);
         }catch(error){
-            if(error.message==='cancelled'||(pending!==attempt&&pending!==waiting))return;
+            if(error.message==='cancelled'||(pending!==attempt&&(!waiting||pending!==waiting)))return;
+            if(quick){failed(Error('Opponent could not connect. Please retry.'));return;}
             stopPending();
             status(error.message==='timeout'?'Found the room but could not connect. Try again, or use long codes.':error.message,'bad');
         }
     }
     // Long codes, swapped by hand.
     async function startLongHost(){
+        lastMode='';
         stopPending();step='long-host';typed.reply='';paint();status('Making your invite code…');
         try{const made=await hostOffer();if(step!=='long-host'){made.cancel();return;}pending=made;status('');paint();}
         catch(error){status('Could not make a code: '+error.message,'bad');}
     }
-    function startLongJoin(){stopPending();step='long-join';typed.invite='';status('');paint();}
+    function startLongJoin(){stopPending();lastMode='';step='long-join';typed.invite='';status('');paint();}
     async function hostConnect(reply){
         if(!pending)return;
         status('Connecting…');
@@ -256,28 +240,35 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
         }catch(error){status(error.message==='timeout'?'The host did not connect in time. Ask for a new invite code.':error.message,'bad');}
     }
     function attach(live,mySide){
+        clearTimeout(searchTimer);clearInterval(pulse);
         pending=null;link=live;side=mySide;rtts=[];
         const print=fightFingerprint(project());
         link.on.ping=message=>link.send({t:'pong',at:message.at});
-        link.on.pong=message=>{rtts.push(performance.now()-message.at);};
+        link.on.pong=message=>{
+            if(!Number.isFinite(message.at))return;
+            rtts.push(Math.max(0,performance.now()-message.at));
+            if(rtts.length>5)rtts.shift();
+        };
         link.on.hello=message=>{
             if(message.print!==print){step='mismatch';status('');show();return;}
             status('');hide();
             onConnected({link,side});
         };
-        link.onClose=()=>{const here=!root.hidden;link=null;step='start';onLeave?.('closed',here);if(here){show();status('Your friend left.','bad');}};
+        link.onClose=()=>{clearInterval(pulse);const here=!root.hidden;link=null;step='start';onLeave?.('closed',here);if(here){status('Your friend left.','bad');show();}};
         link.send({t:'hello',print});
-        if(side===0)measure();
+        measure();
+        pulse=setInterval(()=>live.send({t:'ping',at:performance.now()}),3000);
         status('Connected. Checking your games match…','good');
     }
     // Five pings, a little apart; the median sets the input delay.
     function measure(){
+        const current=link;
         rtts=[];
-        for(let i=0;i<5;i++)setTimeout(()=>link?.send({t:'ping',at:performance.now()}),i*120);
+        for(let i=0;i<5;i++)setTimeout(()=>current?.send({t:'ping',at:performance.now()}),i*120);
     }
     // Esc steps back: out of any connect step to the start, out of the start to the title.
     window.addEventListener('keydown',event=>{
-        if(root.hidden||event.code!=='Escape'||event.target?.matches?.('textarea'))return;
+        if(root.hidden||event.code!=='Escape'||event.target?.closest?.('textarea,dialog'))return;
         event.preventDefault();event.stopImmediatePropagation();
         if(step==='start')leave();else cancel();
     },true);
@@ -285,7 +276,8 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
     return {
         open(){step='start';message='';messageKind='';show();},
         // The friend has gone (or the link failed): back to the start with a note.
-        dropped(text){leave(true);step='start';show();status(text,'bad');},
+        dropped(text){leave(true);step='start';status(text,'bad');show();},
+        ping(){return link&&rtts.length?Math.round([...rtts].sort((a,b)=>a-b)[rtts.length>>1]):null;},
         // The input delay for the next match, from the latest round trips.
         delay(){const sorted=[...rtts].sort((a,b)=>a-b);if(link&&side===0)measure();return delayForRoundTrip(sorted.length?sorted[sorted.length>>1]:100);},
         leave,

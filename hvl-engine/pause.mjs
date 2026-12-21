@@ -213,7 +213,7 @@ export function gamepadList(padMap){
 const NAV={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',
     Enter:'ok',NumpadEnter:'ok',KeyU:'ok',Space:'ok',Escape:'back',Backspace:'back'};
 
-export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose,onQuit,onSelect,onTrainingSettings,onEscape,
+export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose,onQuit,onSelect,onShare,onTrainingSettings,onEscape,
     doc=document,win=window}){
     const el=(tag,className,text)=>{const node=doc.createElement(tag);if(className)node.className=className;
         if(text!==undefined)node.textContent=text;return node;};
@@ -244,6 +244,7 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
             {id:'fullscreen',label:'Fullscreen: '+(fullscreenOn()?'On':'Off')},
             ...(context?.training?[{id:'training',label:'Training settings'}]:[]),
             // Back to the fighter picks for this mode (Training and Versus; not Arcade).
+            ...(onShare?[{id:'share',label:'Share match'}]:[]),
             ...(context?.select?[{id:'select',label:'Character Select'}]:[]),
             {id:'quit',label:'Quit to Main Menu'}];
     }
@@ -360,6 +361,7 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         else if(item.id==='moves'||item.id==='controls')showView(item.id);
         else if(item.id==='fullscreen')void toggleFullscreen();
         else if(item.id==='training'){close();onTrainingSettings?.();}
+        else if(item.id==='share'){close();onShare();}
         else if(item.id==='select'){close(false);onSelect?.();}
         else if(item.id==='quit'){close(false);onQuit?.();}
     }

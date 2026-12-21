@@ -1,3 +1,6 @@
+import {shareMatch,stopSharing} from './spectator.mjs';
+import {recordOnline} from './leaderboard.mjs';
+import {score,say} from './core/showtime.mjs';
 import {createPauseMenu} from './pause.mjs';
 import {comboRecipes} from './combo-recipes.mjs';
 import {createMatch, validate, fixedClock, animationFrame,allBoxes,targetRecovery,HZ} from './core/engine.mjs';
@@ -8,11 +11,13 @@ import {makeDemo} from './demo.mjs';
 import {assetReferences,auditAssets,mergePackageAssets,portablePackage,renameAsset,resolveAsset} from './core/assets.mjs';
 import {animationChecklist,animationRequirements,createFighterTemplate,qualityReport} from './core/content-tools.mjs';
 import {labLessons,makeCombatLab} from './combat-lab.mjs';
+import {circuit,stories,challenge} from './core/circuits.mjs';
 import {createMenu} from './menu.mjs';
 import {restoreStageLighting} from './core/stage-painters.mjs';
 import {createMatchFlow,createMatchReplay,createArcadeRun,introCall} from './core/match-flow.mjs';
 import {createMatchScreens} from './match-screens.mjs';
 import {createOnlineLobby} from './online.mjs';
+import {previewFight} from './core/prediction.mjs';
 import {createLockstep} from './core/lockstep.mjs';
 import {createMatchStats} from './core/match-stats.mjs';
 import {withMediumNormals} from './core/medium-normals.mjs';
@@ -362,6 +367,7 @@ function countdownCue(view){
     if(!call||key===lastCall)return;
     lastCall=key;
     if(call.kind==='label'||!latestAudio||latestAudio.state!=='running')return;
+    if(playerOptions.voices)say(call.text,project.audio?.master??1);
     const audio=project.audio??{},volume=(audio.master??1)*(audio.effects??1);if(!volume)return;
     const ctx=latestAudio,o=ctx.createOscillator(),g=ctx.createGain(),now=ctx.currentTime,fight=call.kind==='fight';
     o.type='square';o.frequency.setValueAtTime(fight?520:440,now);if(fight)o.frequency.exponentialRampToValueAtTime(1040,now+.25);
@@ -457,7 +463,8 @@ function setFighters(){
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
     applyPlayerOptions();
     menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onStudio:()=>tab(true),
-        options:{get:key=>key==='cpuLevel'?$('cpuLevel').value:key in playerOptions?playerOptions[key]:project.audio?.[key]??1,set:setPlayerOption}});
+        options:{get:key=>key==='cpuLevel'?$('cpuLevel').value:key in playerOptions?playerOptions[key]:
+            ['voices','music','alt','unlocked'].includes(key)?false:project.audio?.[key]??1,set:setPlayerOption}});
 }
 // Players pick from Tokyo Station and the three painted stages. Legacy
 // fighters stay hidden from every roster.
@@ -546,7 +553,7 @@ function onlineLeft(reason){
     screens.hide();$('game').hidden=true;$('intro').hidden=true;matchStarted=false;paused=false;
     lobby.dropped('Your friend left or the connection dropped.');
 }
-function endNetplay(){netplay=null;netBadge.hidden=true;keepTickingWhileHidden();}
+function endNetplay(){stopSharing();netplay=null;netBadge.hidden=true;keepTickingWhileHidden();}
 // What both browsers must agree on: the round, the tick and each fighter.
 function fightSum(){
     const state=flow.match.state;
@@ -580,17 +587,48 @@ function netplayInputs(){
         if(performance.now()-netplay.waiting>300){netBadge.textContent='WAITING FOR YOUR FRIEND…';netBadge.hidden=false;}
         return null;
     }
-    netplay.waiting=null;netBadge.hidden=true;
+    netplay.waiting=null;
+    const ping=lobby.ping?.();
+    netBadge.hidden=ping==null;
+    if(ping!=null)netBadge.textContent=Math.round(ping)+' ms · '+(ping<85?'GOOD':ping<160?'FAIR':'HIGH DELAY');
     return lock.take();
+}
+let run=null,trial=null;
+function startCircuit(){
+    const {menu,ids}=lastChoice;
+    const names=run.draw.map(id=>project.characters.find(c=>c.id===id).name);
+    const detail=menu==='boss'?'Double health · Full meter · Nightmare':
+        menu==='survival'?Math.round(run.remaining*100)+'% health · Recover 12% per win':
+        names.reduce((pairs,name,i)=>{if(i%2===0)pairs.push(name+' vs '+names[i+1]);return pairs;},[]).join('  /  ');
+    const pair=[ids[0],run.rival],stageId=playableStages()[run.wins%playableStages().length].id;
+    warmMatch({ids:pair,stageId});
+    $('intro').hidden=true;
+    screens.card(run.label,detail,()=>{
+        cpuOverride=run.level;
+        launchMatch({mode:'versus',cpu:true,ids:pair,stageId});
+    },showMenu);
+}
+function startTrial(){
+    const player=lastChoice.ids[0],rival=playableRoster().find(id=>id!==player);
+    launchMatch({mode:'training',cpu:false,ids:[player,rival],stageId:lastChoice.stageId});
 }
 function startFromMenu(choice){
     if(choice.menu==='online'&&online){startNetplay(choice);return;}
     lastChoice=choice;arcade=null;cpuOverride=null;
     if(choice.seconds!==undefined)matchSeconds=choice.seconds;
+    if(['boss','tournament','survival'].includes(choice.menu)){
+        run=circuit(choice.menu,choice.ids[0],playableRoster());
+        matchSeconds=99;startCircuit();return;
+    }
+    if(choice.menu==='challenge'){
+        trial=challenge(comboRecipes.filter(r=>r.fighter===choice.ids[0]&&r.technique));
+        startTrial();return;
+    }
     if(choice.menu==='arcade'){
         arcade=createArcadeRun(choice.ids[0],playableRoster(),Date.now()>>>0);
         arcade.stageId=choice.stageId;
-        showArcadeCard();return;
+        $('intro').hidden=true;
+        screens.card('Battle Tower',stories[arcade.player]?.[0]??'Reach the summit.',showArcadeCard,showMenu);return;
     }
     launchMatch(choice);
 }
@@ -603,7 +641,7 @@ function applyPlayerOptions(){
     const audio={};
     for(const key of ['master','effects'])if(typeof playerOptions[key]==='number')audio[key]=playerOptions[key];
     if(Object.keys(audio).length)project.audio={...project.audio,...audio};
-    if(['easy','normal','hard'].includes(playerOptions.cpuLevel))$('cpuLevel').value=playerOptions.cpuLevel;
+    if(['easy','normal','hard','expert','nightmare'].includes(playerOptions.cpuLevel))$('cpuLevel').value=playerOptions.cpuLevel;
     if('seconds' in playerOptions)matchSeconds=playerOptions.seconds;
 }
 function setPlayerOption(key,value){
@@ -624,6 +662,7 @@ function warmMatch({ids=[],teams=null,stageId}={}){
 }
 function showArcadeCard(){
     const rival=arcade.current();
+    arcade.stageId=playableStages()[arcade.index%playableStages().length].id;
     warmMatch({ids:[arcade.player,rival.id],stageId:arcade.stageId});
     $('intro').hidden=true;$('game').hidden=true;
     screens.versus({stage:rival.stage,total:arcade.ladder.length,player:arcade.player,rival:rival.id,cpuLevel:rival.cpuLevel},()=>{
@@ -638,13 +677,24 @@ function beginRound(){
     configureObserver();
 }
 function finishMatch(){
+    stopSharing();
     const winner=flow.winner;
+    if(netplay)recordOnline(matchSettings.ids[netplay.side],winner===null?'draw':winner===netplay.side?'win':'loss');
+    else if(winner===0&&!playerOptions.unlocked&&!$('bot1').checked)setPlayerOption('unlocked',true);
+    if(playerOptions.voices)say(winner===null?'Draw':'Knockout!',project.audio?.master??1);
     stopRecording('Match over.');
     $('game').hidden=true;
+    if(run){
+        const hero=match.state.fighters[0];
+        const outcome=run.result(winner,hero.life/hero.spec.life);
+        if(outcome==='next'){startCircuit();return;}
+        const detail=hero.spec.name+' · '+run.wins+' wins';
+        screens.card(outcome==='won'?'Champion':'Run over',detail,showMenu);return;
+    }
     if(arcade){
         const outcome=arcade.result(winner);
         if(outcome==='next'){showArcadeCard();return;}
-        if(outcome==='champion'){screens.champion({player:arcade.player,continues:arcade.continues},showMenu);return;}
+        if(outcome==='champion'){screens.champion({player:arcade.player,continues:arcade.continues},()=>screens.card('Epilogue',stories[arcade.player]?.[1]??'Tower cleared.',showMenu));return;}
         const rival=arcade.current();
         screens.continue({player:arcade.player,rival:rival.id,stage:rival.stage,total:arcade.ladder.length},pick=>{
             if(pick==='continue'){arcade.retry();showArcadeCard();}else showMenu();
@@ -720,6 +770,7 @@ function launchMatch({mode,cpu,ids,teams,stageId}){
     document.querySelectorAll('#game button').forEach(button=>button.blur());
 }
 function showMenu(){
+    run=null;trial=null;
     // Leaving to the title ends any online link.
     if(online){online=null;lobby?.leave(true);}
     endNetplay();menu?.offline();
@@ -744,6 +795,7 @@ function reset(){
     const trainingMode=mode==='training'||teamTraining;
     const teamMode=mode==='team'||teamTraining;
     matchProject=withMediumNormals(practice?makeCombatLab(project):withPulseTuning(project));
+    if(!practice)matchProject={...matchProject,rules:{...matchProject.rules,arcadeImpact:true}};
     const trainingSpacing=trainingMode?Number($('spacing').value)||undefined:undefined;
     matchSettings={ids:practice?['lab-bolt','lab-cinder']:[$('p1').value,$('p2').value],
         stageId:practice?'combat-lab':$('playStage').value,
@@ -760,8 +812,24 @@ function reset(){
         teamPlay:true,
         teams:teamRosterSelections??project.teamMode.rosters,
     });
+    if(trial)matchSettings.training={enabled:true,dummy:'idle',infiniteMeter:true,infiniteHealth:true,spacing:trial.recipe?.gap??70};
+    if(run){
+        matchSettings.training={enabled:false};
+        if(lastChoice.menu==='boss'){
+            const foe=matchSettings.ids[1];
+            matchProject={...matchProject,characters:matchProject.characters.map(c=>c.id===foe?{...c,life:c.life*2}:c)};
+        }
+    }
+    if(run)matchProject={...matchProject,rules:{...matchProject.rules,roundsToWin:1}};
     flow=createMatchFlow(matchProject,matchSettings);
-    match=flow.match;matchTapes=[];
+    match=flow.match;
+    if(netplay)netplay.preview=previewFight(matchProject,matchSettings);
+    if(run){
+        const [hero,enemy]=flow.match.state.fighters;
+        hero.life=Math.ceil(hero.life*run.remaining);
+        if(lastChoice.menu==='boss')enemy.meter=enemy.spec.meter;
+    }
+    matchTapes=[];
     matchStats=createMatchStats();
     const fighters=matchSettings.teams?.flat()??matchSettings.ids;
     for(const id of new Set(fighters))preloadFighter(matchProject.characters.find(character=>character.id===id),cache);
@@ -809,6 +877,7 @@ const pauseMenu=createPauseMenu({
     onOpen:()=>{if(!paused&&!netplay)togglePause();clearInput();},
     onClose:resume=>{if(resume&&paused)togglePause();clearInput();scanControllers(true);},
     onQuit:showMenu,
+    onShare:()=>shareMatch($('arena')),
     onSelect:()=>{showMenu();menu.select(lastChoice.menu);},
     onTrainingSettings:()=>setupDrawer(true),
     onEscape:()=>{if(!$('game').classList.contains('setup-open'))return false;setupDrawer(false);return true;},
@@ -1299,8 +1368,12 @@ function rememberDisplayInput(input,side){
     if(symbols&&entries.at(-1)!==symbols){entries.push(symbols);if(entries.length>7)entries.shift();}
 }
 function configureObserver(){
-    match.setObserver(recording||$('commandDebug').checked||$('mode').value==='practice'||whiffFeedback()||isBotSide(0)||isBotSide(1)?event=>{
+    match.setObserver(trial||recording||$('commandDebug').checked||$('mode').value==='practice'||whiffFeedback()||isBotSide(0)||isBotSide(1)?event=>{
         if(event.kind==='effective-input')event.inputs.forEach((input,side)=>{if(isBotSide(side))rememberDisplayInput(input,side);});
+        if(trial?.observe(event)&&trial.recipe){
+            const current=trial;
+            setTimeout(()=>{if(current===trial)reset();},700);
+        }
         if(whiffFeedback())observePracticeAttack(event);
         observeLesson(event);
         if(recording)trace?.push(event);
@@ -1477,12 +1550,20 @@ function render(now){
         const ticks=seconds*HZ,whole=Math.round(ticks);
         if(whole>=1&&Math.abs(ticks-whole)<.06)seconds=whole/HZ;
         const advanced=!paused?clock(seconds):0;
-        const display=replay?.match.state??match.state;
+        const display=replay?.match.state??(netplay?.preview&&flow.phase==='fight'?
+            netplay.preview(match.state,netplay.lockstep.preview()):match.state);
         const presentation=renderEvents.splice(0);
+        if(!paused&&!document.hidden&&!$('game').hidden){
+            const volume=project.audio?.master??1;
+            if(playerOptions.music)score(latestAudio,volume,display.fighters[0].spec.id);
+            if(playerOptions.voices&&advanced)for(const a of match.state.fighters)
+                if(a.state===a.spec.signature&&a.age===1&&!match.state.freeze)say('Strike!',volume,a.spec.id);
+        }
         renderTeamHud(display,presentation);
         const effects=drawInterpolated(display,paused?1:clock.alpha,()=>
             draw(display,$('debug').checked,replay?(replay.project??session.project):matchProject,presentation,
-                !replay&&trainingHint?.until>=display.tick?trainingHint.text:'',replay?null:flow?.view()));
+                trial?trial.label:!replay&&trainingHint?.until>=display.tick?trainingHint.text:'',replay?null:flow?.view(),
+                !netplay&&playerOptions.alt&&playerOptions.unlocked));
         const result=presentation.findLast(event=>event.attackLevel);
         if(result)$('guardReadout').textContent=result.attackLevel.toUpperCase()+' · '+
             (result.kind==='block'?'BLOCKED':'HIT')+' · '+(result.holdingBack?result.guardMode+' guard':'No guard');

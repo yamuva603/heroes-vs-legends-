@@ -1,4 +1,5 @@
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
+import {traitReadout} from './fighter-traits.mjs';
 import {alterImage} from './alter-form.mjs';
 import {drawWings} from './feather-wings.mjs';
 import {createFx} from './fx.mjs';
@@ -8,6 +9,7 @@ import {paintedBackdrop} from './stage-painters.mjs';
 import {audienceSheet,personLook} from './audience-looks.mjs';
 import {introCall} from './match-flow.mjs';
 import {isMirror,mirrorCache} from './mirror-palette.mjs';
+import {signatureClip} from './showtime.mjs';
 
 export function assetCache(request=()=>new Image()) {
     const images=new Map(),failures=new Map();
@@ -59,7 +61,7 @@ export function visualPose(spec,state,age,facing){
     state=spec.states?.[state]?.animation??state;
     const model=spec.visualModels?.[spec.visualModel];
     const directed=(facing===-1?model?.left:model?.right)?.[state];
-    const clip=directed??model?.animations?.[state]??spec.animations[state];
+    const clip=directed??model?.animations?.[state]??signatureClip(spec,state,spec.animations[state]);
     const time=Math.floor(age*(clip?.speed??1));
     const duration=clip?.reverse?clip.frames.reduce((sum,frame)=>sum+frame.ticks,0):0;
     const poseAge=clip?.reverse?duration-1-(clip.loop?time%duration:Math.min(time,duration-1)):time;
@@ -583,6 +585,7 @@ export function renderGame(canvas, cache){
     const W=canvas.width,H=canvas.height;
     const previousReady=new WeakMap();
     const fx=createFx();
+    let accent=null;
     let camera,zoom=1,tick=-1,shock=0,particles=[],cheer,stageId,lastFrame;
     // HUD state: the red "damage trail" behind each life bar and the tick
     // until which a freshly hit fighter flashes white.
@@ -616,7 +619,7 @@ export function renderGame(canvas, cache){
         }
     }
     // rounds: optional match-flow view (round pips and the round intro call).
-    return (state,debug,project,events=state.events,trainingHint='',rounds=null)=>{
+    return (state,debug,project,events=state.events,trainingHint='',rounds=null,alternate=false)=>{
         const effects=project.effects??{};
         c.imageSmoothingEnabled=false;
         // During a K.O. the effects layer supplies a slow-motion finish to draw.
@@ -648,6 +651,7 @@ export function renderGame(canvas, cache){
         const floor=stage.ground+above;
         if(tick!==state.tick){
             for(const e of events){
+                if(['armor','decoy','perfect','wall','bounce','tech','burst'].includes(e.kind))accent={...e,until:state.tick+24};
                 if(stage.audience&&(['ground-impact','tag','tag-entry','replacement'].includes(e.kind)||
                     e.kind==='hit'&&fighters.some(fighter=>fighter.combo>=3&&fighter.comboUntil>=state.tick))&&
                     (!cheer||state.tick-cheer.tick>=51))cheer={tick:state.tick,x:e.x};
@@ -659,7 +663,7 @@ export function renderGame(canvas, cache){
                     revert:{color:'#b45cff',life:20,scale:1.8,shake:0},
                 }[e.kind]??null;
                 if(e.kind==='hit'||e.kind==='block'||style?.shake!==undefined)
-                    shock=(style?.shake??(e.kind==='hit'?6:3))*(cam.shake??1);
+                    shock=(style?.shake??(e.kind==='hit'?6:3))*(cam.shake??1)*(e.force??1);
                 const duration=style?.life??(e.kind==='hit'?12:e.kind==='block'?10:14);
                 particles.push({...e,style,duration,life:duration,seed:particles.length+state.tick});
                 // Real time, so a pause or the frozen K.O. frame never leaves
@@ -765,6 +769,12 @@ export function renderGame(canvas, cache){
             const visualEffect=timedMoveEffect(a);
             const x=screenX(a.x),y=screenY(a.y);
             fx.shadow(c,a,x,floor,zoom,stage);
+            const clone=a.smokeClone;
+            if(clone?.until>state.tick){
+                c.save();c.globalAlpha=Math.min(.65,(clone.until-state.tick)/24);
+                c.filter='saturate(0) brightness(1.4)';
+                drawVisual(c,a.spec,'idle',state.tick,clone.facing,screenX(clone.x),screenY(clone.y),zoom,cache);c.restore();
+            }
             if(a.flightUntil>state.tick&&!a.spec.wings)drawFlightWings(c,x,y,zoom,a.facing,a.spec.color,state.tick);
             if(a.formUntil>state.tick)drawAlterAura(c,x,y,zoom,a.facing,a.spec.color,state.tick,a.formUntil-state.tick);
             if(['veil','rush','motes'].includes(visualEffect?.effect.kind))drawMoveEffect(c,a,x,y,zoom,state.tick,visualEffect);
@@ -772,7 +782,7 @@ export function renderGame(canvas, cache){
             else{
                 const smoothing=c.imageSmoothingEnabled;
                 // Same fighter on both sides: Player 2 wears the alternate colours.
-                const look=isMirror(state,side,a)?mirrorCache(cache):cache;
+                const look=(alternate?side===0:isMirror(state,side,a))?mirrorCache(cache):cache;
                 // Every fighter's painted cels are drawn at fractional zoom, so
                 // smooth them all by default for one consistent look; a fighter
                 // can still opt out with smoothSprites:false.
@@ -963,6 +973,12 @@ export function renderGame(canvas, cache){
         fx.foreground(c,fxView);
         drawLayers(stage,true);
         fx.post(c,fxView);
+        if(accent&&accent.until>state.tick&&accent.until-state.tick<=24){
+            c.save();c.textAlign='center';c.font='italic 900 17px system-ui';c.lineWidth=4;c.strokeStyle='#06132b';c.fillStyle='#ffeb95';
+            const word=({tech:'AIR RECOVERY',burst:'AIR DASH',wall:'WALL BOUNCE',perfect:'PERFECT GUARD'})[accent.kind]??accent.kind.toUpperCase();
+            const tx=clamp(screenX(accent.x),95,W-95),ty=clamp(screenY(accent.y)-83+accent.until-state.tick,135,H-110);
+            c.strokeText(word,tx,ty);c.fillText(word,tx,ty);c.restore();
+        }
         // Every mode uses the same life bar and portrait; team modes stack
         // the reserve partner's bar underneath.
         const teamHud=Boolean(state.teams?.[0]?.reserves);
@@ -970,6 +986,13 @@ export function renderGame(canvas, cache){
             drawLifeBar(c,a,i,trail[i]??a.life,W,state.tick,cache);
             if(teamHud)drawReserves(c,state.teams[i],i,W,state.tick,project,cache);
             drawMeter(c,a,i,signatureReadout(a,state.tick),W,H,state.tick);
+            const trait=traitReadout(a,state.tick);
+            if(trait){
+                c.save();const x=i?W-367:265,y=H-31;
+                c.fillStyle='#08142aed';c.fillRect(x,y,102,20);
+                c.fillStyle=trait.active?'#ffe677':'#89d9ff';c.fillRect(x,y+17,102*trait.value/trait.max,3);
+                c.font='italic 900 11px system-ui';c.textAlign='center';c.fillText(trait.label,x+51,y+13);c.restore();
+            }
         });
         if(trainingHint){
             c.font='600 12px system-ui';c.textAlign='left';
@@ -980,6 +1003,16 @@ export function renderGame(canvas, cache){
         // Training and untimed rounds (a limit past 999 s) show the infinity sign.
         drawTimer(c,state.training||state.roundTime>999*HZ?'∞':String(Math.ceil(state.roundTime/HZ)),W);
         fx.hud(c,fxView);
+        for(const [side,a] of fighters.entries()){
+            if(a.state!==a.spec.signature||!a.spec.signature||a.age>14)continue;
+            const portrait=cache('assets/portraits/'+(a.spec.alterOf??a.spec.id)+'.png');
+            if(!portrait)continue;
+            c.save();c.globalAlpha=Math.min(1,(15-a.age)/5);
+            c.translate(side?W:0,teamHud?121:86);if(side)c.scale(-1,1);
+            c.beginPath();c.moveTo(0,0);c.lineTo(218,0);c.lineTo(169,68);c.lineTo(0,68);c.closePath();
+            c.fillStyle='#111734';c.fill();c.strokeStyle='#ffe677';c.lineWidth=4;c.stroke();c.clip();
+            c.drawImage(portrait,-a.age,-36,240,240);c.restore();
+        }
         if(state.phase==='finish')drawFinish(c,state,fighters,W,H);
         if(rounds){
             fighters.forEach((a,i)=>drawRoundPips(c,rounds,i,W,state.tick));

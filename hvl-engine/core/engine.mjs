@@ -3,8 +3,10 @@ import {teamSparInput} from './team-ai.mjs';
 import {advancedCommands,compileCommands,directionCode,eligibleCommands,isAdvanced,matchCommands,normalizeDirections,resolveCommand,updateCommandInput,validateCommands} from './commands.mjs';
 import {beginMovement,canMove,movementVelocity,onGround,validateMovement} from './movement.mjs';
 import {validateAssets} from './assets.mjs';
+import {movementOptions,impact,rebound} from './impact.mjs';
 import {buildAlterSpec,updateAlterForm} from './alter-form.mjs';
 import {withMediumNormals} from './medium-normals.mjs';
+import {startTrait,flowCancel,stride,launchTrait,absorbBarge,traitContact} from './fighter-traits.mjs';
 
 export const HZ = 60;
 export const BUTTONS = ['lp','mp','hp','lk','mk','hk','special','throw','dash'];
@@ -604,6 +606,7 @@ export function createMatch(config,options={}) {
         observe?.({kind:command.type,side:index});
     }
     function move(a,b,input,index){
+        if(a.smokeClone?.until<=s.tick)delete a.smokeClone;
         applyRecovery(a,b,index);
         if(a.throwMotion){updateThrow(a,b,index);return;}
         if(a.tagMotion){updateTagMotion(a,index);return;}
@@ -649,6 +652,7 @@ export function createMatch(config,options={}) {
                 selected=command;
                 const cancel=()=>{
                     if(!current)return false;
+                    if(flowCancel(a,moveId,s.tick))return true;
                     if(!current.cancelRules)return a.hit&&current.cancel?.includes(action);
                     return current.cancelRules.some(rule=>rule.to===action&&
                         (!rule.on||rule.on==='any'||rule.on==='whiff'&&
@@ -706,6 +710,7 @@ export function createMatch(config,options={}) {
                     enter(a,moveId);a.age=0;a.hit=false;locked=true;
                     delete a.hitWindow;
                     const move=a.spec.moves[a.state];
+                    startTrait(a,moveId,s.tick);
                     a.meter-=move.cost??0;
                     if(move.brakeOnStart)a.vx=0;
                     if(move.cooldown){
@@ -718,14 +723,14 @@ export function createMatch(config,options={}) {
             }
             if(!locked&&onGround(a)&&a.state!=='dash'){
                 const d=input.trainingHold?0:(input.right?1:0)-(input.left?1:0);
-                const target=input.down?0:d*a.spec.speed;
+                const target=input.down?0:d*a.spec.speed*stride(a,s.tick);
                 const acceleration=target===0?a.spec.friction:
                     target*a.vx<0?(mobility.turnAcceleration??a.spec.acceleration):a.spec.acceleration;
                 a.vx=approach(a.vx,target,acceleration);
                 if(!a.customState)enter(a,input.down?'crouch':d?(d===a.facing?'walk':'back-walk'):'idle');
             }else if(!locked&&!onGround(a)){
                 const d=(input.right?1:0)-(input.left?1:0);
-                a.vx=approach(a.vx,d*a.spec.speed,mobility.airAcceleration??a.spec.acceleration*.28);
+                a.vx=approach(a.vx,d*a.spec.speed*stride(a,s.tick),mobility.airAcceleration??a.spec.acceleration*.28);
                 if(a.flightUntil>s.tick)a.vy=approach(a.vy,((input.down?1:0)-(input.up?1:0))*4,1.5);
             }else if(refined(a)&&!onGround(a)&&a.spec.moves[a.state]?.airDrift){
                 const d=(input.right?1:0)-(input.left?1:0);
@@ -779,6 +784,7 @@ export function createMatch(config,options={}) {
                 projectile.vx=a.facing*projectile.spec.speed;
                 projectile.vy=projectile.spec.vy??0;
             }
+            launchTrait(a,projectile);
             s.projectiles.push(projectile);
             emit('launch',a.x,a.y+(special.projectile.offsetY??-55));
         }
@@ -796,6 +802,7 @@ export function createMatch(config,options={}) {
             }
             const baseGravity=(a.reaction||a.hardLanding)?(a.spec.defense?.reactionGravity??a.spec.gravity):a.spec.gravity;
             a.vy=Math.min(a.vy+baseGravity*gravity,mobility.terminalVelocity??Infinity);
+            if(rules.arcadeImpact)rebound(a,stage,emit,index);
             if(a.y>=0){
                 a.y=0;a.vy=0;
                 delete a.reaction;
@@ -809,6 +816,7 @@ export function createMatch(config,options={}) {
                 }else if(a.stun===0){enter(a,'land');a.stun=special?.landingRecovery??mobility.landingDuration??4;}
             }
         }
+        if(rules.arcadeImpact&&onGround(a)&&a.bounce==='wall')rebound(a,stage,emit,index);
         if(onGround(a))a.vx=approach(a.vx,0,locked?.38:.08);
     }
     // Guts: below rules.guts.below of their life a fighter takes less damage,
@@ -827,7 +835,14 @@ export function createMatch(config,options={}) {
         const high=m.level==='overhead'||m.level==='high',low=m.level==='low';
         const grounded=onGround(b),guardMode=!grounded?'air':input.down?'crouch':'stand';
         const correctGuard=!grounded&&b.spec.defense?.guardRules?!low:(!low||input.down)&&(!high||!input.down);
-        const guard=m.level!=='throw'&&(grounded||b.spec.defense?.airGuard)&&back&&
+        if(absorbBarge(b,m)){
+            emit('armor',b.x,b.y-90,target);
+            observe?.({...contact,outcome:'armor'});
+            return;
+        }
+        const breakGuard=a.crest&&m===a.spec.moves['siege-heel'];
+        if(breakGuard)a.crest=false;
+        const guard=!breakGuard&&m.level!=='throw'&&(grounded||b.spec.defense?.airGuard)&&back&&
             !(b.spec.defense?.groundRecovery&&recovering.has(b))&&
             (!b.spec.moves[b.state])&&b.state!=='hit'&&b.state!=='knockdown'&&
             b.spec.states?.[b.state]?.allowDefense!==false&&
@@ -843,9 +858,11 @@ export function createMatch(config,options={}) {
             if(sequence===1&&rules.variedCpuCombos&&m.level!=='throw'&&
                 (options.bots?.[1-target]||target===0&&training.enabled&&training.dummy==='smart-spar'))a.comboStyle=((a.comboStyle??-1)+1)%3;
             a.combo=sequence;a.comboUntil=s.tick+(rules.comboWindow??55);
-            damage=Math.min(b.life,Math.max(1,Math.round(m.damage*(rules.damageMultiplier??1)*
+            const power=a.powerStance&&contact?.source==='fighter'&&m.level!=='throw'?1.12:1;
+            damage=Math.min(b.life,Math.max(1,Math.round(m.damage*power*(rules.damageMultiplier??1)*
                 Math.max(rules.minimumComboScale??.45,1-(sequence-1)*(rules.comboDecay??.12))*gutsScale(b))));
             b.life-=damage;
+            traitContact(a,b,m,contact,s.tick);
             delete b.flightUntil;
             const cpu=options.bots?.[1-target]||target===0&&training.enabled&&training.dummy==='smart-spar';
             if(cpu&&m.level!=='throw'&&rules.variedCpuCombos){
@@ -911,6 +928,7 @@ export function createMatch(config,options={}) {
         b.vx=a.facing*(m.throwSide==='back'?-1:1)*(guard?(m.push??4)*.45:(m.push??4));
         a.meter=clamp(a.meter+(guard?(m.blockMeterGain??5):(m.meterGain??12)),0,a.spec.meter);
         b.meter=clamp(b.meter+6,0,b.spec.meter);
+        if(rules.arcadeImpact)impact(a,b,m,guard,s.tick,emit,target,finish);
         s.freeze=Math.max(s.freeze,m.stop);
         if(refined(a)&&contact?.hitbox&&contact.hurtbox){
             const {hitbox,hurtbox}=contact;
@@ -918,6 +936,7 @@ export function createMatch(config,options={}) {
                 (Math.max(hitbox.y,hurtbox.y)+Math.min(hitbox.y+hitbox.h,hurtbox.y+hurtbox.h))/2,target);
             s.events.at(-1).contact={hitbox,hurtbox};
         }else emit(guard?'block':'hit',position.x,position.y,target);
+        if(rules.arcadeImpact&&!guard)s.events.at(-1).force=Math.min(2,Math.max(.55,(m.damage??50)/65));
         if(damageReadout)s.events.at(-1).damage=damage;
         if(a.spec.defense?.guardRules||b.spec.defense?.guardRules)
             Object.assign(s.events.at(-1),{attackLevel:high?'overhead':m.level,guardMode,holdingBack:!!back});
@@ -1001,6 +1020,7 @@ export function createMatch(config,options={}) {
                 a.recoveryCommand??=recovery;
                 inputs[i]={...inputs[i],press:inputs[i].press.filter(button=>button!=='throw')};
             }
+            if(rules.arcadeImpact&&!s.freeze)inputs[i]=movementOptions(a,inputs[i],s.tick,emit,i)??inputs[i];
             remember(a,inputs[i],i);
             if(a.spec.defense?.pushblock&&guarding(a)&&!a.pushblockUsed&&inputs[i].press?.includes('pushblock'))
                 a.pushblockQueued=true;
@@ -1078,6 +1098,7 @@ export function createMatch(config,options={}) {
                 // Body push and arena walls can stop the fighter early. Close
                 // the remaining gap to the actual gauntlet over the last ticks.
                 const left=p.spec.life-p.age;
+                if(left===0&&owner.spec.id==='lion-blade'&&owner.spec.abilityVersion)owner.crest=true;
                 if(left<5){
                     const weight=(5-left)/5;
                     p.x+=(owner.x+owner.facing*chase.handX-p.x)*weight;
@@ -1087,6 +1108,12 @@ export function createMatch(config,options={}) {
             }
             const target=1-p.owner,b=actors[target];
             const hitboxes=worldRegions(p,p.spec.hitboxes??[p.spec.box]),hurtboxes=hurtRegions(b);
+            if(b.smokeClone&&!chase&&!p.spec.linger&&!p.spec.airTargetsOnly&&
+                collision(hitboxes,worldRegions(b.smokeClone,[b.spec.hurt])).allowed){
+                emit('decoy',b.smokeClone.x,b.smokeClone.y-85,target);
+                delete b.smokeClone;
+                return false;
+            }
             const pair=collision(hitboxes,hurtboxes);
             const ducked=p.spec.duckable&&onGround(b)&&crouching(b);
             const eligible=!ducked&&!(p.spec.airTargetsOnly&&onGround(b))&&p.age>=(p.nextBurn??0)&&canHit(b,p.move);

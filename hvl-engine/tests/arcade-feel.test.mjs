@@ -167,16 +167,16 @@ test('the title shows six mode bars down the left; Scrap Box and The Lab open th
     assert(!/'ARCADE/.test(screens),'no ARCADE labels left on screen');
     assert(menu.includes('selectMode.textContent=(choice.header??choice.label).toUpperCase();'),'the select screen shows the group name');
     const byId=id=>MENU_GROUPS.find(group=>group.id===id);
-    assert.deepEqual(byId('versus').modes,['versus','team']);
+    assert.deepEqual(byId('versus').modes,['versus','team','trio']);
     assert.equal(byId('versus').opponent,true,'Versus can be against a person or the CPU');
-    assert.deepEqual(byId('training').modes,['training','team-training']);
+    assert.deepEqual(byId('training').modes,['training','team-training','challenge']);
     // Every mode is reachable, and the CPU versions match their person versions.
     const reachable=new Set(MENU_GROUPS.flatMap(group=>group.modes));
-    for(const mode of MENU_MODES)assert(reachable.has(mode.id)||['versus-cpu','team-cpu'].includes(mode.id),mode.id);
+    for(const mode of MENU_MODES)assert(reachable.has(mode.id)||['versus-cpu','team-cpu','trio-cpu'].includes(mode.id),mode.id);
     const mode=id=>MENU_MODES.find(item=>item.id===id);
     assert.equal(mode('versus-cpu').mode,'versus');assert(mode('versus-cpu').cpu);
     assert.equal(mode('team-cpu').mode,'team');assert(mode('team-cpu').cpu&&mode('team-cpu').team);
-    assert.match(menu,/const modeFor=\(group,id\)=>group\.opponent&&opponentCpu\?\(id==='team'\?'team-cpu':'versus-cpu'\):id;/);
+    assert.match(menu,/const modeFor=\(group,id\)=>group\.opponent&&opponentCpu\?id\+'-cpu':id;/);
     // Long bars run in from the left edge; the choices open beside them.
     assert(menu.includes("const tiles=el('div','menu-bars');"));
     assert(css.includes('.menu-title:not(.awaiting) .menu-title-middle{grid-column:1;justify-items:start;'));

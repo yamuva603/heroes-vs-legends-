@@ -93,6 +93,12 @@ export function createMatchScreens({root,project,asset=url=>url}){
         hide,
         get open(){return !root.hidden;},
         // Battle Tower: "FLOOR n/4", both portraits; goes on by itself or on Enter.
+        card(title,detail,next,leave){
+            const screen=el('div','menu-screen result-screen result-versus');
+            screen.append(el('h2','result-title',title),el('p','circuit-detail',detail));
+            open(screen,{choices:[{id:'next',label:leave?'Continue':'Main menu'},...(leave?[{id:'back',label:'Back'}]:[])],
+                pick:id=>id==='back'?leave():next()});
+        },
         versus({stage,total,player,rival,cpuLevel},go){
             const screen=el('div','menu-screen result-screen result-versus');
             screen.append(el('span','menu-mode','BATTLE TOWER'),el('h2','result-stage','FLOOR '+stage+'/'+total));

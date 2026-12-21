@@ -11,6 +11,8 @@ const ROUTE_MEMORY=4;
 // guards, rarely punishes and drops combos early; Hard reacts fast, punishes
 // almost every whiff, holds its ground and favours the longest routes.
 export const CPU_LEVELS={
+    expert:{react:[2,3],guard:1,punish:.94,maxCombo:0,routeLength:2,hold:1.2,approach:1.1,poke:1.3,space:1.1},
+    nightmare:{react:[1,2],guard:1,punish:1,maxCombo:0,routeLength:2.5,hold:1,approach:1.25,poke:1.5,space:1.1},
     easy:{react:[10,13],guard:.45,punish:.1,maxCombo:3,routeLength:.2,hold:.45,approach:1.5,poke:.6,space:.6},
     normal:{react:[4,6],guard:1,punish:.4,maxCombo:0,routeLength:.6,hold:1,approach:1,poke:1,space:1},
     hard:{react:[3,4],guard:1,punish:.9,maxCombo:0,routeLength:1.6,hold:1.35,approach:.85,poke:1.4,space:1.1},
@@ -44,7 +46,7 @@ function assessRoute(actor,target,state,recipe,at,level,rules){
     // Prefer a knockdown against a healthy opponent and a quick guaranteed
     // finish against low life. Don't spend a super if a jab should do it.
     let bonus=end?.knockdown?1:0;
-    if(level==='hard'&&life<=0)
+    if(cpuProfile(level).punish>=.9&&life<=0)
         bonus+=10-hits.length-(recipe.meter?2:0);
     if(end?.meterGain>12&&actor.meter<50)bonus+=2;
     if(end?.passThrough){
@@ -151,6 +153,24 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     const phase=(state.tick+side*29)%89;
     const press=(button,held={})=>({...held,press:[button]});
     const canCancel=action=>own.cancelRules?.some(rule=>rule.to===action&&rule.on==='hit');
+    // Only count visible starts. A rolling history forgets stale habits.
+    if(skill.punish>.9&&!state.freeze){
+        const memory=dummy.scouting??={recent:[]};
+        if(opponent.age===1&&(threat||opponent.state==='jump')){
+            memory.recent.push(opponent.state==='jump'?'jump':threat.projectile?'shot':threat.level);
+            if(memory.recent.length>8)memory.recent.shift();
+        }
+        if(!own&&!dummy.stun&&!dummy.throwMotion&&onGround(dummy)&&!dummy.pending.length){
+            const often=kind=>memory.recent.filter(x=>x===kind).length>=3;
+            if(often('shot')&&threat?.projectile&&opponent.age===skill.react[0]&&distance>145)
+                return press('jump',{...toward,up:true});
+            if(often('throw')&&distance<76&&opponent.state==='walk')return press('lk',{down:true});
+            if(often('jump')&&opponent.vy>0&&opponent.y<-25&&distance<100&&!opponent.stun)
+                return press('hp',{down:true});
+            if(often('low')&&distance<95&&!threat&&phase<20)return {...away,down:true};
+            if(dummy.meter>=80&&signatureReady&&distance<110&&opponent.stun>8&&onGround(opponent))return press('signature');
+        }
+    }
     if(dummy.throwMotion)return dummy.throwMotion.age<2&&phase<65?press('throw'):{};
     if(dummy.state==='knockdown'&&dummy.age===2)return press('throw',away);
     if(state.freeze)return own?{}:away;
@@ -246,7 +266,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         // once per jump rather than requiring a particular global clock phase.
         const liningUp=dummy.cpuPlan?.kind==='air-shot';
         if(situational&&dummy.vy>0&&dummy.y<-44&&onGround(opponent)&&!opponent.stun&&
-            (liningUp||roll({tick:state.tick-dummy.age},side,63)<(level==='easy'?.32:level==='hard'?.86:.7))){
+            (liningUp||roll({tick:state.tick-dummy.age},side,63)<(level==='easy'?.32:skill.punish>=.9?.86:.7))){
             const air=techniqueInput(dummy,opponent,state,distance,toward,away,'air',side);
             if(air)return air;
         }
@@ -295,7 +315,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         // A parry must actually become active before the strike. Give each
         // visible attack one chance, not another roll on every startup tick.
         if(distance<=135&&!threat.projectile&&!threat.noContact&&threat.level!=='throw'&&
-            remaining>=3&&roll({tick:state.tick-opponent.age},side,58)<(level==='easy'?.15:level==='hard'?.72:.48)){
+            remaining>=3&&roll({tick:state.tick-opponent.age},side,58)<(level==='easy'?.15:skill.punish>=.9?.72:.48)){
             const counter=techniqueInput(dummy,opponent,state,distance,toward,away,'counter',side);
             if(counter)return counter;
         }
@@ -332,7 +352,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     // defensive plans, throws and each fighter's long-range specials.
     if(plan?.start===state.tick&&situational&&!opponent.stun&&!threat&&
         !dummy.pending.length&&['pressure','poke','space','approach'].includes(plan.kind)){
-        const chance=level==='easy'?.18:level==='hard'?.53:.4;
+        const chance=level==='easy'?.18:skill.punish>=.9?.53:.4;
         if(roll(state,side,71)<chance){
             const technique=techniqueInput(dummy,opponent,state,distance,toward,away,plan.kind,side);
             if(technique){

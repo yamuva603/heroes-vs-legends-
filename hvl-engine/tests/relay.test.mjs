@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {quickMatch} from '../relay.mjs';
+import {recordOnline,onlineRecords} from '../leaderboard.mjs';
 import {makeRoomCode,cleanRoomCode,ROOM_LETTERS,ROOM_LENGTH,publishPacket,connectPacket,subscribePacket,readPackets} from '../relay.mjs';
 
 test('room codes are five easy-to-read characters and tidy up what was typed',()=>{
@@ -35,4 +37,56 @@ test('MQTT packets carry long invite codes and split back out of a stream',()=>{
     assert.deepEqual(seen,[['connack',0],['mythsmayhem/v1/K7Q2M/offer',JSON.stringify({g:'a',code:invite}).length],['mythsmayhem/v1/K7Q2M/join',9]]);
     assert.equal(connectPacket('mm1')[0],0x10);
     assert.equal(subscribePacket(1,'t')[0],0x82);
+});
+
+test('Quick Match pairs compatible clients once despite duplicate messages and closes on cancel',async()=>{
+    const clients=new Set(),messages=[],pairs=[];
+    const open=async receive=>{
+        const client={
+            subscribe(topic){client.topic=topic;clients.add(client);},
+            publish(topic,text){
+                for(const c of clients)if(c.topic===topic)
+                    for(let i=0;i<2;i++)messages.push(()=>c.receive(topic,text));
+            },
+            close(){clients.delete(client);},receive,
+        };
+        return client;
+    };
+    const handles=[];
+    try{
+        for(const [version,n] of [['v2',0],['v1',.1],['v1',.2],['v1',.3]]){
+            handles.push(await quickMatch(version,p=>pairs.push(p),{open,random:()=>n}));
+        }
+        for(let i=0;i<500&&messages.length;i++)messages.shift()();
+        assert.equal(pairs.length,2);
+        assert.notEqual(pairs[0].host,pairs[1].host);
+        assert.equal(pairs[0].code,pairs[1].code);
+        assert.equal(clients.size,2);
+    }finally{for(const handle of handles)handle.close();}
+    assert.equal(clients.size,0);
+});
+
+test('leaving Quick Match during broker setup never advertises a search',async()=>{
+    const controller=new AbortController();
+    let closed=false;
+    const request=quickMatch('version',()=>assert.fail('unexpected pair'),{
+        open:async()=>({close(){closed=true;}}),signal:controller.signal,
+    });
+    controller.abort();
+    await request;
+    assert.ok(closed);
+});
+
+test('local online records rank by fighter wins and ignore unfinished matches',()=>{
+    const data=new Map();
+    const storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+    const roster=[{name:'Guy',id:'guy'},{name:'Astrid',id:'astrid'}];
+    for(const result of ['win','loss','draw'])assert.ok(recordOnline('guy',result,storage));
+    assert.equal(recordOnline('astrid','disconnect',storage),false);
+    const [first,second]=onlineRecords(roster,storage);
+    assert.equal(first.name,'Guy');
+    assert.equal(first.total,3);
+    assert.equal(first.rate,1/3);
+    assert.equal(second.total,0);
+    assert.equal(recordOnline('guy','win',{}),false);
 });
