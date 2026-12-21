@@ -1,6 +1,6 @@
 # Myths v Legends · v2
 
-[**Download the game ZIP**](https://github.com/yamuva603/heroes-vs-legends-/archive/refs/heads/myths-v-legends-v2.zip) · [Run the tests](#run-the-tests) · [Contribute](hvl-engine/CONTRIBUTING.md) · [Sprite intake](hvl-engine/design/incoming/README.md)
+[**Play in your browser**](https://yamuva603.github.io/heroes-vs-legends-/) · [**Download the game ZIP**](https://github.com/yamuva603/heroes-vs-legends-/archive/refs/heads/myths-v-legends-v2.zip) · [Run the tests](#run-the-tests) · [Contribute](hvl-engine/CONTRIBUTING.md) · [Sprite intake](hvl-engine/design/incoming/README.md)
 
 A local 2D fighting game for desktop browsers. Climb the Battle Tower against the CPU, fight a friend or the CPU in the Scrap Box, or practice solo and 2v2 tags and assists in The Lab. Choose Guy, Pulseforge, Vera Strike, Astrid, Ronin-7 or B.
 

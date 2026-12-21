@@ -1,0 +1,38 @@
+# Publishes the playable game to GitHub Pages on every push to the
+# integration branch, so friends can play from a link with nothing to install.
+# Only what the game loads is published: design references and tests stay out.
+name: Publish the game
+
+on:
+  push:
+    branches: [myths-v-legends-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gather the game files
+        run: |
+          mkdir site
+          rsync -a --exclude design --exclude tests --exclude '*.md' --exclude '*.py' hvl-engine/ site/
+          touch site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
