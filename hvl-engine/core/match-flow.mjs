@@ -142,3 +142,30 @@ export function createArcadeRun(player,roster,seed=1){
     run.retry=()=>{run.continues++;return run.current();};
     return run;
 }
+
+// Plays a finished match back from each round's recorded inputs (`tapes`,
+// one array of [p1,p2] inputs per round). Every round is a fresh match with
+// the same settings, so the same inputs play the same fight, CPU included.
+// A round holds on its last frame for `hold` ticks before the next begins.
+// Shaped like a diagnostics replay: {match, done, step()}.
+export function createMatchReplay(tapes,project,settings,{hold=HZ,make=createMatch}={}){
+    const rounds=tapes.filter(tape=>tape?.length);
+    let round=0,index=0,wait=0;
+    const replay={watch:true,project,match:make(project,settings),
+        get round(){return round+1;},
+        get done(){return round>=rounds.length;},
+        step(){
+            if(replay.done)return;
+            const tape=rounds[round];
+            if(index<tape.length){
+                replay.match.step(...structuredClone(tape[index++]));
+                if(index===tape.length)wait=hold;
+                return;
+            }
+            replay.match.state.events=[];
+            if(wait-->0)return;
+            round++;index=0;
+            if(!replay.done)replay.match=make(project,settings);
+        }};
+    return replay;
+}

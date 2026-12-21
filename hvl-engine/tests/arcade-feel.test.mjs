@@ -134,9 +134,10 @@ test('mirror matches recolour Player 2 but keep skin, blacks and whites',()=>{
 
 test('the results screen shows the pose, the round score and both sides\' numbers',()=>{
     const screens=read('../match-screens.mjs');
-    for(const part of ['result-bg','result-pose','result-quote','result-score','result-stats','DAMAGE','BEST COMBO','PERFECT ROUNDS'])
+    for(const part of ['result-bg','result-pose','result-quote','result-score','result-rounds','result-stats','DAMAGE','BEST COMBO','PERFECT ROUNDS','Swap Fighters','Watch Replay'])
         assert(screens.includes(part),part);
-    assert.match(app,/screens\.victory\(\{winners,draw:winner===null,winnerSide:side,score:\[\.\.\.flow\.wins\],stats:matchStats,backdrop,/);
+    assert.match(app,/const result=\{winners,draw:winner===null,winnerSide:side,score:\[\.\.\.flow\.wins\],rounds:flow\.results\.map\(entry=>\(\{\.\.\.entry\}\)\),stats:matchStats,backdrop,/);
+    assert.match(app,/screens\.victory\(result,choose\);/);
     assert.match(css,/\.result-pose\{[^}]*background:none!important/);
     // Round markers: bigger gems under the timer box.
     assert.match(render,/const size=26,gap=6,y=67,inner=W\/2-6;/);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createMatchFlow,createArcadeRun,arcadeLadder,usesRounds,LADDER_LEVELS,ROUND_INTRO_TICKS,ROUND_OUTRO_TICKS,OUTRO_SKIP_AFTER} from '../core/match-flow.mjs';
+import {createMatchFlow,createMatchReplay,createArcadeRun,arcadeLadder,usesRounds,LADDER_LEVELS,ROUND_INTRO_TICKS,ROUND_OUTRO_TICKS,OUTRO_SKIP_AFTER} from '../core/match-flow.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const roster=['guy','pulseforge-reactor','vera-strike','astrid','synth-dual-saber'];
@@ -167,4 +167,26 @@ test('a press cuts the K.O. banner short, but only once it has been up a moment'
     let left=0;while(flow.phase==='outro'){flow.step({},{});left++;}
     assert.ok(left<ROUND_OUTRO_TICKS-OUTRO_SKIP_AFTER-10,'the banner ends well before its full time');
     assert.equal(flow.round,2);
+});
+
+test('a recorded CPU match plays back the same, round by round',()=>{
+    const settings={ids:['guy','vera-strike'],stageId:'tokyo-station',bots:[true,true],seconds:4,training:{enabled:false}};
+    const flow=createMatchFlow(project,settings,{introTicks:0,outroTicks:0});
+    const tapes=[],ends=[];
+    for(let i=0;i<20000&&flow.phase!=='over';i++){
+        const inputs=[{press:[],held:[],release:[]},{press:[],held:[],release:[]}],round=flow.round,live=flow.match,copy=structuredClone(inputs);
+        if(flow.step(...inputs)){
+            (tapes[round-1]??=[]).push(copy);
+            if(live.state.phase!=='fight')ends.push({tick:live.state.tick,life:live.state.fighters.map(f=>f.life)});
+        }
+    }
+    assert.equal(flow.phase,'over');
+    const replay=createMatchReplay(tapes,project,settings,{hold:2});
+    const seen=[];let last=null;
+    for(let i=0;i<20000&&!replay.done;i++){
+        const before=replay.match;replay.step();
+        if(replay.match===before&&before.state.phase!=='fight'&&last!==before){last=before;seen.push({tick:before.state.tick,life:before.state.fighters.map(f=>f.life)});}
+    }
+    assert.ok(replay.done);
+    assert.deepEqual(seen,ends);
 });

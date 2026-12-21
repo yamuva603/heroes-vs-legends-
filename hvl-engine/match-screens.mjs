@@ -107,7 +107,7 @@ export function createMatchScreens({root,project,asset=url=>url}){
         },
         // Match over: the winner's full-body pose over a still of the fight,
         // the round score, a win line and each side's numbers.
-        victory({winners,draw=false,winnerSide=0,score=null,stats=null,backdrop=null,names=null,mirror=false},pick){
+        victory({winners,draw=false,winnerSide=0,score=null,rounds=null,stats=null,backdrop=null,names=null,mirror=false,replay=false},pick){
             const screen=el('div','menu-screen result-screen result-victory');
             if(backdrop){const bg=el('div','result-bg');bg.append(backdrop);screen.append(bg);}
             const stageRow=el('div','result-layout');
@@ -126,6 +126,17 @@ export function createMatchScreens({root,project,asset=url=>url}){
                 row.append(side(0),el('span','result-score-num',score[0]+' – '+score[1]),side(1));
                 panel.append(row);
             }
+            // How each round went: who took it, and by K.O. or on time.
+            if(rounds?.length){
+                const list=el('div','result-rounds');
+                for(const result of rounds){
+                    const chip=el('div','result-round'+(result.winner===null?' draw':' p'+(result.winner+1)));
+                    const how=result.finish==='ko'?'K.O.':result.finish==='time'?'TIME':'DRAW';
+                    chip.append(el('small','','ROUND '+result.round),el('b','',result.winner===null?how:'P'+(result.winner+1)+' · '+how));
+                    list.append(chip);
+                }
+                panel.append(list);
+            }
             if(stats){
                 const table=el('div','result-stats');
                 // Three columns: P1 value, label, P2 value; the higher number glows.
@@ -140,7 +151,10 @@ export function createMatchScreens({root,project,asset=url=>url}){
                 panel.append(table);
             }
             stageRow.append(poses,panel);screen.append(stageRow);
-            open(screen,{pick,into:panel,choices:[{id:'rematch',label:'Rematch'},{id:'select',label:'Character Select'},{id:'menu',label:'Main Menu'}]});
+            open(screen,{pick,into:panel,choices:[
+                {id:'rematch',label:'Rematch'},{id:'swap',label:'Swap Fighters'},
+                ...(replay?[{id:'replay',label:'Watch Replay'}]:[]),
+                {id:'select',label:'Character Select'},{id:'menu',label:'Main Menu'}]});
         },
         // Arcade loss: retry the same opponent or give up.
         continue({player,rival,stage,total},pick){

@@ -10,7 +10,7 @@ import {animationChecklist,animationRequirements,createFighterTemplate,qualityRe
 import {labLessons,makeCombatLab} from './combat-lab.mjs';
 import {createMenu} from './menu.mjs';
 import {restoreStageLighting} from './core/stage-painters.mjs';
-import {createMatchFlow,createArcadeRun,introCall} from './core/match-flow.mjs';
+import {createMatchFlow,createMatchReplay,createArcadeRun,introCall} from './core/match-flow.mjs';
 import {createMatchScreens} from './match-screens.mjs';
 import {createMatchStats} from './core/match-stats.mjs';
 import {withMediumNormals} from './core/medium-normals.mjs';
@@ -279,7 +279,7 @@ let matchStarted=false, teamRosterSelections=null;
 const embeddedAssets=offline?.art??{};
 const menuAsset=url=>resolveAsset(project,url,embeddedAssets);
 const loadTexture=assetCache();
-const assetSource=url=>resolveAsset(replay?session.project:editing?project:matchProject??project,url,embeddedAssets);
+const assetSource=url=>resolveAsset(replay?(replay.project??session.project):editing?project:matchProject??project,url,embeddedAssets);
 const cache=url=>{const source=assetSource(url);return source?loadTexture(source):null;};
 cache.status=url=>{const source=assetSource(url);return source?loadTexture.status(source):'missing';};
 // Drawn into the 960x540 arena, shown crisply at screen size (arena-display.mjs).
@@ -320,7 +320,7 @@ function clearCrowd(){
     lastCrowdTick=-Infinity;
 }
 function sound(events){
-    const audio=(replay?session.project:matchProject).audio??{};
+    const audio=(replay?(replay.project??session.project):matchProject).audio??{};
     const stageState=(replay?.match??match).state;
     const crowd=stageState.stage.id==='tokyo-station'?null:stageState.stage.crowd;
     const activeCrowd=crowdVoice&&!crowdVoice.paused&&!crowdVoice.ended;
@@ -547,12 +547,50 @@ function finishMatch(){
     const arena=$('arena'),backdrop=document.createElement('canvas');
     backdrop.width=arena.width;backdrop.height=arena.height;backdrop.getContext('2d').drawImage(arena,0,0);
     const side=winner===null?0:winner;
-    screens.victory({winners,draw:winner===null,winnerSide:side,score:[...flow.wins],stats:matchStats,backdrop,
-        names:[0,1].map(i=>matchSettings.teams?.[i]??[matchSettings.ids[i]]),mirror:matchSettings.ids[0]===matchSettings.ids[1]},pick=>{
+    const result={winners,draw:winner===null,winnerSide:side,score:[...flow.wins],rounds:flow.results.map(entry=>({...entry})),stats:matchStats,backdrop,
+        names:[0,1].map(i=>matchSettings.teams?.[i]??[matchSettings.ids[i]]),mirror:matchSettings.ids[0]===matchSettings.ids[1],
+        replay:matchTapes.some(tape=>tape?.length)};
+    const tapes=matchTapes,tapeProject=matchProject,settings=structuredClone(matchSettings);
+    const choose=pick=>{
         if(pick==='rematch'){screens.hide();reset();$('game').hidden=false;}
+        else if(pick==='swap'){
+            // Each side takes the other's fighter (or pair); who is the CPU stays the same.
+            const [p1,p2]=[$('p1').value,$('p2').value];$('p1').value=p2;$('p2').value=p1;
+            if(teamRosterSelections)teamRosterSelections=[teamRosterSelections[1],teamRosterSelections[0]];
+            screens.hide();reset();$('game').hidden=false;
+        }
+        else if(pick==='replay'){screens.hide();watchReplay(tapes,tapeProject,settings,()=>screens.victory(result,choose));}
         else{showMenu();if(pick==='select')menu.select(lastChoice?.menu??'versus');}
-    });
+    };
+    screens.victory(result,choose);
 }
+// Watch Replay: every round of the finished match again from its recorded
+// inputs. Rounds are fresh, deterministic matches, so feeding the same
+// inputs to the same settings plays the same fight, CPU included. Each round
+// holds on its last frame for a second; any attack key or Esc ends it.
+let matchTapes=[],watching=null;
+const replayBadge=Object.assign(document.createElement('div'),{className:'replay-badge',textContent:'REPLAY · ESC TO SKIP',hidden:true});
+$('game').append(replayBadge);
+function watchReplay(tapes,project,settings,onDone){
+    clearCrowd();clearInput();
+    replay=createMatchReplay(tapes,project,settings);
+    for(const actor of replay.match.state.fighters)preloadFighter(actor.spec,cache);
+    livePaused=paused;if(paused)togglePause();
+    watching={onDone};replayBadge.hidden=false;
+    $('game').hidden=false;
+}
+function stopWatching(){
+    if(!watching)return;
+    const {onDone}=watching;watching=null;replayBadge.hidden=true;
+    leaveReplay();
+    $('game').hidden=true;onDone();
+}
+window.addEventListener('keydown',event=>{
+    if(!watching||event.repeat)return;
+    const command=keyCommand(event.code,0)??keyCommand(event.code,1);
+    if(event.code!=='Escape'&&event.code!=='Enter'&&!['lp','mp','hp','lk','mk','hk','arcade-heavy','special','signature'].includes(command))return;
+    event.preventDefault();event.stopImmediatePropagation();stopWatching();
+},true);
 function launchMatch({mode,cpu,ids,teams,stageId}){
     screens.hide();
     $('mode').value=project.teamMode||!teams?mode:'versus';
@@ -603,7 +641,7 @@ function reset(){
         teams:teamRosterSelections??project.teamMode.rosters,
     });
     flow=createMatchFlow(matchProject,matchSettings);
-    match=flow.match;
+    match=flow.match;matchTapes=[];
     matchStats=createMatchStats();
     const fighters=matchSettings.teams?.flat()??matchSettings.ids;
     for(const id of new Set(fighters))preloadFighter(matchProject.characters.find(character=>character.id===id),cache);
@@ -646,7 +684,7 @@ function togglePause(){paused=!paused;$('pause').textContent=paused?'Resume':'Pa
 const trainingModes=['training','team-training','practice'];
 const pauseMenu=createPauseMenu({
     host:$('game'),
-    canOpen:()=>matchStarted&&!editing&&!$('game').hidden,
+    canOpen:()=>matchStarted&&!editing&&!watching&&!$('game').hidden,
     onOpen:()=>{if(!paused)togglePause();clearInput();},
     onClose:resume=>{if(resume&&paused)togglePause();clearInput();scanControllers(true);},
     onQuit:showMenu,
@@ -701,6 +739,7 @@ function setText(id,text){
     shownText.set(id,text);$(id).textContent=text;
 }
 function advance(){
+    if(watching&&replay?.done){stopWatching();return;}
     snapshotMotion((replay?.match??match).state);
     if(replay){
         if(replay.done)return;
@@ -721,6 +760,8 @@ function advance(){
     // Round intro/outro ticks don't step the engine; inputs are ignored,
     // except that a player's button press cuts the K.O. / TIME banner short.
     if(flow.phase==='outro'&&inputs.some((input,side)=>!isBotSide(side)&&input.press.some(button=>!directions.includes(button)&&button!=='up')))flow.skip();
+    // Each round's inputs are kept for the victory screen's Watch Replay.
+    const taped=flow.rounds&&flow.phase==='fight'?structuredClone(inputs):null,tapedRound=flow.round;
     if(!flow.step(...inputs)){
         trace=null;
         if(flow.phase==='intro')countdownCue(flow.view());
@@ -728,6 +769,7 @@ function advance(){
         else if(flow.phase==='over'&&!flow.reported){flow.reported=true;finishMatch();}
         return;
     }
+    if(taped)(matchTapes[tapedRound-1]??=[]).push(taped);
     if(attackAttempt&&match.state.fighters[0].state!==attackAttempt.id)finishAttackAttempt();
     renderEvents.push(...match.state.events);
     matchStats.observe(match.state);
@@ -1313,7 +1355,7 @@ function render(now){
         const presentation=renderEvents.splice(0);
         renderTeamHud(display,presentation);
         const effects=drawInterpolated(display,paused?1:clock.alpha,()=>
-            draw(display,$('debug').checked,replay?session.project:matchProject,presentation,
+            draw(display,$('debug').checked,replay?(replay.project??session.project):matchProject,presentation,
                 !replay&&trainingHint?.until>=display.tick?trainingHint.text:'',replay?null:flow?.view()));
         const result=presentation.findLast(event=>event.attackLevel);
         if(result)$('guardReadout').textContent=result.attackLevel.toUpperCase()+' · '+

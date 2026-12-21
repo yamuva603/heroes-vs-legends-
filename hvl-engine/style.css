@@ -413,3 +413,25 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .menu .menu-option-back{grid-template-columns:1fr}
 .menu-options .menu-help{margin:0}
 .menu .menu-option.active small{color:#2a5d94}
+/* Victory screen: one chip per round, coloured by who took it. */
+.result-rounds{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.result-round{display:grid;gap:1px;min-width:96px;padding:6px 10px;border:2px solid #2b3c62;border-radius:8px;background:rgba(8,14,28,.82);text-align:center}
+.result-round small{font:700 9px ui-monospace,monospace;letter-spacing:.2em;color:#9fb3d4}
+.result-round b{font:italic 900 14px "Arial Black",Impact,sans-serif;color:#fff}
+.result-round.p1{border-color:#3fa9f5}.result-round.p1 b{color:#8fd4ff}
+.result-round.p2{border-color:#f5563f}.result-round.p2 b{color:#ff9a8a}
+.result-round.draw b{color:#c8d4ea}
+/* A REPLAY badge over the fight while a finished match plays back. */
+.replay-badge{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:30;padding:5px 14px;border-radius:6px;
+  background:rgba(6,10,24,.8);border:1px solid #ffd23a;color:#ffd23a;font:700 12px ui-monospace,monospace;letter-spacing:.2em;pointer-events:none}
+.replay-badge::before{content:"● ";color:#ff4a3a;animation:menu-blink 1s steps(2,start) infinite}
+/* The small screen labels (STAGE SELECT, OPTIONS, MATCH OVER) sit on a dark
+   pill so they read over the bright sky. */
+.menu .menu-mode{justify-self:center;width:max-content;padding:4px 12px;border-radius:999px;background:rgba(13,42,82,.85);
+  color:#ffe58a;text-shadow:none;box-shadow:0 2px 8px rgba(8,40,90,.35)}
+/* Five choices on the victory screen: two to a row so all of them fit on a
+   short screen; an odd last one spans the row. */
+.result-victory .result-options{grid-template-columns:1fr 1fr;gap:8px}
+.result-victory .result-options>:last-child:nth-child(odd){grid-column:1/-1}
+.result-victory .result-options .menu-item{padding-block:8px}
+.result-victory .result-options .menu-item b{font-size:clamp(11px,1.05vw,16px);white-space:nowrap}
