@@ -758,8 +758,9 @@ export function renderGame(canvas, cache){
                 c.imageSmoothingEnabled=smoothing;
             }
             const move=a.spec.moves[a.state],trail=move?.swingTrail;
-            if(trail&&a.age>move.startup&&a.age<=move.startup+move.active){
-                const fade=1-(a.age-move.startup-1)/move.active;
+            const trailStart=trail?.start??move?.startup;
+            if(trail&&a.age>trailStart&&a.age<=move.startup+move.active){
+                const fade=1-(a.age-trailStart-1)/(move.startup+move.active-trailStart);
                 const [start,control,end]=trail.arc;
                 c.save();
                 c.translate(x,y);c.scale(a.facing*zoom,zoom);

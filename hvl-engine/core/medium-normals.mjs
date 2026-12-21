@@ -64,9 +64,11 @@ function drawNormal(clip,move,art,lead,load,release){
     return {...clip,frames};
 }
 
-function mediumAnimation(character,prefix,button,lightButton,heavyButton,heavy,medium){
+function mediumAnimation(character,prefix,button,lightButton,heavyButton,medium){
     const {animations,normalArt}=character;
-    const clip=retimeClip(animations[prefix+heavyButton],heavy,medium);
+    // A gauntlet strike should never wind up or recover with a sword swing.
+    const source=character.mediumGeometry?.[prefix+button]?.useLightClip?lightButton:heavyButton;
+    const clip=retimeClip(animations[prefix+source],character.moves[prefix+source],medium);
     const art=normalArt?.[prefix+button];
     if(!clip||!art)return clip;
     const light=animations[prefix+lightButton].frames;
@@ -104,8 +106,12 @@ export function addMediumNormals(character){
         if(Array.isArray(light?.cancelRules)&&!light.cancelRules.some(rule=>rule.to===button))
             light.cancelRules.push({on:'hit',to:button});
         if(Array.isArray(light?.cancel)&&!light.cancel.includes(button))light.cancel.push(button);
+        // A medium can strike with a fist even when its heavy swings a weapon.
+        const geometry=character.mediumGeometry?.[id];
+        if(geometry?.box)medium.box=clone(geometry.box);
+        if(geometry?.movement)medium.movement=clone(geometry.movement);
         moves[id]=medium;
-        const clip=mediumAnimation(character,prefix,button,lightButton,heavyButton,heavy,medium);
+        const clip=mediumAnimation(character,prefix,button,lightButton,heavyButton,medium);
         if(clip&&!animations[id])animations[id]=clip;
         if(character.animationRequirements&&animations[id]&&!character.animationRequirements[id])
             character.animationRequirements[id]={frames:animations[id].frames.length,placeholder:false};

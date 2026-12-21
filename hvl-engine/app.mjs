@@ -32,7 +32,7 @@ for(const fighterId of [...new Set(comboRecipes.map(route=>route.fighter))]){
     for(const route of comboRecipes.filter(recipe=>recipe.fighter===fighterId)){
         const row=document.createElement('li');
         row.textContent=route.name+' · '+route.steps.map(step=>step.keys).join(' → ')+
-            (route.meter?' · meter required':'');
+            (route.meter?' · '+route.meter+' meter':'');
         list.append(row);
     }
     $('comboRecipes').append(title,list);
@@ -80,6 +80,61 @@ function load(){
                 fighter.classification=bundled.classification;
                 fighter.bio=bundled.bio;
                 fighter.kitVersion=bundled.kitVersion;
+            }
+            if(bundled?.abilityVersion===1&&!fighter.abilityVersion){
+                // Preserve Studio's normals, sprites and tuning. Replace only the
+                // retired reactor commands and the links that pointed at them.
+                if(fighter.id==='overload'&&fighter.signature==='pulse-beam'){
+                    const old=new Set(['special','reactor-charge','piston-rush','pulse-beam','reactor-stomp','pulse-blast']);
+                    for(const field of ['moves','animations','animationRequirements'])
+                        for(const id of old)if(fighter[field])delete fighter[field][id];
+                    fighter.commands=(fighter.commands??[]).filter(command=>!old.has(command.action));
+                    for(const move of Object.values(fighter.moves))
+                        if(move.cancelRules)move.cancelRules=move.cancelRules.filter(rule=>!old.has(rule.to));
+                    for(const id of ['throw','reverse-throw'])if(fighter.moves[id])fighter.moves[id].name=bundled.moves[id].name;
+                    fighter.signature=bundled.signature;
+                }
+                // The missing-move import below handles the new clips and commands.
+                if(fighter.alterForm&&bundled.alterForm){
+                    fighter.alterForm.moves??={};
+                    for(const [id,override] of Object.entries(bundled.alterForm.moves))
+                        if(bundled.moves[id].technique)fighter.alterForm.moves[id]??=structuredClone(override);
+                }
+                if(fighter.id==='lion-blade'&&fighter.moves.hk?.cancelRules&&!fighter.moves.hk.cancelRules.some(r=>r.to==='shoulder-barge'))
+                    fighter.moves.hk.cancelRules.push({on:'hit',to:'shoulder-barge'});
+                fighter.abilityVersion=1;
+            }
+            if(fighter.id==='lion-blade'&&bundled?.rangeVersion===2&&(fighter.rangeVersion??0)<2){
+                // Bring existing saves forward without replacing palette, damage,
+                // Studio art, bindings or any user-added attacks.
+                fighter.mediumGeometry??=structuredClone(bundled.mediumGeometry);
+                for(const [id,source] of Object.entries(bundled.moves)){
+                    const move=fighter.moves[id];
+                    if(!move||move.name!==source.name)continue;
+                    if(id==='sky-hunt'&&move.projectile?.pursuit)
+                        move.projectile.hitboxes=structuredClone(source.projectile.hitboxes);
+                    if(id==='special'&&move.projectile?.pursuit){
+                        const {offsetX,speed,box}=source.projectile;
+                        Object.assign(move.projectile,{offsetX,speed,box:structuredClone(box)});
+                    }
+                    if(['lp','lk','hp','hk','crouch-lp','crouch-lk','crouch-hp','crouch-hk',
+                        'air-lp','air-lk','air-hp','air-hk','crown-break','anvil-drop','gatebreaker'].includes(id)){
+                        move.box=structuredClone(source.box);
+                        if(source.hitboxes)move.hitboxes=structuredClone(source.hitboxes);
+                    }
+                    if(id==='hp'||id==='lk')move.movement??=structuredClone(source.movement);
+                    if(id==='gatebreaker'){
+                        move.windows=structuredClone(source.windows);
+                        move.swingTrail=structuredClone(source.swingTrail);
+                    }
+                    if(id==='gatebreaker'||id==='kings-fall'){
+                        for(const frame of fighter.animations[id]?.frames??[]){
+                            const updated=bundled.animations[id].frames.find(f=>f.pose===frame.pose&&f.phase===frame.phase);
+                            if(updated?.hitboxes)frame.hitboxes=structuredClone(updated.hitboxes);
+                        }
+                    }
+                }
+                fighter.rangeVersion=bundled.rangeVersion;
             }
             if(bundled?.wings&&!fighter.wings)fighter.wings=structuredClone(bundled.wings);
             if(bundled?.normalArt&&!fighter.normalArt){
@@ -541,7 +596,8 @@ const pauseMenu=createPauseMenu({
     getContext:()=>{
         const sides=matchSettings.teams??matchSettings.ids.map(id=>[id]);
         const fighters=sides.flatMap((ids,side)=>ids.map(id=>{
-            const spec=matchProject.characters.find(character=>character.id===id);
+            const active=match?.state.fighters[side]?.spec;
+            const spec=active?.id===id?active:matchProject.characters.find(character=>character.id===id);
             return {side,id,spec,label:(isBotSide(side)?'CPU':'P'+(side+1))+' · '+(spec?.name??id)};
         })).filter(fighter=>fighter.spec);
         return {training:trainingModes.includes($('mode').value),select:!arcade&&!!lastChoice?.menu&&lastChoice.menu!=='arcade',fighters,recipes:comboRecipes,

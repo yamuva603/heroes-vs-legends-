@@ -54,9 +54,9 @@ test('every playable fighter move list covers all its commands, specials and sig
             assert.ok(entry.name&&!/undefined/.test(entry.name+entry.input),fighter.id+' readable '+entry.id);
             assert.ok(entry.input&&!/\d/.test(entry.input),fighter.id+' arrow notation for '+entry.id+': '+entry.input);
         }
-        // Every special and signature is listed with a motion or direction, never only a shortcut button.
+        // Every special and signature is listed with a motion or direction, except dedicated airborne specials.
         for(const section of list.sections.filter(section=>['Specials','Signature'].includes(section.title)))
-            for(const entry of section.entries)assert.match(entry.input,/^[↓↙←↘→↖↑↗]/,fighter.id+' input for '+entry.id+': '+entry.input);
+            for(const entry of section.entries)if(entry.where!=='Air'||entry.input!=='SP')assert.match(entry.input,/^[↓↙←↘→↖↑↗]/,fighter.id+' input for '+entry.id+': '+entry.input);
         // No row is listed twice in a section.
         for(const section of list.sections){
             const keys=section.entries.map(entry=>entry.name+'|'+entry.input+'|'+entry.where);
@@ -152,4 +152,12 @@ test('keys column spells out the whole input, directions included, and combo rou
     const guy=roster.find(character=>character.id==='guy');
     for(const item of buildMoveList(guy,{bindings:p1Keys}).sections.flatMap(section=>section.entries))
         assert.ok(!/ \+ .* \+ /.test(item.keys),'guy '+item.name+': '+item.keys);
+});
+
+test('Overload displays the actual Redline Finish meter budget',()=>{
+    const fighter=roster.find(c=>c.id==='overload');
+    const list=buildMoveList(fighter,{recipes:comboRecipes,bindings:p1Keys});
+    const finish=list.routes.find(route=>route.name==='Redline Finish');
+    assert.equal(finish.meter,50);
+    assert.equal(list.routes.find(route=>route.name==='Ash Trail').meter,0);
 });

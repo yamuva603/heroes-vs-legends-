@@ -116,7 +116,10 @@ test('Ronin-7 uses the hand-drawn frames cut from his delivered sheets',()=>{
     for(const [state,animation] of Object.entries(ronin.animations)){
         for(const frame of animation.frames){
             const name=frame.image.slice('assets/synth-dual-saber/'.length);
-            if(state==='hp'){
+            if(ronin.moves[state]?.technique){
+                assert.ok(Object.entries(ronin.animations).some(([id,clip])=>!ronin.moves[id]?.technique&&
+                    clip.frames.some(source=>source.image===frame.image)),state+' uses approved drawings');
+            }else if(state==='hp'){
                 assert.match(name,/^crossing-(pair|contact)\.png$/);
                 assert.ok(frame.crop&&frame.scaleX===frame.scaleY);
             }else assert.match(name,new RegExp(`^${state}-(\\d|startup|contact|recovery)(-\\d)?\\.png$`),state+' '+name);

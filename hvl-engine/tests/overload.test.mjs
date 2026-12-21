@@ -9,9 +9,9 @@ const fighter=project.characters.find(c=>c.id==='overload');
 const match=()=>createMatch(project,{ids:['overload','guy']});
 
 test('Overload has one scale, one anchor and every active tick shows contact in both directions',()=>{
-    assert.equal(Object.keys(fighter.animations).length,40);
+    assert.equal(Object.keys(fighter.animations).length,44);
     const spec=match().state.fighters[0].spec;
-    assert.equal(Object.keys(spec.moves).length,28);
+    assert.equal(Object.keys(spec.moves).length,32);
     for(const [name,clip] of Object.entries(spec.animations)){
         const m=spec.moves[name];
         const end=clip.frames.reduce((t,f)=>t+f.ticks,0);
@@ -48,23 +48,24 @@ test('Crimson Slash connects at sword range and misses beyond it in both directi
     }
 });
 
-test('Overload commands enter all 28 attack states facing either way, including low and air attacks',()=>{
+test('Overload commands enter all 32 attack states facing either way, including low and air attacks',()=>{
     const moves=Object.keys(match().state.fighters[0].spec.moves);
     for(const facing of [1,-1])for(const name of moves){
         const game=match(),[a,b]=game.state.fighters;
         if(facing===-1){[a.x,b.x]=[b.x,a.x];a.facing=-1;b.facing=1;}
         game.step({down:true});
         assert.equal(a.state,'crouch');
-        if(name.includes('air-')||name==='reactor-stomp'){
+        if(name.includes('air-')||['ash-vault','flash-cut'].includes(name)){
             game.step({press:['jump']});
             for(let i=0;i<8;i++)game.step({});
             assert.ok(a.y<0);
         }
-        const back=name.includes('reverse');
-        const forward=['piston-rush','air-throw','reactor-charge','pulse-blast'].includes(name);
-        const down=name.startsWith('crouch-')||['pulse-blast','reactor-stomp'].includes(name);
-        const key=({'piston-rush':'hp','reactor-stomp':'hk','pulse-beam':'signature',
-            'pulse-blast':'special','reactor-charge':'special'})[name]??name.split('-').at(-1);
+        const input=fighter.commands.find(cmd=>cmd.action===name&&!cmd.motion);
+        const back=name.includes('reverse')||input?.direction==='4';
+        const forward=name==='air-throw'||['6','3'].includes(input?.direction);
+        const down=name.startsWith('crouch-')||['2','3'].includes(input?.direction);
+        const key=input?.buttons[0]??name.split('-').at(-1);
+        a.meter=100;
         game.step({left:facing===1?back:forward,right:facing===1?forward:back,down,press:[key]});
         assert.equal(a.state,name,name+' facing '+facing);
     }

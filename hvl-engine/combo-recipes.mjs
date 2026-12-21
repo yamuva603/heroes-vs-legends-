@@ -419,3 +419,90 @@ export const comboRecipes=[
         ground('hp','hp','HP'),ground('violet-flurry','special','Toward+Special',{direction:'toward',hits:4}),
     ]},
 ];
+
+// Short confirms and launcher routes share the same input objects as the CPU.
+// The final hit count is checked by the two-sided match tests.
+function techniqueRoutes(fighter,entries){
+    const options={lp:['lp','LP'],lk:['lk','LK'],mp:['mp','MP'],mk:['mk','MK'],
+        hp:['hp','HP'],hk:['hk','HK'],jump:['jump','W',{jump:true}],
+        'air-lp':['lp','Air LP'],'air-lk':['lk','Air LK'],'air-hk':['hk','Air HK']};
+    for(const [name,sequence,move,button,dir,hits=1,meter=0] of entries){
+        const steps=sequence.split(' ').map(key=>ground(key,...options[key]));
+        const direction=dir==='4'?'away':dir==='6'||dir==='3'?'toward':undefined;
+        const down=dir==='2'||dir==='3';
+        const keys=[down?'Down':'',direction=== 'toward'?'Toward':direction?'Back':'',button.toUpperCase()].filter(Boolean).join('+');
+        steps.push(ground(move,button,keys,{direction,down,hits}));
+        comboRecipes.push({fighter,name,gap:68,steps,meter,cpuBias:1,technique:true});
+    }
+}
+techniqueRoutes('guy',[
+    ['Twin Edge','lp lk','twin-cut','mp','6',2],
+    ['Trip Wire','lp lk','heel-snare','special','2'],
+    ['Vault Finish','lp hk','reed-vault','mk','6',2],
+]);
+techniqueRoutes('pulseforge-reactor',[
+    ['Pressure Cycle','lp lk','piston-cycle','mp','6',3],
+    ['Heat Release','lp hp','vent-sweep','special','2'],
+    ['Reactor Relay','lp mp hp','piston-cycle','mp','6',3],
+]);
+techniqueRoutes('vera-strike',[
+    ['Orchid Bloom','lp lk','orchid-chain','mk','6',3],
+    ['Ribbon Trip','lp hp','ribbon-slide','special','2'],
+    ['Violet Switch','lp mp hp','petal-step','mp','6'],
+]);
+techniqueRoutes('astrid',[
+    ['First Light','lp lk','dawn-lance','mp','6',2],
+    ['Setting Sun','lp hp','horizon-sweep','special','2'],
+    ['Horizon Relay','lp mp hp','dawn-lance','mp','6',2],
+]);
+techniqueRoutes('synth-dual-saber',[
+    ['Sever the Wire','lp lk','wire-cut','mk','6',2],
+    ['Servo Pop','lp lk','servo-riser','mp','4'],
+    ['Steel Cascade','lp mp hp','wire-cut','mk','6',2],
+]);
+techniqueRoutes('arcane-katana-mage',[
+    ['Open Palm','lp lk','palm-break','mp','6',2],
+    ['Lotus Sweep','lp hp','lotus-trip','mk','6',2],
+    ['Rising Moon','lp','moon-rise','mp','4'],
+]);
+techniqueRoutes('overload',[
+    ['Ignition','lp lk','ember-rush','hp','6',2],
+    ['Ash Trail','lp hp','scorch','special','2'],
+    ['Hot Steel','lp mp hp','brand','mp','6'],
+    ['Redline Finish','lp hp','redline','signature','',3,50],
+    ['Furnace Switch','lp hp','split-flare','special','6'],
+]);
+// At sword range the opening gauntlet whiffs and the second swing connects.
+// From close up the very same inputs give an extra body blow.
+comboRecipes.push({fighter:'lion-blade',name:'Lion’s Pursuit',gap:235,technique:true,steps:[
+    ground('hp','hp','HP'),ground('gatebreaker','mp','Toward+MP',{direction:'toward'}),
+]});
+comboRecipes.push({fighter:'lion-blade',name:'Pride March',gap:125,technique:true,steps:[
+    ground('lp','lp','LP'),ground('mp','mp','MP'),ground('hp','hp','HP'),
+    ground('gatebreaker','mp','Toward+MP',{direction:'toward',hits:2}),
+]});
+techniqueRoutes('lion-blade',[
+    ['Break the Gate','lp lk','gatebreaker','mp','6',2],
+    ['Cut the Knees','lp lk','iron-reap','mk','6'],
+    ['Royal Check','lp','crown-break','mk','4'],
+    ['Boot to Barge','lk hk','shoulder-barge','special','4'],
+]);
+
+// Launchers and air enders are played through the same buffered inputs as local play.
+for(const [fighter,name,launcher,button,direction,ender,down,hits] of [
+    ['guy','Bolt from Above','crouch-hp','arcade-heavy',null,'sky-bolt',true,1],
+    ['pulseforge-reactor','Jet Assist','core-launch','mk','toward','jet-hammer',false,1],
+    ['vera-strike','Split Sky','crouch-hp','hp',null,'sky-split',false,2],
+    ['astrid','Halo Drop','halo-lift','mk','toward','starfall-dive',true,1],
+    ['synth-dual-saber','Rotor Ascent','servo-riser','mp','away','rotor-fang',false,2],
+    ['arcane-katana-mage','Moon Seal','moon-rise','mp','away','seal-fall',false,1],
+    ['overload','Burning Sky','flare-rise','special','toward','flash-cut',false,2],
+    ['lion-blade','Iron Avalanche','crouch-hp','hp',null,'anvil-drop',true,1],
+]){
+    const crouch=!direction||launcher==='flare-rise';
+    const keys=(crouch?'Down+':'')+(direction==='toward'?'Toward+':direction?'Back+':'')+(button==='arcade-heavy'?'HP':button.toUpperCase());
+    comboRecipes.push({fighter,name,gap:76,technique:true,steps:[
+        ground(launcher,button,keys,{direction,down:crouch,hits:launcher==='core-launch'?2:1}),jump,
+        air('air-lp','lp','LP'),air(ender,'special',(down?'Down+':'')+'SP',{down,hits}),
+    ]});
+}

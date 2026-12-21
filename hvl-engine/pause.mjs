@@ -102,11 +102,11 @@ function categorize(fighter,command,moveId){
     const buttons=command.buttons??[],move=fighter.moves?.[moveId];
     // Moves that only exist in an alter form (B's Crimson Cataclysm) are specials
     // even when they share the signature button.
-    if(move?.alterOnly)return 'Specials';
+    if(move?.alterOnly&&moveId!==fighter.signature)return 'Specials';
     if(moveId===fighter.signature||buttons.includes('signature'))return 'Signature';
     if(MOVEMENT[moveId]||command.trigger==='direction')return 'Movement';
     if(buttons.includes('throw'))return 'Throws';
-    if(command.motion?.length||buttons.includes('special')||move?.projectile||moveId==='special')return 'Specials';
+    if(move?.technique||command.motion?.length||buttons.includes('special')||move?.projectile||moveId==='special')return 'Specials';
     return 'Command normals';
 }
 // {id,name,sections:[{title,entries:[{id,name,input,where,keys}]}],routes:[{name,input,meter}]}
@@ -116,7 +116,7 @@ export function buildMoveList(fighter,{recipes=[],bindings=null}={}){
     const sections=new Map(SECTION_ORDER.map(title=>[title,[]]));
     const seen=new Map();
     const add=(title,moveId,input,buttons,posture)=>{
-        const entry={id:moveId,name:moveName(fighter,moveId),input,where:posture==='air'?'Air':moves[moveId]?.alterOnly?'Alter form':'',
+        const entry={id:moveId,name:moveName(fighter,moveId),input,where:moves[moveId]?.flightOnly?'Flight':posture==='air'?'Air':moves[moveId]?.alterOnly?'Alter form':'',
             keys:inputKeys(bindings,input,buttons,usesArcadeHeavy)};
         const key=title+'|'+entry.name+'|'+entry.input+'|'+entry.where;
         const existing=seen.get(key);
@@ -147,7 +147,7 @@ export function buildMoveList(fighter,{recipes=[],bindings=null}={}){
     const groups=new Map();
     for(const command of commands){
         const moveId=command.move??command.action;
-        if(!moveId)continue;
+        if(!moveId||fighter.alterOf&&moves[moveId]?.transform)continue;
         if(shortcut(command)&&(hasMotion.has(moveId)||moveId==='special'))continue;
         const key=JSON.stringify([moveId,command.buttons??[],command.motion??[],command.posture??'',command.trigger??'']);
         const group=groups.get(key)??{command,moveId,directions:[]};
@@ -174,7 +174,7 @@ export function buildMoveList(fighter,{recipes=[],bindings=null}={}){
     return {
         id:fighter.id,name:fighter.name??fighter.id,
         sections:[...sections].filter(([,entries])=>entries.length).map(([title,entries])=>({title,entries})),
-        routes:recipes.filter(route=>route.fighter===fighter.id).map(route=>({name:route.name,input:routeNotation(route,inputs),keys:routeKeys(route),meter:!!route.meter})),
+        routes:recipes.filter(route=>route.fighter===fighter.id).map(route=>({name:route.name,input:routeNotation(route,inputs),keys:routeKeys(route),meter:route.meter??0})),
     };
 }
 // [{action,label,keys:[...]}] for one side's keyboard bindings.
@@ -294,15 +294,22 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
             'Keys are '+(fighter.side?'Player 2':'Player 1')+"'s.");
         const parts=[legend];
         for(const section of moveList.sections){
-            parts.push(el('h4','',section.title),table(['Move','Input','Keys'],section.entries.map(entry=>
-                [entry.name,(entry.where?entry.where+' ':'')+entry.input,entry.keys]),true));
+            const chart=table(['Move','Input','Keys'],section.entries.map(entry=>
+                [entry.name,(entry.where?entry.where+' ':'')+entry.input,entry.keys]),true);
+            section.entries.forEach((entry,index)=>{
+                const move=fighter.spec.moves[entry.id];
+                if(!move?.technique)return;
+                const note=move.technique+(move.cooldown?' Cooldown '+(move.cooldown/60).toFixed(1)+'s.':'');
+                chart.rows[index+1].cells[0].append(el('div','pause-note',note));
+            });
+            parts.push(el('h4','',section.title),chart);
         }
         if(moveList.routes.length){
             parts.push(el('h4','','Combo routes'));
             const routes=el('ol','pause-routes');
             for(const route of moveList.routes){
                 const item=el('li');
-                item.append(el('b','',route.name+(route.meter?' (meter)':'')),withArrows(el('span'),route.input));
+                item.append(el('b','',route.name+(route.meter?' ('+route.meter+' meter)':'')),withArrows(el('span'),route.input));
                 if(route.keys)item.append(el('small','',route.keys));
                 routes.append(item);
             }

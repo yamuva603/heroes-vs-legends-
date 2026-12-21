@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../../">
+<title>Lion Blade · Strike range</title>
+<style>
+*{box-sizing:border-box}body{margin:16px auto;padding:0 14px;background:#0e121b;color:#eceff8;font:14px system-ui;max-width:1540px}
+header,nav{display:flex;flex-wrap:wrap;align-items:center;gap:14px}header{justify-content:space-between}h1{font-size:20px;margin:0;color:#ffc95a}
+p{color:#b9c6da}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr));gap:10px}
+figure{background:#1a2030;margin:0;border-radius:7px;overflow:hidden}figcaption{padding:8px 10px;display:flex;justify-content:space-between;font-weight:bold}
+span{color:#78e8db;font-weight:500}canvas{display:block;width:100%}label{display:flex;align-items:center;gap:4px}
+</style>
+<header><h1>Lion Blade · Strike range</h1><nav>
+<label><input type="checkbox" checked id="show">Hitboxes</label>
+<label><input type="checkbox" id="flip">Face left</label>
+<label><input type="checkbox" id="all">Every active frame</label>
+</nav></header>
+<p>Each tick marks 50 stage units from the fighter’s center. Teal outlines show where this pose can hit, before travel and opponent width.</p>
+<main></main>
+<script type="module">
+import {allBoxes,activeWindow} from './core/engine.mjs';
+import {drawVisual,visualPose} from './core/render.mjs';
+import {withMediumNormals} from './core/medium-normals.mjs';
+const spec=withMediumNormals(await (await fetch('project.json')).json()).characters.find(c=>c.id==='lion-blade');
+const clips=spec.animations;
+const sources=new Set(Object.values(clips).flatMap(clip=>clip.frames.map(f=>f.image)));
+const images=new Map();
+await Promise.all([...sources].map(async path=>{
+    const im=new Image();im.src=path;await im.decode();images.set(path,im);
+}));
+const check=id=>document.getElementById(id).checked;
+const ids=['mp','hp','gatebreaker','kings-fall','crouch-mp','crouch-hp','crown-break','air-mp','air-hp','anvil-drop','lp','crouch-lp','lk','mk','hk','siege-heel','crouch-lk','crouch-mk','crouch-hk','iron-reap','air-lp','air-lk','air-mk','air-hk','shoulder-barge'];
+function update(){
+    const main=document.querySelector('main');main.replaceChildren();
+    const facing=check('flip')?-1:1,x=facing===1?140:288,y=264;
+    for(const state of ids){
+        const move=spec.moves[state];let previous;
+        for(let age=move.startup;age<move.startup+move.active;age++){
+            if(activeWindow(move,age)<0)continue;
+            const key=visualPose(spec,state,age,facing).sample.frame;
+            if(!check('all')&&previous===key)continue;
+            previous=key;
+            const regions=allBoxes({spec,state,age,x,y,facing}).attack;
+            const reach=Math.max(...regions.map(b=>facing===1?b.x+b.w-x:x-b.x));
+            const figure=document.createElement('figure'),title=document.createElement('figcaption'),details=document.createElement('span');
+            title.textContent=move.name;details.textContent='Frame '+age+' · '+reach+' units';title.append(details);
+            const canvas=document.createElement('canvas');canvas.width=856;canvas.height=590;
+            const c=canvas.getContext('2d');c.scale(2,2);c.fillStyle='#232c3f';c.fillRect(0,0,428,295);
+            for(let n=-100;n<=250;n+=50){
+                const pos=x+n*facing;
+                c.fillStyle=n?'#374057':'#7989a0';c.fillRect(pos,0,1,y+6);
+                c.fillStyle='#bcc8d8';c.font='13px system-ui';c.textAlign='center';c.fillText(n,pos,y+21);
+            }
+            c.fillStyle='#64758c';c.fillRect(0,y,428,1);
+            drawVisual(c,spec,state,age,facing,x,y,1,path=>images.get(path));
+            if(check('show'))for(const b of regions){
+                c.fillStyle='#4affde22';c.strokeStyle='#60ffe4';c.lineWidth=1.2;
+                c.fillRect(b.x,b.y,b.w,b.h);c.strokeRect(b.x,b.y,b.w,b.h);
+            }
+            figure.append(title,canvas);main.append(figure);
+        }
+    }
+}
+document.querySelector('nav').onchange=update;update();
+</script>
+</html>

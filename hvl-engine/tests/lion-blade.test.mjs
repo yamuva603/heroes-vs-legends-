@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createMatch,animationFrame,validate} from '../core/engine.mjs';
+import {createMatch,animationFrame,validate,allBoxes} from '../core/engine.mjs';
 import {buildMoveList} from '../pause.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
@@ -132,4 +132,99 @@ test('a catch must occur inside the projectile flight',()=>{
     const p=bad.characters.find(c=>c.id===lion.id).moves.special.projectile;
     p.pursuit.delay=p.life;
     assert.throws(()=>validate(bad),/pursuit/);
+});
+
+test('the hilt and the sword tip connect from both sides without a phantom outer hit',()=>{
+    for(const facing of [-1,1])for(const [button,extra,inside,outside] of [
+        ['hp',{},285,295],['hp',{down:true},187,210],['hk',{},150,165],
+        ['lp',{},129,145],['mp',{},143,164],['signature',{},325,345],
+        ['special',{},340,395],
+    ]){
+        for(const gap of [50,inside,outside]){
+            const {a,g,results}=setup(facing,gap);
+            a.meter=100;
+            g.step({press:[button],...extra});run(g,55);
+            assert.equal(results.filter(e=>e.outcome==='hit').length,gap===outside?0:1,
+                button+' '+JSON.stringify(extra)+' distance '+gap+' facing '+facing);
+        }
+    }
+});
+
+test('Gatebreaker has a fist, a reset and a full sword window, with one hit per strike',()=>{
+    for(const facing of [1,-1]){
+        const forward=facing===1?'right':'left';
+        for(const [gap,ages] of [[80,[9,15]],[260,[15]],[315,[15]],[330,[]]]){
+            const {g,results}=setup(facing,gap);
+            g.step({[forward]:true,press:['mp']});run(g,50);
+            assert.deepEqual(results.filter(e=>e.outcome==='hit').map(e=>e.age),ages);
+        }
+        const {a,b,g,results}=setup(facing,390);
+        g.step({[forward]:true,press:['mp']});
+        while(a.age<19)g.step();
+        b.x=a.x+facing*220;
+        run(g,22);
+        assert.deepEqual(results.map(e=>e.age),[19],'walking into the extended sword late');
+    }
+});
+
+test('Rising Blade and Falling Steel cover the diagonal blade without a giant rectangle',()=>{
+    for(const facing of [-1,1]){
+        const {a}=setup(facing,265);
+        for(const [id,x,y,empty] of [['crouch-hp',138,-161,-85],['air-hp',137,-26,-132]]){
+            a.state=id;a.age=a.spec.moves[id].startup;
+            const boxes=allBoxes(a).attack;
+            const covers=height=>boxes.some(r=>r.x<=a.x+x*facing&&r.x+r.w>=a.x+x*facing&&
+                r.y<=height&&r.y+r.h>=height);
+            assert.ok(covers(y),id+' blade tip');
+            assert.ok(!covers(empty),id+' empty corner');
+        }
+    }
+});
+
+test('Lion’s Pursuit adds a gauntlet hit up close and confirms the blade at long reach',()=>{
+    for(const facing of [1,-1])for(const gap of [70,235,280]){
+        const {g,results}=setup(facing,gap);
+        g.step({press:['hp']});run(g,15);
+        g.step({press:['mp'],[facing===1?'right':'left']:true});run(g,60);
+        assert.deepEqual(results.map(e=>e.combo),gap===70?[1,2,3]:[1,2]);
+        assert.equal(results.at(-1).move,'gatebreaker');
+    }
+});
+
+test('Sky Hunt catches point-blank jump-ins across the roster but never grounded targets',()=>{
+    for(const target of project.characters)for(const facing of [1,-1]){
+        const game=createMatch(project,{ids:[lion.id,target.id]});
+        const [a,b]=game.state.fighters;
+        a.x=720;b.x=a.x+facing*(a.spec.push+b.spec.push);
+        game.step();
+        b.y=-60;b.vy=-6;b.state='jump';
+        game.step({...special,down:true});
+        run(game,8);
+        assert.ok(b.hardLanding,target.name+' point-blank jump facing '+facing);
+        const ground=createMatch(project,{ids:[lion.id,target.id]});
+        const [attacker,defender]=ground.state.fighters;
+        attacker.x=720;defender.x=720+90*facing;ground.step();
+        ground.step({...special,down:true});run(ground,32);
+        assert.equal(defender.life,defender.spec.life);
+    }
+});
+
+test('the advancing punch string stays connected against every fighter',()=>{
+    for(const target of project.characters)for(const facing of [1,-1]){
+        const hits=[];
+        const game=createMatch(project,{ids:[lion.id,target.id],observe:e=>{
+            if(e.side===0&&e.outcome==='hit')hits.push(e.combo);
+        }});
+        const [a,b]=game.state.fighters;
+        a.x=720;b.x=a.x+125*facing;
+        game.step();
+        const forward=facing===1?'right':'left';
+        for(const input of [{press:['lp']},{press:['mp']},{press:['hp']},{[forward]:true,press:['mp']}]){
+            const before=hits.length;
+            game.step(input);
+            for(let i=0;i<42&&hits.length===before;i++)game.step();
+        }
+        run(game,35);
+        assert.deepEqual(hits,[1,2,3,4,5],target.name+' facing '+facing);
+    }
 });

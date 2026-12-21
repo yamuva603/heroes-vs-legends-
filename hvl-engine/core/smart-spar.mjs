@@ -17,11 +17,42 @@ export const CPU_LEVELS={
 };
 export const cpuProfile=level=>CPU_LEVELS[level]??CPU_LEVELS.normal;
 const nameHash=name=>[...name].reduce((hash,char)=>(hash*31+char.charCodeAt(0))>>>0,7);
-export function chooseCpuRoute(actor,target,state,level='normal'){
+// Evaluate a route from the confirmed hit, including moves other than the signature.
+// Treat future meter gain conservatively. Don't plan to spend a cooldown twice.
+function assessRoute(actor,target,state,recipe,at,level,rules){
+    const hits=recipe.steps.slice(at+1).filter(step=>!step.jump);
+    const current=actor.spec.moves[actor.state],spent=new Set();
+    let meter=Math.min(actor.spec.meter,actor.meter+(current?.meterGain??12)),life=target.life;
+    let index=actor.combo??1;
+    for(const step of hits){
+        const move=actor.spec.moves[step.move];
+        if(!move||spent.has(step.move)||(actor.moveReady?.[step.move]??0)>state.tick||
+            move.alterOnly&&!(actor.formUntil>state.tick)||move.transform&&actor.formUntil>state.tick||
+            (move.cost??0)>meter)return null;
+        if(move.cooldown)spent.add(step.move);
+        meter-=move.cost??0;
+        if(step.utility)continue;
+        for(let j=0;j<(step.hits??1);j++){
+            const ratio=life/target.spec.life,guts=rules.guts;
+            const scale=guts&&ratio<guts.below?guts.floor+(1-guts.floor)*ratio/guts.below:1;
+            const decay=Math.max(rules.minimumComboScale??.45,1-index++*(rules.comboDecay??.12));
+            life-=Math.max(1,Math.round(move.damage*(rules.damageMultiplier??1)*scale*decay));
+            meter=Math.min(actor.spec.meter,meter+(move.meterGain??12));
+        }
+    }
+    const end=actor.spec.moves[hits.at(-1)?.move];
+    // Prefer a knockdown against a healthy opponent and a quick guaranteed
+    // finish against low life. Don't spend a super if a jab should do it.
+    let bonus=end?.knockdown?1:0;
+    if(level==='hard'&&life<=0)
+        bonus+=10-hits.length-(recipe.meter?2:0);
+    if(end?.meterGain>12&&actor.meter<50)bonus+=2;
+    if(end?.passThrough&&Math.abs(actor.x-target.x)>105)bonus-=3;
+    return bonus;
+}
+export function chooseCpuRoute(actor,target,state,level='normal',rules={}){
     if(!onGround(actor)||!onGround(target))return null;
     const distance=Math.abs(actor.x-target.x),recent=actor.cpuRoutes??[];
-    const signature=actor.spec.signature;
-    const signatureReady=(actor.moveReady?.[signature]??0)<=state.tick;
     let best=null;
     for(const recipe of comboRecipes){
         if(recipe.fighter!==actor.spec.id)continue;
@@ -30,14 +61,15 @@ export function chooseCpuRoute(actor,target,state,level='normal'){
         const at=recipe.steps.findIndex(step=>!step.jump&&!step.utility&&step.move===actor.state);
         if(at<0||at>=recipe.steps.length-1)continue;
         if(distance>(at===0?recipe.gap+28:150))continue;
-        if(recipe.meter&&(actor.meter+10<recipe.meter||!signatureReady))continue;
+        const bonus=assessRoute(actor,target,state,recipe,at,level,rules);
+        if(bonus===null)continue;
         const used=recent.lastIndexOf(recipe.name);
         let score=10+(recipe.steps.length-at)*cpuProfile(level).routeLength;
         // A short route that finishes on a signature special can ask for a nudge so
         // longer routes do not always crowd it out.
-        score+=recipe.cpuBias??0;
+        score+=(recipe.cpuBias??0)+bonus;
         if(used>=0)score-=8-(recent.length-1-used)*1.5;
-        if(target.life<=160&&recipe.steps.at(-1).move!=='jump')score+=recipe.meter?4:2;
+        if(target.life<=160&&recipe.steps.at(-1).move!=='jump')score+=2;
         if(recipe.meter&&actor.meter>=80)score+=2;
         score+=((state.tick*7+nameHash(recipe.name))%9)/3;
         if(!best||score>best.score)best={name:recipe.name,at,score};
@@ -47,7 +79,7 @@ export function chooseCpuRoute(actor,target,state,level='normal'){
     return {name:best.name,at:best.at};
 }
 
-function routeInput(dummy,press,toward,away){
+function routeInput(dummy,press,toward,away,state){
     const recipe=comboRecipes.find(r=>r.fighter===dummy.spec.id&&r.name===dummy.cpuRoute.name);
     if(!recipe){delete dummy.cpuRoute;return null;}
     // Advance past steps already performed (the jump step leaves no move state).
@@ -56,6 +88,11 @@ function routeInput(dummy,press,toward,away){
     if(recipe.steps[dummy.cpuRoute.at].move!==dummy.state){delete dummy.cpuRoute;return null;}
     const next=recipe.steps[dummy.cpuRoute.at+1];
     if(!next){delete dummy.cpuRoute;return null;}
+    const move=dummy.spec.moves[next.move];
+    if(!next.jump&&(!move||(dummy.moveReady?.[next.move]??0)>state.tick||dummy.meter<(move.cost??0))){
+        delete dummy.cpuRoute;
+        return null;
+    }
     if(next.jump)return press('jump',{up:true});
     if(next.move===dummy.spec.signature)return press('signature');
     if(next.move==='special')return press('special');
@@ -119,8 +156,9 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if(dummy.attackOutcome!=='hit'||dummy.pending.length)return {};
         // Easy CPUs drop their combos after a few hits.
         if(skill.maxCombo&&state.tick<=dummy.comboUntil&&dummy.combo>=skill.maxCombo)return {};
+        if(own.finishLast&&dummy.age<own.windows.at(-1)[0])return {};
         if(dummy.cpuRoute){
-            const routed=routeInput(dummy,press,toward,away);
+            const routed=routeInput(dummy,press,toward,away,state);
             if(routed)return routed;
         }
         if(own.followJump)return press('jump',{up:true});
@@ -195,6 +233,14 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         return {...(shooting||distance<100?away:toward),...rise};
     }
     if(!onGround(dummy)){
+        if(situational&&level!=='easy'&&dummy.vy>0&&dummy.y<-45&&onGround(opponent)&&!opponent.stun&&phase%4===0){
+            const ready=id=>dummy.spec.moves[id]&&(dummy.moveReady?.[id]??0)<=state.tick;
+            if(lion&&distance<94&&ready('anvil-drop'))return press('special',{down:true});
+            if(guy&&distance>125&&distance<225&&ready('sky-bolt'))return press('special',{down:true});
+            if(distance>130&&distance<235&&ready('seal-fall'))return press('special');
+            if(distance>=78&&distance<145&&['jet-hammer','rotor-fang','sky-split','flash-cut'].some(ready))
+                return press('special');
+        }
         // Astrid closes the gap from a normal jump with Starfall Dive; up close she
         // uses air normals instead.
         if(astrid&&dummy.spec.moves['starfall-dive']&&onGround(opponent)&&distance>=80&&distance<150&&dummy.y<-60&&dummy.vy>0&&
@@ -215,6 +261,28 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     if(antiAir&&dummy.spec.moves[antiAir]&&!onGround(opponent)&&!opponent.stun&&!(opponent.flightUntil>state.tick)&&
         distance<112&&opponent.y<-35&&opponent.y>-170&&opponent.vy>0&&(skill.punish>=.4?phase%3===0:phase%5===0))
         return press('special',{...toward,down:true});
+    // Use new tools in neutral only after the reaction delay. Never read the
+    // opponent's queued inputs. Close-range punishes start a confirmed route.
+    const ready=id=>dummy.spec.moves[id]&&(dummy.moveReady?.[id]??0)<=state.tick&&
+        dummy.meter>=(dummy.spec.moves[id].cost??0);
+    const red=dummy.spec.id==='overload';
+    const routed=dummy.spec.abilityVersion&&situational&&level!=='easy';
+    if(routed&&!onGround(opponent)&&opponent.vy>0&&opponent.y<-32&&opponent.y>-145&&distance<98&&!opponent.stun){
+        if(lion&&ready('crown-break'))return press('mk',away);
+        if(red&&ready('flare-rise'))return press('special',{...toward,down:true});
+        if(synth&&ready('servo-riser')||ready('moon-rise'))return press('mp',away);
+    }
+    if(routed&&onGround(opponent)&&threat&&!opponent.stun&&opponent.age>=skill.react[0]){
+        const remaining=threat.startup-opponent.age;
+        if(remaining>=4&&remaining<=8&&distance<94&&!threat.projectile&&!threat.noContact&&threat.level!=='throw'&&
+            roll({tick:state.tick-opponent.age},side,58)<skill.punish*.45){
+            if(lion&&ready('lion-parry'))return press('mp',away);
+            if(['mist-reply','flux-guard','oath-wall','heat-sink','still-water'].some(ready))return press('special',away);
+        }
+        if(remaining+threat.active<=0&&opponent.attackOutcome!=='hit'&&distance<=78&&
+            threat.recovery+remaining+threat.active>=dummy.spec.moves.lp.startup&&roll(state,side,56)<skill.punish)
+            return press('lp');
+    }
     // Give visible attacks a short reaction window so pressure can still catch the bot.
     const threatRange=threat?.effect?.kind==='beam'?threat.box.x+threat.box.w:120;
     // One guard roll per opposing attack; Normal and Hard always try to guard.
@@ -227,6 +295,24 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     // In lively mode abilities come out only during plans that allow them.
     const plan=lively&&onGround(opponent)?currentPlan(dummy,opponent,state,side,distance,skill):null;
     const abilities=!plan||plan.ability;
+    if(routed&&abilities&&onGround(opponent)&&!opponent.stun&&!threat){
+        if(distance<91&&phase>=51&&phase<57){
+            if(ready('core-launch')||ready('halo-lift'))return press('mk',toward);
+            if(ready('servo-riser')||ready('moon-rise'))return press('mp',away);
+            if(red&&ready('flare-rise'))return press('special',{...toward,down:true});
+            if(lion||guy||vera)return press('hp',{down:true});
+        }
+        if(red&&distance>=112&&distance<=200&&ready('split-flare')&&phase<22)return press('special',toward);
+        if(red&&distance>205&&distance<390&&ready('special')&&phase<18)return press('special');
+        // Take the space with a cleave, then confirm into Gatebreaker.
+        if(lion&&distance>=145&&distance<=256&&ready('gatebreaker')&&phase>=35&&phase<53)
+            return press('hp');
+        if(lion&&opponent.state==='crouch'&&distance<112&&ready('siege-heel'))return press('hk',toward);
+        if(distance>95&&distance<144&&phase>=72&&phase<78){
+            if(ready('horizon-sweep')||ready('ribbon-slide')||ready('vent-sweep')||ready('heel-snare'))return press('special',{down:true});
+            if(ready('wire-cut')||ready('lotus-trip')||ready('iron-reap'))return press('mk',toward);
+        }
+    }
     if(abilities&&signatureReady&&onGround(opponent)){
         if(pulse&&distance>=180&&distance<=375&&(phase<21||threat&&opponent.age>=threat.startup+threat.active))
             return press('signature');
@@ -309,6 +395,8 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
 // pressure with gaps between attacks — picked from spacing, health and each
 // fighter's temperament. Rolls hash the tick, so replays stay deterministic.
 const TEMPER={
+    overload:{aggro:.67,zone:.32},
+    'lion-blade':{aggro:.64,zone:.29},
     guy:{aggro:.5,zone:.3},
     'pulseforge-reactor':{aggro:.4,zone:.65},
     'vera-strike':{aggro:.66,zone:.15},
@@ -382,6 +470,9 @@ function livelyNeutral(dummy,opponent,state,side,distance,plan,{press,toward,awa
             return {};
         }
         case 'poke':{
+            if(dummy.spec.id==='lion-blade'&&distance>=145&&distance<=256){
+                end();return press('hp');
+            }
             if(distance>125)return toward;
             end();
             return plan.poke===0?press('hk'):plan.poke===1?press('lk',{down:true}):press('hk',{down:true});

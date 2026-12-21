@@ -274,6 +274,8 @@ export function validate(game,behaviors={}) {
                 (rule.until!==undefined&&(!Number.isInteger(rule.until)||rule.until<=(rule.from??0)))||
                 (rule.meter!==undefined&&(!Number.isFinite(rule.meter)||rule.meter<0)))))
                 throw Error(id+' invalid cancel rule');
+            if(m.finishLast!==undefined&&(typeof m.finishLast!=='boolean'||!m.windows))
+                throw Error(id+' final hit requires active windows');
             if(m.windows&&(!Array.isArray(m.windows)||!m.windows.length||m.projectile||
                 m.windows.some((range,i)=>!Array.isArray(range)||range.length!==2||
                     !Number.isInteger(range[0])||!Number.isInteger(range[1])||range[0]<m.startup||
@@ -817,6 +819,9 @@ export function createMatch(config,options={}) {
         return guts&&ratio<guts.below?guts.floor+(1-guts.floor)*ratio/guts.below:1;
     };
     const result=(a,b,m,input,position,target,contact)=>{
+        // Keep the defender in hitstun until the finishing window of a string.
+        const finish=!m.finishLast||activeWindow(m,a.age)===m.windows.length-1;
+        const knockdown=finish&&m.knockdown,launch=finish&&m.launch;
         const damageReadout=a.spec.damageReadout===true;
         const back=b.facing===1?input.left:input.right;
         const high=m.level==='overhead'||m.level==='high',low=m.level==='low';
@@ -847,35 +852,35 @@ export function createMatch(config,options={}) {
                 if(rules.situationalCpuCombos){
                     if(sequence===1){
                         a.comboStyle=chooseCpuCombo(a,b,m,s);
-                        const route=chooseCpuRoute(a,b,s,cpuLevel(1-target));
+                        const route=chooseCpuRoute(a,b,s,cpuLevel(1-target),rules);
                         if(route)a.cpuRoute=route;else delete a.cpuRoute;
                     }
                     if(m.followJump)a.lastCpuFinish=0;
                     else if(m.projectile&&sequence>1)a.lastCpuFinish=1;
-                    else if(m.effect?.kind==='beam'||a.spec.cpuAbilityRoutes&&a.state===a.spec.signature||m.knockdown&&onGround(a)||a.state==='retreating-cut'&&sequence>1)a.lastCpuFinish=2;
+                    else if(m.effect?.kind==='beam'||a.spec.cpuAbilityRoutes&&a.state===a.spec.signature||knockdown&&onGround(a)||a.state==='retreating-cut'&&sequence>1)a.lastCpuFinish=2;
                 }else if(sequence===1)a.comboStyle=((a.comboStyle??-1)+1)%3;
             }
             if(damageReadout){
                 a.lastDamage=damage;
                 a.comboDamage=(sequence===1?0:a.comboDamage??0)+damage;
             }
-            enter(b,m.knockdown?'knockdown':'hit');
-            if(m.launch&&!m.throwArc){
-                b.vy=-m.launch;
+            enter(b,knockdown?'knockdown':'hit');
+            if(launch&&!m.throwArc){
+                b.vy=-launch;
                 b.y=Math.min(-.01,b.y);
             }
             if(b.spec.reactionCels){
                 if(m.throwArc)playReaction(b,'launch');
-                else if(m.launch)playReaction(b,'launch');
+                else if(launch)playReaction(b,'launch');
                 else if(!onGround(b))playReaction(b,m.fallFinish?'fall':'airHit');
-                else if(low&&!m.knockdown)playReaction(b,'lowHit');
+                else if(low&&!knockdown)playReaction(b,'lowHit');
                 else delete b.reaction;
             }
             if(m.fallFinish&&!onGround(b)){
                 b.vy=Math.max(b.vy,m.fallFinish);
                 b.hardLanding=true;
             }
-            if(m.knockdown&&!m.throwArc&&!onGround(b)&&b.spec.defense?.groundRecovery)b.hardLanding=true;
+            if(knockdown&&!m.throwArc&&!onGround(b)&&b.spec.defense?.groundRecovery)b.hardLanding=true;
             if(rules.juggleLimit!==undefined&&!onGround(b))b.juggle=(b.juggle??0)+1;
         }else{
             enter(b,guardMode==='air'&&b.spec.defense?.guardRules?'block-air':input.down?'block-low':'block');
@@ -885,7 +890,7 @@ export function createMatch(config,options={}) {
         if(m.cancelRules&&a.spec.moves[a.state]===m)a.attackOutcome=guard?'block':'hit';
         if(training.enabled&&training.infiniteHealth&&(target===1||training.infiniteBoth))b.life=b.spec.life;
         b.stun=guard?m.block:m.stun;b.pending.length=0;
-        if(!guard&&m.knockdown&&onGround(b))b.stun=wakeTiming(target,b.stun);
+        if(!guard&&knockdown&&onGround(b))b.stun=wakeTiming(target,b.stun);
         delete b.mobilityAction;
         delete b.customState;
         delete b.moveDirection;

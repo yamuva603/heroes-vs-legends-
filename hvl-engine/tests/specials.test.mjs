@@ -8,14 +8,17 @@ const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)
 const fighter=id=>project.characters.find(character=>character.id===id);
 const builtIn=['guy','pulseforge-reactor','vera-strike','astrid'];
 
-test('every built-in special is free and limited by its cooldown instead',()=>{
+test('original signatures use cooldowns and combo routes declare any meter costs',()=>{
     validate(project);
     for(const id of builtIn){
         const move=fighter(id).moves[fighter(id).signature];
         assert.equal(move.cost,0,id);
         assert.ok(move.cooldown>=90,id+' keeps a cooldown');
     }
-    assert.ok(comboRecipes.every(recipe=>!recipe.meter),'no combo route needs meter');
+    for(const recipe of comboRecipes){
+        const cost=recipe.steps.reduce((sum,step)=>sum+(fighter(recipe.fighter).moves[step.move]?.cost??0),0);
+        assert.equal(recipe.meter??0,cost,recipe.name);
+    }
 });
 
 test('specials come out with an empty meter',()=>{
