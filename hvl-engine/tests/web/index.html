@@ -29,7 +29,7 @@ import {registered,currentFile} from './shims.mjs';
 const files=['arcade-combos','arcade-impact','arcade-polish','astrid','b','b-styles','bot-match','combat-lab','damage-system','diagnostics','engine','specials','synth-dual-saber',
     'extensibility','foundation','guy','guy-arcade','guy-consistent','guy-directional','guy-finishers',
     'guy-guard-physics','guy-layout','guy-reactions','low-parity','projectile-duck','pulseforge-reactor',
-    'signature','studio','tokyo-audience','training-polish','vera','visual-polish','menu','match-flow','pause-menu','sprite-intake','six-button','poses','arcade-feel','overload','lion-blade','techniques','lockstep','relay'];
+    'signature','studio','tokyo-audience','training-polish','vera','visual-polish','menu','match-flow','pause-menu','sprite-intake','six-button','poses','arcade-feel','overload','lion-blade','techniques','lockstep','relay','touch'];
 const only=new URLSearchParams(location.search).get('only')?.split(',');
 const out=document.getElementById('out'),results=[];
 const line=(cls,text,detail)=>{const p=document.createElement('div');p.className=cls;p.textContent=text;out.append(p);

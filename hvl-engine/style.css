@@ -481,3 +481,39 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .menu-splash-load[hidden]{display:none}
 .menu-splash-load::before{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--done,0)*100%);background:linear-gradient(90deg,#ffd23a,#ff9b2f);transition:width .1s}
 .menu-splash-load span{position:relative;display:block;text-align:center;font:italic 900 12px/18px "Arial Black",Impact,sans-serif;letter-spacing:.08em;color:#fff;text-shadow:0 1px 2px #000}
+/* Touch screens: a thumb stick and attack buttons over the fight (touch.mjs). */
+.touch-controls{position:fixed;inset:auto 0 0 0;z-index:35;display:flex;justify-content:space-between;align-items:flex-end;
+    padding:0 max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+    pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none}
+#game[hidden] .touch-controls{display:none}
+.touch-stick{position:relative;width:clamp(120px,19vw,170px);aspect-ratio:1;border-radius:50%;pointer-events:auto;touch-action:none;
+    background:radial-gradient(circle,rgba(255,255,255,.08) 0 55%,rgba(255,255,255,.16) 56% 100%);border:2px solid rgba(255,255,255,.35)}
+.touch-knob{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:rgba(255,255,255,.55);
+    box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none;transition:transform .05s}
+.touch-buttons{display:grid;grid-template-columns:repeat(3,clamp(50px,8vw,66px));gap:8px;pointer-events:auto;touch-action:none}
+.touch-button{aspect-ratio:1;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(10,24,48,.5);color:#fff;
+    font:italic 900 clamp(11px,1.7vw,14px) "Arial Black",Impact,sans-serif;touch-action:none;padding:0}
+.touch-button.down{background:rgba(255,210,58,.75);color:#0d2a52;transform:scale(.94)}
+.touch-hp,.touch-hk{border-color:rgba(255,120,90,.7)}
+.touch-throw,.touch-special,.touch-signature{border-radius:14px;aspect-ratio:auto;height:34px;font-size:11px}
+.touch-signature{border-color:rgba(255,210,58,.8)}
+.touch-pause{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);pointer-events:auto;
+    width:44px;height:34px;border-radius:10px;border:2px solid rgba(255,255,255,.45);background:rgba(10,24,48,.55);color:#fff;font-size:13px}
+/* A phone held upright: ask for landscape. */
+.rotate-note{display:none}
+@media (orientation:portrait) and (max-width:900px){
+    body.touch .rotate-note{position:fixed;inset:0;z-index:120;display:grid;place-content:center;justify-items:center;gap:12px;
+        background:#0d2a52;color:#fff;font:italic 900 18px "Arial Black",Impact,sans-serif;text-align:center;padding:24px}
+    body.touch .rotate-note b{font-size:64px;color:#ffd23a;animation:rotate-hint 1.6s ease-in-out infinite}
+}
+@keyframes rotate-hint{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+/* Small landscape screens: tighter menus so everything fits. */
+@media (max-height:500px){
+    .menu-bars{gap:4px}
+    .menu-bar{height:34px;min-height:0}
+    .menu-bar small{display:none}
+    .menu-bar-icon{transform:scale(.75)}
+    .menu-logo{transform:scale(.55);transform-origin:top center;margin-bottom:-40px}
+    .menu-title:not(.awaiting) .menu-title-middle{padding-top:58px;gap:6px}
+    .menu-help{display:none}
+}

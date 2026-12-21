@@ -13,6 +13,7 @@ import {restoreStageLighting} from './core/stage-painters.mjs';
 import {createMatchFlow,createMatchReplay,createArcadeRun,introCall} from './core/match-flow.mjs';
 import {createMatchScreens} from './match-screens.mjs';
 import {createOnlineLobby} from './online.mjs';
+import {createTouchControls,isTouchScreen} from './touch.mjs';
 import {createLockstep} from './core/lockstep.mjs';
 import {createMatchStats} from './core/match-stats.mjs';
 import {withMediumNormals} from './core/medium-normals.mjs';
@@ -869,7 +870,7 @@ const pauseMenu=createPauseMenu({
     host:$('game'),
     canOpen:()=>matchStarted&&!editing&&!watching&&!$('game').hidden,
     // Online the fight can't stop for the other player, so the menu opens over it.
-    onOpen:()=>{if(!paused&&!netplay)togglePause();clearInput();},
+    onOpen:()=>{touchControls?.release();if(!paused&&!netplay)togglePause();clearInput();},
     onClose:resume=>{if(resume&&paused)togglePause();clearInput();scanControllers(true);},
     onQuit:showMenu,
     onSelect:()=>{showMenu();menu.select(lastChoice.menu);},
@@ -902,6 +903,16 @@ const helpMenu=createPauseMenu({
     },
 });
 function openHelp(){helpAsked=true;helpMenu.open();helpAsked=false;}
+// Phones and tablets: on-screen stick and buttons over the fight (touch.mjs);
+// ?touch=1 shows them anywhere, for testing.
+const touchControls=isTouchScreen()||new URLSearchParams(location.search).get('touch')==='1'
+    ?createTouchControls({host:$('game'),bindings:()=>keyBindings(0)}):null;
+if(touchControls){
+    document.body.classList.add('touch');
+    const note=document.createElement('div');note.className='rotate-note';
+    note.innerHTML='<b>↻</b><span>Turn your device sideways to play</span>';
+    document.body.append(note);
+}
 function setupDrawer(open){
     $('game').classList.toggle('setup-open',open);
     document.activeElement?.blur?.();
