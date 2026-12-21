@@ -518,17 +518,80 @@ function paintPing(){
     pingBadge.title=rtt<80?'Connection: great':rtt<160?'Connection: fine':'Connection: slow';
 }
 // Ends the live link's own timers; the link itself is closed by the caller.
-function dropOnline(){if(online)clearInterval(online.pinger);online=null;}
+function dropOnline(){
+    if(online){clearInterval(online.pinger);for(const watcher of online.watchers)watcher.close();}
+    online=null;
+}
+// Spectators (the host's side): each gets the match's settings, then both
+// players' inputs in small batches as the host's lockstep confirms them; a
+// late arrival gets every frame so far and catches up.
+function sendToWatchers(message){for(const watcher of online?.watchers??[])watcher.send(message);}
+function watchStart(){return {t:'w-start',n:netplay.number,...online.last};}
+function addWatcher(live){
+    if(!online){live.close();return;}
+    online.watchers.push(live);
+    live.onClose=()=>{if(online)online.watchers=online.watchers.filter(watcher=>watcher!==live);};
+    if(netplay&&matchStarted){live.send(watchStart());live.send({t:'w-in',n:netplay.number,from:0,frames:netplay.log});}
+    else live.send({t:'w-wait'});
+}
+function flushWatchers(){
+    if(!netplay||netplay.sent===netplay.log.length)return;
+    const from=netplay.sent;netplay.sent=netplay.log.length;
+    if(online?.watchers.length)sendToWatchers({t:'w-in',n:netplay.number,from,frames:netplay.log.slice(from)});
+}
+// Spectators (the watcher's side): the host's inputs drive this browser's own
+// copy of the fight, a few frames behind, faster while catching up.
+let spectate=null;
+const specBadge=Object.assign(document.createElement('div'),{className:'replay-badge spec-badge',hidden:true});
+$('game').append(specBadge);
+function startWatching({link}){
+    spectate={link,number:null,queue:[],have:0,waiting:null};
+    link.on['w-start']=beginSpectate;
+    link.on['w-in']=message=>{
+        if(!spectate||message.n!==spectate.number||message.from>spectate.have)return;
+        const fresh=message.frames.slice(spectate.have-message.from);
+        spectate.queue.push(...fresh);spectate.have+=fresh.length;
+    };
+    link.on['w-wait']=()=>{if(spectate&&!matchStarted)lobby.watching();};
+    lobby.watching();
+}
+function beginSpectate({n,ids,stageId,seconds}){
+    if(!spectate)return;
+    Object.assign(spectate,{number:n,queue:[],have:0,waiting:null});
+    stopWatchingQuietly();screens.hide();onlineRoot.hidden=true;
+    lastChoice={menu:'online'};arcade=null;cpuOverride=null;
+    matchSeconds=seconds;$('speed').value='1';
+    if(paused)togglePause();
+    clearInput();
+    launchMatch({mode:'versus',cpu:false,ids,teams:null,stageId});
+    specBadge.textContent='WATCHING · '+ids.map(id=>project.characters.find(character=>character.id===id)?.name??id).join(' VS ');
+    specBadge.hidden=false;
+}
+function spectateInputs(){
+    readInput(0);readInput(1); // This keyboard doesn't play.
+    if(!spectate.queue.length){
+        spectate.waiting??=performance.now();
+        if(performance.now()-spectate.waiting>500){netBadge.textContent='WAITING FOR THE PLAYERS…';netBadge.hidden=false;}
+        return null;
+    }
+    spectate.waiting=null;netBadge.hidden=true;
+    return spectate.queue.shift();
+}
+function endSpectate(){
+    if(!spectate)return;
+    const {link}=spectate;spectate=null;specBadge.hidden=true;netBadge.hidden=true;
+    link.onClose=null;link.close();
+}
 const SUM_EVERY=60;
 // lobby: the connect screen. online: the live link {link,side,matches,delay,early}.
 let lobby=null,online=null;
 function openOnline(){
-    lobby??=createOnlineLobby({root:onlineRoot,project:()=>project,onConnected,onLeave:onlineLeft});
+    lobby??=createOnlineLobby({root:onlineRoot,project:()=>project,onConnected,onLeave:onlineLeft,onWatcher:addWatcher,onWatching:startWatching});
     $('intro').hidden=true;
     lobby.open();
 }
 function onConnected({link,side}){
-    online={link,side,matches:0,delay:3,early:[],last:null,after:null,rtt:undefined};
+    online={link,side,matches:0,delay:3,early:[],last:null,after:null,rtt:undefined,watchers:[]};
     // A ping every two seconds keeps the corner badge current.
     const lobbyPong=link.on.pong;
     link.on.pong=message=>{lobbyPong?.(message);if(online){online.rtt=performance.now()-message.at;paintPing();}};
@@ -546,6 +609,7 @@ function onConnected({link,side}){
 }
 function showOnlineSelect(){
     endNetplay();stopWatchingQuietly();
+    sendToWatchers({t:'w-wait'});
     screens.hide();matchStarted=false;paused=false;
     $('game').hidden=true;$('studio').hidden=true;onlineRoot.hidden=true;$('intro').hidden=false;
     const {link,side}=online;
@@ -560,7 +624,8 @@ function startNetplay({ids,stageId,seconds}){
     const {side,link}=online,number=++online.matches;
     stopWatchingQuietly();
     online.last={ids,stageId,seconds};online.after={n:number,mine:null,theirs:null};
-    netplay={side,link,number,lockstep:createLockstep({side,delay:online.delay}),sums:[new Map(),new Map()],waiting:null};
+    netplay={side,link,number,lockstep:createLockstep({side,delay:online.delay}),sums:[new Map(),new Map()],waiting:null,log:[],sent:0};
+    sendToWatchers(watchStart());
     for(const message of online.early.splice(0))if(message.n===number)netplay.lockstep.receive(message.f,message.i);
     lastChoice={menu:'online'};arcade=null;cpuOverride=null;
     matchSeconds=seconds;$('speed').value='1';
@@ -573,6 +638,14 @@ function startNetplay({ids,stageId,seconds}){
 // The link closed: the friend left, the connection failed, or this player
 // left the connect screen (no reason).
 function onlineLeft(reason,here,why){
+    if(spectate){
+        endSpectate();
+        if(reason!=='closed'){showMenu();return;}
+        stopWatchingQuietly();
+        screens.hide();$('game').hidden=true;$('intro').hidden=true;matchStarted=false;paused=false;
+        if(!here)lobby.dropped('The match you were watching ended.');
+        return;
+    }
     if(reason!=='closed'){showMenu();return;}
     const wasOnline=!!online;
     dropOnline();endNetplay();menu?.offline();
@@ -636,7 +709,10 @@ function netplayInputs(){
         return null;
     }
     netplay.waiting=null;netBadge.hidden=true;
-    return lock.take();
+    const inputs=lock.take();
+    // Kept for spectators (the host sends them on); see addWatcher.
+    if(netplay.side===0){netplay.log.push(structuredClone(inputs));if(netplay.log.length-netplay.sent>=4)flushWatchers();}
+    return inputs;
 }
 function startFromMenu(choice){
     if(choice.menu==='online'&&online){startNetplay(choice);return;}
@@ -703,6 +779,7 @@ function beginRound(){
 }
 function finishMatch(){
     const winner=flow.winner;
+    flushWatchers();
     stopRecording('Match over.');
     $('game').hidden=true;
     if(arcade){
@@ -722,7 +799,7 @@ function finishMatch(){
     const side=winner===null?0:winner;
     const result={winners,draw:winner===null,winnerSide:side,score:[...flow.wins],rounds:flow.results.map(entry=>({...entry})),stats:matchStats,backdrop,
         names:[0,1].map(i=>matchSettings.teams?.[i]??[matchSettings.ids[i]]),mirror:matchSettings.ids[0]===matchSettings.ids[1],
-        replay:matchTapes.some(tape=>tape?.length),online:!!netplay};
+        replay:!spectate&&matchTapes.some(tape=>tape?.length),online:!!netplay,spectator:!!spectate};
     const tapes=matchTapes,tapeProject=matchProject,settings=structuredClone(matchSettings);
     const choose=pick=>{
         // Online: rematch or back to the lobby (both agree), or leave the link.
@@ -741,6 +818,7 @@ function finishMatch(){
         else{showMenu();if(pick==='select')menu.select(lastChoice?.menu??'versus');}
     };
     screens.victory(result,choose);if(result.online)settleAgain();
+    if(result.spectator)screens.note('The next fight starts here when the players are ready.');
 }
 // Watch Replay: every round of the finished match again from its recorded
 // inputs. Rounds are fresh, deterministic matches, so feeding the same
@@ -813,6 +891,7 @@ function launchMatch({mode,cpu,ids,teams,stageId}){
 }
 function showMenu(){
     // Leaving to the title ends any online link.
+    if(spectate){endSpectate();lobby?.leave(true);}
     if(online){dropOnline();lobby?.leave(true);}
     endNetplay();menu?.offline();
     onlineRoot.hidden=true;
@@ -847,7 +926,7 @@ function reset(){
     if(!practice&&!trainingMode)matchSettings.seconds=matchSeconds??UNTIMED_SECONDS;
     // Online both browsers must build the same fight, so this browser's
     // training switches (infinite meter applies everywhere) stay out of it.
-    if(netplay)matchSettings.training={enabled:false};
+    if(netplay||spectate)matchSettings.training={enabled:false};
     if(teamMode&&project.teamMode)Object.assign(matchSettings,{
         teamPlay:true,
         teams:teamRosterSelections??project.teamMode.rosters,
@@ -898,7 +977,7 @@ const pauseMenu=createPauseMenu({
     host:$('game'),
     canOpen:()=>matchStarted&&!editing&&!watching&&!$('game').hidden,
     // Online the fight can't stop for the other player, so the menu opens over it.
-    onOpen:()=>{touchControls?.release();if(!paused&&!netplay)togglePause();clearInput();},
+    onOpen:()=>{touchControls?.release();if(!paused&&!netplay&&!spectate)togglePause();clearInput();},
     onClose:resume=>{if(resume&&paused)togglePause();clearInput();scanControllers(true);},
     onQuit:showMenu,
     onSelect:()=>{showMenu();menu.select(lastChoice.menu);},
@@ -911,7 +990,7 @@ const pauseMenu=createPauseMenu({
             const spec=active?.id===id?active:matchProject.characters.find(character=>character.id===id);
             return {side,id,spec,label:(isBotSide(side)?'CPU':'P'+(side+1))+' · '+(spec?.name??id)};
         })).filter(fighter=>fighter.spec);
-        return {training:trainingModes.includes($('mode').value),select:!arcade&&!netplay&&!!lastChoice?.menu&&lastChoice.menu!=='arcade',fighters,recipes:comboRecipes,
+        return {training:trainingModes.includes($('mode').value),select:!arcade&&!netplay&&!spectate&&!!lastChoice?.menu&&lastChoice.menu!=='arcade',fighters,recipes:comboRecipes,
             bindings:[keyBindings(0),keyBindings(1)],pad:playInput().controller?.[0]??defaultPad};
     },
 });
@@ -993,7 +1072,7 @@ function advance(){
         }
         return;
     }
-    const inputs=netplay?netplayInputs():[readInput(0),readInput(1)];
+    const inputs=netplay?netplayInputs():spectate?spectateInputs():[readInput(0),readInput(1)];
     if(!inputs)return;
     if(!isBotSide(0))rememberDisplayInput(inputs[0],0);
     if(recording)trace=[];
@@ -1024,7 +1103,11 @@ function advance(){
     trace=null;
     sound(match.state.events);
 }
-const clock=fixedClock(advance);
+// A spectator who has fallen behind runs up to four frames a tick to catch up.
+const clock=fixedClock(()=>{
+    advance();
+    for(let extra=0;extra<3&&spectate?.queue.length>20&&flow?.phase!=='over'&&!$('game').hidden;extra++)advance();
+});
 $('mainMenu').onclick=showMenu;
 $('pause').onclick=()=>{$('pause').blur();if(paused)togglePause();else pauseMenu.open();};
 $('step').onclick=()=>{if(!paused)togglePause();advance();$('step').blur();};

@@ -86,7 +86,7 @@ test('online versus reuses the regular select screens and keeps both browsers on
     assert.match(menu,/if\(net\)\{paintOnlineSelect\(\);return;\}/);
     // Local training switches never reach an online fight, and the menu's
     // fields never overwrite the message type.
-    assert.match(app,/if\(netplay\)matchSettings\.training=\{enabled:false\};/);
+    assert.match(app,/if\(netplay\|\|spectate\)matchSettings\.training=\{enabled:false\};/);
     assert.match(app,/link\.send\(\{\.\.\.message,t:'sel'\}\)/);
     // A tab without animation frames still steps the fight.
     assert.match(app,/if\(now-lastFrame<100\)return;/);

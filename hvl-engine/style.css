@@ -517,3 +517,4 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
     .menu-title:not(.awaiting) .menu-title-middle{padding-top:58px;gap:6px}
     .menu-help{display:none}
 }
+.spec-badge{bottom:auto;top:10px;left:12px;transform:none}
