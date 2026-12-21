@@ -604,6 +604,7 @@ export function createMatch(config,options={}) {
         observe?.({kind:command.type,side:index});
     }
     function move(a,b,input,index){
+        if(a.jumpFlip && a.state!=='jump')delete a.jumpFlip;
         applyRecovery(a,b,index);
         if(a.throwMotion){updateThrow(a,b,index);return;}
         if(a.tagMotion){updateTagMotion(a,index);return;}
@@ -716,6 +717,12 @@ export function createMatch(config,options={}) {
                         a.moveDirection=(input.right?1:0)-(input.left?1:0)||a.facing;
                 }
             }
+            // Lock the world-space spin at takeoff, even across a side switch.
+            if(desired && a.state==='jump' && a.vy<0 && a.spec.id==='arcane-katana-mage'){
+                const direction=Number(!!input.right)-Number(!!input.left);
+                if(direction)a.jumpFlip={direction,flight:1-2*a.vy/a.spec.gravity};
+                else delete a.jumpFlip;
+            }
             if(!locked&&onGround(a)&&a.state!=='dash'){
                 const d=input.trainingHold?0:(input.right?1:0)-(input.left?1:0);
                 const target=input.down?0:d*a.spec.speed;
@@ -798,6 +805,7 @@ export function createMatch(config,options={}) {
             a.vy=Math.min(a.vy+baseGravity*gravity,mobility.terminalVelocity??Infinity);
             if(a.y>=0){
                 a.y=0;a.vy=0;
+                delete a.jumpFlip;
                 delete a.reaction;
                 delete a.juggle;
                 delete a.mobilityUse;
