@@ -152,9 +152,15 @@ export function createMatchScreens({root,project,asset=url=>url}){
             }
             stageRow.append(poses,panel);screen.append(stageRow);
             const replayChoice=replay?[{id:'replay',label:'Watch Replay'}]:[];
-            open(screen,{pick,into:panel,choices:online?[{id:'lobby',label:'Back to Lobby'},...replayChoice,{id:'leave',label:'Leave Online'}]:[
+            open(screen,{pick,into:panel,choices:online?[{id:'rematch',label:'Rematch'},{id:'lobby',label:'Back to Lobby'},...replayChoice,{id:'leave',label:'Leave Online'}]:[
                 {id:'rematch',label:'Rematch'},{id:'swap',label:'Swap Fighters'},...replayChoice,
                 {id:'select',label:'Character Select'},{id:'menu',label:'Main Menu'}]});
+        },
+        // A line under the result choices (online: "waiting for your friend").
+        note(text){
+            let line=root.querySelector('.result-note');
+            if(!line){const list=root.querySelector('.result-options');if(!list)return;line=el('p','result-note');list.after(line);}
+            line.textContent=text;
         },
         // Arcade loss: retry the same opponent or give up.
         continue({player,rival,stage,total},pick){

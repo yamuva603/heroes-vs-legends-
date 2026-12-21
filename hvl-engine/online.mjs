@@ -48,19 +48,20 @@ function gathered(peer){
 function createLink(peer,channel){
     const link={on:{},onClose:null,closed:false,
         send(message){if(!link.closed&&channel.readyState==='open')channel.send(JSON.stringify(message));},
-        close(){if(link.closed)return;link.send({t:'bye'});finish();},
+        close(){if(link.closed)return;link.send({t:'bye'});finish('bye');},
     };
-    function finish(){
+    // reason: 'bye' when a player left on purpose, 'drop' when the connection failed.
+    function finish(reason='drop'){
         if(link.closed)return;link.closed=true;
         try{channel.close();}catch{}try{peer.close();}catch{}
-        link.onClose?.();
+        link.onClose?.(reason);
     }
     channel.onmessage=event=>{
         let message;try{message=JSON.parse(event.data);}catch{return;}
-        if(message?.t==='bye'){finish();return;}
+        if(message?.t==='bye'){finish('bye');return;}
         link.on[message?.t]?.(message);
     };
-    channel.onclose=finish;
+    channel.onclose=()=>finish();
     peer.addEventListener('connectionstatechange',()=>{if(['failed','closed'].includes(peer.connectionState))finish();});
     return link;
 }
@@ -103,7 +104,7 @@ export async function joinOffer(invite){
 export function createOnlineLobby({root,project,onConnected,onLeave}){
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
     const button=(label,onclick,className='')=>{const node=el('button','menu-item online-button '+className);node.append(el('b','',label));node.onclick=onclick;return node;};
-    let link=null,pending=null,room=null,side=0,step='start',message='',messageKind='',rtts=[];
+    let link=null,pending=null,room=null,lastRoom=null,side=0,step='start',message='',messageKind='',rtts=[];
     // What was typed or made survives a repaint.
     const typed={invite:'',reply:'',room:''};
 
@@ -137,18 +138,19 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
 
     function paint(){
         const screen=el('div','menu-screen online-screen');
-        const titles={start:'Fight a friend on another computer',host:'Host a match',join:'Join a match',long:'Connect with long codes','long-host':'Host with long codes','long-join':'Join with long codes',mismatch:'Connected'};
+        const titles={start:'Fight a friend on another computer',host:'Host a match',join:'Join a match',long:'Connect with long codes','long-host':'Host with long codes','long-join':'Join with long codes',mismatch:'Connected',reconnect:'Connection lost'};
         const head=el('div','menu-head');head.append(el('span','menu-mode','ONLINE VERSUS'),el('h2','menu-prompt',titles[step]));
         const panel=el('div','online-panel');
         screen.append(head,panel);
         if(step==='start'){
             panel.append(el('p','online-text','One of you hosts and gets a room code. Send it to your friend; they join with it, and you\'re in.'),
-                button('Host a match',startHost,'online-go'),button('Join a match',startJoin),button('Back',()=>leave(),'online-back'));
+                button('Host a match',()=>startHost(),'online-go'),button('Join a match',startJoin),button('Back',()=>leave(),'online-back'));
         }else if(step==='host'){
             panel.append(el('p','online-step','Your room code'));
             const code=el('div','online-room',room?.code??'·····');
             const copyCode=button('Copy room code',()=>copy(room.code,copyCode));copyCode.disabled=!room;
-            panel.append(code,copyCode,el('p','online-text','Send this code to your friend. Character select opens as soon as they join.'),
+            const copyLink=button('Copy invite link',()=>copy(inviteLink(room.code),copyLink),'online-go');copyLink.disabled=!room;
+            panel.append(code,copyLink,copyCode,el('p','online-text','Send your friend the link (it opens the game and joins) or the code. Character select opens as soon as they join.'),
                 button('Cancel',cancel,'online-back'),longLink());
         }else if(step==='join'){
             panel.append(el('p','online-step','Type your friend\'s room code'));
@@ -179,6 +181,9 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
                     el('p','online-text','Character select opens as soon as the host connects.'));
             }
             panel.append(button('Cancel',cancel,'online-back'));
+        }else if(step==='reconnect'){
+            panel.append(el('p','online-text','The connection dropped. Reconnecting to room '+(lastRoom?.code??'')+'; once you\'re both back, character select opens again.'),
+                button('Cancel',cancel,'online-back'));
         }else if(step==='mismatch'){
             panel.append(el('p','online-text online-warn','You\'re connected, but your games don\'t match: one of you has a different version or Studio edits. Both reload the game page, then connect again.'),
                 button('Back',()=>{leave(true);step='start';show();},'online-back'));
@@ -188,30 +193,43 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
         root.replaceChildren(screen);
     }
 
+    // The link dropped mid-session: the host re-hosts the same room and the
+    // friend keeps knocking on it for about a minute and a half.
+    function reconnect(){
+        const was=lastRoom;stopPending();step='reconnect';message='';show();
+        if(was.side===0)startHost(was.code);else joinRoomCode(was.code,6);
+    }
     function cancel(){stopPending();step='start';status('');paint();}
     // Room codes: the host's invite waits on the brokers until a friend knocks.
-    async function startHost(){
-        stopPending();step='host';paint();status('Making your room code…');
+    // `again` re-hosts the last room after a dropped connection.
+    async function startHost(again=null){
+        stopPending();step=again?'reconnect':'host';paint();
+        const mine=step;
+        status(again?'Waiting for your friend to come back…':'Making your room code…');
         let made=null,hosted=null;
         try{
-            made=await hostOffer();if(step!=='host'){made.cancel();return;}
+            made=await hostOffer();if(step!==mine){made.cancel();return;}
             pending=made;
             hosted=await hostRoom(made.code,async reply=>{
                 if(pending!==made)return;
                 status('Your friend is joining…');
-                try{const live=await made.accept(reply);if(pending!==made){live.close();return;}room?.close();room=null;attach(live,0);}
+                try{const live=await made.accept(reply);if(pending!==made){live.close();return;}room?.close();room=null;attach(live,0,hosted.code);}
                 catch(error){status(error.message==='timeout'?'Your friend found the room but the link failed. Try again, or use long codes.':error.message,'bad');}
-            });
+            },again??undefined);
             if(pending!==made){hosted.close();return;}
-            room=hosted;status('Waiting for your friend…');paint();
+            room=hosted;
+            if(!again){status('Waiting for your friend…');paint();}
         }catch(error){if(pending===made||!made){stopPending();status(error.message,'bad');}}
     }
     function startJoin(){stopPending();step='join';status('');paint();}
-    async function joinRoomCode(text){
+    // `tries` > 1 keeps knocking (after a drop the host may take a moment to
+    // re-host the room).
+    async function joinRoomCode(text,tries=1){
         if(pending||room)return;
         const code=cleanRoomCode(text);
         if(!code){status('Room codes are 5 letters and numbers, like K7Q2M.','bad');return;}
-        status('Looking for the room…');
+        const mine=step;
+        status(mine==='reconnect'?'Reconnecting…':'Looking for the room…');
         const attempt={cancel(){}};pending=attempt;
         let waiting=null;
         try{
@@ -225,13 +243,16 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
             room=joined;
             const live=await waiting.connected();
             if(pending!==waiting){live.close();return;}
-            room?.close();room=null;attach(live,1);
+            room?.close();room=null;attach(live,1,code);
         }catch(error){
             if(error.message==='cancelled'||(pending!==attempt&&pending!==waiting))return;
             stopPending();
+            if(tries>1&&step===mine){joinRoomCode(code,tries-1);return;}
+            if(mine==='reconnect'){step='start';paint();status('Could not reconnect. Host or join a new room.','bad');return;}
             status(error.message==='timeout'?'Found the room but could not connect. Try again, or use long codes.':error.message,'bad');
         }
     }
+    function inviteLink(code){return location.origin+location.pathname+'#join='+code;}
     // Long codes, swapped by hand.
     async function startLongHost(){
         stopPending();step='long-host';typed.reply='';paint();status('Making your invite code…');
@@ -255,8 +276,9 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
             if(pending===waiting)attach(live,1);
         }catch(error){status(error.message==='timeout'?'The host did not connect in time. Ask for a new invite code.':error.message,'bad');}
     }
-    function attach(live,mySide){
-        pending=null;link=live;side=mySide;rtts=[];
+    // `code`: the room it came through, kept so a dropped link can reconnect.
+    function attach(live,mySide,code=null){
+        pending=null;link=live;side=mySide;rtts=[];lastRoom=code?{code,side:mySide}:null;
         const print=fightFingerprint(project());
         link.on.ping=message=>link.send({t:'pong',at:message.at});
         link.on.pong=message=>{rtts.push(performance.now()-message.at);};
@@ -265,7 +287,10 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
             status('');hide();
             onConnected({link,side});
         };
-        link.onClose=()=>{const here=!root.hidden;link=null;step='start';onLeave?.('closed',here);if(here){show();status('Your friend left.','bad');}};
+        link.onClose=reason=>{
+            const here=!root.hidden;link=null;step='start';onLeave?.('closed',here,reason);
+            if(here){if(reason!=='bye'&&lastRoom)reconnect();else{show();status('Your friend left.','bad');}}
+        };
         link.send({t:'hello',print});
         if(side===0)measure();
         status('Connected. Checking your games match…','good');
@@ -285,7 +310,10 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
     return {
         open(){step='start';message='';messageKind='';show();},
         // The friend has gone (or the link failed): back to the start with a note.
-        dropped(text){leave(true);step='start';show();status(text,'bad');},
+        // A 'drop' (not a 'bye') with a room to go back to reconnects.
+        dropped(text,reason='bye'){leave(true);if(reason!=='bye'&&lastRoom){reconnect();return;}step='start';show();status(text,'bad');},
+        // Opened from an invite link: straight to joining that room.
+        openJoin(code){message='';messageKind='';step='join';typed.room=code;show();joinRoomCode(code);},
         // The input delay for the next match, from the latest round trips.
         delay(){const sorted=[...rtts].sort((a,b)=>a-b);if(link&&side===0)measure();return delayForRoundTrip(sorted.length?sorted[sorted.length>>1]:100);},
         leave,

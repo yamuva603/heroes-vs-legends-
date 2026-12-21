@@ -108,8 +108,8 @@ const parse=message=>{try{return JSON.parse(message);}catch{return null;}};
 
 // The host's side. offerCode is the invite code from hostOffer(); onAnswer
 // gets the friend's reply code once. Returns {code, close}.
-export async function hostRoom(offerCode,onAnswer){
-    let room=makeRoomCode(),guest=null,answered=false;
+export async function hostRoom(offerCode,onAnswer,room=makeRoomCode()){
+    let guest=null,answered=false;
     const relay=await openRelay((topic,message)=>{
         const value=parse(message);if(!value?.g)return;
         if(topic===TOPIC+room+'/join'){
