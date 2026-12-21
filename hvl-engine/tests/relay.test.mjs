@@ -56,3 +56,15 @@ test('online rematch, reconnect and invite links stay wired up',async()=>{
     assert.match(app,/#join=\(\[A-Za-z0-9\]\{5\}\)/);
     assert.match(app,/window\.history\.replaceState/);
 });
+
+test('loading: a boot screen until the menu is ready, and the VS splash waits for the fighters',async()=>{
+    const {readFileSync}=await import('node:fs');
+    const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
+    const app=read('app.mjs'),menu=read('menu.mjs'),html=read('index.html'),render=read('core/render.mjs');
+    assert.match(html,/<div id="boot" class="boot"/);
+    assert.match(app,/document\.getElementById\('boot'\)\?\.remove\(\);/);
+    assert.match(render,/return \[\.\.\.assets\];/);
+    assert.match(app,/warming\.push\(\.\.\.preloadFighter\(spec,cache\)\?\?\[\]\)/);
+    assert.match(app,/loaded:warmProgress/);
+    assert.match(menu,/if\(share<1&&performance\.now\(\)-launchWait<20000\)/);
+});

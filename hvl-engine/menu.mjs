@@ -52,7 +52,7 @@ export function hexLayout(count){
     return cells;
 }
 
-export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},onOnline=null,onHelp=null,options=null,asset=url=>url}){
+export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},onOnline=null,onHelp=null,loaded=()=>1,options=null,asset=url=>url}){
     const fighters=roster.map(id=>project.characters.find(character=>character.id===id)).filter(Boolean);
     const RANDOM={id:'random',name:'Random',color:'#d6b25a'};
     // Random sits in the centre cell; the fighters ring around it.
@@ -446,8 +446,21 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             clearTimeout(splashTimer);splashTimer=setTimeout(launch,1500);
         }
     }
+    // The VS splash holds until both fighters' pictures have arrived (up to
+    // 20 s), with a bar once it runs past its usual moment.
+    let launchWait=null;
     function launch(){
         clearTimeout(splashTimer);
+        if(launching){
+            const share=Math.max(0,Math.min(1,loaded()));
+            launchWait??=performance.now();
+            if(share<1&&performance.now()-launchWait<20000){
+                const bar=splash.querySelector('.menu-splash-load');
+                if(bar){bar.hidden=false;bar.style.setProperty('--done',share.toFixed(3));bar.querySelector('span').textContent='LOADING FIGHTERS '+Math.floor(share*100)+'%';}
+                splashTimer=setTimeout(launch,100);return;
+            }
+        }
+        launchWait=null;
         const picked=launching;launching=null;
         if(picked)onStart(picked);
     }
@@ -476,8 +489,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             team.append(el('b','menu-splash-name',picks[side].map(id=>spec(id)?.name??id).join(' + ')),el('small','',sideLabel(side)));
             return team;
         });
-        splash.replaceChildren(sidesView[0],el('span','menu-splash-vs','VS'),sidesView[1],el('p','menu-splash-stage',stageName),el('div','menu-splash-flash'));
+        splash.replaceChildren(sidesView[0],el('span','menu-splash-vs','VS'),sidesView[1],el('p','menu-splash-stage',stageName),el('div','menu-splash-flash'),loadBar());
     }
+    function loadBar(){const bar=el('div','menu-splash-load');bar.hidden=true;bar.append(el('span','','LOADING FIGHTERS'));return bar;}
     const spec=id=>fighters.find(fighter=>fighter.id===id);
     function sideLabel(side){
         if(net)return 'P'+(side+1)+(side===net.side?' · YOU':' · FRIEND');

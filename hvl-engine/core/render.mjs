@@ -88,6 +88,8 @@ export function preloadFighter(spec,cache){
     // A fighter with an alter form also needs its recoloured frames ready.
     if(spec.alterForm)for(const image of [...assets])assets.add(alterImage(image,spec.alterForm));
     for(const image of assets)cache(image);
+    // The pictures it started, so a loading bar can follow them.
+    return [...assets];
 }
 
 export function readyVisual(view,previous,cache){

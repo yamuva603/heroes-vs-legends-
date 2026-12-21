@@ -456,8 +456,9 @@ function setFighters(){
     for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
     applyPlayerOptions();
-    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onHelp:openHelp,onStudio:()=>tab(true),
+    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onHelp:openHelp,loaded:warmProgress,onStudio:()=>tab(true),
         options:{get:key=>key==='cpuLevel'?$('cpuLevel').value:key in playerOptions?playerOptions[key]:project.audio?.[key]??1,set:setPlayerOption}});
+    document.getElementById('boot')?.remove();
     openInviteLink();
 }
 // An invite link (...#join=K7Q2M) opens the game straight into joining that
@@ -666,13 +667,22 @@ function setPlayerOption(key,value){
 // Start loading and decoding both sides' sprites and the stage picture while
 // the player is still on the stage screen or a VS card, so the fight opens
 // on its first frame without a stall.
+// `warming` keeps the pictures asked for, so the VS splash can wait on them.
+let warming=[];
 function warmMatch({ids=[],teams=null,stageId}={}){
+    warming=[];
     for(const id of new Set([...(teams?.flat()??[]),...ids])){
         const spec=project.characters.find(character=>character.id===id);
-        if(spec)preloadFighter(spec,cache);
+        if(spec)warming.push(...preloadFighter(spec,cache)??[]);
     }
     const stage=playableStages().find(item=>item.id===stageId);
-    for(const url of [stage?.backdrop?.image,...(stage?.layers??[]).map(layer=>layer.image)])if(url)cache(url);
+    for(const url of [stage?.backdrop?.image,...(stage?.layers??[]).map(layer=>layer.image)])if(url){cache(url);warming.push(url);}
+}
+// How much of the warmed match has arrived (a missing picture counts as done).
+function warmProgress(){
+    if(!warming.length)return 1;
+    let done=0;for(const url of warming)if(cache.status(url)!=='loading')done++;
+    return done/warming.length;
 }
 function showArcadeCard(){
     const rival=arcade.current();
