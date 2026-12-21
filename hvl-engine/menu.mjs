@@ -18,6 +18,7 @@ export const MENU_MODES=[
     {id:'team-cpu',label:'Team vs CPU',header:'Scrap Box · Team vs CPU',hint:'Your pair against a CPU pair',mode:'team',team:true,cpu:true},
     {id:'training',label:'Training',header:'The Lab',hint:'One fighter against a dummy',mode:'training'},
     {id:'team-training',label:'Team Training',header:'The Lab · Team',hint:'Practice tags and assists',mode:'team-training',team:true},
+    {id:'options',label:'Options',hint:'Sound, CPU and display'},
     {id:'studio',label:'Studio',hint:'Edit fighters, moves and stages'},
 ];
 // The title screen's tiles. A group with more than one mode opens a list of
@@ -28,6 +29,7 @@ export const MENU_GROUPS=[
     {id:'arcade',label:'Battle Tower',icon:'♜',hint:'Climb it floor by floor',modes:['arcade']},
     {id:'versus',label:'Scrap Box',icon:'VS',hint:'Fight a friend or the CPU',modes:['versus','team'],opponent:true},
     {id:'training',label:'The Lab',icon:'⚗',hint:'Practice solo or as a team',modes:['training','team-training']},
+    {id:'options',label:'Options',icon:'⚙',hint:'Sound, CPU and display',modes:['options']},
     {id:'studio',label:'Studio',icon:'✎',hint:'Edit the game',modes:['studio']},
 ];
 
@@ -46,7 +48,7 @@ export function hexLayout(count){
     return cells;
 }
 
-export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},asset=url=>url}){
+export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},options=null,asset=url=>url}){
     const fighters=roster.map(id=>project.characters.find(character=>character.id===id)).filter(Boolean);
     const RANDOM={id:'random',name:'Random',color:'#d6b25a'};
     // Random sits in the centre cell; the fighters ring around it.
@@ -218,12 +220,28 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const stage=el('div','menu-screen menu-stage');
     const stageHead=el('div','menu-head');stageHead.append(el('span','menu-mode','STAGE SELECT'),el('h2','menu-prompt','Choose the battleground'));
     const stageRow=el('div','menu-stages');
+    // Painted stages take tens of milliseconds each to draw, so their cards
+    // are painted one at a time while the title sits idle instead of before
+    // it appears; reaching stage select first paints whatever is left. This
+    // also readies each stage's full backdrop for the fight.
+    const unpainted=[];
+    function paintCard(){
+        const next=unpainted.shift();if(!next)return false;
+        const [art,item]=next,picture=paintedThumbnail(item);
+        if(picture)art.style.backgroundImage='url("'+picture+'")';
+        return true;
+    }
+    function paintCardsWhenIdle(){
+        const later=typeof requestIdleCallback==='function'?callback=>requestIdleCallback(callback,{timeout:1500}):callback=>setTimeout(callback,120);
+        const step=()=>{if(paintCard())later(step);};
+        setTimeout(()=>later(step),400);
+    }
     const stageCards=stages.map((item,index)=>{
         const card=el('button','menu-stage-card');
         const art=el('div','menu-stage-art');
         const image=item.backdrop?.image??item.layers?.find(layer=>layer.image)?.image;
-        const picture=image?asset(image):item.backdrop?.painter?paintedThumbnail(item):null;
-        if(picture)art.style.backgroundImage='url("'+picture+'")';
+        if(image)art.style.backgroundImage='url("'+asset(image)+'")';
+        else if(item.backdrop?.painter)unpainted.push([art,item]);
         card.append(art,el('b','',item.name));
         card.onmouseenter=()=>{stageIndex=index;timeFocus=false;paintStage();};
         card.onclick=()=>{stageIndex=index;start();};
@@ -248,7 +266,65 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const splash=el('div','menu-screen menu-splash');
     let splashTimer=0,launching=null;
 
-    root.append(backdrop,title,select,stage,splash);
+    // ---- Options ------------------------------------------------------
+    // Settings a player changes from the title: left / right (or a click on
+    // the arrows) step a value, Enter steps it on, Esc goes back. The app
+    // owns and saves them through `options` (get / set).
+    const percent=value=>Math.round(value*100)+'%';
+    const VOLUMES=[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1];
+    const OPTION_ROWS=[
+        {key:'master',label:'Master volume',hint:'Everything you hear',values:VOLUMES,show:percent},
+        {key:'effects',label:'Effects volume',hint:'Hits, menus and the crowd',values:VOLUMES,show:percent},
+        {key:'cpuLevel',label:'CPU difficulty',hint:'How hard the CPU fights',values:['easy','normal','hard'],show:value=>value[0].toUpperCase()+value.slice(1)},
+        {key:'seconds',label:'Round time',hint:'Starting time on the stage screen',values:TIME_OPTIONS,show:timeLabel},
+        {key:'fullscreen',label:'Fullscreen',hint:'Fill the whole screen',values:[false,true],show:value=>value?'On':'Off'},
+        {key:'back',label:'Back',hint:'Return to the title'},
+    ];
+    let optionIndex=0;
+    const optionsScreen=el('div','menu-screen menu-options');
+    const optionsHead=el('div','menu-head');optionsHead.append(el('span','menu-mode','OPTIONS'),el('h2','menu-prompt','Set up the game'));
+    const optionList=el('div','menu-list menu-option-list');optionList.setAttribute('role','menu');
+    const optionButtons=OPTION_ROWS.map((row,index)=>{
+        const button=el('button','menu-item menu-option'+(row.values?'':' menu-option-back')),text=el('span','menu-bar-text');
+        button.setAttribute('role','menuitem');text.append(el('b','',row.label),el('small','',row.hint));button.append(text);
+        if(row.values){
+            const less=el('span','menu-option-arrow','◀'),value=el('span','menu-option-value'),more=el('span','menu-option-arrow','▶');
+            less.onclick=event=>{event.stopPropagation();optionIndex=index;stepOption(-1);};
+            more.onclick=event=>{event.stopPropagation();optionIndex=index;stepOption(1);};
+            const control=el('span','menu-option-control');control.append(less,value,more);button.append(control);
+            row.value=value;
+        }
+        button.onmouseenter=()=>{optionIndex=index;paintOptions();};
+        button.onclick=()=>{optionIndex=index;if(row.values)stepOption(1);else closeOptions();};
+        optionList.append(button);return button;
+    });
+    optionsScreen.append(optionsHead,optionList,el('p','menu-help','Up / down to choose · Left / right to change · Esc to go back'));
+    const optionValue=row=>row.key==='seconds'?TIME_OPTIONS[timeIndex]:row.key==='fullscreen'?!!document.fullscreenElement:options?.get(row.key);
+    function stepOption(direction){
+        const row=OPTION_ROWS[optionIndex];if(!row.values)return;
+        const current=row.values.findIndex(value=>value===optionValue(row));
+        // Volumes stop at the ends; the short lists wrap around.
+        const wrap=row.values.length<=4,count=row.values.length;
+        const next=wrap?((current<0?0:current)+direction+count)%count:Math.max(0,Math.min(count-1,(current<0?count-1:current)+direction));
+        if(next===current)return;
+        const value=row.values[next];
+        if(row.key==='seconds'){timeIndex=next;options?.set('seconds',value);}
+        else if(row.key==='fullscreen'){
+            const done=()=>paintOptions();
+            (value?document.documentElement.requestFullscreen?.():document.exitFullscreen?.())?.then?.(done,done);
+        }
+        else options?.set(row.key,value);
+        sfx('move');paintOptions();
+    }
+    function paintOptions(){
+        optionButtons.forEach((button,index)=>button.classList.toggle('active',index===optionIndex));
+        for(const row of OPTION_ROWS)if(row.value)row.value.textContent=row.show(optionValue(row));
+    }
+    function closeOptions(){sfx('back');show('title');titleButtons[titleIndex]?.focus({preventScroll:true});}
+    // The saved round time is where the stage screen starts.
+    {const saved=TIME_OPTIONS.indexOf(options?.get('seconds'));if(saved>=0)timeIndex=saved;}
+
+    root.append(backdrop,title,select,stage,splash,optionsScreen);
 
     // ---- Flow ---------------------------------------------------------
     const perSide=()=>choice.team?2:1;
@@ -256,15 +332,18 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     function show(name){
         const from=screen;screen=name;
         title.hidden=name!=='title';select.hidden=name!=='select';stage.hidden=name!=='stage';splash.hidden=name!=='splash';
+        optionsScreen.hidden=name!=='options';
+        if(name==='options')paintOptions();
         if(name==='title'){if(from!=='title'||!heroes[0].fighter)rollHeroes();paintTitle();}
         if(name==='select')paintSelect();
-        if(name==='stage'){paintStage();warm();}
+        if(name==='stage'){while(paintCard());paintStage();warm();}
         loop();
     }
     function pickMode(id){
         title.classList.remove('awaiting');
         choice=MENU_MODES.find(mode=>mode.id===id)??MENU_MODES[0];
         if(choice.id==='studio'){onStudio?.();return;}
+        if(choice.id==='options'){sfx('ok');optionIndex=0;show('options');return;}
         sfx('ok');
         picks=[[],[]];cursor=1;
         show('select');
@@ -310,7 +389,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     }
     function stepTime(direction){
         const next=Math.max(0,Math.min(TIME_OPTIONS.length-1,timeIndex+direction));
-        if(next!==timeIndex){timeIndex=next;sfx('move');}
+        if(next!==timeIndex){timeIndex=next;sfx('move');options?.set('seconds',TIME_OPTIONS[timeIndex]);}
         paintStage();
     }
     function launch(){
@@ -478,6 +557,16 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     window.addEventListener('blur',stopRepeat);
     function act(action){
         if(screen==='splash'){if(action==='ok'||action==='back')launch();return;}
+        if(screen==='options'){
+            const count=OPTION_ROWS.length,before=optionIndex,row=OPTION_ROWS[optionIndex];
+            if(action==='up')optionIndex=(optionIndex+count-1)%count;
+            if(action==='down')optionIndex=(optionIndex+1)%count;
+            if(optionIndex!==before){sfx('move');paintOptions();return;}
+            if(action==='back'||action==='ok'&&!row.values){closeOptions();return;}
+            if(action==='left')stepOption(-1);
+            if(action==='right'||action==='ok')stepOption(1);
+            return;
+        }
         if(screen==='title'){
             if(wake())return;
             if(sub){
@@ -557,6 +646,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     requestAnimationFrame(pollPads);
 
     show('title');
+    paintCardsWhenIdle();
     return {
         show:()=>show('title'),
         // Back to the hexagon select in a given mode (victory screen's Character Select).

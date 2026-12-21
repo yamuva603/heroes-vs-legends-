@@ -89,11 +89,20 @@ export function createFx(){
     let lastTick=-1;
     const history=[[],[]],previous=[{},{}],supers=[null,null],combos=[{shown:0,until:-1,pop:0},{shown:0,until:-1,pop:0}];
     let dust=[],sparks=[],flashUntil=-1;
+    // COUNTER (hit during the other side's attack startup) or PUNISH (during its
+    // recovery), shown under the attacker's combo count.
+    let tags=[null,null];
+    const attackPhase=a=>{
+        const m=a.spec.moves?.[a.state];
+        if(!m||!(m.damage>0)||m.startup===undefined)return null;
+        return a.age<m.startup?'startup':a.age>=m.startup+(m.active??0)?'recovery':'active';
+    };
     const landed=new WeakMap();
 
     function reset(){
         history[0]=[];history[1]=[];previous[0]={};previous[1]={};
         supers[0]=supers[1]=null;dust=[];sparks=[];flashUntil=-1;ko=null;
+        tags=[null,null];
         for(const combo of combos){combo.shown=0;combo.until=-1;combo.pop=0;}
     }
     const isSuper=a=>{
@@ -112,6 +121,7 @@ export function createFx(){
     function update(state,events){
         if(state.tick<lastTick)reset();
         lastTick=state.tick;
+        const before=[previous[0],previous[1]];
         if(state.phase==='finish'){supers[0]=supers[1]=null;}
         state.fighters.forEach((a,side)=>{
             const prev=previous[side];
@@ -131,10 +141,12 @@ export function createFx(){
                 if(a.combo!==combo.shown){combo.shown=a.combo;combo.pop=state.tick;}
                 combo.damage=a.comboDamage;combo.until=a.comboUntil+45;
             }
-            previous[side]={state:a.state,dashing,airborne:a.y<0};
+            previous[side]={state:a.state,dashing,airborne:a.y<0,phase:attackPhase(a)};
         });
         for(const e of events){
             if(e.kind!=='hit')continue;
+            const caught=before[e.target??0]?.phase;
+            if(caught==='startup'||caught==='recovery')tags[1-(e.target??0)]={text:caught==='startup'?'COUNTER':'PUNISH',start:state.tick};
             const heavy=(e.damage??0)>=60;
             const attacker=state.fighters[1-(e.target??0)];
             const count=heavy?10:5;
@@ -470,6 +482,16 @@ export function createFx(){
             }
             c.restore();
         });
+        tags.forEach((tag,side)=>{
+            const t=tag?state.tick-tag.start:-1;
+            if(t<0||t>50)return;
+            const pop=Math.max(0,1-t/6),fade=Math.min(1,(50-t)/12);
+            c.save();c.globalAlpha=fade;c.translate(side?W-40:40,196);c.scale(1+pop*.4,1+pop*.4);
+            c.textAlign=side?'right':'left';c.lineJoin='round';
+            c.font='italic 900 20px '+HUD_FONT;c.lineWidth=5;c.strokeStyle='#120818';
+            c.strokeText(tag.text,0,0);c.fillStyle=tag.text==='COUNTER'?'#ff6a3a':'#6ad8ff';c.fillText(tag.text,0,0);
+            c.restore();
+        });
         supers.forEach((s,side)=>{
             if(!s)return;
             const t=state.tick-s.start;if(t>55)return;
@@ -548,5 +570,6 @@ export function createFx(){
         return stageWidth<=half*2?stageWidth/2:camera+(target-camera)*ease;
     }
 
-    return {update,stageBack,haze,foreground,shadow,squash,shake,afterimages,fighter,front,post,hud,displayFighters,cameraZoom,cameraFocus};
+    return {update,stageBack,haze,foreground,shadow,squash,shake,afterimages,fighter,front,post,hud,displayFighters,cameraZoom,cameraFocus,
+        tags:()=>tags.map(tag=>tag&&{...tag})};
 }

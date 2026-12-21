@@ -201,3 +201,16 @@ test('B and Lion Blade only use their registered atlases, with aligned attack ph
         assert.equal(c.animations.jump.frames[0].ticks,3);
     }
 });
+
+test('a hit during the other side\'s attack startup reads COUNTER, during its recovery PUNISH',()=>{
+    for(const [phase,label] of [['startup','COUNTER'],['recovery','PUNISH'],['idle',undefined]]){
+        const fx=createFx();
+        const match=createMatch(project,{ids:['guy','guy'],stageId:'tokyo-station'});
+        const target=match.state.fighters[1],move=target.spec.moves.lp;
+        if(phase!=='idle'){target.state='lp';target.age=phase==='startup'?0:move.startup+move.active+1;}
+        fx.update(match.state,[]);
+        fx.update(match.state,[{kind:'hit',target:1,x:target.x,y:target.y-100,damage:20}]);
+        assert.equal(fx.tags()[0]?.text,label,phase);
+        assert.equal(fx.tags()[1],null);
+    }
+});
