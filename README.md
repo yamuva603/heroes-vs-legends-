@@ -44,9 +44,9 @@ Guy uses **O** for his overhead. Every fighter has medium attacks; until they ge
 
 ## Fight a friend online
 
-Both players open the [browser version](https://yamuva603.github.io/heroes-vs-legends-/) and choose **Online** on the title. One picks **Host a match** and sends the invite code over any chat app; the other picks **Join a match**, pastes it, and sends back the reply code, which the host pastes in. The two browsers then connect directly, with no game server. Both of you choose fighters on the usual select screen; the host picks the stage and time. Each player uses the Player 1 keys or the first controller.
+Both players open the [browser version](https://yamuva603.github.io/heroes-vs-legends-/) and choose **Online** on the title. One picks **Host a match** and gets a five-letter room code, like `K7Q2M`, to send to the other, who picks **Join a match** and types it in. Character select opens on both screens. The room code only helps the two browsers find each other, through free public message brokers; the fight itself runs directly between the two computers, with no game server.
 
-If the codes never connect, one of the networks is blocking direct links (some school and office networks do); try another network. Both players need the same version of the game, so reload the page if one of you sees a mismatch.
+If a room code won't connect, pick **Trouble connecting? Use long codes instead** and swap the two longer codes by hand. If those never connect either, one of the networks is blocking direct links (some school and office networks do); try another network. Both players need the same version of the game, so reload the page if one of you sees a mismatch.
 
 ## Run the tests
 

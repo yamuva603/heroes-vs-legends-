@@ -1,7 +1,8 @@
 // Online versus: a direct browser-to-browser link (WebRTC data channel) and
-// the connect screen. No game server: the host makes an invite code, the
-// friend pastes it and gets a reply code, the host pastes that back, and the
-// two browsers talk directly from then on. Public STUN servers only help each
+// the connect screen. No game server: the host gets a short room code, the
+// friend types it in, and relay.mjs swaps the two browsers' connection details
+// (invite and reply codes) through public brokers; from then on the two
+// browsers talk directly. "Use long codes instead" swaps them by hand. Public STUN servers only help each
 // side find its own address; no game traffic goes through them.
 //
 // Once linked, both sides check they run the same game and the host measures
@@ -10,6 +11,7 @@
 // and runs the match in lockstep (core/lockstep.mjs). Messages are small JSON:
 //   hello {print}  ping/pong {at}  sel {k,...} (menu)  in {f,i}  sum {f,s}  bye
 import {delayForRoundTrip,fightFingerprint} from './core/lockstep.mjs';
+import {hostRoom,joinRoom,cleanRoomCode} from './relay.mjs';
 
 const ICE_SERVERS=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
 const CODE_PREFIX='MM1-';
@@ -101,15 +103,17 @@ export async function joinOffer(invite){
 export function createOnlineLobby({root,project,onConnected,onLeave}){
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
     const button=(label,onclick,className='')=>{const node=el('button','menu-item online-button '+className);node.append(el('b','',label));node.onclick=onclick;return node;};
-    let link=null,pending=null,side=0,step='start',message='',messageKind='',rtts=[];
+    let link=null,pending=null,room=null,side=0,step='start',message='',messageKind='',rtts=[];
     // What was typed or made survives a repaint.
-    const typed={invite:'',reply:''};
+    const typed={invite:'',reply:'',room:''};
 
     function show(){root.hidden=false;paint();}
     function hide(){root.hidden=true;root.replaceChildren();}
+    // Stops whatever connect attempt is under way.
+    function stopPending(){pending?.cancel?.();pending=null;room?.close();room=null;}
     // Closes the link and the screen; `quiet` when the app is already leaving.
     function leave(quiet=false){
-        pending?.cancel?.();pending=null;
+        stopPending();
         const was=link;link=null;
         if(was){was.onClose=null;was.close();}
         hide();if(quiet!==true)onLeave?.();
@@ -129,17 +133,34 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
         try{await navigator.clipboard.writeText(text);node.querySelector('b').textContent='Copied!';}
         catch{node.querySelector('b').textContent='Select it and copy';}
     }
+    const longLink=()=>{const node=el('button','online-link','Trouble connecting? Use long codes instead');node.onclick=()=>{stopPending();step='long';status('');paint();};return node;};
 
     function paint(){
         const screen=el('div','menu-screen online-screen');
-        const head=el('div','menu-head');head.append(el('span','menu-mode','ONLINE VERSUS'),el('h2','menu-prompt',
-            step==='start'?'Fight a friend on another computer':step==='host'?'Host a match':step==='join'?'Join a match':'Connected'));
+        const titles={start:'Fight a friend on another computer',host:'Host a match',join:'Join a match',long:'Connect with long codes','long-host':'Host with long codes','long-join':'Join with long codes',mismatch:'Connected'};
+        const head=el('div','menu-head');head.append(el('span','menu-mode','ONLINE VERSUS'),el('h2','menu-prompt',titles[step]));
         const panel=el('div','online-panel');
         screen.append(head,panel);
         if(step==='start'){
-            panel.append(el('p','online-text','One of you hosts and sends an invite code; the other joins with it and sends a reply code back. Swap the codes over any chat app.'),
+            panel.append(el('p','online-text','One of you hosts and gets a room code. Send it to your friend; they join with it, and you\'re in.'),
                 button('Host a match',startHost,'online-go'),button('Join a match',startJoin),button('Back',()=>leave(),'online-back'));
         }else if(step==='host'){
+            panel.append(el('p','online-step','Your room code'));
+            const code=el('div','online-room',room?.code??'·····');
+            const copyCode=button('Copy room code',()=>copy(room.code,copyCode));copyCode.disabled=!room;
+            panel.append(code,copyCode,el('p','online-text','Send this code to your friend. Character select opens as soon as they join.'),
+                button('Cancel',cancel,'online-back'),longLink());
+        }else if(step==='join'){
+            panel.append(el('p','online-step','Type your friend\'s room code'));
+            const input=el('input','online-room online-room-input');input.value=typed.room;input.maxLength=7;input.placeholder='ABCDE';input.spellcheck=false;input.autocomplete='off';
+            input.oninput=()=>{typed.room=input.value.toUpperCase();input.value=typed.room;};
+            input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();joinRoomCode(input.value);}};
+            panel.append(input,button('Join',()=>joinRoomCode(input.value),'online-go'),button('Cancel',cancel,'online-back'),longLink());
+            requestAnimationFrame(()=>{if(document.activeElement!==input&&!pending)input.focus();});
+        }else if(step==='long'){
+            panel.append(el('p','online-text','If room codes won\'t connect, swap two longer codes by hand: the host sends an invite code, the friend sends a reply code back.'),
+                button('Host with long codes',startLongHost,'online-go'),button('Join with long codes',startLongJoin),button('Back',cancel,'online-back'));
+        }else if(step==='long-host'){
             panel.append(el('p','online-step','1 · Send this invite code to your friend'));
             const invite=codeBox(pending?.code,{readOnly:true,placeholder:'Making your code…'});
             const copyInvite=button('Copy invite code',()=>copy(invite.value,copyInvite));copyInvite.disabled=!pending;
@@ -147,7 +168,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
             const reply=codeBox(typed.reply,{placeholder:'Paste the reply code here',key:'reply'});
             const connect=button('Connect',()=>hostConnect(reply.value),'online-go');connect.disabled=!pending;
             panel.append(reply,connect,button('Cancel',cancel,'online-back'));
-        }else if(step==='join'){
+        }else if(step==='long-join'){
             panel.append(el('p','online-step','1 · Paste the host\'s invite code'));
             const invite=codeBox(typed.invite,{placeholder:'Paste the invite code here',key:'invite'});
             panel.append(invite,button('Make my reply code',()=>joinWith(invite.value),'online-go'));
@@ -167,13 +188,57 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
         root.replaceChildren(screen);
     }
 
-    function cancel(){pending?.cancel?.();pending=null;step='start';status('');paint();}
+    function cancel(){stopPending();step='start';status('');paint();}
+    // Room codes: the host's invite waits on the brokers until a friend knocks.
     async function startHost(){
-        step='host';pending=null;typed.reply='';paint();status('Making your invite code…');
-        try{const made=await hostOffer();if(step!=='host'){made.cancel();return;}pending=made;status('');paint();}
+        stopPending();step='host';paint();status('Making your room code…');
+        let made=null,hosted=null;
+        try{
+            made=await hostOffer();if(step!=='host'){made.cancel();return;}
+            pending=made;
+            hosted=await hostRoom(made.code,async reply=>{
+                if(pending!==made)return;
+                status('Your friend is joining…');
+                try{const live=await made.accept(reply);if(pending!==made){live.close();return;}room?.close();room=null;attach(live,0);}
+                catch(error){status(error.message==='timeout'?'Your friend found the room but the link failed. Try again, or use long codes.':error.message,'bad');}
+            });
+            if(pending!==made){hosted.close();return;}
+            room=hosted;status('Waiting for your friend…');paint();
+        }catch(error){if(pending===made||!made){stopPending();status(error.message,'bad');}}
+    }
+    function startJoin(){stopPending();step='join';status('');paint();}
+    async function joinRoomCode(text){
+        if(pending||room)return;
+        const code=cleanRoomCode(text);
+        if(!code){status('Room codes are 5 letters and numbers, like K7Q2M.','bad');return;}
+        status('Looking for the room…');
+        const attempt={cancel(){}};pending=attempt;
+        let waiting=null;
+        try{
+            const joined=await joinRoom(code,async invite=>{
+                waiting=await joinOffer(invite);
+                if(pending!==attempt){waiting.cancel();throw Error('cancelled');}
+                pending=waiting;status('Found it. Connecting…');
+                return waiting.code;
+            });
+            if(pending!==waiting){joined.close();return;}
+            room=joined;
+            const live=await waiting.connected();
+            if(pending!==waiting){live.close();return;}
+            room?.close();room=null;attach(live,1);
+        }catch(error){
+            if(error.message==='cancelled'||(pending!==attempt&&pending!==waiting))return;
+            stopPending();
+            status(error.message==='timeout'?'Found the room but could not connect. Try again, or use long codes.':error.message,'bad');
+        }
+    }
+    // Long codes, swapped by hand.
+    async function startLongHost(){
+        stopPending();step='long-host';typed.reply='';paint();status('Making your invite code…');
+        try{const made=await hostOffer();if(step!=='long-host'){made.cancel();return;}pending=made;status('');paint();}
         catch(error){status('Could not make a code: '+error.message,'bad');}
     }
-    function startJoin(){step='join';pending=null;typed.invite='';status('');paint();}
+    function startLongJoin(){stopPending();step='long-join';typed.invite='';status('');paint();}
     async function hostConnect(reply){
         if(!pending)return;
         status('Connecting…');
@@ -210,11 +275,11 @@ export function createOnlineLobby({root,project,onConnected,onLeave}){
         rtts=[];
         for(let i=0;i<5;i++)setTimeout(()=>link?.send({t:'ping',at:performance.now()}),i*120);
     }
-    // Esc steps back: out of a code step to the start, out of the start to the title.
+    // Esc steps back: out of any connect step to the start, out of the start to the title.
     window.addEventListener('keydown',event=>{
-        if(root.hidden||event.code!=='Escape'||event.target?.matches?.('textarea,input'))return;
+        if(root.hidden||event.code!=='Escape'||event.target?.matches?.('textarea'))return;
         event.preventDefault();event.stopImmediatePropagation();
-        if(step==='host'||step==='join')cancel();else leave();
+        if(step==='start')leave();else cancel();
     },true);
 
     return {
