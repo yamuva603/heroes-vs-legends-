@@ -107,7 +107,7 @@ export function createMatchScreens({root,project,asset=url=>url}){
         },
         // Match over: the winner's full-body pose over a still of the fight,
         // the round score, a win line and each side's numbers.
-        victory({winners,draw=false,winnerSide=0,score=null,rounds=null,stats=null,backdrop=null,names=null,mirror=false,replay=false},pick){
+        victory({winners,draw=false,winnerSide=0,score=null,rounds=null,stats=null,backdrop=null,names=null,mirror=false,replay=false,online=false},pick){
             const screen=el('div','menu-screen result-screen result-victory');
             if(backdrop){const bg=el('div','result-bg');bg.append(backdrop);screen.append(bg);}
             const stageRow=el('div','result-layout');
@@ -151,9 +151,9 @@ export function createMatchScreens({root,project,asset=url=>url}){
                 panel.append(table);
             }
             stageRow.append(poses,panel);screen.append(stageRow);
-            open(screen,{pick,into:panel,choices:[
-                {id:'rematch',label:'Rematch'},{id:'swap',label:'Swap Fighters'},
-                ...(replay?[{id:'replay',label:'Watch Replay'}]:[]),
+            const replayChoice=replay?[{id:'replay',label:'Watch Replay'}]:[];
+            open(screen,{pick,into:panel,choices:online?[{id:'lobby',label:'Back to Lobby'},...replayChoice,{id:'leave',label:'Leave Online'}]:[
+                {id:'rematch',label:'Rematch'},{id:'swap',label:'Swap Fighters'},...replayChoice,
                 {id:'select',label:'Character Select'},{id:'menu',label:'Main Menu'}]});
         },
         // Arcade loss: retry the same opponent or give up.

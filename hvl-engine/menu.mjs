@@ -16,6 +16,7 @@ export const MENU_MODES=[
     {id:'versus-cpu',label:'Versus CPU',header:'Scrap Box · vs CPU',hint:'One fighter each, against the CPU',mode:'versus',cpu:true},
     {id:'team',label:'Team Versus',header:'Scrap Box · Team',hint:'2 v 2 with tags and assists',mode:'team',team:true},
     {id:'team-cpu',label:'Team vs CPU',header:'Scrap Box · Team vs CPU',hint:'Your pair against a CPU pair',mode:'team',team:true,cpu:true},
+    {id:'online',label:'Online Versus',hint:'Fight a friend on another computer'},
     {id:'training',label:'Training',header:'The Lab',hint:'One fighter against a dummy',mode:'training'},
     {id:'team-training',label:'Team Training',header:'The Lab · Team',hint:'Practice tags and assists',mode:'team-training',team:true},
     {id:'options',label:'Options',hint:'Sound, CPU and display'},
@@ -28,6 +29,7 @@ const SUB_ICONS={versus:'VS',team:'2v2',training:'1P','team-training':'2v2'};
 export const MENU_GROUPS=[
     {id:'arcade',label:'Battle Tower',icon:'♜',hint:'Climb it floor by floor',modes:['arcade']},
     {id:'versus',label:'Scrap Box',icon:'VS',hint:'Fight a friend or the CPU',modes:['versus','team'],opponent:true},
+    {id:'online',label:'Online',icon:'⚔',hint:'Fight a friend on another computer',modes:['online']},
     {id:'training',label:'The Lab',icon:'⚗',hint:'Practice solo or as a team',modes:['training','team-training']},
     {id:'options',label:'Options',icon:'⚙',hint:'Sound, CPU and display',modes:['options']},
     {id:'studio',label:'Studio',icon:'✎',hint:'Edit the game',modes:['studio']},
@@ -48,13 +50,18 @@ export function hexLayout(count){
     return cells;
 }
 
-export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},options=null,asset=url=>url}){
+export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},onOnline=null,options=null,asset=url=>url}){
     const fighters=roster.map(id=>project.characters.find(character=>character.id===id)).filter(Boolean);
     const RANDOM={id:'random',name:'Random',color:'#d6b25a'};
     // Random sits in the centre cell; the fighters ring around it.
     const entries=[RANDOM,...fighters];
     const layout=[{q:0,r:0,x:0,y:0},...hexLayout(fighters.length)];
     let screen='title',choice=MENU_MODES[0],titleIndex=0,picks=[[],[]],cursor=0,stageIndex=0,animation=0,timeIndex=2,timeFocus=false;
+    // Online versus (see online()): this player picks only their own side and
+    // the friend's cursor and picks arrive as messages; the host (side 0)
+    // chooses the stage and time. Null offline.
+    let net=null,remoteCursor=1;
+    const ONLINE_CHOICE={id:'online',label:'Online Versus',header:'Online Versus',mode:'versus'};
 
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
     const portrait=id=>asset('assets/portraits/'+id+'.png');
@@ -207,7 +214,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         else{const img=el('img');setPortrait(img,entry.id);img.alt='';cell.append(img);}
         cell.append(el('span','menu-cell-name',entry.name));
         cell.setAttribute('aria-label',entry.name);
-        cell.onmouseenter=()=>{cursor=index;paintSelect();};
+        cell.onmouseenter=()=>{if(cursor===index)return;cursor=index;sendCursor();paintSelect();};
         cell.onclick=()=>{cursor=index;confirmPick();};
         grid.append(cell);return cell;
     });
@@ -218,7 +225,8 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
 
     // ---- Stage select -------------------------------------------------
     const stage=el('div','menu-screen menu-stage');
-    const stageHead=el('div','menu-head');stageHead.append(el('span','menu-mode','STAGE SELECT'),el('h2','menu-prompt','Choose the battleground'));
+    const stageHead=el('div','menu-head'),stagePrompt=el('h2','menu-prompt','Choose the battleground');
+    stageHead.append(el('span','menu-mode','STAGE SELECT'),stagePrompt);
     const stageRow=el('div','menu-stages');
     // Painted stages take tens of milliseconds each to draw, so their cards
     // are painted one at a time while the title sits idle instead of before
@@ -243,8 +251,8 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         if(image)art.style.backgroundImage='url("'+asset(image)+'")';
         else if(item.backdrop?.painter)unpainted.push([art,item]);
         card.append(art,el('b','',item.name));
-        card.onmouseenter=()=>{stageIndex=index;timeFocus=false;paintStage();};
-        card.onclick=()=>{stageIndex=index;start();};
+        card.onmouseenter=()=>{if(guest())return;stageIndex=index;timeFocus=false;sendStage();paintStage();};
+        card.onclick=()=>{if(guest())return;stageIndex=index;start();};
         stageRow.append(card);return card;
     });
     const versus=el('div','menu-versus');
@@ -256,7 +264,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const timeLess=el('button','menu-time-arrow','◀'),timeMore=el('button','menu-time-arrow','▶');
     timeLess.setAttribute('aria-label','Less time');timeMore.setAttribute('aria-label','More time');
     timeLess.onclick=()=>{stepTime(-1);};timeMore.onclick=()=>{stepTime(1);};
-    time.onmouseenter=()=>{timeFocus=true;paintStage();};
+    time.onmouseenter=()=>{if(guest())return;timeFocus=true;paintStage();};
     time.append(el('b','menu-time-label','TIME'),timeLess,timeValue,timeMore);
     stageFoot.append(stageBack,time,fight);
     stage.append(stageHead,versus,stageRow,stageFoot);
@@ -328,7 +336,12 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
 
     // ---- Flow ---------------------------------------------------------
     const perSide=()=>choice.team?2:1;
-    const picking=()=>picks[0].length<perSide()?0:1;
+    const picking=()=>net?net.side:picks[0].length<perSide()?0:1;
+    // Online, the friend's side (guest() = this player isn't the host).
+    const guest=()=>!!net&&net.side!==0;
+    const both=()=>picks[0].length===perSide()&&picks[1].length===perSide();
+    function sendCursor(){if(net&&screen==='select'&&!picks[net.side].length)net.send({k:'cursor',i:cursor});}
+    function sendStage(){if(net&&!guest())net.send({k:'stage',i:stageIndex,time:timeIndex});}
     function show(name){
         const from=screen;screen=name;
         title.hidden=name!=='title';select.hidden=name!=='select';stage.hidden=name!=='stage';splash.hidden=name!=='splash';
@@ -336,11 +349,13 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         if(name==='options')paintOptions();
         if(name==='title'){if(from!=='title'||!heroes[0].fighter)rollHeroes();paintTitle();}
         if(name==='select')paintSelect();
-        if(name==='stage'){while(paintCard());paintStage();warm();}
+        if(name==='stage'){while(paintCard());paintStage();warm();sendStage();}
         loop();
     }
     function pickMode(id){
         title.classList.remove('awaiting');
+        if(id==='online'){sfx('ok');onOnline?.();return;}
+        net=null;
         choice=MENU_MODES.find(mode=>mode.id===id)??MENU_MODES[0];
         if(choice.id==='studio'){onStudio?.();return;}
         if(choice.id==='options'){sfx('ok');optionIndex=0;show('options');return;}
@@ -357,17 +372,26 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     function confirmPick(){
         const entry=entries[cursor];if(!entry)return;
         const side=picking();
+        if(net&&picks[side].length===perSide())return; // waiting for the friend
         if(entry!==RANDOM&&picks[side].includes(entry.id))return; // a team needs two different fighters
-        picks[side].push(resolve(entry,side));
+        const id=resolve(entry,side);
+        picks[side].push(id);
+        net?.send({k:'pick',id});
         sfx('pick');
         cells[cursor].classList.remove('picked');void cells[cursor].offsetWidth;cells[cursor].classList.add('picked');
         // Arcade: the ladder picks the CPU opponents, on the only playable stage.
         if(choice.id==='arcade'){start();return;}
-        if(picks[1].length===perSide()){show('stage');return;}
+        if(net?both():picks[1].length===perSide()){show('stage');return;}
         paintSelect();
     }
     function goBack(){
         if(screen==='select'||screen==='stage')sfx('back');
+        if(net){
+            // Online: undo your own pick (both go back to the select), or leave.
+            if(picks[net.side].length){picks[net.side].pop();net.send({k:'unpick'});show('select');}
+            else if(screen==='select')net.leave();
+            return;
+        }
         if(screen==='stage'){picks[1].pop();show('select');return;}
         if(screen==='select'){
             const side=picks[1].length?1:0;
@@ -378,9 +402,11 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     // Both sides are chosen: let the app start loading their sprites now.
     function warm(){onWarm({ids:[picks[0][0],picks[1][0]].filter(Boolean),teams:choice.team?picks.map(side=>[...side]):null,stageId:stages[stageIndex]?.id});}
     function start(){
+        if(guest())return; // the host starts online matches
         const [p1,p2]=picks;
         const picked={mode:choice.mode,menu:choice.id,cpu:!!choice.cpu,ids:[p1[0],p2[0]],
             teams:choice.team?[p1,p2]:null,stageId:stages[stageIndex]?.id,seconds:TIME_OPTIONS[timeIndex]};
+        net?.send({k:'go',ids:picked.ids,i:stageIndex,time:timeIndex});
         onWarm(picked);
         // Arcade has its own VS card and training goes straight in.
         if(choice.id==='arcade'||choice.mode.includes('training')){sfx('start');onStart(picked);return;}
@@ -388,9 +414,34 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         clearTimeout(splashTimer);splashTimer=setTimeout(launch,1500);
     }
     function stepTime(direction){
+        if(guest())return;
         const next=Math.max(0,Math.min(TIME_OPTIONS.length-1,timeIndex+direction));
-        if(next!==timeIndex){timeIndex=next;sfx('move');options?.set('seconds',TIME_OPTIONS[timeIndex]);}
+        if(next!==timeIndex){timeIndex=next;sfx('move');if(!net)options?.set('seconds',TIME_OPTIONS[timeIndex]);sendStage();}
         paintStage();
+    }
+    // A message from the friend's menu (online only).
+    function receive(message){
+        if(!net)return;
+        const other=1-net.side;
+        if(message.k==='cursor'&&entries[message.i]){remoteCursor=message.i;if(screen==='select')paintSelect();}
+        if(message.k==='pick'&&fighters.some(fighter=>fighter.id===message.id)&&picks[other].length<perSide()){
+            picks[other].push(message.id);sfx('pick');
+            if(screen==='select'&&both())show('stage');else if(screen==='select')paintSelect();
+        }
+        if(message.k==='unpick'){picks[other].pop();if(screen==='stage')show('select');else if(screen==='select')paintSelect();}
+        if(message.k==='stage'&&guest()){
+            stageIndex=Math.max(0,Math.min(stages.length-1,message.i|0));timeIndex=Math.max(0,Math.min(TIME_OPTIONS.length-1,message.time|0));
+            if(screen==='stage')paintStage();
+        }
+        if(message.k==='go'&&guest()){
+            stageIndex=Math.max(0,Math.min(stages.length-1,message.i|0));timeIndex=Math.max(0,Math.min(TIME_OPTIONS.length-1,message.time|0));
+            if(Array.isArray(message.ids))picks=message.ids.map(id=>[id]);
+            const picked={mode:choice.mode,menu:choice.id,cpu:false,ids:[picks[0][0],picks[1][0]],teams:null,
+                stageId:stages[stageIndex]?.id,seconds:TIME_OPTIONS[timeIndex]};
+            onWarm(picked);
+            launching=picked;paintSplash();show('splash');sfx('start');
+            clearTimeout(splashTimer);splashTimer=setTimeout(launch,1500);
+        }
     }
     function launch(){
         clearTimeout(splashTimer);
@@ -426,6 +477,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     }
     const spec=id=>fighters.find(fighter=>fighter.id===id);
     function sideLabel(side){
+        if(net)return 'P'+(side+1)+(side===net.side?' · YOU':' · FRIEND');
         if(side===1&&choice.cpu)return 'CPU';
         if(side===1&&choice.mode.includes('training'))return 'DUMMY';
         return 'P'+(side+1);
@@ -433,6 +485,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     function paintSelect(){
         const side=picking(),entry=entries[cursor];
         selectMode.textContent=(choice.header??choice.label).toUpperCase();
+        if(net){paintOnlineSelect();return;}
         const who=side===1&&choice.cpu?'the CPU':side===1&&choice.mode.includes('training')?'the training dummy':'Player '+(side+1);
         const which=perSide()===2?(picks[side].length?'the partner':'the lead fighter'):'a fighter';
         selectPrompt.textContent='Choose '+which+' for '+who;
@@ -458,7 +511,38 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             }));
         });
     }
+    // Online: both players pick at once, each with their own cursor. A side
+    // shows its pick once made, until then whatever its cursor is on.
+    function paintOnlineSelect(){
+        const own=net.side,other=1-own,hover=[0,0];hover[own]=cursor;hover[other]=remoteCursor;
+        const done=side=>picks[side].length===perSide();
+        selectPrompt.textContent=!done(own)?'Choose your fighter':!done(other)?'Waiting for your friend to choose…':'Both fighters chosen';
+        cells.forEach((cell,index)=>{
+            const item=entries[index];
+            cell.classList.toggle('cursor-p1',index===hover[0]&&!done(0));
+            cell.classList.toggle('cursor-p2',index===hover[1]&&!done(1));
+            cell.classList.toggle('taken',!!item&&item!==RANDOM&&picks[own].includes(item.id));
+        });
+        sides.forEach((view,index)=>{
+            const entry=entries[hover[index]],random=!done(index)&&entry===RANDOM;
+            const shown=done(index)?spec(picks[index].at(-1)):random?null:entry;
+            view.tag.textContent=sideLabel(index);
+            view.panel.classList.toggle('picking',!done(index));
+            view.shown=shown;
+            view.name.textContent=random?'Random':shown?.name??'—';
+            view.role.textContent=random?'Leave it to fate':[shown?.classification,shown?.faction].filter(Boolean).join(' · ');
+            view.bio.textContent=random?'':shortBio(shown?.bio);
+            view.slots.replaceChildren(...Array.from({length:perSide()},(_,slot)=>{
+                const id=picks[index][slot],box=el('div','menu-slot'+(id?' filled':''));
+                if(id){const img=el('img');setPortrait(img,id);img.alt=spec(id)?.name??id;box.append(img);}
+                else box.append(el('span','',slot?'2':'1'));
+                return box;
+            }));
+        });
+    }
     function paintStage(){
+        stagePrompt.textContent=guest()?'The host is choosing the battleground':'Choose the battleground';
+        stage.classList.toggle('menu-stage-guest',guest());
         stageCards.forEach((card,index)=>card.classList.toggle('active',index===stageIndex));
         timeValue.textContent=timeLabel(TIME_OPTIONS[timeIndex]);time.classList.toggle('active',timeFocus);
         versus.replaceChildren(...[0,1].flatMap(side=>{
@@ -530,7 +614,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             const score=len*(2-along);
             if(score<bestScore){bestScore=score;best=index;}
         });
-        if(best>=0){cursor=best;sfx('move');paintSelect();}
+        if(best>=0){cursor=best;sfx('move');sendCursor();paintSelect();}
     }
     // A held direction moves once, waits REPEAT_DELAY, then steps every
     // REPEAT_RATE: steadier than the keyboard's own repeat, which differs per
@@ -592,6 +676,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         }else if(screen==='select'){
             if(action==='ok')confirmPick();else if(action==='back')goBack();else moveCursor(action);
         }else if(screen==='stage'){
+            if(guest()){if(action==='back')goBack();return;}
             const before=stageIndex,wasTime=timeFocus;
             if(timeFocus){
                 // The time row under the cards: left / right change it, up goes back.
@@ -606,6 +691,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
                 if(action==='down'){if(stageIndex+STAGE_COLUMNS<stages.length)stageIndex+=STAGE_COLUMNS;else timeFocus=true;}
             }
             if(stageIndex!==before||timeFocus!==wasTime)sfx('move');
+            if(stageIndex!==before)sendStage();
             if(action==='ok')start();else if(action==='back')goBack();else paintStage();
         }
     }
@@ -651,6 +737,17 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         show:()=>show('title'),
         // Back to the hexagon select in a given mode (victory screen's Character Select).
         select(modeId){pickMode(modeId);},
+        // Online versus: open the character select for a connected pair. `send`
+        // carries menu messages to the friend, whose replies come in through
+        // receive(); `leave` is Back with nothing picked.
+        online({side,send,leave}){
+            net={side,send,leave};choice=ONLINE_CHOICE;picks=[[],[]];
+            cursor=1;remoteCursor=1;stageIndex=0;timeIndex=Math.max(0,TIME_OPTIONS.indexOf(99));
+            clearTimeout(splashTimer);launching=null;
+            show('select');
+        },
+        receive,
+        offline(){net=null;},
         get screen(){return screen;},
         get picks(){return picks.map(side=>[...side]);},
     };

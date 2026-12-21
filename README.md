@@ -42,6 +42,12 @@ Navigate with **W/S** or the arrow keys. **Enter** confirms a selection. During 
 
 Guy uses **O** for his overhead. Every fighter has medium attacks; until they get their own drawings, they reuse the heavy attack's drawings on faster timing. Specials also have fighter-specific motion inputs.
 
+## Fight a friend online
+
+Both players open the [browser version](https://yamuva603.github.io/heroes-vs-legends-/) and choose **Online** on the title. One picks **Host a match** and sends the invite code over any chat app; the other picks **Join a match**, pastes it, and sends back the reply code, which the host pastes in. The two browsers then connect directly, with no game server. Both of you choose fighters on the usual select screen; the host picks the stage and time. Each player uses the Player 1 keys or the first controller.
+
+If the codes never connect, one of the networks is blocking direct links (some school and office networks do); try another network. Both players need the same version of the game, so reload the page if one of you sees a mismatch.
+
 ## Run the tests
 
 On Windows, double-click **`Test.cmd`** to open the browser suite. With the game server already running, use the **Tests** URL in its console. The page lists results and shows the final counts at the top.

@@ -149,7 +149,7 @@ test('the app runs matches through the flow and the arcade menu picks only playe
     const menu=readFileSync(new URL('../menu.mjs',import.meta.url),'utf8');
     const render=readFileSync(new URL('../core/render.mjs',import.meta.url),'utf8');
     assert.match(app,/flow=createMatchFlow\(matchProject,matchSettings\);\n\s+match=flow\.match;/);
-    assert.match(app,/if\(!flow\.step\(\.\.\.inputs\)\)/);
+    assert.match(app,/const stepped=flow\.step\(\.\.\.inputs\);[^]*?if\(!stepped\)\{/);
     assert.match(menu,/if\(choice\.id==='arcade'\)\{start\(\);return;\}/);
     assert.match(render,/drawRoundPips\(c,rounds,i,W(,state\.tick)?\)/);
 });

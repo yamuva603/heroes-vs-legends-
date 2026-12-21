@@ -3,7 +3,7 @@ import {comboRecipes} from './combo-recipes.mjs';
 import {createMatch, validate, fixedClock, animationFrame,allBoxes,targetRecovery,HZ} from './core/engine.mjs';
 import {assetCache, drawVisual, renderGame, visualPose,preloadFighter,signatureReadout} from './core/render.mjs';
 import {presentArena} from './core/arena-display.mjs';
-import {startSession, recordTick, replaySession, SESSION_LIMIT} from './core/diagnostics.mjs';
+import {startSession, recordTick, replaySession, simulationChecksum, SESSION_LIMIT} from './core/diagnostics.mjs';
 import {makeDemo} from './demo.mjs';
 import {assetReferences,auditAssets,mergePackageAssets,portablePackage,renameAsset,resolveAsset} from './core/assets.mjs';
 import {animationChecklist,animationRequirements,createFighterTemplate,qualityReport} from './core/content-tools.mjs';
@@ -12,6 +12,8 @@ import {createMenu} from './menu.mjs';
 import {restoreStageLighting} from './core/stage-painters.mjs';
 import {createMatchFlow,createMatchReplay,createArcadeRun,introCall} from './core/match-flow.mjs';
 import {createMatchScreens} from './match-screens.mjs';
+import {createOnlineLobby} from './online.mjs';
+import {createLockstep} from './core/lockstep.mjs';
 import {createMatchStats} from './core/match-stats.mjs';
 import {withMediumNormals} from './core/medium-normals.mjs';
 import {withPulseTuning} from './pulse-tuning.mjs';
@@ -276,6 +278,8 @@ function load(){
 }
 let project=load(), match, matchProject, paused=false, editing=false, previewPlaying=false, previewAge=0;
 let matchStarted=false, teamRosterSelections=null;
+// The live online match (online.mjs, core/lockstep.mjs), or null.
+let netplay=null;
 const embeddedAssets=offline?.art??{};
 const menuAsset=url=>resolveAsset(project,url,embeddedAssets);
 const loadTexture=assetCache();
@@ -369,7 +373,9 @@ window.addEventListener('pointerdown',()=>{try{latestAudio??=new AudioContext();
 window.addEventListener('keydown',()=>{try{latestAudio??=new AudioContext();void latestAudio.resume();}catch{}},{once:true});
 function keyCommand(code,side){
     const keys=keyBindings(side),action=Object.hasOwn(keys,code)?keys[code]:null;
-    if(action==='arcade-heavy'&&match?.state.fighters[side]?.spec.id!=='guy')return 'hp';
+    // Online, this keyboard's Player 1 keys drive whichever side this player fights on.
+    const fighter=match?.state.fighters[netplay&&side===0?netplay.side:side];
+    if(action==='arcade-heavy'&&fighter?.spec.id!=='guy')return 'hp';
     return action;
 }
 function keyboardSide(code){return keyCommand(code,0)?0:keyCommand(code,1)?1:-1;}
@@ -450,7 +456,7 @@ function setFighters(){
     for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
     applyPlayerOptions();
-    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onStudio:()=>tab(true),
+    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onStudio:()=>tab(true),
         options:{get:key=>key==='cpuLevel'?$('cpuLevel').value:key in playerOptions?playerOptions[key]:project.audio?.[key]??1,set:setPlayerOption}});
 }
 // Players pick from Tokyo Station and the three painted stages. Legacy
@@ -475,7 +481,110 @@ const UNTIMED_SECONDS=9999;
 const screenRoot=Object.assign(document.createElement('section'),{className:'menu result-root',hidden:true});
 $('intro').after(screenRoot);
 const screens=createMatchScreens({root:screenRoot,project:()=>project,asset:menuAsset});
+
+// ---- Online versus ----------------------------------------------------
+// The connect screen (online.mjs) links two browsers; then both get the usual
+// character and stage select (menu.mjs online()), and the match runs in
+// lockstep: each tick waits for both players' inputs (core/lockstep.mjs), so
+// both browsers step the same deterministic fight. Every second both sides
+// compare a checksum of the fight and stop if they ever differ.
+const onlineRoot=Object.assign(document.createElement('section'),{className:'menu result-root online-root',hidden:true});
+screenRoot.after(onlineRoot);
+const netBadge=Object.assign(document.createElement('div'),{className:'replay-badge net-badge',hidden:true});
+$('game').append(netBadge);
+const SUM_EVERY=60;
+// lobby: the connect screen. online: the live link {link,side,matches,delay,early}.
+let lobby=null,online=null;
+function openOnline(){
+    lobby??=createOnlineLobby({root:onlineRoot,project:()=>project,onConnected,onLeave:onlineLeft});
+    $('intro').hidden=true;
+    lobby.open();
+}
+function onConnected({link,side}){
+    online={link,side,matches:0,delay:3,early:[]};
+    link.on.sel=message=>{if(message.k==='go'&&message.d)online.delay=message.d;menu.receive(message);};
+    // Inputs and checksums carry the match number; ones for the next match
+    // can arrive before this browser has started it, so they wait in `early`.
+    link.on.in=message=>{
+        if(netplay&&message.n===netplay.number)netplay.lockstep.receive(message.f,message.i);
+        else if(online&&message.n>(netplay?.number??online.matches))online.early.push(message);
+    };
+    link.on.sum=message=>{if(netplay&&message.n===netplay.number)compareSums(message.f,message.s,1);};
+    showOnlineSelect();
+}
+function showOnlineSelect(){
+    endNetplay();stopWatchingQuietly();
+    screens.hide();matchStarted=false;paused=false;
+    $('game').hidden=true;$('studio').hidden=true;onlineRoot.hidden=true;$('intro').hidden=false;
+    const {link,side}=online;
+    menu.online({side,
+        send:message=>{
+            if(message.k==='go'){online.delay=lobby.delay();message={...message,d:online.delay};}
+            link.send({...message,t:'sel'});
+        },
+        leave:()=>showMenu()});
+}
+function startNetplay({ids,stageId,seconds}){
+    const {side,link}=online,number=++online.matches;
+    netplay={side,link,number,lockstep:createLockstep({side,delay:online.delay}),sums:[new Map(),new Map()],waiting:null};
+    for(const message of online.early.splice(0))if(message.n===number)netplay.lockstep.receive(message.f,message.i);
+    lastChoice={menu:'online'};arcade=null;cpuOverride=null;
+    matchSeconds=seconds;$('speed').value='1';
+    if(paused)togglePause();
+    clearInput();
+    launchMatch({mode:'versus',cpu:false,ids,teams:null,stageId});
+    keepTickingWhileHidden();
+}
+// The link closed: the friend left, the connection failed, or this player
+// left the connect screen (no reason).
+function onlineLeft(reason){
+    if(reason!=='closed'){showMenu();return;}
+    const wasOnline=!!online;
+    online=null;endNetplay();menu?.offline();
+    if(!wasOnline)return;
+    stopWatchingQuietly();
+    screens.hide();$('game').hidden=true;$('intro').hidden=true;matchStarted=false;paused=false;
+    lobby.dropped('Your friend left or the connection dropped.');
+}
+function endNetplay(){netplay=null;netBadge.hidden=true;keepTickingWhileHidden();}
+// What both browsers must agree on: the round, the tick and each fighter.
+function fightSum(){
+    const state=flow.match.state;
+    return simulationChecksum([flow.round,state.tick,state.fighters.map(a=>[a.x,a.y,a.life,a.meter,a.state,a.age,a.stun])]);
+}
+function compareSums(frame,sum,from){
+    if(!netplay)return;
+    const own=netplay.sums[0],theirs=netplay.sums[1];
+    (from===0?own:theirs).set(frame,sum);
+    if(!own.has(frame)||!theirs.has(frame))return;
+    const same=own.get(frame)===theirs.get(frame);
+    own.delete(frame);theirs.delete(frame);
+    if(same)return;
+    // Something differs between the two browsers: carrying on would show
+    // each player a different fight, so the link closes.
+    online=null;endNetplay();menu?.offline();
+    screens.hide();$('game').hidden=true;$('intro').hidden=true;matchStarted=false;
+    lobby.dropped('The two games went out of sync, so the match stopped. Both reload the page, then connect again.');
+}
+// One lockstep tick: the inputs for this frame from both players, or null
+// while the friend's input hasn't arrived yet.
+function netplayInputs(){
+    readInput(1); // Player 2's keys aren't used online.
+    const lock=netplay.lockstep;
+    if(lock.needsLocal()){
+        const out=lock.local(readInput(0));
+        if(out)netplay.link.send({t:'in',n:netplay.number,f:out.frame,i:out.input});
+    }
+    if(!lock.ready()){
+        netplay.waiting??=performance.now();
+        if(performance.now()-netplay.waiting>300){netBadge.textContent='WAITING FOR YOUR FRIEND…';netBadge.hidden=false;}
+        return null;
+    }
+    netplay.waiting=null;netBadge.hidden=true;
+    return lock.take();
+}
 function startFromMenu(choice){
+    if(choice.menu==='online'&&online){startNetplay(choice);return;}
     lastChoice=choice;arcade=null;cpuOverride=null;
     if(choice.seconds!==undefined)matchSeconds=choice.seconds;
     if(choice.menu==='arcade'){
@@ -549,9 +658,12 @@ function finishMatch(){
     const side=winner===null?0:winner;
     const result={winners,draw:winner===null,winnerSide:side,score:[...flow.wins],rounds:flow.results.map(entry=>({...entry})),stats:matchStats,backdrop,
         names:[0,1].map(i=>matchSettings.teams?.[i]??[matchSettings.ids[i]]),mirror:matchSettings.ids[0]===matchSettings.ids[1],
-        replay:matchTapes.some(tape=>tape?.length)};
+        replay:matchTapes.some(tape=>tape?.length),online:!!netplay};
     const tapes=matchTapes,tapeProject=matchProject,settings=structuredClone(matchSettings);
     const choose=pick=>{
+        // Online: back to the lobby to go again, or leave the link.
+        if(pick==='lobby'){if(online)showOnlineSelect();else showMenu();return;}
+        if(pick==='leave'){showMenu();return;}
         if(pick==='rematch'){screens.hide();reset();$('game').hidden=false;}
         else if(pick==='swap'){
             // Each side takes the other's fighter (or pair); who is the CPU stays the same.
@@ -579,6 +691,7 @@ function watchReplay(tapes,project,settings,onDone){
     watching={onDone};replayBadge.hidden=false;
     $('game').hidden=false;
 }
+function stopWatchingQuietly(){if(watching){watching=null;replayBadge.hidden=true;leaveReplay();}}
 function stopWatching(){
     if(!watching)return;
     const {onDone}=watching;watching=null;replayBadge.hidden=true;
@@ -607,6 +720,10 @@ function launchMatch({mode,cpu,ids,teams,stageId}){
     document.querySelectorAll('#game button').forEach(button=>button.blur());
 }
 function showMenu(){
+    // Leaving to the title ends any online link.
+    if(online){online=null;lobby?.leave(true);}
+    endNetplay();menu?.offline();
+    onlineRoot.hidden=true;
     stopRecording('Returned to the main menu.');
     leaveReplay();
     clearInput();
@@ -636,6 +753,9 @@ function reset(){
             infiniteHealth:$('health').checked,infiniteBoth:!practice&&$('bot1').checked&&$('bot2').checked,infiniteMeter:$('meter').checked,
             quickWake:$('quickWake').checked,...(trainingSpacing===undefined?{}:{spacing:trainingSpacing})}};
     if(!practice&&!trainingMode)matchSettings.seconds=matchSeconds??UNTIMED_SECONDS;
+    // Online both browsers must build the same fight, so this browser's
+    // training switches (infinite meter applies everywhere) stay out of it.
+    if(netplay)matchSettings.training={enabled:false};
     if(teamMode&&project.teamMode)Object.assign(matchSettings,{
         teamPlay:true,
         teams:teamRosterSelections??project.teamMode.rosters,
@@ -685,7 +805,8 @@ const trainingModes=['training','team-training','practice'];
 const pauseMenu=createPauseMenu({
     host:$('game'),
     canOpen:()=>matchStarted&&!editing&&!watching&&!$('game').hidden,
-    onOpen:()=>{if(!paused)togglePause();clearInput();},
+    // Online the fight can't stop for the other player, so the menu opens over it.
+    onOpen:()=>{if(!paused&&!netplay)togglePause();clearInput();},
     onClose:resume=>{if(resume&&paused)togglePause();clearInput();scanControllers(true);},
     onQuit:showMenu,
     onSelect:()=>{showMenu();menu.select(lastChoice.menu);},
@@ -698,7 +819,7 @@ const pauseMenu=createPauseMenu({
             const spec=active?.id===id?active:matchProject.characters.find(character=>character.id===id);
             return {side,id,spec,label:(isBotSide(side)?'CPU':'P'+(side+1))+' · '+(spec?.name??id)};
         })).filter(fighter=>fighter.spec);
-        return {training:trainingModes.includes($('mode').value),select:!arcade&&!!lastChoice?.menu&&lastChoice.menu!=='arcade',fighters,recipes:comboRecipes,
+        return {training:trainingModes.includes($('mode').value),select:!arcade&&!netplay&&!!lastChoice?.menu&&lastChoice.menu!=='arcade',fighters,recipes:comboRecipes,
             bindings:[keyBindings(0),keyBindings(1)],pad:playInput().controller?.[0]??defaultPad};
     },
 });
@@ -754,7 +875,8 @@ function advance(){
         }
         return;
     }
-    const inputs=[readInput(0),readInput(1)];
+    const inputs=netplay?netplayInputs():[readInput(0),readInput(1)];
+    if(!inputs)return;
     if(!isBotSide(0))rememberDisplayInput(inputs[0],0);
     if(recording)trace=[];
     // Round intro/outro ticks don't step the engine; inputs are ignored,
@@ -762,7 +884,10 @@ function advance(){
     if(flow.phase==='outro'&&inputs.some((input,side)=>!isBotSide(side)&&input.press.some(button=>!directions.includes(button)&&button!=='up')))flow.skip();
     // Each round's inputs are kept for the victory screen's Watch Replay.
     const taped=flow.rounds&&flow.phase==='fight'?structuredClone(inputs):null,tapedRound=flow.round;
-    if(!flow.step(...inputs)){
+    const netFrame=netplay?netplay.lockstep.frame-1:-1;
+    const stepped=flow.step(...inputs);
+    if(netplay&&netFrame%SUM_EVERY===0){const sum=fightSum();netplay.link.send({t:'sum',n:netplay.number,f:netFrame,s:sum});compareSums(netFrame,sum,0);}
+    if(!stepped){
         trace=null;
         if(flow.phase==='intro')countdownCue(flow.view());
         if(flow.match!==match)beginRound();
@@ -1336,6 +1461,7 @@ setFighters();setEditor();refreshRevisions();reset();
 let previous=performance.now();
 let perfStart=previous,perfFrames=0,perfTicks=0;
 function render(now){
+    lastFrame=performance.now();
     const elapsed=now-previous,dt=Math.min(.12,elapsed/1000);previous=now;
     if(editing)renderPreview(dt);
     // While a menu or result screen covers the fight, the hidden match
@@ -1410,4 +1536,21 @@ function render(now){
     requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
-window.hvl={get match(){return match;},get flow(){return flow;},get arcade(){return arcade;},get project(){return project;},get session(){return session;}};
+// A tab that gets no animation frames (hidden, minimised, or behind another
+// tab) would freeze an online match for both players. During one, a worker
+// timer (which browsers don't pause) steps the fight, without drawing,
+// whenever animation frames have stopped for a moment.
+let netTimer=null,lastFrame=0;
+function keepTickingWhileHidden(){
+    if(!netplay){netTimer?.terminate();netTimer=null;return;}
+    if(netTimer)return;
+    try{netTimer=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'})));}catch{return;}
+    netTimer.onmessage=()=>{
+        if(!netplay){keepTickingWhileHidden();return;}
+        const now=performance.now();
+        if(now-lastFrame<100)return;
+        const dt=Math.min(.12,(now-previous)/1000);previous=now;
+        if(!paused&&!$('game').hidden)clock(dt);
+    };
+}
+window.hvl={get netplay(){return netplay;},get match(){return match;},get flow(){return flow;},get arcade(){return arcade;},get project(){return project;},get session(){return session;}};

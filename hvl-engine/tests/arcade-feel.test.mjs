@@ -159,8 +159,8 @@ test('the title and every menu screen sit over Tidal Utopia, in a white-and-blue
 
 import {MENU_GROUPS,MENU_MODES} from '../menu.mjs';
 
-test('the title shows five mode bars down the left; Scrap Box and The Lab open their choices',()=>{
-    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Battle Tower','Scrap Box','The Lab','Options','Studio']);
+test('the title shows six mode bars down the left; Scrap Box and The Lab open their choices',()=>{
+    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Battle Tower','Scrap Box','Online','The Lab','Options','Studio']);
     // Arcade is called the Battle Tower on screen; its stages are floors.
     const screens=read('../match-screens.mjs');
     for(const text of ["'BATTLE TOWER'","'FLOOR '","'BATTLE TOWER · FLOOR '","'TOWER CLEARED'"])assert(screens.includes(text),text);
@@ -194,7 +194,7 @@ test('the pause menu offers Character Select in Training and Versus, not Arcade'
     assert.match(pause,/\.\.\.\(context\?\.select\?\[\{id:'select',label:'Character Select'\}\]:\[\]\),\n            \{id:'quit',label:'Quit to Main Menu'\}\];/);
     assert.match(pause,/else if\(item\.id==='select'\)\{close\(false\);onSelect\?\.\(\);\}/);
     assert.match(app,/onSelect:\(\)=>\{showMenu\(\);menu\.select\(lastChoice\.menu\);\},/);
-    assert.match(app,/select:!arcade&&!!lastChoice\?\.menu&&lastChoice\.menu!=='arcade',/);
+    assert.match(app,/select:!arcade&&!netplay&&!!lastChoice\?\.menu&&lastChoice\.menu!=='arcade',/);
 });
 
 test('Frozen Lake and Tidal Utopia are painted stages in blues and whites',()=>{

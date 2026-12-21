@@ -435,3 +435,22 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .result-victory .result-options>:last-child:nth-child(odd){grid-column:1/-1}
 .result-victory .result-options .menu-item{padding-block:8px}
 .result-victory .result-options .menu-item b{font-size:clamp(11px,1.05vw,16px);white-space:nowrap}
+/* Online versus lobby. */
+.online-root{min-height:100vh;background:radial-gradient(ellipse at 50% 30%,#1d5c9e,#0d2a52 70%)}
+.online-screen{display:grid;justify-items:center;align-content:center;gap:16px;min-height:100vh}
+.online-panel{display:grid;gap:10px;width:min(620px,94vw);padding:18px 20px;border-radius:14px;background:rgba(226,241,255,.92);
+  box-shadow:0 10px 40px rgba(4,20,48,.45),inset 0 1px 0 #fff;color:#0d2a52}
+.online-text{margin:0;font-size:14px;line-height:1.45;color:#24496f}
+.online-warn{color:#a3260f;font-weight:700}
+.online-step{margin:6px 0 0;font:italic 900 15px "Arial Black",Impact,sans-serif;text-transform:uppercase;color:#0d2a52}
+.online-code{width:100%;resize:vertical;font:12px ui-monospace,monospace;color:#0d2a52;background:#fff;border:2px solid #9cc7ee;border-radius:8px;padding:8px;word-break:break-all}
+.online-code:focus{outline:none;border-color:#3fa9f5}
+.menu .online-button{grid-template-columns:1fr;justify-items:center;text-align:center;padding:10px 18px}
+.menu .online-button:disabled{opacity:.5;cursor:default}
+.menu .online-go{background:linear-gradient(165deg,#fff3c4,#ffd23a)}
+.menu .online-back{opacity:.85}
+.online-status{min-height:1.3em;margin:0;text-align:center;font-weight:700;font-size:14px;color:#24496f}
+.online-status.good{color:#0b7a3a}.online-status.bad{color:#a3260f}
+/* Online stage select, friend's side: the host chooses, so the controls rest. */
+.menu-stage-guest .menu-fight,.menu-stage-guest .menu-time-arrow{visibility:hidden}
+.menu-stage-guest .menu-stage-card{cursor:default}
