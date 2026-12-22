@@ -43,23 +43,42 @@ export function validateCommands(commands,label) {
     }
 }
 
-export function compileCommands(character,universal) {
-    return [...(character.commands??[]),...(universal??defaultCommands)]
-        .sort((a,b)=>(b.priority??0)-(a.priority??0));
+// Input assist for specials and supers (the motion commands that start over
+// on their first direction, unlike dashes and super jumps): a longer window to
+// finish the motion, a longer buffer for the button, and long motions that may
+// skip a diagonal in the middle. The last direction and the direction held with
+// the button stay exact, so crouch-then-forward attacks never turn into specials.
+export const MOTION_ASSIST={extraWindow:12,minBuffer:14};
+export function assistCommand(command){
+    if(!command.motion||!command.resetOnStart||command.assist===false)return command;
+    return {...command,assist:true,window:(command.window??30)+MOTION_ASSIST.extraWindow,
+        buffer:Math.max(command.buffer??8,MOTION_ASSIST.minBuffer)};
 }
 
+export function compileCommands(character,universal) {
+    return [...(character.commands??[]),...(universal??defaultCommands)]
+        .sort((a,b)=>(b.priority??0)-(a.priority??0)).map(assistCommand);
+}
+
+const DIAGONALS=new Set(['1','3','7','9']);
 function matchesMotion(command,history,tick) {
     if(!command.motion)return true;
     let index=command.motion.length-1;
     const field=command.absolute?'absolute':'relative';
     let skipped=0;
     for(let i=history.length-1;i>=0&&tick-history[i].tick<=(command.window??30);i--){
-        if(history[i][field]===String(command.motion[index])){
+        const value=history[i][field];
+        while(command.assist&&index>0&&index<command.motion.length-1&&DIAGONALS.has(String(command.motion[index]))&&
+            value!==String(command.motion[index])&&value===String(command.motion[index-1]))index--;
+        if(value===String(command.motion[index])){
             if(--index<0)return true;
         }else if(++skipped>(command.leniency??Infinity))return false;
-        if(command.resetOnStart&&index>0&&history[i][field]===String(command.motion[0]))return false;
+        if(command.resetOnStart&&index>0&&value===String(command.motion[0]))return false;
     }
     return false;
+}
+function matchesDirection(command,input,facing){
+    return command.direction===undefined||directionCode(input,facing,command.absolute)===String(command.direction);
 }
 
 export function normalizeDirections(input,policy='legacy'){
@@ -119,7 +138,7 @@ export function advancedCommands(registry,actor,input,historyState,tick,changed,
         const edges=timeline.presses.filter(edge=>!command.consume||edge.tick>timeline.consumed);
         const held=trigger==='release'?released:timeline.held;
         const reasons=[
-            [command.direction!==undefined&&directionCode(input,actor.facing,command.absolute)!==String(command.direction),'direction'],
+            [!matchesDirection(command,input,actor.facing),'direction'],
             [command.state&&command.state!==actor.state,'state'],
             [!matchesMotion(command,actor.history,tick),'motion'],
             [command.charge&&!hasCharge(command,actor.history,tick),'charge'],
@@ -144,7 +163,7 @@ export function isAdvanced(command){
 export function matchCommands(registry,actor,input,button,tick) {
     return registry.filter(command=>!isAdvanced(command)&&command.buttons.includes(button)&&
         (command.anyButton||command.buttons.every(key=>input.press.includes(key)))&&
-        (command.direction===undefined||directionCode(input,actor.facing,command.absolute)===String(command.direction))&&
+        matchesDirection(command,input,actor.facing)&&
         (!command.state||command.state===actor.state)&&matchesMotion(command,actor.history,tick));
 }
 
