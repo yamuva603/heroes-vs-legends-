@@ -2,11 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {audiencePose} from '../core/render.mjs';
+import {lakeCrowd} from '../core/lake-lodge.mjs';
 import {createMatch,validate} from '../core/engine.mjs';
 import {assetReferences} from '../core/assets.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const stage=[project.stage,...project.stages].find(s=>s.id==='tokyo-station');
+
+test('Frozen Lake uses Tokyo cels for sheltering spectators and fleeing commuters',()=>{
+    for(let tick=0;tick<480;tick+=3){
+        const people=lakeCrowd(tick);
+        for(const p of people){
+            assert.ok(stage.audience.clips[p.clip][p.frame]);
+            if(p.clip==='walker')assert.equal(Math.sign(p.x)||p.facing,p.facing);
+            else assert.equal(Math.sign(p.x),-p.facing);
+        }
+    }
+    assert.ok(lakeCrowd(120).some(p=>p.clip==='fan'&&p.frame===1&&p.lean));
+    assert.deepEqual(lakeCrowd(120),lakeCrowd(120));
+});
 
 test('Tokyo extras walk, loop and react to nearby impact cues at different times',()=>{
     const walker=stage.audience.people.find(person=>person.speed>0);

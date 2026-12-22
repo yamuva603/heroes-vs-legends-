@@ -64,38 +64,37 @@ function blaze(c,x,y,w,h,t){
     }
 }
 
-const coats=['#9a3742','#116772','#524276','#bf6a31','#355997'];
-function bystander(c,x,y,i,t,panic){
-    const phase=i*2.31+t*.14,dir=x<0?-1:1;
-    const crouch=i%3===1?panic*13:0,hop=i%3===2?panic*9:0;
-    c.save();c.translate(x+dir*panic*6,y-hop);c.scale(dir,1);
-    const dark='#152139',skin=['#eabcd0','#9a5845','#ffbd88','#bd7954'][i%4];
-    const limb=(x1,y1,x2,y2,color,w)=>{
-        c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
-    };
-    const coat=coats[i%5];
-    for(const s of [-1,1]){
-        limb(s*5,-24+crouch*.5,s*10,0,dark,8);
-        rect(c,dark,s*10-5,-5,14,6);
+// Positions are relative to the lodge entrance. Use Tokyo's alarmed
+// expressions and defensive poses, leaving its cheering loop at the station.
+const witnesses=[
+    [-593,'worker',2],[-527,'fan',5],[-430,'fan',1],[-351,'worker',3],
+    [-256,'fan',0],[-194,'worker',6],[191,'fan',7],[253,'worker',0],
+    [343,'fan',2],[406,'worker',1],[497,'fan',3],[574,'worker',6],
+    [663,'fan',1],[754,'worker',4],[837,'fan',0],[919,'worker',3]
+];
+export function lakeCrowd(tick){
+    const people=witnesses.map(([x,clip,look],i)=>{
+        const direction=Math.sign(x),phase=i*37;
+        const elapsed=(tick+390-Math.floor(Math.abs(x)/28)-i%5)%480;
+        const danger=elapsed<94;
+        const recoil=danger?Math.min(1,elapsed/9,(94-elapsed)/45):0;
+        const flinch=(tick+phase)%153<34;
+        const frame=clip==='fan'?(danger||flinch?1:0):
+            danger?(elapsed<18?1:elapsed<59?3:1):flinch?1:0;
+        return {clip,look,frame,x:x+direction*recoil*12,y:4+(i%3)*4,
+            facing:-direction,scale:.62+(i%3)*.044,bob:Math.sin((tick+phase)/12)*1.4,
+            lean:direction*recoil*.115,alpha:1};
+    });
+    // Two streams of evacuees come out of the doorway, turn away from
+    // the building and run off the edge of the stage.
+    for(const [dir,delay,speed,look] of [[1,16,2.73,2],[-1,53,2.55,6],[1,231,2.84,5],[-1,301,2.9,1]]){
+        const age=(tick+390-delay+480)%480;
+        const distance=age*speed;
+        if(distance>(dir>0?1140:820))continue;
+        people.push({clip:'walker',look,frame:Math.floor(age/6)%4,x:dir*distance,y:19,
+            facing:dir,scale:.65,bob:-Math.abs(Math.sin(age*Math.PI/12))*3,lean:dir*.11,alpha:Math.min(1,age/12)});
     }
-    c.translate(0,crouch+Math.sin(phase)*1.5);
-    const arm=(s)=>{
-        const lift=panic*(15+7*Math.sin(phase+s))+9*Math.sin(phase+s*2);
-        const elbow=s*19,hand=s*(17+7*Math.cos(phase));
-        limb(s*6,-45,elbow,-45-lift*.42,coat,9);
-        limb(elbow,-45-lift*.42,hand,-57-lift,coat,8);
-        rect(c,'#ffdbb3',hand-4,-62-lift,8,8);
-    };
-    arm(-1);arm(1);
-    shape(c,dark,-12,-48,10,-48,15,-17,-15,-17);
-    shape(c,coat,-11,-47,9,-47,13,-22,-13,-22);
-    rect(c,'#e6aa61',-10,-45,4,22);rect(c,dark,-11,-66,22,20);
-    rect(c,skin,-10,-62,17,15);rect(c,'#fff4cd',-9,-59,5,4);
-    rect(c,'#321d33',-7,-54,6,4+panic*4);
-    rect(c,coat,-11,-69,22,8);rect(c,'#d7e4f4',-12,-65,24,5);
-    rect(c,'#ffe6b9',-3,-74,7,6);rect(c,'#f4bf64',-11,-49,23,5);
-    if(panic>.6)for(let j=-1;j<=1;j++)limb(-17,-58+j*5,-25,-58+j*10,'#ffe3b4',3);
-    c.restore();
+    return people;
 }
 
 export const alarmAt=t=>t>=90&&(t-90)%480===0;
@@ -119,9 +118,6 @@ export function lakePanic(c,v,data){
     for(let i=0;i<40;i++){
         const u=((t+i*37)%103)/103;
         rect(c,i%3?'#ff9a27':'#ffe7a8',37+i%7*13+u*66+Math.sin(i+u*8)*8,-134-u*167,3,4);
-    }
-    for(const [i,position] of [-352,-308,-253,-200,194,245,298,346,437,491,549].entries()){
-        bystander(c,position,12-i%3*6,i,t,Math.max(0,panic-i%3*.09));
     }
     c.restore();
     // Ice below the floor has a different vertical scale from the shore.
