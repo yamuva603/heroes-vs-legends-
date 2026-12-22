@@ -19,6 +19,7 @@ import {createMatchScreens} from './match-screens.mjs';
 import {createOnlineLobby} from './online.mjs';
 import {previewFight} from './core/prediction.mjs';
 import {openRanked,rankedLink} from './ranked.mjs';
+import {alarmAt,alarmVoices} from './core/lake-lodge.mjs';
 import {createTouchControls,isTouchScreen} from './touch.mjs';
 import {createLockstep,fightFingerprint} from './core/lockstep.mjs';
 import {replayRecord,replayFileName,packReplay,unpackReplay,REPLAY_EXTENSION} from './replay-file.mjs';
@@ -327,13 +328,19 @@ function playSoundCue(source,volume,maxVoices){
     void voice.play().catch(error=>{free();reportRuntime('audio',error.message);});
     return voice;
 }
+let stopLakeAlarm;
 function clearCrowd(){
+    stopLakeAlarm?.();stopLakeAlarm=null;
     if(crowdVoice){crowdVoice.pause();soundVoices.delete(crowdVoice);crowdVoice=null;}
     lastCrowdTick=-Infinity;
 }
 function sound(events){
     const audio=(replay?(replay.project??session.project):matchProject).audio??{};
     const stageState=(replay?.match??match).state;
+    if(stageState.stage.backdrop?.painter==='frozen-lake'&&alarmAt(stageState.tick)){
+        stopLakeAlarm?.();
+        stopLakeAlarm=alarmVoices(latestAudio,(audio.master??1)*(audio.effects??1));
+    }
     const crowd=stageState.stage.id==='tokyo-station'?null:stageState.stage.crowd;
     const activeCrowd=crowdVoice&&!crowdVoice.paused&&!crowdVoice.ended;
     if(crowd&&latestAudio?.state==='running'&&!activeCrowd&&stageState.tick-lastCrowdTick>=crowd.cooldown&&

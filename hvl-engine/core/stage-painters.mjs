@@ -13,6 +13,7 @@
 // sides, and a height that keeps the picture close to its true shape at the
 // usual zoom.
 export const PAINTED_HEIGHT=600;
+import {paintLodge,lakePanic} from './lake-lodge.mjs';
 
 // Older Studio saves have the painter but no lighting. Only fill missing
 // lighting settings on the original backdrop, preserving custom maps.
@@ -1010,7 +1011,7 @@ const frozen={
         };
         range(F-120,9,'#3d628f','#dde9f7',4);
         range(F-60,7,'#24466f','#c9daef',9);
-        // Far shore: snowy pines, a little shrine with a warm window.
+        // Far shore: snowy pines and a timber lodge.
         const pine=(x,base,h,dark,snow)=>{
             c.fillStyle=dark;c.fillRect(x-2,base-12,4,12);
             for(let t=0;t<4;t++){const y=base-12-t*h*.22,w=h*(.36-t*.07);
@@ -1021,10 +1022,7 @@ const frozen={
         c.fillStyle='#e8f1fb';c.beginPath();c.moveTo(0,shore+8);for(let x=0;x<=W;x+=30)c.lineTo(x,shore-Math.sin(x/70)*5-4);c.lineTo(W,F);c.lineTo(0,F);c.closePath();c.fill();
         for(let i=0;i<70;i++){const x=i*W/70+(rnd()-.5)*20,h=60+rnd()*70;if(x>W*.36&&x<W*.46)continue;pine(x,shore+4,h,i%3?'#14304f':'#1b3b5e','#eaf2fc');}
         const hut=[W*.41,shore];
-        c.fillStyle='#2a3e5c';c.fillRect(hut[0]-44,hut[1]-46,88,46);
-        c.fillStyle='#eef4fb';c.beginPath();c.moveTo(hut[0]-62,hut[1]-44);c.quadraticCurveTo(hut[0],hut[1]-86,hut[0]+62,hut[1]-44);c.lineTo(hut[0]+52,hut[1]-38);c.lineTo(hut[0]-52,hut[1]-38);c.closePath();c.fill();
-        c.fillStyle='#ffd99a';c.fillRect(hut[0]-12,hut[1]-30,24,16);
-        c.fillStyle='#2a3e5c';c.fillRect(hut[0]-1,hut[1]-30,2,16);
+        paintLodge(c,...hut);
         // The lake: clear blue ice from the far shore to the front edge.
         c.fillStyle=gradient(c,0,F-14,0,H,[[0,'#bcd6f0'],[.25,'#8fb6de'],[.7,'#5f8fc4'],[1,'#3a6aa3']]);
         c.fillRect(0,F-14,W,H-F+14);
@@ -1076,8 +1074,7 @@ const frozen={
             const cycle=t%720;
             if(cycle<36){const p=cycle/36,[x,y]=v.at(300+p*500,40+p*90);c.strokeStyle='rgba(255,255,255,'+(1-p).toFixed(2)+')';c.lineWidth=2*k;
                 c.beginPath();c.moveTo(x,y);c.lineTo(x-60*k,y-12*k);c.stroke();}
-            // Warm light from the shrine window and the stone lantern.
-            const [hx,hy]=v.at(data.hut[0],data.hut[1]-22);glow(c,hx,hy,60*k,'rgba(255,210,150,.6)',.45+.1*Math.sin(t*.05));
+            lakePanic(c,v,data);
             const [lx,ly]=v.at(data.lantern[0],data.lantern[1]-58);glow(c,lx,ly,55*k,'rgba(255,220,160,.7)',.5+.12*Math.sin(t*.09));
             // Glints across the ice.
             for(let i=0;i<14;i++){

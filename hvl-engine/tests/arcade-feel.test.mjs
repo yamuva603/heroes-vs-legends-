@@ -197,6 +197,24 @@ test('the pause menu offers Character Select in Training and Versus, not Arcade'
     assert.match(app,/select:!arcade&&!netplay&&!spectate&&!!lastChoice\?\.menu&&lastChoice\.menu!=='arcade',/);
 });
 
+import {alarmAt,alarmVoices,lakePanic} from '../core/lake-lodge.mjs';
+test('Frozen Lake fire and fleeing crowd animate together, with bounded audio cues',()=>{
+    assert.deepEqual(Array.from({length:1000},(_,i)=>i).filter(alarmAt),[90,570]);
+    assert.equal(alarmVoices({state:'running'},0),undefined);
+    const frame=tick=>{
+        let depth=0;
+        const marks=[];
+        const c={save(){depth++},restore(){depth--},translate(){},scale(){},beginPath(){},arc(){},
+            moveTo(){},lineTo(){},closePath(){},stroke(){},fill(){},
+            createRadialGradient:()=>({addColorStop(){}}),
+            fillRect(...r){assert.ok(r.every(Number.isFinite));marks.push(r);}};
+        lakePanic(c,{state:{tick},k:1,at:(x,y)=>[x,y]},{hut:[745,466],F:504});
+        assert.equal(depth,0);return marks;
+    };
+    assert.deepEqual(frame(90),frame(90));
+    assert.ok(JSON.stringify(frame(90))!==JSON.stringify(frame(210)));
+});
+
 test('Frozen Lake and Tidal Utopia are painted stages in blues and whites',()=>{
     for(const id of ['frozen-lake','tidal-utopia']){
         const stage=project.stages.find(item=>item.id===id);
