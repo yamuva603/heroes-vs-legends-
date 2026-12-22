@@ -9,7 +9,8 @@ export function signatureClip(spec,state,clip){
     if(sequences.has(clip))return sequences.get(clip);
     const source=spec.animations[poses[state]]?.frames;
     if(!source)return clip;
-    const keys=[...new Map(source.map(f=>[f.pose,f])).values()];
+    const keys=state==='smoke-veil'?['block','crouch','land','idle'].map(k=>spec.animations[k].frames[0]):
+        [...new Map(source.map(f=>[f.pose,f])).values()];
     const frames=clip.frames.slice(),first=frames.shift(),last=frames.pop();
     if(!last||keys.length<4||first.ticks<3||last.ticks<4)return clip;
     const n=Math.max(0,Math.ceil((8-clip.frames.length)/2));

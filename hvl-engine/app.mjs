@@ -462,9 +462,19 @@ function setFighters(){
     for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
     applyPlayerOptions();
-    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onStudio:()=>tab(true),
-        options:{get:key=>key==='cpuLevel'?$('cpuLevel').value:key in playerOptions?playerOptions[key]:
-            ['voices','music','alt','unlocked'].includes(key)?false:project.audio?.[key]??1,set:setPlayerOption}});
+    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onHelp:openHelp,onStudio:()=>tab(true),
+        options:{get:key=>key==='cpuLevel'?$('cpuLevel').value:key in playerOptions?playerOptions[key]:['voices','music','alt','unlocked'].includes(key)?false:project.audio?.[key]??1,set:setPlayerOption}});
+    openInviteLink();
+}
+// An invite link (...#join=K7Q2M) opens the game straight into joining that
+// room, once; the code then leaves the address bar.
+let inviteOpened=false;
+function openInviteLink(){
+    const invite=/^#join=([A-Za-z0-9]{5})$/.exec(location.hash);
+    if(!invite||inviteOpened)return;
+    inviteOpened=true;
+    window.history.replaceState(null,'',location.pathname+location.search);
+    openOnline();lobby.openJoin(invite[1].toUpperCase());
 }
 // Players pick from Tokyo Station and the three painted stages. Legacy
 // fighters stay hidden from every roster.
@@ -499,6 +509,19 @@ const onlineRoot=Object.assign(document.createElement('section'),{className:'men
 screenRoot.after(onlineRoot);
 const netBadge=Object.assign(document.createElement('div'),{className:'replay-badge net-badge',hidden:true});
 $('game').append(netBadge);
+// The round trip to the friend, in the corner of an online fight.
+const pingBadge=Object.assign(document.createElement('div'),{className:'ping-badge',hidden:true});
+$('game').append(pingBadge);
+function paintPing(){
+    const rtt=online?.rtt;
+    pingBadge.hidden=!netplay||rtt===undefined;
+    if(pingBadge.hidden)return;
+    pingBadge.textContent=Math.round(rtt)+' ms';
+    pingBadge.className='ping-badge '+(rtt<80?'good':rtt<160?'ok':'bad');
+    pingBadge.title=rtt<80?'Connection: great':rtt<160?'Connection: fine':'Connection: slow';
+}
+// Ends the live link's own timers; the link itself is closed by the caller.
+function dropOnline(){if(online)clearInterval(online.pinger);online=null;}
 const SUM_EVERY=60;
 // lobby: the connect screen. online: the live link {link,side,matches,delay,early}.
 let lobby=null,online=null;
@@ -508,7 +531,12 @@ function openOnline(){
     lobby.open();
 }
 function onConnected({link,side}){
-    online={link,side,matches:0,delay:3,early:[]};
+    online={link,side,matches:0,delay:3,early:[],last:null,after:null,rtt:undefined};
+    // A ping every two seconds keeps the corner badge current.
+    const lobbyPong=link.on.pong;
+    link.on.pong=message=>{lobbyPong?.(message);if(online){online.rtt=performance.now()-message.at;paintPing();}};
+    online.pinger=setInterval(()=>link.send({t:'ping',at:performance.now()}),2000);
+    link.on.again=message=>{if(online?.after&&message.n===online.after.n){online.after.theirs=message.want;settleAgain();}};
     link.on.sel=message=>{if(message.k==='go'&&message.d)online.delay=message.d;menu.receive(message);};
     // Inputs and checksums carry the match number; ones for the next match
     // can arrive before this browser has started it, so they wait in `early`.
@@ -533,6 +561,8 @@ function showOnlineSelect(){
 }
 function startNetplay({ids,stageId,seconds}){
     const {side,link}=online,number=++online.matches;
+    stopWatchingQuietly();
+    online.last={ids,stageId,seconds};online.after={n:number,mine:null,theirs:null};
     netplay={side,link,number,lockstep:createLockstep({side,delay:online.delay}),sums:[new Map(),new Map()],waiting:null};
     for(const message of online.early.splice(0))if(message.n===number)netplay.lockstep.receive(message.f,message.i);
     lastChoice={menu:'online'};arcade=null;cpuOverride=null;
@@ -540,20 +570,41 @@ function startNetplay({ids,stageId,seconds}){
     if(paused)togglePause();
     clearInput();
     launchMatch({mode:'versus',cpu:false,ids,teams:null,stageId});
+    paintPing();
     keepTickingWhileHidden();
 }
 // The link closed: the friend left, the connection failed, or this player
 // left the connect screen (no reason).
-function onlineLeft(reason){
+function onlineLeft(reason,here,why){
     if(reason!=='closed'){showMenu();return;}
     const wasOnline=!!online;
-    online=null;endNetplay();menu?.offline();
+    dropOnline();endNetplay();menu?.offline();
     if(!wasOnline)return;
     stopWatchingQuietly();
     screens.hide();$('game').hidden=true;$('intro').hidden=true;matchStarted=false;paused=false;
-    lobby.dropped('Your friend left or the connection dropped.');
+    // A drop (not a goodbye) reconnects through the same room code.
+    lobby.dropped('Your friend left or the connection dropped.',why);
 }
-function endNetplay(){stopSharing();netplay=null;netBadge.hidden=true;keepTickingWhileHidden();}
+// After an online match: both pick Rematch to go again at once with the same
+// fighters and stage; Back to Lobby on either side sends both to the select.
+function wantAgain(want){
+    const after=online?.after;if(!after)return;
+    after.mine=want;online.link.send({t:'again',n:after.n,want});
+    if(want==='lobby'){online.after=null;showOnlineSelect();return;}
+    settleAgain();
+}
+function settleAgain(){
+    const after=online?.after;if(!after)return;
+    if(after.mine==='rematch'&&after.theirs==='rematch'){online.after=null;startNetplay(online.last);return;}
+    if(after.theirs==='lobby'){
+        if(after.mine==='rematch'){online.after=null;showOnlineSelect();}
+        else screens.note('Your friend went back to the lobby.');
+        return;
+    }
+    if(after.mine==='rematch')screens.note('Waiting for your friend to pick Rematch…');
+    else if(after.theirs==='rematch')screens.note('Your friend wants a rematch!');
+}
+function endNetplay(){stopSharing();netplay=null;netBadge.hidden=true;pingBadge.hidden=true;keepTickingWhileHidden();}
 // What both browsers must agree on: the round, the tick and each fighter.
 function fightSum(){
     const state=flow.match.state;
@@ -569,7 +620,7 @@ function compareSums(frame,sum,from){
     if(same)return;
     // Something differs between the two browsers: carrying on would show
     // each player a different fight, so the link closes.
-    online=null;endNetplay();menu?.offline();
+    dropOnline();endNetplay();menu?.offline();
     screens.hide();$('game').hidden=true;$('intro').hidden=true;matchStarted=false;
     lobby.dropped('The two games went out of sync, so the match stopped. Both reload the page, then connect again.');
 }
@@ -588,9 +639,7 @@ function netplayInputs(){
         return null;
     }
     netplay.waiting=null;
-    const ping=lobby.ping?.();
-    netBadge.hidden=ping==null;
-    if(ping!=null)netBadge.textContent=Math.round(ping)+' ms · '+(ping<85?'GOOD':ping<160?'FAIR':'HIGH DELAY');
+    netBadge.hidden=true;
     return lock.take();
 }
 let run=null,trial=null;
@@ -711,7 +760,8 @@ function finishMatch(){
         replay:matchTapes.some(tape=>tape?.length),online:!!netplay};
     const tapes=matchTapes,tapeProject=matchProject,settings=structuredClone(matchSettings);
     const choose=pick=>{
-        // Online: back to the lobby to go again, or leave the link.
+        // Online: rematch or back to the lobby (both agree), or leave the link.
+        if(result.online&&online&&(pick==='rematch'||pick==='lobby')){wantAgain(pick);return;}
         if(pick==='lobby'){if(online)showOnlineSelect();else showMenu();return;}
         if(pick==='leave'){showMenu();return;}
         if(pick==='rematch'){screens.hide();reset();$('game').hidden=false;}
@@ -721,10 +771,10 @@ function finishMatch(){
             if(teamRosterSelections)teamRosterSelections=[teamRosterSelections[1],teamRosterSelections[0]];
             screens.hide();reset();$('game').hidden=false;
         }
-        else if(pick==='replay'){screens.hide();watchReplay(tapes,tapeProject,settings,()=>screens.victory(result,choose));}
+        else if(pick==='replay'){screens.hide();watchReplay(tapes,tapeProject,settings,()=>{screens.victory(result,choose);settleAgain();});}
         else{showMenu();if(pick==='select')menu.select(lastChoice?.menu??'versus');}
     };
-    screens.victory(result,choose);
+    screens.victory(result,choose);if(result.online)settleAgain();
 }
 // Watch Replay: every round of the finished match again from its recorded
 // inputs. Rounds are fresh, deterministic matches, so feeding the same
@@ -772,7 +822,7 @@ function launchMatch({mode,cpu,ids,teams,stageId}){
 function showMenu(){
     run=null;trial=null;
     // Leaving to the title ends any online link.
-    if(online){online=null;lobby?.leave(true);}
+    if(online){dropOnline();lobby?.leave(true);}
     endNetplay();menu?.offline();
     onlineRoot.hidden=true;
     stopRecording('Returned to the main menu.');
@@ -892,6 +942,22 @@ const pauseMenu=createPauseMenu({
             bindings:[keyBindings(0),keyBindings(1)],pad:playInput().controller?.[0]??defaultPad};
     },
 });
+// How to Play on the title: the pause panel's Move List (a tab per fighter)
+// and Controls, opened over the menu.
+let helpAsked=false;
+const helpMenu=createPauseMenu({
+    host:document.body,heading:'How to Play',
+    canOpen:()=>helpAsked,
+    itemsFor:()=>[{id:'moves',label:'Move List'},{id:'controls',label:'Controls'},{id:'resume',label:'Back'}],
+    onClose:()=>clearInput(),
+    getContext:()=>{
+        const tuned=withMediumNormals(withPulseTuning(project));
+        const fighters=playableRoster().map(id=>tuned.characters.find(character=>character.id===id)).filter(Boolean)
+            .map(spec=>({side:0,id:spec.id,spec,label:spec.name??spec.id}));
+        return {fighters,recipes:comboRecipes,bindings:[keyBindings(0),keyBindings(1)],pad:playInput().controller?.[0]??defaultPad};
+    },
+});
+function openHelp(){helpAsked=true;helpMenu.open();helpAsked=false;}
 function setupDrawer(open){
     $('game').classList.toggle('setup-open',open);
     document.activeElement?.blur?.();
@@ -1536,6 +1602,7 @@ let perfStart=previous,perfFrames=0,perfTicks=0;
 function render(now){
     lastFrame=performance.now();
     const elapsed=now-previous,dt=Math.min(.12,elapsed/1000);previous=now;
+    if(helpMenu.isOpen)helpMenu.poll(navigator.getGamepads?.());
     if(editing)renderPreview(dt);
     // While a menu or result screen covers the fight, the hidden match
     // neither runs nor draws: the menus get the whole frame to themselves.

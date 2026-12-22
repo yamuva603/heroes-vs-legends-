@@ -90,3 +90,23 @@ test('local online records rank by fighter wins and ignore unfinished matches',(
     assert.equal(second.total,0);
     assert.equal(recordOnline('guy','win',{}),false);
 });
+
+test('online rematch, reconnect and invite links stay wired up',async()=>{
+    const {readFileSync}=await import('node:fs');
+    const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
+    const online=read('online.mjs'),app=read('app.mjs'),relay=read('relay.mjs'),screens=read('match-screens.mjs');
+    // Both pick Rematch to go again; either picking the lobby takes both there.
+    assert.match(screens,/online\?\[\{id:'rematch',label:'Rematch'\},\{id:'lobby'/);
+    assert.match(app,/after\.mine==='rematch'&&after\.theirs==='rematch'\)\{online\.after=null;startNetplay\(online\.last\)/);
+    // A dropped link (not a goodbye) re-hosts or re-joins the same room code.
+    assert.match(relay,/export async function hostRoom\(offerCode,onAnswer,room=makeRoomCode\(\)\)/);
+    assert.match(online,/if\(was\.side===0\)startHost\(was\.code\);else joinRoomCode\(was\.code,6\);/);
+    assert.match(read('peer.mjs'),/finish\('bye'\)/);
+    assert.match(app,/lobby\.dropped\('Your friend left or the connection dropped\.',why\)/);
+    // The Host button must not hand its click event to startHost as a room.
+    assert.match(online,/button\('Host a match',\(\)=>startHost\(\)/);
+    // Invite links: #join=CODE opens straight into joining.
+    assert.match(online,/'#join='\+code/);
+    assert.match(app,/#join=\(\[A-Za-z0-9\]\{5\}\)/);
+    assert.match(app,/window\.history\.replaceState/);
+});

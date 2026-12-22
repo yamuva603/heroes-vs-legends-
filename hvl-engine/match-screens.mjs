@@ -3,6 +3,7 @@
 // Arcade loss and the Champion screen. DOM-only; app.mjs decides the flow.
 
 import {mirrorTexture} from './core/mirror-palette.mjs';
+import {drawWings} from './core/feather-wings.mjs';
 
 export function createMatchScreens({root,project,asset=url=>url}){
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
@@ -40,10 +41,14 @@ export function createMatchScreens({root,project,asset=url=>url}){
         const fighter=spec(id),c=canvas.getContext('2d');
         const clip=fighter?.animations?.victory??fighter?.animations?.idle,frames=clip?.frames??[];
         const total=frames.reduce((sum,f)=>sum+(f.ticks??6),0)||1,start=performance.now();
+        const salute=fighter?.animations?.[fighter.signature]?.frames?.[0];
+        if(salute)image(salute.image);
         const draw=()=>{
             if(!canvas.isConnected||root.hidden)return;
             let t=Math.floor((performance.now()-start)/1000*60)%total,current=frames[0];
             for(const f of frames){if(t<(f.ticks??6)){current=f;break;}t-=f.ticks??6;}
+            const elapsed=Math.floor((performance.now()-start)*.06);
+            if(salute&&!fighter.animations.victory&&elapsed<36&&image(salute.image))current=salute;
             let img=current&&image(current.image);
             c.clearRect(0,0,canvas.width,canvas.height);
             if(img){
@@ -57,6 +62,9 @@ export function createMatchScreens({root,project,asset=url=>url}){
                 const scale=Math.min(2.2,(canvas.height-24)/Math.max(1,(ay-oy)*ky));
                 c.save();c.imageSmoothingEnabled=fighter.smoothSprites!==false;
                 c.translate(canvas.width/2,canvas.height-8);if(side)c.scale(-1,1);
+                if(fighter.wings){
+                    c.save();c.scale(scale,scale);drawWings(c,fighter.wings,current,elapsed,image);c.restore();
+                }
                 c.drawImage(img,sx,sy,w,h,(ox-ax)*scale*kx,(oy-ay)*scale*ky,w*scale*kx,h*scale*ky);c.restore();
             }
             requestAnimationFrame(draw);
@@ -158,9 +166,15 @@ export function createMatchScreens({root,project,asset=url=>url}){
             }
             stageRow.append(poses,panel);screen.append(stageRow);
             const replayChoice=replay?[{id:'replay',label:'Watch Replay'}]:[];
-            open(screen,{pick,into:panel,choices:online?[{id:'lobby',label:'Back to Lobby'},...replayChoice,{id:'leave',label:'Leave Online'}]:[
+            open(screen,{pick,into:panel,choices:online?[{id:'rematch',label:'Rematch'},{id:'lobby',label:'Back to Lobby'},...replayChoice,{id:'leave',label:'Leave Online'}]:[
                 {id:'rematch',label:'Rematch'},{id:'swap',label:'Swap Fighters'},...replayChoice,
                 {id:'select',label:'Character Select'},{id:'menu',label:'Main Menu'}]});
+        },
+        // A line under the result choices (online: "waiting for your friend").
+        note(text){
+            let line=root.querySelector('.result-note');
+            if(!line){const list=root.querySelector('.result-options');if(!list)return;line=el('p','result-note');list.after(line);}
+            line.textContent=text;
         },
         // Arcade loss: retry the same opponent or give up.
         continue({player,rival,stage,total},pick){

@@ -213,8 +213,10 @@ export function gamepadList(padMap){
 const NAV={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',
     Enter:'ok',NumpadEnter:'ok',KeyU:'ok',Space:'ok',Escape:'back',Backspace:'back'};
 
+// `heading` and `itemsFor(context)` let the same panel serve as the title's
+// How to Play (Move List and Controls only).
 export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose,onQuit,onSelect,onShare,onTrainingSettings,onEscape,
-    doc=document,win=window}){
+    heading='Paused',itemsFor=null,doc=document,win=window}){
     const el=(tag,className,text)=>{const node=doc.createElement(tag);if(className)node.className=className;
         if(text!==undefined)node.textContent=text;return node;};
     // Input text with each run of arrows in a larger span, so motions read at a glance.
@@ -225,9 +227,9 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         return node;
     };
     const root=el('div','pause');root.hidden=true;
-    root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Paused');
+    root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',heading);
     const box=el('div','pause-box');
-    const title=el('h2','pause-title','Paused');
+    const title=el('h2','pause-title',heading);
     const list=el('div','pause-list');
     const view=el('section','pause-view');view.hidden=true;
     const viewTitle=el('h3','pause-view-title'),tabs=el('div','pause-tabs'),body=el('div','pause-body');
@@ -240,6 +242,7 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
     let isOpen=false,screen='main',index=0,tab=0,items=[],context=null;
     const fullscreenOn=()=>!!doc.fullscreenElement;
     function menuItems(){
+        if(itemsFor)return itemsFor(context);
         return [{id:'resume',label:'Resume'},{id:'moves',label:'Move List'},{id:'controls',label:'Controls'},
             {id:'fullscreen',label:'Fullscreen: '+(fullscreenOn()?'On':'Off')},
             ...(context?.training?[{id:'training',label:'Training settings'}]:[]),
@@ -263,7 +266,7 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         }));
     }
     function showMain(){
-        screen='main';title.textContent='Paused';list.hidden=false;view.hidden=true;
+        screen='main';title.textContent=heading;list.hidden=false;view.hidden=true;
         items=menuItems();index=Math.min(index,items.length-1);paintMain();
     }
     function paintTabs(){

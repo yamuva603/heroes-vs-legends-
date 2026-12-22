@@ -129,7 +129,7 @@ test('mirror matches recolour Player 2 but keep skin, blacks and whites',()=>{
     assert(!isMirror({fighters:[{spec:guy},{spec:astrid}]},1,{spec:astrid}));
     assert(isMirror({fighters:[{spec:guy},{spec:{id:'b-alter',alterOf:'guy'}}]},1,{spec:{id:'b-alter',alterOf:'guy'}}),'an alter form counts as its base fighter');
     assert(isMirror({teams:[{rosterIds:['astrid','guy']}],fighters:[{spec:astrid},{spec:guy}]},1,{spec:guy}),'team play checks the whole roster');
-    assert.match(render,/const look=isMirror\(state,side,a\)\?mirrorCache\(cache\):cache;/);
+    assert.match(render,/const look=\(alternate\?side===0:isMirror\(state,side,a\)\)\?mirrorCache\(cache\):cache;/);
 });
 
 test('the results screen shows the pose, the round score and both sides\' numbers',()=>{
@@ -159,8 +159,8 @@ test('the title and every menu screen sit over Tidal Utopia, in a white-and-blue
 
 import {MENU_GROUPS,MENU_MODES} from '../menu.mjs';
 
-test('the title shows six mode bars down the left; Scrap Box and The Lab open their choices',()=>{
-    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Battle Tower','Scrap Box','Online','The Lab','Options','Studio']);
+test('the title shows seven mode bars down the left; Scrap Box and The Lab open their choices',()=>{
+    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Battle Tower','Scrap Box','Online','The Lab','How to Play','Options','Studio']);
     // Arcade is called the Battle Tower on screen; its stages are floors.
     const screens=read('../match-screens.mjs');
     for(const text of ["'BATTLE TOWER'","'FLOOR '","'BATTLE TOWER · FLOOR '","'TOWER CLEARED'"])assert(screens.includes(text),text);

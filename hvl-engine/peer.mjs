@@ -33,19 +33,19 @@ function gathered(peer){
 function createLink(peer,channel){
     const link={on:{},onClose:null,closed:false,
         send(message){if(!link.closed&&channel.readyState==='open')channel.send(JSON.stringify(message));},
-        close(){if(link.closed)return;link.send({t:'bye'});finish();},
+        close(){if(link.closed)return;link.send({t:'bye'});finish('bye');},
     };
-    function finish(){
+    function finish(reason='drop'){
         if(link.closed)return;link.closed=true;
         try{channel.close();}catch{}try{peer.close();}catch{}
-        link.onClose?.();
+        link.onClose?.(reason);
     }
     channel.onmessage=event=>{
         let message;try{message=JSON.parse(event.data);}catch{return;}
-        if(message?.t==='bye'){finish();return;}
+        if(message?.t==='bye'){finish('bye');return;}
         link.on[message?.t]?.(message);
     };
-    channel.onclose=finish;
+    channel.onclose=()=>finish();
     peer.addEventListener('connectionstatechange',()=>{if(['failed','closed'].includes(peer.connectionState))finish();});
     return link;
 }

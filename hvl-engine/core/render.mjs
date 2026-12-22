@@ -1008,7 +1008,7 @@ export function renderGame(canvas, cache){
             const portrait=cache('assets/portraits/'+(a.spec.alterOf??a.spec.id)+'.png');
             if(!portrait)continue;
             c.save();c.globalAlpha=Math.min(1,(15-a.age)/5);
-            c.translate(side?W:0,teamHud?121:86);if(side)c.scale(-1,1);
+            c.translate(side?W:0,teamHud?143:86);if(side)c.scale(-1,1);
             c.beginPath();c.moveTo(0,0);c.lineTo(218,0);c.lineTo(169,68);c.lineTo(0,68);c.closePath();
             c.fillStyle='#111734';c.fill();c.strokeStyle='#ffe677';c.lineWidth=4;c.stroke();c.clip();
             c.drawImage(portrait,-a.age,-36,240,240);c.restore();

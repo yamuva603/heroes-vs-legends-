@@ -25,6 +25,7 @@ export const MENU_MODES=[
     {id:'online',label:'Online Versus',hint:'Fight a friend on another computer'},
     {id:'training',label:'Training',header:'The Lab',hint:'One fighter against a dummy',mode:'training'},
     {id:'team-training',label:'Team Training',header:'The Lab · Team',hint:'Practice tags and assists',mode:'team-training',team:true},
+    {id:'help',label:'How to Play',hint:'Every fighter\'s moves and the controls'},
     {id:'options',label:'Options',hint:'Sound, CPU and display'},
     {id:'studio',label:'Studio',hint:'Edit fighters, moves and stages'},
 ];
@@ -37,6 +38,7 @@ export const MENU_GROUPS=[
     {id:'versus',label:'Scrap Box',icon:'VS',hint:'Fight a friend or the CPU',modes:['versus','team','trio'],opponent:true},
     {id:'online',label:'Online',icon:'⚔',hint:'Fight a friend on another computer',modes:['online']},
     {id:'training',label:'The Lab',icon:'⚗',hint:'Practice solo or as a team',modes:['training','team-training','challenge']},
+    {id:'help',label:'How to Play',icon:'?',hint:'Moves and controls',modes:['help']},
     {id:'options',label:'Options',icon:'⚙',hint:'Sound, CPU and display',modes:['options']},
     {id:'studio',label:'Studio',icon:'✎',hint:'Edit the game',modes:['studio']},
 ];
@@ -56,7 +58,7 @@ export function hexLayout(count){
     return cells;
 }
 
-export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},onOnline=null,options=null,asset=url=>url}){
+export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},onOnline=null,onHelp=null,options=null,asset=url=>url}){
     const fighters=roster.map(id=>project.characters.find(character=>character.id===id)).filter(Boolean);
     const RANDOM={id:'random',name:'Random',color:'#d6b25a'};
     // Random sits in the centre cell; the fighters ring around it.
@@ -366,6 +368,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     function pickMode(id){
         title.classList.remove('awaiting');
         if(id==='online'){sfx('ok');onOnline?.();return;}
+        if(id==='help'){sfx('ok');onHelp?.();return;}
         net=null;
         choice=MENU_MODES.find(mode=>mode.id===id)??MENU_MODES[0];
         if(choice.id==='studio'){onStudio?.();return;}
@@ -727,8 +730,10 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         requestAnimationFrame(pollPads);
         const pads=[...(navigator.getGamepads?.()??[])].filter(Boolean);
         for(const pad of pads){
-            // Hidden menu: everything counts as held, so nothing fires on return.
-            const on=root.hidden?new Set(Object.values(PAD_BUTTONS)):padActions(pad);
+            // Hidden menu (or a panel such as How to Play over it): everything
+            // counts as held, so nothing fires on return.
+            const covered=root.hidden||!!document.querySelector('body>.pause:not([hidden])');
+            const on=covered?new Set(Object.values(PAD_BUTTONS)):padActions(pad);
             const fresh=padHeld.has(pad.index),held=padHeld.get(pad.index)??new Map();
             for(const action of on){
                 const since=held.get(action);
