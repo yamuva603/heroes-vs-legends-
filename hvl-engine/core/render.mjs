@@ -8,6 +8,7 @@ import {drawTrainingRig} from './training-rig.mjs';
 import {paintedBackdrop} from './stage-painters.mjs';
 
 import {audienceSheet,personLook} from './audience-looks.mjs';
+import {guestFrame} from './lake-guests.mjs';
 import {lakeCrowd} from './lake-lodge.mjs';
 import {introCall} from './match-flow.mjs';
 import {isMirror,mirrorCache} from './mirror-palette.mjs';
@@ -768,18 +769,14 @@ export function renderGame(canvas, cache){
             // Draw at the same resolution as Tokyo's audience. The low-res
             // snow and fire pass would erase facial features and coat seams.
             if(art&&backdrop.painter==='frozen-lake'&&!audience){
-                const source=[project.stage,...(project.stages??[])].find(s=>s?.id==='tokyo-station')?.audience;
-                const image=source&&cache(source.image);
-                if(image)for(const person of lakeCrowd(state.tick)){
-                    const frame=source.clips[person.clip]?.[person.frame];
-                    if(!frame)continue;
+                for(const person of lakeCrowd(state.tick)){
                     const [x,y]=stageView.at(art.data.hut[0]+person.x,art.data.hut[1]+person.y);
                     if(x< -65||x>W+65)continue;
-                    const sheet=audienceSheet(image,person.look);
+                    const sheet=guestFrame(person.look,person.action,person.frame);
                     c.save();c.globalAlpha=person.alpha;
                     c.fillStyle='#13284955';c.beginPath();c.ellipse(x,y,21*zoom,3*zoom,0,0,Math.PI*2);c.fill();
-                    c.translate(x,y+person.bob);c.rotate(person.lean);
-                    sprite(c,{...frame,image:source.image},0,0,person.facing,person.scale*zoom,()=>sheet);
+                    sprite(c,{anchor:[48,122],crop:[0,0,sheet.width,sheet.height]},x,y+person.bob,
+                        person.facing,person.scale*zoom,()=>sheet);
                     c.restore();
                 }
             }

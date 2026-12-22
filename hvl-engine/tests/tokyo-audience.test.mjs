@@ -9,16 +9,17 @@ import {assetReferences} from '../core/assets.mjs';
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const stage=[project.stage,...project.stages].find(s=>s.id==='tokyo-station');
 
-test('Frozen Lake uses Tokyo cels for sheltering spectators and fleeing commuters',()=>{
+test('Frozen Lake guests shelter, recoil and run away in eight-frame cycles',()=>{
     for(let tick=0;tick<480;tick+=3){
         const people=lakeCrowd(tick);
         for(const p of people){
-            assert.ok(stage.audience.clips[p.clip][p.frame]);
-            if(p.clip==='walker')assert.equal(Math.sign(p.x)||p.facing,p.facing);
+            assert.ok(['run','shield','duck','gasp'].includes(p.action));
+            assert.ok(Number.isInteger(p.frame)&&p.frame>=0&&p.frame<8);
+            if(p.action==='run')assert.equal(Math.sign(p.x)||p.facing,p.facing);
             else assert.equal(Math.sign(p.x),-p.facing);
         }
     }
-    assert.ok(lakeCrowd(120).some(p=>p.clip==='fan'&&p.frame===1&&p.lean));
+    assert.ok(lakeCrowd(120).some(p=>p.action==='duck'&&p.frame>=3));
     assert.deepEqual(lakeCrowd(120),lakeCrowd(120));
 });
 

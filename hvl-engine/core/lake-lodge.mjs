@@ -64,26 +64,18 @@ function blaze(c,x,y,w,h,t){
     }
 }
 
-// Positions are relative to the lodge entrance. Use Tokyo's alarmed
-// expressions and defensive poses, leaving its cheering loop at the station.
+// Lake guests shelter in place or bolt from the lodge when the roof flares.
 const witnesses=[
-    [-593,'worker',2],[-527,'fan',5],[-430,'fan',1],[-351,'worker',3],
-    [-256,'fan',0],[-194,'worker',6],[191,'fan',7],[253,'worker',0],
-    [343,'fan',2],[406,'worker',1],[497,'fan',3],[574,'worker',6],
-    [663,'fan',1],[754,'worker',4],[837,'fan',0],[919,'worker',3]
+    [-593,'shield',2],[-527,'gasp',5],[-430,'duck',1],[-351,'shield',3],
+    [-256,'gasp',0],[-194,'duck',6],[191,'shield',7],[253,'duck',0],
+    [343,'gasp',2],[406,'shield',1],[497,'duck',3],[574,'gasp',6],
+    [663,'shield',1],[754,'gasp',4],[837,'duck',0],[919,'shield',3]
 ];
 export function lakeCrowd(tick){
-    const people=witnesses.map(([x,clip,look],i)=>{
-        const direction=Math.sign(x),phase=i*37;
+    const people=witnesses.map(([x,action,look],i)=>{
         const elapsed=(tick+390-Math.floor(Math.abs(x)/28)-i%5)%480;
-        const danger=elapsed<94;
-        const recoil=danger?Math.min(1,elapsed/9,(94-elapsed)/45):0;
-        const flinch=(tick+phase)%153<34;
-        const frame=clip==='fan'?(danger||flinch?1:0):
-            danger?(elapsed<18?1:elapsed<59?3:1):flinch?1:0;
-        return {clip,look,frame,x:x+direction*recoil*12,y:4+(i%3)*4,
-            facing:-direction,scale:.62+(i%3)*.044,bob:Math.sin((tick+phase)/12)*1.4,
-            lean:direction*recoil*.115,alpha:1};
+        const frame=elapsed<56?Math.floor(elapsed/7):[0,1,2,1,0,7,6,7][Math.floor((tick+37*i)/9)%8];
+        return {action,look,frame,x,y:4+(i%3)*4,facing:-Math.sign(x),scale:.81+(i%3)*.045,bob:0,alpha:1};
     });
     // Two streams of evacuees come out of the doorway, turn away from
     // the building and run off the edge of the stage.
@@ -91,8 +83,8 @@ export function lakeCrowd(tick){
         const age=(tick+390-delay+480)%480;
         const distance=age*speed;
         if(distance>(dir>0?1140:820))continue;
-        people.push({clip:'walker',look,frame:Math.floor(age/6)%4,x:dir*distance,y:19,
-            facing:dir,scale:.65,bob:-Math.abs(Math.sin(age*Math.PI/12))*3,lean:dir*.11,alpha:Math.min(1,age/12)});
+        people.push({action:'run',look,frame:Math.floor(age/3)%8,x:dir*distance,y:19,
+            facing:dir,scale:.82,bob:-Math.abs(Math.sin(age*Math.PI/12))*3,alpha:Math.min(1,age/12)});
     }
     return people;
 }
