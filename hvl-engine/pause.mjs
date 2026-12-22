@@ -177,6 +177,37 @@ export function buildMoveList(fighter,{recipes=[],bindings=null}={}){
         routes:recipes.filter(route=>route.fighter===fighter.id).map(route=>({name:route.name,input:routeNotation(route,inputs),keys:routeKeys(route),meter:route.meter??0})),
     };
 }
+// ---- Command list look ----------------------------------------------------
+// An input like "↓↘→ + LP" as tokens the overlay draws as icons: direction
+// circles, arcade buttons coloured by strength, + and / between them.
+const BUTTON_STYLE={LP:'punch light',MP:'punch medium',HP:'punch heavy',LK:'kick light',MK:'kick medium',HK:'kick heavy',
+    SP:'special',SIG:'signature'};
+export function inputTokens(text){
+    const tokens=[];
+    for(const part of String(text??'').split(/(\s*\+\s*|\s*\/\s*|[↓↑←→↙↘↖↗])/)){
+        if(!part||!part.trim())continue;
+        const word=part.trim();
+        if(/^[↓↑←→↙↘↖↗]$/.test(word))tokens.push({type:'direction',value:word});
+        else if(word==='+')tokens.push({type:'plus'});
+        else if(word==='/')tokens.push({type:'or'});
+        else if(/^[A-Z]{2,9}$/.test(word))tokens.push({type:'button',value:word,style:BUTTON_STYLE[word]??'other'});
+        else tokens.push({type:'text',value:word});
+    }
+    return tokens;
+}
+// The usual fighting-game name for the motion an input starts with.
+const MOTION_NAMES={'↓↘→':'Quarter-circle forward','↓↙←':'Quarter-circle back','→↓↘':'Dragon punch motion',
+    '←↓↙':'Reverse dragon punch motion','←↙↓↘→':'Half-circle forward','→↘↓↙←':'Half-circle back',
+    '→↓':'Forward, down','←↓':'Back, down','↓↓':'Down, down','→→':'Tap forward twice','←←':'Tap back twice',
+    '↓↑':'Down, then up','↓→':'Down, forward','↓←':'Down, back'};
+export function motionName(text){
+    const arrows=/^[↓↑←→↙↘↖↗]+/.exec(String(text??''))?.[0]??'';
+    return MOTION_NAMES[arrows]??'';
+}
+// What each section is called on screen (the builder's titles stay short).
+export const SECTION_NAMES={Specials:'Special Moves',Signature:'Signature Super','Command normals':'Command Attacks',
+    Normals:'Normal Attacks',Throws:'Throws',Movement:'Movement'};
+
 // [{action,label,keys:[...]}] for one side's keyboard bindings.
 export function controlsList(bindings){
     const byAction=new Map();
@@ -288,36 +319,67 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         node.append(row(head,true),...rows.map(cells=>row(cells,false,arrowColumn)));
         return node;
     }
+    // An input drawn as icons (see inputTokens); `where` (Air, Alter form) leads as a tag.
+    function inputIcons(text,where=''){
+        const line=el('div','ml-input');
+        if(where)line.append(el('span','ml-where',where));
+        for(const token of inputTokens(text)){
+            if(token.type==='direction')line.append(el('span','ml-dir',token.value));
+            else if(token.type==='plus')line.append(el('span','ml-plus','+'));
+            else if(token.type==='or')line.append(el('span','ml-or','or'));
+            else if(token.type==='button')line.append(el('span','ml-btn '+token.style,token.value));
+            else line.append(el('span','ml-text',token.value));
+        }
+        return line;
+    }
     function paintMoves(){
         const fighter=context.fighters[tab];
         if(!fighter){body.replaceChildren(el('p','','No fighter selected.'));return;}
         const moveList=buildMoveList(fighter.spec,{recipes:context.recipes,bindings:context.bindings?.[fighter.side]});
-        // The panel title already says Move List and the tabs name the fighter.
-        viewTitle.textContent=context.fighters.length<2?fighter.label:'';
-        const legend=el('p','pause-note','Inputs are shown facing right: → is toward the opponent, ← is away. '+
-            'Keys are '+(fighter.side?'Player 2':'Player 1')+"'s.");
-        const parts=[legend];
+        // The tabs name the fighter; the header shows who this list is for.
+        viewTitle.textContent='';
+        const header=el('div','ml-header');
+        const face=el('img','ml-face');face.alt='';face.src='assets/portraits/'+fighter.spec.id+'.png';
+        face.onerror=()=>{face.hidden=true;};
+        const named=el('div','ml-named');
+        named.append(el('div','ml-name',fighter.label??moveList.name),el('div','ml-sub','Command List · '+(fighter.side?'Player 2':'Player 1')+' keys'));
+        header.append(face,named);
+        const legend=el('p','pause-note ml-legend','Inputs are shown facing right: → is toward the opponent, ← is away.');
+        const parts=[header,legend];
         for(const section of moveList.sections){
-            const chart=table(['Move','Input','Keys'],section.entries.map(entry=>
-                [entry.name,(entry.where?entry.where+' ':'')+entry.input,entry.keys]),true);
-            section.entries.forEach((entry,index)=>{
+            const block=el('section','ml-section');
+            block.append(el('h4','ml-banner',SECTION_NAMES[section.title]??section.title));
+            for(const entry of section.entries){
                 const move=fighter.spec.moves[entry.id];
-                if(!move?.technique)return;
-                const note=move.technique+(move.cooldown?' Cooldown '+(move.cooldown/60).toFixed(1)+'s.':'');
-                chart.rows[index+1].cells[0].append(el('div','pause-note',note));
-            });
-            parts.push(el('h4','',section.title),chart);
+                const row=el('div','ml-row'),left=el('div','ml-left'),right=el('div','ml-right');
+                left.append(el('div','ml-move',entry.name));
+                if(move?.technique)left.append(el('div','ml-note',move.technique+(move.cooldown?' Cooldown '+(move.cooldown/60).toFixed(1)+'s.':'')));
+                right.append(inputIcons(entry.input,entry.where));
+                const caption=[motionName(entry.input),entry.keys].filter(Boolean).join(' · ');
+                if(caption)right.append(el('div','ml-caption',caption));
+                row.append(left,right);block.append(row);
+            }
+            parts.push(block);
         }
         if(moveList.routes.length){
-            parts.push(el('h4','','Combo routes'));
-            const routes=el('ol','pause-routes');
-            for(const route of moveList.routes){
-                const item=el('li');
-                item.append(el('b','',route.name+(route.meter?' ('+route.meter+' meter)':'')),withArrows(el('span'),route.input));
-                if(route.keys)item.append(el('small','',route.keys));
-                routes.append(item);
-            }
-            parts.push(routes);
+            const block=el('section','ml-section');
+            block.append(el('h4','ml-banner','Combos'));
+            moveList.routes.forEach((route,index)=>{
+                const row=el('div','ml-combo'),top=el('div','ml-combo-top');
+                top.append(el('span','ml-combo-no',String(index+1)),el('span','ml-move',route.name));
+                if(route.meter)top.append(el('span','ml-meter',route.meter+' meter'));
+                row.append(top);
+                const steps=el('div','ml-steps');
+                route.input.split(' › ').forEach((step,i)=>{
+                    if(i)steps.append(el('span','ml-next','›'));
+                    const air=/^Air /.test(step);
+                    steps.append(inputIcons(step.replace(/^Air /,''),air?'Air':''));
+                });
+                row.append(steps);
+                if(route.keys)row.append(el('div','ml-caption',route.keys));
+                block.append(row);
+            });
+            parts.push(block);
         }
         body.replaceChildren(...parts);
     }

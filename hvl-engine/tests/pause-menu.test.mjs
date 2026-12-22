@@ -161,3 +161,17 @@ test('Overload displays the actual Redline Finish meter budget',()=>{
     assert.equal(finish.meter,50);
     assert.equal(list.routes.find(route=>route.name==='Ash Trail').meter,0);
 });
+
+test('move list inputs become icons with the familiar motion name',async()=>{
+    const {inputTokens,motionName,SECTION_NAMES}=await import('../pause.mjs');
+    assert.deepEqual(inputTokens('↓↘→ + LP').map(token=>token.type),['direction','direction','direction','plus','button']);
+    assert.equal(inputTokens('↓↘→ + LP').at(-1).style,'punch light');
+    assert.equal(inputTokens('← + HK').at(-1).style,'kick heavy');
+    assert.equal(inputTokens('THROW')[0].style,'other');
+    assert.deepEqual(inputTokens('↓↘→ + any punch or kick').at(-1),{type:'text',value:'any punch or kick'});
+    assert.deepEqual(inputTokens('↙/↘ + SP').map(token=>token.type),['direction','or','direction','plus','button']);
+    assert.equal(motionName('↓↘→ + LP'),'Quarter-circle forward');
+    assert.equal(motionName('→↓↘ + HP'),'Dragon punch motion');
+    assert.equal(motionName('LP'),'');
+    assert.equal(SECTION_NAMES.Specials,'Special Moves');
+});
