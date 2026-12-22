@@ -99,7 +99,7 @@ test('online rematch, reconnect and invite links stay wired up',async()=>{
     assert.match(screens,/online\?\[\{id:'rematch',label:'Rematch'\},\{id:'lobby'/);
     assert.match(app,/after\.mine==='rematch'&&after\.theirs==='rematch'\)\{online\.after=null;startNetplay\(online\.last\)/);
     // A dropped link (not a goodbye) re-hosts or re-joins the same room code.
-    assert.match(relay,/export async function hostRoom\(offerCode,onAnswer,room=makeRoomCode\(\)\)/);
+    assert.match(relay,/export async function hostRoom\(offerCode,onAnswer,room=makeRoomCode\(\),channel=''\)/);
     assert.match(online,/if\(was\.side===0\)startHost\(was\.code\);else joinRoomCode\(was\.code,6\);/);
     assert.match(read('peer.mjs'),/finish\('bye'\)/);
     assert.match(app,/lobby\.dropped\('Your friend left or the connection dropped\.',why\)/);
@@ -109,4 +109,35 @@ test('online rematch, reconnect and invite links stay wired up',async()=>{
     assert.match(online,/'#join='\+code/);
     assert.match(app,/#join=\(\[A-Za-z0-9\]\{5\}\)/);
     assert.match(app,/window\.history\.replaceState/);
+});
+
+test('loading: a boot screen until the menu is ready, and the VS splash waits for the fighters',async()=>{
+    const {readFileSync}=await import('node:fs');
+    const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
+    const app=read('app.mjs'),menu=read('menu.mjs'),html=read('index.html'),render=read('core/render.mjs');
+    assert.match(html,/<div id="boot" class="boot"/);
+    assert.match(app,/document\.getElementById\('boot'\)\?\.remove\(\);/);
+    assert.match(render,/return \[\.\.\.assets\];/);
+    assert.match(app,/warming\.push\(\.\.\.preloadFighter\(spec,cache\)\?\?\[\]\)/);
+    assert.match(app,/loaded:warmProgress/);
+    assert.match(menu,/if\(share<1&&performance\.now\(\)-launchWait<20000\)/);
+});
+
+test('spectators knock on the room\'s watch channel and replay the host\'s inputs',async()=>{
+    const {readFileSync}=await import('node:fs');
+    const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
+    const online=read('online.mjs'),app=read('app.mjs'),relay=read('relay.mjs'),screens=read('match-screens.mjs');
+    assert.match(relay,/export async function hostRoom\(offerCode,onAnswer,room=makeRoomCode\(\),channel=''\)/);
+    assert.match(relay,/TOPIC\+room\+'\/'\+channel\+'join'/);
+    assert.match(online,/\},code,'w'\);/);
+    assert.match(online,/\},15000,'w'\);/);
+    assert.match(online,/if\(side===0&&code\)openWatchers\(code\);/);
+    // The host logs every confirmed frame and sends it on in small batches.
+    assert.match(app,/if\(netplay\.side===0\)\{netplay\.log\.push\(structuredClone\(inputs\)\);if\(netplay\.log\.length-netplay\.sent>=4\)flushWatchers\(\);\}/);
+    assert.match(app,/function finishMatch\(\)\{\n    const winner=flow\.winner;\n    flushWatchers\(\);/);
+    // A late spectator gets every frame so far and catches up.
+    assert.match(app,/live\.send\(\{t:'w-in',n:netplay\.number,from:0,frames:netplay\.log\}\)/);
+    assert.match(app,/spectate\?\.queue\.length>20/);
+    assert.match(app,/const inputs=netplay\?netplayInputs\(\):spectate\?spectateInputs\(\):\[readInput\(0\),readInput\(1\)\];/);
+    assert.match(screens,/choices:spectator\?\[\{id:'leave',label:'Stop Watching'\}\]/);
 });

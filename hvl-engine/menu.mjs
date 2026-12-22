@@ -25,6 +25,7 @@ export const MENU_MODES=[
     {id:'online',label:'Online Versus',hint:'Fight a friend on another computer'},
     {id:'training',label:'Training',header:'The Lab',hint:'One fighter against a dummy',mode:'training'},
     {id:'team-training',label:'Team Training',header:'The Lab · Team',hint:'Practice tags and assists',mode:'team-training',team:true},
+    {id:'replay',label:'Watch a Replay',hint:'Play back a saved replay file'},
     {id:'help',label:'How to Play',hint:'Every fighter\'s moves and the controls'},
     {id:'options',label:'Options',hint:'Sound, CPU and display'},
     {id:'studio',label:'Studio',hint:'Edit fighters, moves and stages'},
@@ -32,12 +33,12 @@ export const MENU_MODES=[
 // The title screen's tiles. A group with more than one mode opens a list of
 // them; Versus also lets Player 2 be a person or the CPU.
 // Icons for the choices inside Scrap Box and The Lab.
-const SUB_ICONS={versus:'VS',team:'2v2',training:'1P','team-training':'2v2'};
+const SUB_ICONS={versus:'VS',team:'2v2',training:'1P','team-training':'2v2',replay:'▶'};
 export const MENU_GROUPS=[
     {id:'arcade',label:'Battle Tower',icon:'♜',hint:'Climb it floor by floor',modes:['arcade','survival','tournament','boss']},
     {id:'versus',label:'Scrap Box',icon:'VS',hint:'Fight a friend or the CPU',modes:['versus','team','trio'],opponent:true},
     {id:'online',label:'Online',icon:'⚔',hint:'Fight a friend on another computer',modes:['online']},
-    {id:'training',label:'The Lab',icon:'⚗',hint:'Practice solo or as a team',modes:['training','team-training','challenge']},
+    {id:'training',label:'The Lab',icon:'⚗',hint:'Practice solo or as a team',modes:['training','team-training','challenge','replay']},
     {id:'help',label:'How to Play',icon:'?',hint:'Moves and controls',modes:['help']},
     {id:'options',label:'Options',icon:'⚙',hint:'Sound, CPU and display',modes:['options']},
     {id:'studio',label:'Studio',icon:'✎',hint:'Edit the game',modes:['studio']},
@@ -58,7 +59,7 @@ export function hexLayout(count){
     return cells;
 }
 
-export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},onOnline=null,onHelp=null,options=null,asset=url=>url}){
+export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},onOnline=null,onHelp=null,onReplayFile=null,loaded=()=>1,options=null,asset=url=>url}){
     const fighters=roster.map(id=>project.characters.find(character=>character.id===id)).filter(Boolean);
     const RANDOM={id:'random',name:'Random',color:'#d6b25a'};
     // Random sits in the centre cell; the fighters ring around it.
@@ -369,6 +370,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         title.classList.remove('awaiting');
         if(id==='online'){sfx('ok');onOnline?.();return;}
         if(id==='help'){sfx('ok');onHelp?.();return;}
+        if(id==='replay'){sfx('ok');onReplayFile?.();return;}
         net=null;
         choice=MENU_MODES.find(mode=>mode.id===id)??MENU_MODES[0];
         if(choice.id==='studio'){onStudio?.();return;}
@@ -458,8 +460,21 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             clearTimeout(splashTimer);splashTimer=setTimeout(launch,1500);
         }
     }
+    // The VS splash holds until both fighters' pictures have arrived (up to
+    // 20 s), with a bar once it runs past its usual moment.
+    let launchWait=null;
     function launch(){
         clearTimeout(splashTimer);
+        if(launching){
+            const share=Math.max(0,Math.min(1,loaded()));
+            launchWait??=performance.now();
+            if(share<1&&performance.now()-launchWait<20000){
+                const bar=splash.querySelector('.menu-splash-load');
+                if(bar){bar.hidden=false;bar.style.setProperty('--done',share.toFixed(3));bar.querySelector('span').textContent='LOADING FIGHTERS '+Math.floor(share*100)+'%';}
+                splashTimer=setTimeout(launch,100);return;
+            }
+        }
+        launchWait=null;
         const picked=launching;launching=null;
         if(picked)onStart(picked);
     }
@@ -488,8 +503,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             team.append(el('b','menu-splash-name',picks[side].map(id=>spec(id)?.name??id).join(' + ')),el('small','',sideLabel(side)));
             return team;
         });
-        splash.replaceChildren(sidesView[0],el('span','menu-splash-vs','VS'),sidesView[1],el('p','menu-splash-stage',stageName),el('div','menu-splash-flash'));
+        splash.replaceChildren(sidesView[0],el('span','menu-splash-vs','VS'),sidesView[1],el('p','menu-splash-stage',stageName),el('div','menu-splash-flash'),loadBar());
     }
+    function loadBar(){const bar=el('div','menu-splash-load');bar.hidden=true;bar.append(el('span','','LOADING FIGHTERS'));return bar;}
     const spec=id=>fighters.find(fighter=>fighter.id===id);
     function sideLabel(side){
         if(net)return 'P'+(side+1)+(side===net.side?' · YOU':' · FRIEND');

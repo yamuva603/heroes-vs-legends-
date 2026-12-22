@@ -13,7 +13,8 @@
 //   both close the brokers once the direct link opens
 //
 // Only the room code is shared; anyone who has it can knock, and the host
-// takes the first friend only.
+// takes the first friend only. Spectators knock on the same room under the
+// 'w' channel (<room>/wjoin and so on), and the host takes each in turn.
 
 export const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
 const TOPIC='mythsmayhem/v1/';
@@ -108,42 +109,42 @@ const parse=message=>{try{return JSON.parse(message);}catch{return null;}};
 
 // The host's side. offerCode is the invite code from hostOffer(); onAnswer
 // gets the friend's reply code once. Returns {code, close}.
-export async function hostRoom(offerCode,onAnswer,room=makeRoomCode()){
+export async function hostRoom(offerCode,onAnswer,room=makeRoomCode(),channel=''){
     let guest=null,answered=false;
     const relay=await openRelay((topic,message)=>{
         const value=parse(message);if(!value?.g)return;
-        if(topic===TOPIC+room+'/join'){
+        if(topic===TOPIC+room+'/'+channel+'join'){
             guest??=value.g;
-            if(value.g===guest&&!answered)relay.publish(TOPIC+room+'/offer',JSON.stringify({g:guest,code:offerCode}));
-        }else if(topic===TOPIC+room+'/answer'&&value.g===guest&&!answered&&typeof value.code==='string'){
+            if(value.g===guest&&!answered)relay.publish(TOPIC+room+'/'+channel+'offer',JSON.stringify({g:guest,code:offerCode}));
+        }else if(topic===TOPIC+room+'/'+channel+'answer'&&value.g===guest&&!answered&&typeof value.code==='string'){
             answered=true;onAnswer(value.code);
         }
     });
-    relay.subscribe(TOPIC+room+'/join');relay.subscribe(TOPIC+room+'/answer');
+    relay.subscribe(TOPIC+room+'/'+channel+'join');relay.subscribe(TOPIC+room+'/'+channel+'answer');
     return {code:room,close:()=>relay.close()};
 }
 
 // The friend's side: knocks until the host's invite arrives (or `wait` ms
 // pass), then sends the reply that makeReply(invite) gives back.
-export async function joinRoom(room,makeReply,wait=15000,signal){
+export async function joinRoom(room,makeReply,wait=15000,channel='',signal){
     const me=Math.random().toString(36).slice(2,12);
     let knock=null,timer=null,done=false;
     let finish;const result=new Promise((resolve,reject)=>{finish={resolve,reject};});
     const relay=await openRelay(async(topic,message)=>{
         const value=parse(message);
-        if(done||topic!==TOPIC+room+'/offer'||value?.g!==me||typeof value.code!=='string')return;
+        if(done||topic!==TOPIC+room+'/'+channel+'offer'||value?.g!==me||typeof value.code!=='string')return;
         done=true;clearInterval(knock);clearTimeout(timer);
         try{
             const reply=await makeReply(value.code);
             // Sent twice, a moment apart, in case the first is lost.
-            const send=()=>relay.publish(TOPIC+room+'/answer',JSON.stringify({g:me,code:reply}));
+            const send=()=>relay.publish(TOPIC+room+'/'+channel+'answer',JSON.stringify({g:me,code:reply}));
             send();setTimeout(send,1500);
             finish.resolve();
         }catch(error){finish.reject(error);}
     });
     if(signal?.aborted){relay.close();throw Error('cancelled');}
-    relay.subscribe(TOPIC+room+'/offer');
-    const send=()=>relay.publish(TOPIC+room+'/join',JSON.stringify({g:me}));
+    relay.subscribe(TOPIC+room+'/'+channel+'offer');
+    const send=()=>relay.publish(TOPIC+room+'/'+channel+'join',JSON.stringify({g:me}));
     const first=setTimeout(send,300);knock=setInterval(send,1500);
     const cancel=()=>{done=true;clearTimeout(first);clearTimeout(timer);clearInterval(knock);finish.reject(Error('cancelled'));};
     signal?.addEventListener('abort',cancel,{once:true});

@@ -169,7 +169,7 @@ test('the title shows seven mode bars down the left; Scrap Box and The Lab open 
     const byId=id=>MENU_GROUPS.find(group=>group.id===id);
     assert.deepEqual(byId('versus').modes,['versus','team','trio']);
     assert.equal(byId('versus').opponent,true,'Versus can be against a person or the CPU');
-    assert.deepEqual(byId('training').modes,['training','team-training','challenge']);
+    assert.deepEqual(byId('training').modes,['training','team-training','challenge','replay']);
     // Every mode is reachable, and the CPU versions match their person versions.
     const reachable=new Set(MENU_GROUPS.flatMap(group=>group.modes));
     for(const mode of MENU_MODES)assert(reachable.has(mode.id)||['versus-cpu','team-cpu','trio-cpu'].includes(mode.id),mode.id);
@@ -194,7 +194,7 @@ test('the pause menu offers Character Select in Training and Versus, not Arcade'
     assert.match(pause,/\.\.\.\(context\?\.select\?\[\{id:'select',label:'Character Select'\}\]:\[\]\),\n            \{id:'quit',label:'Quit to Main Menu'\}\];/);
     assert.match(pause,/else if\(item\.id==='select'\)\{close\(false\);onSelect\?\.\(\);\}/);
     assert.match(app,/onSelect:\(\)=>\{showMenu\(\);menu\.select\(lastChoice\.menu\);\},/);
-    assert.match(app,/select:!arcade&&!netplay&&!!lastChoice\?\.menu&&lastChoice\.menu!=='arcade',/);
+    assert.match(app,/select:!arcade&&!netplay&&!spectate&&!!lastChoice\?\.menu&&lastChoice\.menu!=='arcade',/);
 });
 
 test('Frozen Lake and Tidal Utopia are painted stages in blues and whites',()=>{

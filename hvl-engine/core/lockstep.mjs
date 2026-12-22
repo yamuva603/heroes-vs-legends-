@@ -65,7 +65,8 @@ export function delayForRoundTrip(ms,hz=60){
 export function fightFingerprint(project){
     const {audio,...rest}=project??{};
     let hash=2166136261;
-    const json=JSON.stringify(rest);
+    // Rules implemented in code also invalidate older peers and replay files.
+    const json='arcade-impact-1/'+JSON.stringify(rest);
     for(let index=0;index<json.length;index++)hash=Math.imul(hash^json.charCodeAt(index),16777619);
     return (hash>>>0).toString(16).padStart(8,'0');
 }
