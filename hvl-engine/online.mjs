@@ -17,7 +17,7 @@ import {hostOffer,joinOffer} from './peer.mjs';
 import {watchMatch} from './spectator.mjs';
 import {onlineRecords} from './leaderboard.mjs';
 export {hostOffer,joinOffer};
-export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=null,onWatching=null}){
+export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=null,onWatching=null,onRanked}){
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
     const button=(label,onclick,className='')=>{const node=el('button','menu-item online-button '+className);node.append(el('b','',label));node.onclick=onclick;return node;};
     let link=null,pending=null,room=null,lastRoom=null,side=0,step='start',message='',messageKind='',rtts=[];
@@ -98,6 +98,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
             panel.append(el('p','online-text','One of you hosts and gets a room code. Send it to your friend; they join with it, and you\'re in.'),
                 button('Host a match',()=>startHost(),'online-go'),button('Join a match',startJoin),
                 button('Quick Match',()=>{step='public';status('');paint();}),
+                button('Ranked arena',onRanked),
                 button('Watch a match',()=>{stopPending();step='watch';status('');paint();}),button('Watch video share',watchMatch));
             if(messageKind==='bad'&&lastMode)panel.append(button('Retry '+lastMode,retry));
             const records=el('button','online-link','My online record · This device');
@@ -369,7 +370,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
     }
     // Esc steps back: out of any connect step to the start, out of the start to the title.
     window.addEventListener('keydown',event=>{
-        if(root.hidden||event.code!=='Escape'||event.target?.closest?.('textarea,dialog'))return;
+        if(root.hidden||event.code!=='Escape'||event.target?.closest?.('textarea,dialog')||document.querySelector('.league[open]'))return;
         event.preventDefault();event.stopImmediatePropagation();
         if(step==='start')leave();else cancel();
     },true);

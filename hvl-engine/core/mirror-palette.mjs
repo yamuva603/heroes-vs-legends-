@@ -42,7 +42,7 @@ export function mirrorTexture(image){
 const wrapped=new WeakMap();
 export function mirrorCache(cache){
     let lookup=wrapped.get(cache);
-    if(!lookup){lookup=url=>mirrorTexture(cache(url));wrapped.set(cache,lookup);}
+    if(!lookup){lookup=url=>mirrorTexture(cache(url));lookup.mirror=true;wrapped.set(cache,lookup);}
     return lookup;
 }
 

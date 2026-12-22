@@ -416,6 +416,15 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .menu .menu-option.active .menu-option-value{color:#b0620a}
 .menu .menu-option-back{grid-template-columns:1fr}
 .menu-options .menu-help{margin:0}
+.league{width:min(460px,92vw);box-sizing:border-box;max-height:90vh;overflow:auto;padding:24px;color:#eff7ff;background:#101a31;border:2px solid #78e6ff;border-radius:12px;font:600 15px/1.45 system-ui}
+.league::backdrop{background:#040d22d9}
+.league h2{font:italic 950 28px system-ui;text-transform:uppercase;color:#ffe47d;margin:0 0 16px}
+.league select,.league input{display:block;box-sizing:border-box;width:100%;margin:4px 0 12px;background:#061026;color:white;border:1px solid #5088a3;padding:10px}
+.league div{display:flex;gap:8px;flex-wrap:wrap}
+.league button{background:#63deff;color:#07142b;font-weight:900;border:none;border-radius:5px;padding:10px;cursor:pointer}
+.league button:disabled{opacity:.45}
+.league [role=status]{color:#ffe47d}
+.league li{padding:4px;border-bottom:1px solid #364365}
 .menu .menu-option.active small{color:#2a5d94}
 /* Victory screen: one chip per round, coloured by who took it. */
 .result-rounds{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}

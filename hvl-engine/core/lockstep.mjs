@@ -7,33 +7,37 @@
 // step the match flow in exactly the same order.
 export const EMPTY_INPUT=Object.freeze({press:[],held:[],release:[]});
 
-export function createLockstep({side,delay=3}){
+export function createLockstep({side,delay=3,rollback=0}){
     if(side!==0&&side!==1)throw Error('Lockstep side must be 0 or 1');
+    if(!Number.isInteger(rollback)||rollback<0||rollback>12)throw Error('Invalid rollback window');
+    if(rollback)delay=0;
     const inputs=[new Map(),new Map()];
     // Nobody has pressed anything before the match, so the first `delay`
     // frames are empty on both sides.
     for(let frame=0;frame<delay;frame++){inputs[0].set(frame,EMPTY_INPUT);inputs[1].set(frame,EMPTY_INPUT);}
-    let frame=0,lastRemote=EMPTY_INPUT;
+    let frame=0,next=0,lastRemote=EMPTY_INPUT;
     return {
         side,delay,
         get frame(){return frame;},
         // True while this side's input for frame+delay has not been taken yet:
         // read the controls only then, so presses made during a stall wait
         // for the next free frame instead of being dropped.
-        needsLocal(){return !inputs[side].has(frame+delay);},
+        get pending(){return rollback?next-frame:0;},
+        needsLocal(){return rollback?next-frame<rollback:!inputs[side].has(frame+delay);},
         // Schedules the local input; returns the message to send the other peer.
         local(input){
-            const at=frame+delay;
+            if(!this.needsLocal())return null;
+            const at=rollback?next++:frame+delay;
             if(inputs[side].has(at))return null;
             const copy=structuredClone(input);
             inputs[side].set(at,copy);
             return {frame:at,input:copy};
         },
-        receive(at,input){if(at>=frame&&!inputs[1-side].has(at))inputs[1-side].set(at,input);},
-        preview(limit=4){
+        receive(at,input){if(Number.isSafeInteger(at)&&at>=frame&&at<frame+240&&!inputs[1-side].has(at))inputs[1-side].set(at,input);},
+        preview(limit=rollback||4){
             const pairs=[];
             let remote=lastRemote;
-            for(let at=frame;at<frame+Math.min(limit,delay+1);at++){
+            for(let at=frame;at<frame+Math.min(limit,rollback||delay+1);at++){
                 const local=inputs[side].get(at);
                 if(!local)break;
                 remote=inputs[1-side].get(at)??{...remote,press:[],release:[]};
@@ -66,7 +70,7 @@ export function fightFingerprint(project){
     const {audio,...rest}=project??{};
     let hash=2166136261;
     // Rules implemented in code also invalidate older peers and replay files.
-    const json='arcade-impact-1/'+JSON.stringify(rest);
+    const json='rollback-2/'+JSON.stringify(rest);
     for(let index=0;index<json.length;index++)hash=Math.imul(hash^json.charCodeAt(index),16777619);
     return (hash>>>0).toString(16).padStart(8,'0');
 }

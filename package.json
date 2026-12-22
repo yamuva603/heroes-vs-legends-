@@ -4,6 +4,8 @@
   "engines": { "node": ">=22.3" },
   "scripts": {
     "start": "node hvl-engine/preview.mjs",
+    "ranked": "node ranked/server.mjs",
+    "test-ranked": "node --test ranked/league.test.mjs",
     "test": "cd hvl-engine && node validate-project.mjs && node --test \"tests/*.test.mjs\"",
     "build": "node hvl-engine/pack-offline.mjs HVL-Play.html"
   }

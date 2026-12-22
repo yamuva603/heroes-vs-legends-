@@ -26,6 +26,7 @@ test('Valkyrie wings attach to every stance, attack and reaction, including both
     for(const facing of [-1,1]){
         const calls=[],scales=[];
         const ctx={save(){},restore(){},translate(){},rotate(){},scale(x){scales.push(x)},
+            fillRect(...coords){assert.ok(coords.every(Number.isFinite));},
             drawImage(image){calls.push(image)}};
         drawVisual(ctx,spec,'idle',0,facing,100,200,1,url=>url);
         assert.deepEqual(calls,[spec.wings.image,spec.wings.image,spec.animations.idle.frames[0].image]);

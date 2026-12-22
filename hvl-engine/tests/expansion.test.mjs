@@ -8,6 +8,24 @@ import {impact,rebound,movementOptions} from '../core/impact.mjs';
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const roster=Object.keys(stories);
 import {signatureClip} from '../core/showtime.mjs';
+import {drawAccent} from '../core/costume.mjs';
+test('All layered signature cels draw distinct art without displacing body contacts',()=>{
+    for(const f of project.characters){
+        const clip=f.animations[f.signature],layered=signatureClip(f,f.signature,clip);
+        const track=c=>c.frames.flatMap(frame=>Array(frame.ticks).fill([frame.image,frame.crop,frame.anchor,frame.offset]));
+        assert.deepEqual(track(layered),track(clip));
+        for(const alternate of [false,true]){
+            const art=new Set();
+            for(const frame of layered.frames){
+                const marks=[];
+                drawAccent({fillRect(...args){marks.push([this.fillStyle,...args]);}},f,f.signature,0,frame,alternate);
+                assert.ok(marks.length&&marks.every(row=>row.slice(1).every(Number.isFinite)),f.id);
+                art.add(JSON.stringify(marks));
+            }
+            assert.equal(art.size,layered.frames.length,f.id);
+        }
+    }
+});
 test('All eight signature sequences preserve the original fight duration',()=>{
     for(const f of Object.values(project.characters)){
         const old=f.animations[f.signature],clip=signatureClip(f,f.signature,old);

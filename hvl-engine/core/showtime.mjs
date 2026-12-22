@@ -1,24 +1,23 @@
-// Borrow anticipation and release cels from the same fighter. Keep every
-// original contact tick and duration, including one-tick transformation cues.
-const poses={'smoke-veil':'mist-reply','pulse-beam':'flux-guard','violet-rush':'petal-step',
-    ascension:'halo-lift','twin-fang-rush':'rotor-fang','alter-awakening':'palm-break',
-    redline:'flash-cut','kings-fall':'crown-break'};
+// Separately drawn costume and power layers move on their own exposure
+// sheets. A split may never move an existing body pose off its gameplay tick.
+const exposures={
+    'smoke-veil':[2,3,3,2], 'pulse-beam':[3,3,2,2], 'violet-rush':[1,2,3,1,3],
+    ascension:[2,2,1,3], 'twin-fang-rush':[3,3,4], 'alter-awakening':[1,1,1,2,1,2,2],
+    redline:[1,2,1,1,1,1,1,2,2], 'kings-fall':[1,1,2,1,1,1,1,2,2]
+};
 const sequences=new WeakMap();
 export function signatureClip(spec,state,clip){
-    if(state!==spec.signature||!poses[state]||spec.techniqueArtVersion!==1||clip!==spec.animations[state]||!clip)return clip;
+    const counts=exposures[state];
+    if(state!==spec.signature||!counts||spec.techniqueArtVersion!==1||clip!==spec.animations[state]||!clip)return clip;
     if(sequences.has(clip))return sequences.get(clip);
-    const source=spec.animations[poses[state]]?.frames;
-    if(!source)return clip;
-    const keys=state==='smoke-veil'?['block','crouch','land','idle'].map(k=>spec.animations[k].frames[0]):
-        [...new Map(source.map(f=>[f.pose,f])).values()];
-    const frames=clip.frames.slice(),first=frames.shift(),last=frames.pop();
-    if(!last||keys.length<4||first.ticks<3||last.ticks<4)return clip;
-    const n=Math.max(0,Math.ceil((8-clip.frames.length)/2));
-    const lead=n>0?keys.slice(0,n):[],tail=n>0?keys.slice(-n):[];
-    const before=Math.min(3,Math.floor((first.ticks-1)/Math.max(1,n)));
-    const after=Math.min(3,Math.floor((last.ticks-1)/Math.max(1,n)));
-    const result={...clip,frames:[...lead.map(f=>({...f,ticks:before})),{...first,ticks:first.ticks-before*lead.length},
-        ...frames,{...last,ticks:last.ticks-after*tail.length},...tail.map(f=>({...f,ticks:after}))]};
+    if(counts.length!==clip.frames.length||clip.frames.some((f,i)=>f.ticks<counts[i]))return clip;
+    const frames=[];
+    clip.frames.forEach((frame,i)=>{
+        const n=counts[i];
+        for(let j=0;j<n;j++)frames.push({...frame,exposure:frames.length,
+            ticks:Math.floor((j+1)*frame.ticks/n)-Math.floor(j*frame.ticks/n)});
+    });
+    const result={...clip,frames};
     sequences.set(clip,result);return result;
 }
 

@@ -1,5 +1,6 @@
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {traitReadout} from './fighter-traits.mjs';
+import {drawAbility} from './ability-effects.mjs';
 import {alterImage} from './alter-form.mjs';
 import {drawWings} from './feather-wings.mjs';
 import {createFx} from './fx.mjs';
@@ -10,6 +11,7 @@ import {audienceSheet,personLook} from './audience-looks.mjs';
 import {introCall} from './match-flow.mjs';
 import {isMirror,mirrorCache} from './mirror-palette.mjs';
 import {signatureClip} from './showtime.mjs';
+import {drawAccent} from './costume.mjs';
 
 export function assetCache(request=()=>new Image()) {
     const images=new Map(),failures=new Map();
@@ -116,6 +118,12 @@ export function drawVisual(ctx,spec,state,age,facing,x,y,zoom,cache,view=visualP
     // authored per-cel correction before the common fighter scale so feet and
     // silhouette height stay stable across attacks, jumps, and reactions.
     const scale=view.scale.map((s,index)=>s*zoom*(index===0?(frame?.scaleX??1):(frame?.scaleY??1)));
+    if(frame&&spec.techniqueArtVersion===1){
+        ctx.save();ctx.translate(x+dx*facing*zoom,y+dy*zoom);
+        ctx.scale(view.facing*view.scale[0]*zoom,view.scale[1]*zoom);
+        drawAccent(ctx,spec,state,age,frame,cache!==undefined&&cache.mirror===true);
+        ctx.restore();
+    }
     sprite(ctx,frame,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites!==false);
     for(const layer of frame?.layers??[])sprite(ctx,layer,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites!==false);
 }
@@ -815,6 +823,7 @@ export function renderGame(canvas, cache){
                 }
                 c.imageSmoothingEnabled=smoothing;
             }
+            if(!a.reaction&&a.spec.techniqueArtVersion===1)drawAbility(c,a,x,y,zoom);
             const move=a.spec.moves[a.state],trail=move?.swingTrail;
             const trailStart=trail?.start??move?.startup;
             if(trail&&a.age>trailStart&&a.age<=move.startup+move.active){

@@ -1,8 +1,8 @@
 import {createMatch} from './engine.mjs';
 
-// Never rewind the authoritative timeline or fire speculative game events.
-// Rebuild the short presentation timeline from the last agreed frame. A
-// late remote input automatically replaces the assumed held direction.
+// The confirmed engine itself is the rollback checkpoint. Restore all
+// mutable combat data and replay the bounded unconfirmed input journal.
+// This engine has no observer. Only confirmed frames publish side effects.
 export function previewFight(project,settings){
     const shadow=createMatch(project,settings);
     return (state,pairs)=>{
@@ -11,14 +11,14 @@ export function previewFight(project,settings){
         const actors=fighters.map(({spec,baseSpec,...actor})=>({
             ...structuredClone(actor),spec,...(baseSpec?{baseSpec}:{})
         }));
+        for(const key of Object.keys(shadow.state))delete shadow.state[key];
         Object.assign(shadow.state,structuredClone(dynamic),{stage,fighters:actors});
         for(const pair of pairs){
-            shadow.step(...pair);
-            if(shadow.state.phase!=='fight')return state;
+            shadow.step(...structuredClone(pair));
+            if(shadow.state.phase!=='fight')break;
         }
-        // Cosmetic prediction only. Wait for confirmation before changing
-        // health, score, timer, sparks, audio or announcing a knockout.
-        return {...state,fighters:actors.map((f,i)=>({...state.fighters[i],
-            x:f.x,y:f.y,facing:f.facing,age:f.age,state:f.state,reaction:f.reaction,spec:f.spec}))};
+        // Simulate health, stun, meter, projectiles, freeze, movement and
+        // the timer together. A predicted KO cannot advance the round.
+        return {...shadow.state,events:state.events,phase:state.phase,winner:state.winner};
     };
 }

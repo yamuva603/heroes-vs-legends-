@@ -18,6 +18,7 @@ import {createMatchFlow,createMatchReplay,createArcadeRun,introCall} from './cor
 import {createMatchScreens} from './match-screens.mjs';
 import {createOnlineLobby} from './online.mjs';
 import {previewFight} from './core/prediction.mjs';
+import {openRanked,rankedLink} from './ranked.mjs';
 import {createTouchControls,isTouchScreen} from './touch.mjs';
 import {createLockstep,fightFingerprint} from './core/lockstep.mjs';
 import {replayRecord,replayFileName,packReplay,unpackReplay,REPLAY_EXTENSION} from './replay-file.mjs';
@@ -525,6 +526,7 @@ function paintPing(){
 }
 // Ends the live link's own timers; the link itself is closed by the caller.
 function dropOnline(){
+    if(online?.link.ranked)online.link.close();
     if(online){clearInterval(online.pinger);for(const watcher of online.watchers)watcher.close();}
     online=null;
 }
@@ -592,9 +594,20 @@ const SUM_EVERY=60;
 // lobby: the connect screen. online: the live link {link,side,matches,delay,early}.
 let lobby=null,online=null;
 function openOnline(){
-    lobby??=createOnlineLobby({root:onlineRoot,project:()=>project,onConnected,onLeave:onlineLeft,onWatcher:addWatcher,onWatching:startWatching});
+    lobby??=createOnlineLobby({root:onlineRoot,project:()=>project,onConnected,onLeave:onlineLeft,onWatcher:addWatcher,onWatching:startWatching,
+        onRanked:()=>openRanked(defaults,startRanked)});
     $('intro').hidden=true;
     lobby.open();
+}
+function startRanked(url,token,joined){
+    const link=rankedLink(url,token,joined,{
+        receive:(frame,input)=>netplay?.lockstep.receive(frame,input),
+        ping:ms=>{if(online?.link===link){online.rtt=ms;paintPing();}},
+        end:text=>{if(online?.link===link){showMenu();$('intro').hidden=true;screens.card('Ranked arena',text,showMenu);}}
+    });
+    online={link,side:joined.side,matches:0,early:[],watchers:[]};
+    onlineRoot.hidden=true;
+    startNetplay(joined.settings);
 }
 function onConnected({link,side}){
     online={link,side,matches:0,delay:3,early:[],last:null,after:null,rtt:undefined,watchers:[]};
@@ -630,7 +643,7 @@ function startNetplay({ids,stageId,seconds}){
     const {side,link}=online,number=++online.matches;
     stopWatchingQuietly();
     online.last={ids,stageId,seconds};online.after={n:number,mine:null,theirs:null};
-    netplay={side,link,number,lockstep:createLockstep({side,delay:online.delay}),sums:[new Map(),new Map()],waiting:null,log:[],sent:0};
+    netplay={side,link,number,lockstep:createLockstep({side,rollback:10}),sums:[new Map(),new Map()],waiting:null,log:[],sent:0};
     sendToWatchers(watchStart());
     for(const message of online.early.splice(0))if(message.n===number)netplay.lockstep.receive(message.f,message.i);
     lastChoice={menu:'online'};arcade=null;cpuOverride=null;
@@ -705,7 +718,7 @@ function compareSums(frame,sum,from){
 function netplayInputs(){
     readInput(1); // Player 2's keys aren't used online.
     const lock=netplay.lockstep;
-    if(lock.needsLocal()){
+    if(!catchingUp&&lock.needsLocal()){
         const out=lock.local(readInput(0));
         if(out)netplay.link.send({t:'in',n:netplay.number,f:out.frame,i:out.input});
     }
@@ -845,9 +858,13 @@ function finishMatch(){
     const side=winner===null?0:winner;
     const result={winners,draw:winner===null,winnerSide:side,score:[...flow.wins],rounds:flow.results.map(entry=>({...entry})),stats:matchStats,backdrop,
         names:[0,1].map(i=>matchSettings.teams?.[i]??[matchSettings.ids[i]]),mirror:matchSettings.ids[0]===matchSettings.ids[1],
-        replay:!spectate&&matchTapes.some(tape=>tape?.length),online:!!netplay,spectator:!!spectate};
+        replay:!spectate&&matchTapes.some(tape=>tape?.length),online:!!netplay,ranked:!!netplay?.link.ranked,spectator:!!spectate};
+    const league=netplay?.link.result;
     const tapes=matchTapes,tapeProject=matchProject,settings=structuredClone(matchSettings);
     const choose=pick=>{
+        if(league&&['rematch','lobby'].includes(pick)){
+            showMenu();openOnline();openRanked(defaults,startRanked);return;
+        }
         // Online: rematch or back to the lobby (both agree), or leave the link.
         if(result.online&&online&&(pick==='rematch'||pick==='lobby')){wantAgain(pick);return;}
         if(pick==='lobby'){if(online)showOnlineSelect();else showMenu();return;}
@@ -864,6 +881,7 @@ function finishMatch(){
         else{showMenu();if(pick==='select')menu.select(lastChoice?.menu??'versus');}
     };
     screens.victory(result,choose);if(result.online)settleAgain();
+    if(league)screens.note(league.profile.name+' · Rating '+league.profile.rating+' · '+league.profile.wins+' wins');
     if(result.spectator)screens.note('The next fight starts here when the players are ready.');
 }
 // Watch Replay: every round of the finished match again from its recorded
@@ -962,7 +980,7 @@ function reset(){
     const teamTraining=mode==='team-training';
     const trainingMode=mode==='training'||teamTraining;
     const teamMode=mode==='team'||teamTraining;
-    matchProject=withMediumNormals(practice?makeCombatLab(project):withPulseTuning(project));
+    matchProject=withMediumNormals(practice?makeCombatLab(project):withPulseTuning(netplay?.link.ranked?defaults:project));
     if(!practice)matchProject={...matchProject,rules:{...matchProject.rules,arcadeImpact:true}};
     const trainingSpacing=trainingMode?Number($('spacing').value)||undefined:undefined;
     matchSettings={ids:practice?['lab-bolt','lab-cinder']:[$('p1').value,$('p2').value],
@@ -1170,8 +1188,15 @@ function advance(){
     sound(match.state.events);
 }
 // A spectator who has fallen behind runs up to four frames a tick to catch up.
+let catchingUp=false;
 const clock=fixedClock(()=>{
     advance();
+    // Drain late confirmations without sampling the keyboard twice or
+    // increasing the local input rate when packets arrive in a burst.
+    catchingUp=true;
+    try{
+        for(let extra=0;extra<9&&netplay?.lockstep.ready()&&flow.phase!=='over';extra++)advance();
+    }finally{catchingUp=false;}
     for(let extra=0;extra<3&&spectate?.queue.length>20&&flow?.phase!=='over'&&!$('game').hidden;extra++)advance();
 });
 $('mainMenu').onclick=showMenu;
