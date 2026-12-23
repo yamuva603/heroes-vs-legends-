@@ -107,6 +107,12 @@ export function createMatchScreens({root,project,asset=url=>url}){
             open(screen,{choices:[{id:'next',label:leave?'Continue':'Main menu'},...(leave?[{id:'back',label:'Back'}]:[])],
                 pick:id=>id==='back'?leave():next()});
         },
+        // A heading, a line and any choices (the end of the tutorial).
+        pick(title,detail,choices,pick){
+            const screen=el('div','menu-screen result-screen result-versus');
+            screen.append(el('h2','result-title',title),el('p','circuit-detail',detail));
+            open(screen,{choices,pick});
+        },
         versus({stage,total,player,rival,cpuLevel},go){
             const screen=el('div','menu-screen result-screen result-versus');
             screen.append(el('span','menu-mode','BATTLE TOWER'),el('h2','result-stage','FLOOR '+stage+'/'+total));

@@ -30,6 +30,10 @@ jobs:
           mkdir site
           rsync -a --exclude design --exclude tests --exclude '*.md' --exclude '*.py' hvl-engine/ site/
           touch site/.nojekyll
+          # Open pages compare these two to offer the update (game-version.mjs).
+          sed -i 's/<meta name="game-version" content="">/<meta name="game-version" content="'"$GITHUB_SHA"'">/' site/index.html
+          grep -q "content=\"$GITHUB_SHA\"" site/index.html
+          echo '{"version":"'"$GITHUB_SHA"'"}' > site/version.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

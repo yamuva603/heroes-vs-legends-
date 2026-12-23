@@ -660,3 +660,158 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
   .menu .menu-title:not(.awaiting) .menu-title-middle{padding-top:21vh}
 }
 @media(prefers-reduced-motion:reduce){.menu .menu-title :is(.menu-press,.menu-bar,.menu-sub-item){animation:none!important;transition:none}}
+
+/* ---- Fractured Plains on every other screen ----
+   Character and stage select, VS, options, results, online and the pause menu
+   share the title's look: night-indigo panels with slanted ends, lilac edges
+   and an ice-blue glow on whatever is highlighted. */
+.menu,.pause,.tutorial,.update-note{--plains-panel:linear-gradient(115deg,#12102af5,#272044e6);--plains-lit:linear-gradient(#253578,#10132e 26%,#14122b 76%,#263f88);
+  --plains-edge:#827fa8;--plains-soft:#d5cee8;--plains-light:#a4efff;--plains-font:"Lucida Console",Consolas,monospace;--plains-slant:polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%)}
+.menu{--ice:#272044e6;--ice-top:#12102af5;--deep:#f4ebff;--sea:#a4efff;--sky:#a4efff;--glow:#5790ff99;background:#0d0c22}
+.menu .menu-mode{background:#100f29e6;color:var(--plains-light);border-radius:2px;box-shadow:inset 0 -2px #61c7ff;letter-spacing:.24em}
+.menu .menu-head .menu-prompt{font:900 clamp(18px,2.5vw,30px)/1.2 var(--plains-font);color:#fff;text-shadow:0 3px 0 #10102d,0 0 16px #438bffb0}
+.menu .menu-help{background:#100f29cf;border-radius:2px;color:var(--plains-soft);text-shadow:none}
+.menu .menu-back{clip-path:var(--plains-slant);background:var(--plains-panel);border:0;box-shadow:inset 0 0 0 2px var(--plains-edge);border-radius:0;padding:10px 32px 10px 20px;font:900 15px var(--plains-font);color:#f4ebff;text-shadow:none}
+.menu :is(.menu-back:hover,.menu-back:focus-visible,.menu-back.active){background:var(--plains-lit);box-shadow:inset 0 0 0 2px var(--plains-light);outline:none;color:#fff}
+/* Character select. */
+.menu .menu-side{border-radius:0;background:linear-gradient(180deg,#100f29a6,#100f29e6);box-shadow:inset 0 -3px #827fa866}
+.menu .menu-side-p1.picking{box-shadow:inset 0 -3px #66e8e3}.menu .menu-side-p2.picking{box-shadow:inset 0 -3px #ff5a6a}
+.menu .menu-side-tag{border-radius:0;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);padding:2px 22px 2px 14px;font:900 20px var(--plains-font)}
+.menu .menu-side-p2 .menu-side-tag{clip-path:polygon(10px 0,100% 0,100% 100%,0 100%);padding:2px 14px 2px 22px}
+.menu .menu-side-name{font:900 clamp(19px,2.3vw,29px)/1.1 var(--plains-font);text-shadow:0 3px 0 #10102d,0 0 14px #438bff80}
+.menu .menu-side-role{color:var(--plains-light)}.menu .menu-side-bio{color:var(--plains-soft)}
+.menu .menu-cell{background:#8f8bc0}
+.menu .menu-cell::before{background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--tint,#66e8e3) 42%,#1d1a3f),#12102a 78%)}
+.menu .menu-cell.locked,.menu .menu-cell.locked:hover{background:#4a4672a6}.menu .menu-cell.locked::before{background:#14122be0}
+.menu .menu-cell.menu-cell-random:not(.cursor-p1):not(.cursor-p2){background:#a4efff}
+.menu .menu-cell-random::before{background:radial-gradient(circle,#354ba0,#14122b 82%)!important}
+.menu .menu-cell-random :is(.menu-random,.menu-cell-name){text-shadow:0 3px 0 #10102d,0 0 14px #5bcdff}
+.menu .menu-cell.cursor-p1{background:#66e8e3}.menu .menu-cell.cursor-p2{background:#ff5a6a}
+.menu .menu-slot{border:2px dashed #827fa8;border-radius:2px;background:#14122bcc;color:#a7a2cc}
+.menu .menu-slot.filled{border-style:solid;border-color:var(--plains-light)}
+/* Stage select. */
+.menu .menu-versus-team img{border-radius:2px;background:#14122b}
+.menu .menu-versus-team b{font:900 17px var(--plains-font);text-shadow:0 2px 0 #10102d}
+.menu :is(.menu-versus-vs,.menu-splash-vs){font-family:var(--plains-font);font-style:normal;color:#fff;text-shadow:0 4px 0 #2746ae,0 0 26px #5bcdff}
+.menu .menu-stage-card,.menu .menu-stage-card:hover{background:#15132def;border:2px solid var(--plains-edge);border-radius:0;color:#fff;clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%);box-shadow:none;padding:6px 6px 9px}
+.menu .menu-stage-card.active{background:linear-gradient(#253578,#14122b);border-color:var(--plains-light);box-shadow:none;filter:drop-shadow(0 0 8px #438bff)}
+.menu .menu-stage-art{border:0;border-radius:0}
+.menu .menu-stage-card b{font:900 clamp(11px,5.6cqi,18px) var(--plains-font);color:#f4ebff;text-shadow:none}
+.menu .menu-time{border-radius:2px;background:#15132def;border:2px solid var(--plains-edge)}
+.menu .menu-time.active{background:#213565;border-color:var(--plains-light);box-shadow:0 0 12px #5790ff}
+.menu .menu-time .menu-time-label{color:var(--plains-light)}
+.menu .menu-time .menu-time-value{font:900 22px var(--plains-font);color:#fff}
+.menu .menu-time button{background:#12102a;border:1px solid var(--plains-edge);border-radius:2px;color:var(--plains-light)}
+.menu .menu-fight{border:0;border-radius:0;clip-path:var(--plains-slant);padding:12px 46px 12px 34px;background:linear-gradient(#5b8cff,#2746ae 55%,#152b81);box-shadow:inset 0 0 0 2px #c8fcff;font:900 21px var(--plains-font);text-shadow:0 2px 0 #10102d}
+/* VS splash. */
+.menu .menu-splash{background:linear-gradient(105deg,#123a6ed0 0 49.7%,#c8fcff 49.7% 50.3%,#5a1838d0 50.3%)}
+.menu .menu-splash-portrait{border-radius:0;clip-path:polygon(0 0,100% 0,100% calc(100% - 26px),calc(100% - 26px) 100%,0 100%);background:linear-gradient(var(--tint),#12102a 78%)}
+.menu .menu-splash-name{font:900 clamp(20px,2.8vw,38px)/1.1 var(--plains-font);text-shadow:0 4px 0 #10102d}
+.menu .menu-splash-side small,.menu .menu-splash-stage{color:var(--plains-light)}
+.menu .menu-splash-stage{font:900 clamp(13px,1.6vw,19px) var(--plains-font);text-shadow:0 2px 0 #10102d}
+.menu-splash-load{border-color:#a4efff;border-radius:0}.menu-splash-load::before{background:linear-gradient(90deg,#2746ae,#61c7ff)}
+/* Options and results: the choices are the same slanted bars. */
+.menu :is(.menu-option,.result-option,.online-button){background:var(--plains-panel);border:0;border-radius:0;clip-path:var(--plains-slant);box-shadow:inset 0 0 0 2px var(--plains-edge);backdrop-filter:none}
+.menu :is(.menu-option,.result-option,.online-button) b{font:900 clamp(14px,2.3vh,18px)/1.2 var(--plains-font);color:#f4ebff;text-shadow:0 2px #080819}
+.menu :is(.menu-option,.menu-option.active) small{color:var(--plains-soft)}
+.menu :is(.menu-option,.result-option,.online-button).active,.menu :is(.result-option,.online-button):is(:hover,:focus-visible):not(:disabled){background:var(--plains-lit);box-shadow:inset 0 0 0 2px var(--plains-light),inset 7px 0 var(--plains-light)}
+.menu :is(.menu-option,.result-option,.online-button).active b{color:#fff}
+.menu :is(.menu-option,.result-option,.online-button).active::after{content:none}
+.menu .result-option b::before,.menu .result-option.active b::before,.menu .menu-option.active b::before{content:none}
+.menu .menu-option.active .menu-option-value,.menu .menu-option-value{font:900 16px var(--plains-font);color:#fff}
+.menu :is(.menu-option-arrow,.menu-option-go){color:var(--plains-light)}
+.menu .menu-option{min-height:0;height:clamp(38px,6.1vh,56px);padding-block:0;align-content:center}
+.menu .menu-option-list{max-height:72vh;gap:clamp(4px,.8vh,8px)}
+.menu .menu-option-go{padding:2px 8px}
+.menu-option-arrow:hover{background:#5790ff55}
+.result-root{background:linear-gradient(#0d0c22b8,#0d0c22d9),url(assets/fractured-plains.png) 40% center/cover #0d0c22}
+.menu .result-title,.menu .result-stage{font-family:var(--plains-font);font-style:normal;background:none;-webkit-text-fill-color:currentColor;color:#fff;text-shadow:0 4px 0 #10102d,0 0 22px #438bff}
+.menu .result-vs{font-family:var(--plains-font);font-style:normal;color:#fff;text-shadow:0 4px 0 #2746ae,0 0 26px #5bcdff}
+.menu .result-crown{color:var(--plains-light)}
+.menu .result-portrait{border-radius:0}
+.menu :is(.result-score,.result-stats,.result-round){border:0;border-radius:0;background:#12102aeb;box-shadow:inset 0 0 0 2px #827fa8a6}
+.menu .result-round.p1{box-shadow:inset 0 0 0 2px #66e8e3}.menu .result-round.p2{box-shadow:inset 0 0 0 2px #ff5a6a}
+.menu :is(.result-score-side.won b,.result-stat-value.lead){color:var(--plains-light);text-shadow:0 0 12px #438bff}
+.menu .result-score-num{text-shadow:0 3px 0 #10102d}
+.menu .result-pose{filter:drop-shadow(0 0 28px #438bff73)}
+.menu .result-bg::after{background:linear-gradient(90deg,#0d0c2233,#0d0c22db 62%),radial-gradient(circle at 30% 60%,#438bff38,transparent 55%)}
+.menu .result-note{color:var(--plains-light)}
+.menu .circuit-detail{background:#12102aeb;border:0;border-left:5px solid var(--plains-light)}
+/* Online. */
+.online-root{background:linear-gradient(#0d0c22a6,#0d0c22cc),url(assets/fractured-plains.png) 40% center/cover #0d0c22}
+.menu .online-panel{border-radius:0;background:#12102af2;box-shadow:inset 0 0 0 2px var(--plains-edge),0 10px 40px #0009;color:#f4ebff}
+.menu :is(.online-text,.online-status){color:var(--plains-soft)}
+.menu .online-step{font:900 15px var(--plains-font);color:#fff}
+.menu :is(.online-warn,.online-status.bad){color:#ff9a8a}.menu .online-status.good{color:#7dffb0}
+.menu :is(.online-room,.online-code){background:#0b0a1f;color:#fff;border-color:var(--plains-edge);border-radius:0}
+.menu .online-room{font:900 44px/1.1 var(--plains-font);border:3px solid var(--plains-light);box-shadow:0 0 18px #438bff80}
+.menu .online-room-input::placeholder{color:#5d598a}
+.menu :is(.online-room-input,.online-code):focus{border-color:#fff}
+.menu .online-link{color:var(--plains-light)}.menu .online-link:is(:hover,:focus-visible){color:#fff}
+.menu .online-go{background:linear-gradient(#5b8cff,#2746ae 55%,#152b81);box-shadow:inset 0 0 0 2px #c8fcff}
+.league{background:#12102a;border-color:#a4efff;border-radius:0}.league h2{color:#fff;font:900 24px "Lucida Console",Consolas,monospace}
+.league button{background:#a4efff;border-radius:0}.league [role=status]{color:#a4efff}.league :is(select,input){background:#0b0a1f;border-color:#827fa8}
+/* Pause, How to Play. */
+.pause{background:#0d0c22c7}
+.pause-box{border:0;border-radius:0;background:linear-gradient(150deg,#1d1a40,#0f0e26);box-shadow:inset 0 0 0 2px var(--plains-edge),0 20px 70px #000c}
+.pause-title{font:900 clamp(24px,3.4vw,38px) var(--plains-font);background:none;color:#fff;text-shadow:0 3px 0 #10102d,0 0 18px #438bff}
+.pause-item{border:0;border-radius:0;clip-path:var(--plains-slant);background:var(--plains-panel);box-shadow:inset 0 0 0 2px var(--plains-edge);font:900 17px var(--plains-font);color:#f4ebff}
+.pause-item.active,.pause-item:hover{background:var(--plains-lit);box-shadow:inset 0 0 0 2px var(--plains-light),inset 7px 0 var(--plains-light);color:#fff}
+.pause-back,.pause-tab{border-radius:0;background:#15132d;border-color:var(--plains-edge)}
+.pause-tab.active{background:var(--plains-light);border-color:var(--plains-light);color:#100f29}
+.pause-body h4,.pause-view-title{color:var(--plains-light)}
+.pause-body .ml-banner{border-radius:0;color:#fff;background:linear-gradient(90deg,#2f56c4,#2746ae 55%,#2746ae00);font-family:var(--plains-font)}
+.ml-header{border-radius:0;border-color:var(--plains-edge);background:linear-gradient(90deg,#253578,#14122b 70%)}
+.ml-face{border-color:var(--plains-light)}.ml-name{font-family:var(--plains-font)}.ml-next{color:var(--plains-light)}
+.ml-combo-no{border-radius:0;background:var(--plains-light)}
+body.touch .rotate-note{background:#100f29}
+
+/* Options › Buttons (button-setup.mjs). */
+.menu-buttons{display:grid;justify-items:center;align-content:center;gap:min(14px,1.8vh);animation:menu-fade .22s both}
+.setup-tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.menu .setup-tab{border:0;border-radius:0;padding:8px 26px 8px 16px;clip-path:var(--plains-slant);background:#15132def;box-shadow:inset 0 0 0 2px var(--plains-edge);color:var(--plains-soft);font:700 14px var(--plains-font)}
+.menu .setup-tab.chosen{background:#213565;color:#fff;box-shadow:inset 0 -4px var(--plains-light)}
+.menu .setup-tab.active{box-shadow:inset 0 0 0 3px var(--plains-light)}
+.setup-list{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:clamp(30px,5.6vh,44px);gap:clamp(3px,.7vh,6px) 14px;width:min(880px,94vw)}
+.menu .setup-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:0 24px 0 16px;border:0;border-radius:0;clip-path:var(--plains-slant);background:var(--plains-panel);box-shadow:inset 0 0 0 1px #827fa8a6;color:#f4ebff}
+.setup-row b{font:700 clamp(12px,2vh,15px) var(--plains-font);white-space:nowrap}
+.setup-value{font:700 clamp(12px,2vh,15px) "Segoe UI",system-ui,sans-serif;color:var(--plains-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu .setup-row.active{background:var(--plains-lit);box-shadow:inset 0 0 0 2px var(--plains-light),inset 6px 0 var(--plains-light)}
+.menu .setup-row.waiting{background:#a4efff;box-shadow:none}.setup-row.waiting :is(b,.setup-value){color:#100f29}
+.setup-row.empty .setup-value{color:#ff9a8a}
+.setup-foot{display:flex;gap:12px}
+.menu .menu-buttons .menu-help{margin:0}
+@media(max-width:640px){.setup-list{gap:3px 6px}.menu .setup-row{padding:0 18px 0 9px}.setup-row b,.setup-value{font-size:11px}}
+
+/* The tutorial's lesson over the fight (tutorial.mjs). */
+.tutorial{position:fixed;left:50%;top:14vh;transform:translateX(-50%);z-index:12;display:grid;gap:5px;width:min(680px,92vw);padding:8px 14px 10px;background:#100f29e0;box-shadow:inset 0 0 0 2px var(--plains-edge),0 8px 30px #0008;color:#f4ebff;pointer-events:none;animation:menu-fade .25s both}
+.tutorial.cleared{box-shadow:inset 0 0 0 3px #7dffb0,0 0 26px #38c97a80}
+.tutorial-head{display:flex;align-items:center;gap:12px}
+.tutorial-step{padding:3px 9px;background:#213565;color:var(--plains-light);font:700 13px var(--plains-font);white-space:nowrap}
+.tutorial h2{flex:1;font:900 clamp(17px,2.6vh,23px) var(--plains-font);color:#fff}
+.tutorial.cleared h2{color:#7dffb0}
+.tutorial-skip{pointer-events:auto;padding:4px 12px;border-radius:0;background:#15132d;border-color:var(--plains-edge);color:var(--plains-soft);font-size:13px}
+.tutorial-text{font-size:clamp(14px,2vh,17px);line-height:1.35}
+.tutorial-goals{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.tutorial-goal{position:relative;display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:10px;min-height:44px;padding:4px 10px;background:#1d1a40d9}
+.tutorial-check{display:grid;place-items:center;width:20px;height:20px;border:2px solid var(--plains-edge);font:900 13px system-ui;color:#0f0e26}
+.tutorial-goal.done .tutorial-check{background:#7dffb0;border-color:#7dffb0}
+.tutorial-goal.done .tutorial-label{color:#7dffb0}
+.tutorial-label{font-weight:700;white-space:pre-wrap}
+.tutorial-keys{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tutorial-keys i{font:700 11px system-ui;color:#a7a2cc}
+.tutorial-key{display:grid;justify-items:center;gap:2px}
+.tutorial-key kbd{min-width:28px;padding:3px 8px;text-align:center;background:#f4ebff;color:#100f29;border-radius:4px;box-shadow:0 3px 0 #827fa8;font:900 14px "Segoe UI",system-ui,sans-serif}
+.tutorial-key small{font:600 10px system-ui,sans-serif;color:var(--plains-soft)}
+.tutorial-bar{position:absolute;left:0;bottom:0;height:3px;width:calc(var(--done)*100%);background:var(--plains-light)}
+@media(max-height:500px){.tutorial{top:15vh;gap:4px;padding:6px 12px}.tutorial-goal{min-height:34px;padding:2px 8px}.tutorial-key small{display:none}}
+
+/* A newer version is online (game-version.mjs): over the menus, never a fight. */
+.update-note{position:fixed;right:18px;top:16px;z-index:50;display:none;gap:1px;padding:10px 30px 10px 18px;text-align:left;border:0;border-radius:0;clip-path:var(--plains-slant);background:linear-gradient(#5b8cff,#2746ae 55%,#152b81);box-shadow:inset 0 0 0 2px #c8fcff;color:#fff;animation:menu-from-right .4s both}
+.update-note b{font:900 15px var(--plains-font)}.update-note span{font-size:12px}
+body:has(#intro:not([hidden]) .menu-title:not([hidden])) .update-note{display:grid}
+/* Phones held sideways: every button row and both choices stay on screen. */
+@media(max-height:500px){.menu-buttons{gap:4px;padding-block:4px;align-content:start}.menu-buttons .menu-head{gap:0;margin:0;padding:0}.menu-buttons .menu-mode,.menu-buttons>.menu-help{display:none}
+  .menu .menu-buttons .menu-prompt{font-size:16px}.menu .setup-tab{padding:4px 22px 4px 12px;font-size:12px}
+  .setup-list{grid-auto-rows:calc((100vh - 126px)/9);gap:3px 10px}.setup-row b,.setup-value{font-size:12px}
+  .menu .menu-buttons .menu-back{padding:6px 28px 6px 16px;font-size:12px}}

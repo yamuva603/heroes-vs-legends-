@@ -246,7 +246,7 @@ const NAV={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',Arrow
 
 // `heading` and `itemsFor(context)` let the same panel serve as the title's
 // How to Play (Move List and Controls only).
-export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose,onQuit,onSelect,onShare,onTrainingSettings,onEscape,
+export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose,onQuit,onSelect,onShare,onTrainingSettings,onSkipLesson,onEscape,
     heading='Paused',itemsFor=null,doc=document,win=window}){
     const el=(tag,className,text)=>{const node=doc.createElement(tag);if(className)node.className=className;
         if(text!==undefined)node.textContent=text;return node;};
@@ -277,6 +277,7 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         return [{id:'resume',label:'Resume'},{id:'moves',label:'Move List'},{id:'controls',label:'Controls'},
             {id:'fullscreen',label:'Fullscreen: '+(fullscreenOn()?'On':'Off')},
             ...(context?.training?[{id:'training',label:'Training settings'}]:[]),
+            ...(context?.lesson?[{id:'skip',label:'Skip this lesson'}]:[]),
             // Back to the fighter picks for this mode (Training and Versus; not Arcade).
             ...(onShare?[{id:'share',label:'Share match'}]:[]),
             ...(context?.select?[{id:'select',label:'Character Select'}]:[]),
@@ -390,7 +391,7 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         body.replaceChildren(
             el('h4','','Keyboard'),
             table(['Action','Player 1','Player 2'],controlsTable(p1,p2).map(entry=>[entry.label,entry.p1.join(' / ')||'—',entry.p2.join(' / ')||'—']),false,'pause-keys'),
-            el('p','pause-note','Esc pauses. Tap a direction twice to dash; ↓ then ↑ super jumps. Hold away from the opponent to guard.'),
+            el('p','pause-note','Esc pauses. Tap a direction twice to dash; ↓ then ↑ super jumps. Hold away from the opponent to guard. Change any button in Options › Buttons.'),
             el('h4','','Gamepad'),
             table(['Action','Button'],pad.map(entry=>[entry.label,entry.keys.join(' / ')]),false,'pause-keys'),
             el('p','pause-note','The first two connected controllers play as Player 1 and Player 2 (standard layout). Menu / Start pauses; in this menu use the D-pad, A to choose and B to go back.'));
@@ -426,6 +427,7 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         else if(item.id==='moves'||item.id==='controls')showView(item.id);
         else if(item.id==='fullscreen')void toggleFullscreen();
         else if(item.id==='training'){close();onTrainingSettings?.();}
+        else if(item.id==='skip'){close();onSkipLesson?.();}
         else if(item.id==='share'){close();onShare();}
         else if(item.id==='select'){close(false);onSelect?.();}
         else if(item.id==='quit'){close(false);onQuit?.();}

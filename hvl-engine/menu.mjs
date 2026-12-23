@@ -4,6 +4,7 @@
 import {PAINTING,createPlainsWind} from './plains-wind.mjs';
 import {paintedThumbnail} from './core/stage-painters.mjs';
 import {drawWings} from './core/feather-wings.mjs';
+import {createButtonSetup} from './button-setup.mjs';
 
 // Stage cards per row on the stage screen (style.css .menu-stages matches).
 export const STAGE_COLUMNS=3;
@@ -27,20 +28,21 @@ export const MENU_MODES=[
     {id:'training',label:'Training',header:'The Lab',hint:'One fighter against a dummy',mode:'training'},
     {id:'team-training',label:'Team Training',header:'The Lab · Team',hint:'Practice tags and assists',mode:'team-training',team:true},
     {id:'replay',label:'Watch a Replay',hint:'Play back a saved replay file'},
-    {id:'help',label:'How to Play',hint:'Every fighter\'s moves and the controls'},
+    {id:'tutorial',label:'Tutorial',hint:'Learn to fight, one step at a time'},
+    {id:'help',label:'Moves & Controls',hint:'Every fighter\'s moves and the buttons'},
     {id:'options',label:'Options',hint:'Sound, CPU and display'},
     {id:'studio',label:'Studio',hint:'Edit fighters, moves and stages'},
 ];
 // The title screen's tiles. A group with more than one mode opens a list of
 // them; Versus also lets Player 2 be a person or the CPU.
 // Icons for the choices inside Scrap Box and The Lab.
-const SUB_ICONS={versus:'VS',team:'2v2',training:'1P','team-training':'2v2',replay:'▶'};
+const SUB_ICONS={versus:'VS',team:'2v2',training:'1P','team-training':'2v2',replay:'▶',help:'?'};
 export const MENU_GROUPS=[
     {id:'arcade',label:'Battle Tower',icon:'♜',hint:'Climb it floor by floor',modes:['arcade','survival','tournament','boss']},
     {id:'versus',label:'Scrap Box',icon:'VS',hint:'Fight a friend or the CPU',modes:['versus','team','trio'],opponent:true},
     {id:'online',label:'Online',icon:'⚔',hint:'Fight a friend on another computer',modes:['online']},
     {id:'training',label:'The Lab',icon:'⚗',hint:'Practice solo or as a team',modes:['training','team-training','challenge','replay']},
-    {id:'help',label:'How to Play',icon:'?',hint:'Moves and controls',modes:['help']},
+    {id:'help',label:'How to Play',icon:'?',hint:'Tutorial, moves and controls',modes:['tutorial','help']},
     {id:'options',label:'Options',icon:'⚙',hint:'Sound, CPU and display',modes:['options']},
     {id:'studio',label:'Studio',icon:'✎',hint:'Edit the game',modes:['studio']},
 ];
@@ -60,7 +62,7 @@ export function hexLayout(count){
     return cells;
 }
 
-export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},onOnline=null,onHelp=null,onReplayFile=null,loaded=()=>1,options=null,asset=url=>url}){
+export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},onOnline=null,onHelp=null,onReplayFile=null,onTutorial=null,buttons=null,loaded=()=>1,options=null,asset=url=>url}){
     const fighters=roster.map(id=>project.characters.find(character=>character.id===id)).filter(Boolean);
     const RANDOM={id:'random',name:'Random',color:'#d6b25a'};
     // Random sits in the centre cell; the fighters ring around it.
@@ -308,6 +310,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const percent=value=>Math.round(value*100)+'%';
     const VOLUMES=[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1];
     const OPTION_ROWS=[
+        {key:'buttons',label:'Buttons',hint:'Choose your keys and controller buttons',open:()=>show('buttons')},
         {key:'music',label:'Fight music',hint:'Synth theme based on Player 1',values:[false,true],show:v=>v?'On':'Off'},
         {key:'voices',label:'Voice calls',hint:'Requires a local English speech voice',values:[false,true],show:v=>v?'On':'Off'},
         {key:'alt',label:'P1 colors',hint:'Win a local match to unlock',values:[false,true],show:v=>options?.get('unlocked')?(v?'Alternate':'Original'):'Locked'},
@@ -323,7 +326,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const optionsHead=el('div','menu-head');optionsHead.append(el('span','menu-mode','OPTIONS'),el('h2','menu-prompt','Set up the game'));
     const optionList=el('div','menu-list menu-option-list');optionList.setAttribute('role','menu');
     const optionButtons=OPTION_ROWS.map((row,index)=>{
-        const button=el('button','menu-item menu-option'+(row.values?'':' menu-option-back')),text=el('span','menu-bar-text');
+        const button=el('button','menu-item menu-option'+(row.key==='back'?' menu-option-back':'')),text=el('span','menu-bar-text');
         button.setAttribute('role','menuitem');text.append(el('b','',row.label),el('small','',row.hint));button.append(text);
         if(row.values){
             const less=el('span','menu-option-arrow','◀'),value=el('span','menu-option-value'),more=el('span','menu-option-arrow','▶');
@@ -331,9 +334,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             more.onclick=event=>{event.stopPropagation();optionIndex=index;stepOption(1);};
             const control=el('span','menu-option-control');control.append(less,value,more);button.append(control);
             row.value=value;
-        }
+        }else if(row.open)button.append(el('span','menu-option-control menu-option-go','▶'));
         button.onmouseenter=()=>{optionIndex=index;paintOptions();};
-        button.onclick=()=>{optionIndex=index;if(row.values)stepOption(1);else closeOptions();};
+        button.onclick=()=>{optionIndex=index;if(row.values)stepOption(1);else if(row.open){sfx('ok');row.open();}else closeOptions();};
         optionList.append(button);return button;
     });
     optionsScreen.append(optionsHead,optionList,el('p','menu-help','Up / down to choose · Left / right to change · Esc to go back'));
@@ -364,7 +367,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     // The saved round time is where the stage screen starts.
     {const saved=TIME_OPTIONS.indexOf(options?.get('seconds'));if(saved>=0)timeIndex=saved;}
 
-    root.append(backdrop,wind,title,select,stage,splash,optionsScreen);
+    const setup=createButtonSetup({store:buttons??{get:()=>({}),set(){},reset(){}},sfx,onBack:()=>{sfx('back');show('options');}});
+
+    root.append(backdrop,wind,title,select,stage,splash,optionsScreen,setup.element);
 
     // ---- Flow ---------------------------------------------------------
     const perSide=()=>choice.team?choice.size??2:1;
@@ -378,6 +383,8 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         const from=screen;screen=name;
         title.hidden=name!=='title';select.hidden=name!=='select';stage.hidden=name!=='stage';splash.hidden=name!=='splash';
         optionsScreen.hidden=name!=='options';
+        setup.element.hidden=name!=='buttons';
+        if(name==='buttons')setup.open();
         if(name==='options')paintOptions();
         if(name==='title'){if(from!=='title'||!heroes[0].fighter)rollHeroes();paintTitle();}
         if(name==='select')paintSelect();
@@ -388,6 +395,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         title.classList.remove('awaiting');
         if(id==='online'){sfx('ok');onOnline?.();return;}
         if(id==='help'){sfx('ok');onHelp?.();return;}
+        if(id==='tutorial'){sfx('start');onTutorial?.();return;}
         if(id==='replay'){sfx('ok');onReplayFile?.();return;}
         net=null;
         choice=MENU_MODES.find(mode=>mode.id===id)??MENU_MODES[0];
@@ -673,6 +681,12 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     function stopRepeat(){if(repeat){clearTimeout(repeat.timer);repeat=null;}}
     function onKey(event){
         if(root.hidden)return;
+        // Choosing a button: this key is the answer, whatever it is.
+        if(screen==='buttons'&&setup.waiting){
+            event.preventDefault();event.stopPropagation();
+            if(!event.repeat)setup.key(event.code);
+            return;
+        }
         const action=nav[event.code];if(!action)return;
         if(event.target?.matches?.('input,select,textarea'))return;
         event.preventDefault();event.stopPropagation();
@@ -690,11 +704,13 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     window.addEventListener('blur',stopRepeat);
     function act(action){
         if(screen==='splash'){if(action==='ok'||action==='back')launch();return;}
+        if(screen==='buttons'){setup.act(action);return;}
         if(screen==='options'){
             const count=OPTION_ROWS.length,before=optionIndex,row=OPTION_ROWS[optionIndex];
             if(action==='up')optionIndex=(optionIndex+count-1)%count;
             if(action==='down')optionIndex=(optionIndex+1)%count;
             if(optionIndex!==before){sfx('move');paintOptions();return;}
+            if(row.open&&(action==='ok'||action==='right')){sfx('ok');row.open();return;}
             if(action==='back'||action==='ok'&&!row.values){closeOptions();return;}
             if(action==='left')stepOption(-1);
             if(action==='right'||action==='ok')stepOption(1);
@@ -763,10 +779,12 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     function pollPads(now){
         requestAnimationFrame(pollPads);
         const pads=[...(navigator.getGamepads?.()??[])].filter(Boolean);
+        const choosing=!root.hidden&&screen==='buttons'&&setup.waiting;
+        if(choosing)setup.scan(pads);
         for(const pad of pads){
             // Hidden menu (or a panel such as How to Play over it): everything
             // counts as held, so nothing fires on return.
-            const covered=root.hidden||!!document.querySelector('body>.pause:not([hidden])');
+            const covered=root.hidden||choosing||!!document.querySelector('body>.pause:not([hidden])');
             const on=covered?new Set(Object.values(PAD_BUTTONS)):padActions(pad);
             const fresh=padHeld.has(pad.index),held=padHeld.get(pad.index)??new Map();
             for(const action of on){

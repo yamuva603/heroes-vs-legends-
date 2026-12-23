@@ -204,7 +204,7 @@ test('the pause menu offers Character Select in Training and Versus, not Arcade'
     assert.match(pause,/\.\.\.\(context\?\.select\?\[\{id:'select',label:'Character Select'\}\]:\[\]\),\n            \{id:'quit',label:'Quit to Main Menu'\}\];/);
     assert.match(pause,/else if\(item\.id==='select'\)\{close\(false\);onSelect\?\.\(\);\}/);
     assert.match(app,/onSelect:\(\)=>\{showMenu\(\);menu\.select\(lastChoice\.menu\);\},/);
-    assert.match(app,/select:!arcade&&!netplay&&!spectate&&!!lastChoice\?\.menu&&lastChoice\.menu!=='arcade',/);
+    assert.match(app,/select:!tutorial&&!arcade&&!netplay&&!spectate&&!!lastChoice\?\.menu&&lastChoice\.menu!=='arcade',/);
 });
 
 import {alarmAt,alarmVoices,lakePanic} from '../core/lake-lodge.mjs';
