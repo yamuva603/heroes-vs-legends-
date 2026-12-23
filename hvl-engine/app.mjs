@@ -28,6 +28,7 @@ import {withMediumNormals} from './core/medium-normals.mjs';
 import {withPulseTuning} from './pulse-tuning.mjs';
 import {watchVersion} from './game-version.mjs';
 import {readMap} from './button-setup.mjs';
+import {defaultRoute,deviceFor} from './side-select.mjs';
 import {TUTORIAL,createTutorial,createTutorialPanel,tutorialView} from './tutorial.mjs';
 const $=id=>document.getElementById(id);
 const offlineData=$('hvl-data');
@@ -320,6 +321,14 @@ const keyBindings=side=>chosenKeys[side]??playInput().keyboard?.[side]??defaultK
 const padBindings=side=>chosenPads[side]??playInput().controller?.[side]??defaultPad;
 const directions=['left','right','down'];
 const history=[[],[]];
+// Which side each half of the keyboard and each controller plays. Two people
+// on this computer choose it (side-select.mjs); everything else is as usual.
+let sideRoute=defaultRoute();
+const usualRoute=defaultRoute();
+const inputRoute=()=>!netplay&&!spectate&&matchStarted&&['versus','team','trio'].includes(lastChoice?.menu)?sideRoute:usualRoute;
+// A side's move list names the keys of whoever plays it.
+const sideKeys=side=>keyBindings(deviceFor(inputRoute().keys,side));
+const sidePad=()=>padBindings(deviceFor(inputRoute().pads,0));
 // What Player 1 last used, so the tutorial names the right buttons.
 let lastDevice='keys';
 let latestAudio;
@@ -395,12 +404,17 @@ function countdownCue(view){
 window.addEventListener('pointerdown',()=>{try{latestAudio??=new AudioContext();void latestAudio.resume();}catch{}},{once:true});
 // Keyboard and pad players start the sound too.
 window.addEventListener('keydown',()=>{try{latestAudio??=new AudioContext();void latestAudio.resume();}catch{}},{once:true});
-function keyCommand(code,side){
-    const keys=keyBindings(side),action=Object.hasOwn(keys,code)?keys[code]:null;
+// `set`: which half of the keyboard; `side`: who it plays for.
+function setCommand(code,set,side){
+    const keys=keyBindings(set),action=Object.hasOwn(keys,code)?keys[code]:null;
     // Online, this keyboard's Player 1 keys drive whichever side this player fights on.
     const fighter=match?.state.fighters[netplay&&side===0?netplay.side:side];
     if(action==='arcade-heavy'&&fighter?.spec.id!=='guy')return 'hp';
     return action;
+}
+function keyCommand(code,side){
+    for(const [set,plays] of inputRoute().keys.entries()){const command=plays===side&&setCommand(code,set,side);if(command)return command;}
+    return null;
 }
 function keyboardSide(code){return keyCommand(code,0)?0:keyCommand(code,1)?1:-1;}
 function push(i,name){edges[i].push(name);}
@@ -433,7 +447,7 @@ window.addEventListener('blur',clearInput);
 function scanControllers(prime=false){
     const pads=[...(navigator.getGamepads?.()??[])].filter(Boolean);
     for(let i=0;i<2;i++){
-        const pad=pads[i],previous=deviceHeld[i],next=new Set();
+        const pad=pads[i],previous=deviceHeld[i],next=new Set(),side=inputRoute().pads[i];
         if(pad){
             const x=playInput().deadZoneX??.28,y=playInput().deadZoneY??.48;
             if(pad.axes[0]<-x)next.add('left');
@@ -444,16 +458,17 @@ function scanControllers(prime=false){
                 if(pad.buttons[button]?.pressed)next.add(name);
         }
         for(const name of next)if(!prime&&!previous.has(name)){
-            if(directions.includes(name))directionTaps[i][name==='down'?'vertical':'horizontal']=name;
-            else push(i,name);
+            if(side<0)continue;
+            if(directions.includes(name))directionTaps[side][name==='down'?'vertical':'horizontal']=name;
+            else push(side,name);
         }
-        for(const name of previous)if(!prime&&!next.has(name))releaseEdges[i].push(name);
-        if(i===0&&next.size)lastDevice='pad';
+        for(const name of previous)if(!prime&&side>=0&&!next.has(name))releaseEdges[side].push(name);
+        if(side===0&&next.size)lastDevice='pad';
         deviceHeld[i]=next;
     }
 }
 function readInput(i){
-    const buttons=new Set([...deviceHeld[i],...[...held].map(key=>keyCommand(key,i)).filter(Boolean)]);
+    const buttons=new Set([...deviceHeld.filter((_,pad)=>inputRoute().pads[pad]===i).flatMap(set=>[...set]),...[...held].map(key=>keyCommand(key,i)).filter(Boolean)]);
     const release=releaseEdges[i].splice(0).filter(button=>!buttons.has(button));
     const out={press:edges[i].splice(0),held:[...buttons],release};
     for(const name of directions)if(buttons.has(name))out[name]=true;
@@ -482,7 +497,7 @@ function setFighters(){
     for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
     applyPlayerOptions();
-    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onHelp:openHelp,onReplayFile:openReplayFile,onTutorial:startTutorial,buttons:buttonStore,loaded:warmProgress,onStudio:()=>tab(true),
+    menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onHelp:openHelp,onReplayFile:openReplayFile,onTutorial:startTutorial,buttons:buttonStore,sides:{get:()=>sideRoute,set:route=>{sideRoute=route;}},loaded:warmProgress,onStudio:()=>tab(true),
         options:{get:key=>key==='cpuLevel'?$('cpuLevel').value:key in playerOptions?playerOptions[key]:['voices','music','alt','unlocked'].includes(key)?false:project.audio?.[key]??1,set:setPlayerOption}});
     document.getElementById('boot')?.remove();
     openInviteLink();
@@ -553,6 +568,7 @@ function dropOnline(){
 // players' inputs in small batches as the host's lockstep confirms them; a
 // late arrival gets every frame so far and catches up.
 function sendToWatchers(message){for(const watcher of online?.watchers??[])watcher.send(message);}
+const fighterNames=ids=>ids.map(id=>project.characters.find(character=>character.id===id)?.name??id).join(' + ');
 function watchStart(){return {t:'w-start',n:netplay.number,...online.last};}
 function addWatcher(live){
     if(!online){live.close();return;}
@@ -582,7 +598,7 @@ function startWatching({link}){
     link.on['w-wait']=()=>{if(spectate&&!matchStarted)lobby.watching();};
     lobby.watching();
 }
-function beginSpectate({n,ids,stageId,seconds}){
+function beginSpectate({n,ids,teams=null,stageId,seconds}){
     if(!spectate)return;
     Object.assign(spectate,{number:n,queue:[],have:0,waiting:null});
     stopWatchingQuietly();screens.hide();onlineRoot.hidden=true;
@@ -590,8 +606,8 @@ function beginSpectate({n,ids,stageId,seconds}){
     matchSeconds=seconds;$('speed').value='1';
     if(paused)togglePause();
     clearInput();
-    launchMatch({mode:'versus',cpu:false,ids,teams:null,stageId});
-    specBadge.textContent='WATCHING · '+ids.map(id=>project.characters.find(character=>character.id===id)?.name??id).join(' VS ');
+    launchMatch({mode:teams?'team':'versus',cpu:false,ids,teams,stageId});
+    specBadge.textContent='WATCHING · '+(teams??ids.map(id=>[id])).map(fighterNames).join(' VS ');
     specBadge.hidden=false;
 }
 function spectateInputs(){
@@ -629,13 +645,15 @@ function startRanked(url,token,joined){
     startNetplay(joined.settings);
 }
 function onConnected({link,side}){
-    online={link,side,matches:0,delay:3,early:[],last:null,after:null,rtt:undefined,watchers:[]};
+    online={link,side,size:lobby.size,round:side===0?1:0,matches:0,delay:3,early:[],last:null,after:null,rtt:undefined,watchers:[]};
     // A ping every two seconds keeps the corner badge current.
     const lobbyPong=link.on.pong;
     link.on.pong=message=>{lobbyPong?.(message);if(online){online.rtt=performance.now()-message.at;paintPing();}};
     online.pinger=setInterval(()=>link.send({t:'ping',at:performance.now()}),2000);
     link.on.again=message=>{if(online?.after&&message.n===online.after.n){online.after.theirs=message.want;settleAgain();}};
-    link.on.sel=message=>{if(message.k==='go'&&message.d)online.delay=message.d;menu.receive(message);};
+    link.on.sel=message=>{
+        if(message.k==='format'&&online&&side!==0)noteFormat(message);
+        if(message.k==='go'&&message.d)online.delay=message.d;menu.receive(message);};
     // Inputs and checksums carry the match number; ones for the next match
     // can arrive before this browser has started it, so they wait in `early`.
     link.on.in=message=>{
@@ -645,23 +663,26 @@ function onConnected({link,side}){
     link.on.sum=message=>{if(netplay&&message.n===netplay.number)compareSums(message.f,message.s,1);};
     showOnlineSelect();
 }
+// 1 v 1 or 2 v 2 (menu.mjs), kept for the next match and for a reconnect.
+function noteFormat({size,round}){if(size===1||size===2){online.size=lobby.size=size;online.round=round;}}
 function showOnlineSelect(){
     endNetplay();stopWatchingQuietly();
     sendToWatchers({t:'w-wait'});
     screens.hide();matchStarted=false;paused=false;
     $('game').hidden=true;$('studio').hidden=true;onlineRoot.hidden=true;$('intro').hidden=false;
     const {link,side}=online;
-    menu.online({side,
+    menu.online({side,size:online.size,round:online.round,
         send:message=>{
+            if(message.k==='format')noteFormat(message);
             if(message.k==='go'){online.delay=lobby.delay();message={...message,d:online.delay};}
             link.send({...message,t:'sel'});
         },
         leave:()=>showMenu()});
 }
-function startNetplay({ids,stageId,seconds}){
+function startNetplay({ids,teams=null,stageId,seconds}){
     const {side,link}=online,number=++online.matches;
     stopWatchingQuietly();
-    online.last={ids,stageId,seconds};online.after={n:number,mine:null,theirs:null};
+    online.last={ids,teams,stageId,seconds};online.after={n:number,mine:null,theirs:null};
     netplay={side,link,number,lockstep:createLockstep({side,rollback:10}),sums:[new Map(),new Map()],waiting:null,log:[],sent:0};
     sendToWatchers(watchStart());
     for(const message of online.early.splice(0))if(message.n===number)netplay.lockstep.receive(message.f,message.i);
@@ -669,7 +690,7 @@ function startNetplay({ids,stageId,seconds}){
     matchSeconds=seconds;$('speed').value='1';
     if(paused)togglePause();
     clearInput();
-    launchMatch({mode:'versus',cpu:false,ids,teams:null,stageId});
+    launchMatch({mode:teams?'team':'versus',cpu:false,ids,teams,stageId});
     paintPing();
     keepTickingWhileHidden();
 }
@@ -716,7 +737,8 @@ function endNetplay(){stopSharing();netplay=null;netBadge.hidden=true;pingBadge.
 // What both browsers must agree on: the round, the tick and each fighter.
 function fightSum(){
     const state=flow.match.state;
-    return simulationChecksum([flow.round,state.tick,state.fighters.map(a=>[a.x,a.y,a.life,a.meter,a.state,a.age,a.stun])]);
+    return simulationChecksum([flow.round,state.tick,state.fighters.map(a=>[a.x,a.y,a.life,a.meter,a.state,a.age,a.stun]),
+        state.teams.map(team=>[team.activeIndex,team.reserves?.map(reserve=>reserve&&[reserve.life,reserve.meter])??null])]);
 }
 function compareSums(frame,sum,from){
     if(!netplay)return;
@@ -792,7 +814,7 @@ function nextLesson(){
     if(!tutorial.finished){applyLesson();return;}
     setPlayerOption('tutorial',true);
     tutorial=null;tutorialPanel.hide();$('game').hidden=true;
-    screens.pick('You’re ready!','You know how to move, block, throw, combo and use your special moves. Every fighter has their own: find them in Moves & Controls.',
+    screens.pick('You’re ready!','You know how to move, block, throw, combo and use your special moves. Every fighter has their own: find them in The Lab under How to Play.',
         [{id:'fight',label:'Fight an easy CPU'},{id:'again',label:'Play it again'},{id:'menu',label:'Main menu'}],
         pick=>{
             if(pick==='again'){startTutorial();return;}
@@ -1154,7 +1176,7 @@ const pauseMenu=createPauseMenu({
             return {side,id,spec,label:(isBotSide(side)?'CPU':'P'+(side+1))+' · '+(spec?.name??id)};
         })).filter(fighter=>fighter.spec);
         return {training:!tutorial&&trainingModes.includes($('mode').value),lesson:!!tutorial,select:!tutorial&&!arcade&&!netplay&&!spectate&&!!lastChoice?.menu&&lastChoice.menu!=='arcade',fighters,recipes:comboRecipes,
-            bindings:[keyBindings(0),keyBindings(1)],pad:padBindings(0)};
+            bindings:[sideKeys(0),sideKeys(1)],pad:sidePad()};
     },
 });
 // How to Play on the title: the pause panel's Move List (a tab per fighter)

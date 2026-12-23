@@ -815,3 +815,25 @@ body:has(#intro:not([hidden]) .menu-title:not([hidden])) .update-note{display:gr
   .menu .menu-buttons .menu-prompt{font-size:16px}.menu .setup-tab{padding:4px 22px 4px 12px;font-size:12px}
   .setup-list{grid-auto-rows:calc((100vh - 126px)/9);gap:3px 10px}.setup-row b,.setup-value{font-size:12px}
   .menu .menu-buttons .menu-back{padding:6px 28px 6px 16px;font-size:12px}}
+
+/* Phones: Tag and Assist, in team fights only. */
+.touch-tag,.touch-assist{display:none;aspect-ratio:auto;height:34px;border-radius:14px;font-size:11px;border-color:#66e8e3b3}
+.touch-assist{grid-column:2/4}
+#game:is([data-mode=team],[data-mode=team-training]) :is(.touch-tag,.touch-assist){display:block}
+
+/* Pick a side (side-select.mjs): each device slides between the two players. */
+.menu-sides{display:grid;grid-template-rows:auto 1fr auto auto;justify-items:center;gap:min(14px,1.8vh);animation:menu-fade .22s both}
+.side-board{align-self:center;display:grid;gap:clamp(6px,1.4vh,12px);width:min(1000px,94vw);padding:clamp(8px,2vh,20px);
+  background:linear-gradient(90deg,#66e8e326 0 33.3%,#100f29b8 33.3% 66.6%,#ff5a6a26 66.6%),#100f2999;box-shadow:inset 0 0 0 2px #827fa866}
+.side-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-height:clamp(44px,9.5vh,72px)}
+.side-top{min-height:0;text-align:center;font:900 clamp(12px,2.6vh,20px) var(--plains-font);color:#a7a2cc}
+.side-top b{color:inherit}.side-top .side-p1{color:#66e8e3}.side-top .side-p2{color:#ff7d89}
+.side-card{grid-row:1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:stretch;background:var(--plains-panel);box-shadow:inset 0 0 0 2px var(--plains-edge);animation:menu-fade .16s both}
+.side-at-p1{box-shadow:inset 0 0 0 2px #66e8e3}.side-at-p2{box-shadow:inset 0 0 0 2px #ff5a6a}.side-at-off{opacity:.75}
+.side-text{display:grid;align-content:center;justify-items:center;gap:2px;min-width:0;text-align:center}
+.side-text b{font:900 clamp(11px,2.1vh,16px) var(--plains-font);color:#f4ebff}
+.side-text small{font-size:clamp(10px,1.7vh,13px);color:var(--plains-soft)}
+.menu .side-arrow{padding:0 clamp(8px,1vw,14px);border:0;border-radius:0;background:none;color:var(--plains-light);font-size:16px}
+.menu .side-arrow:not(:disabled):hover{background:#5790ff55}.menu .side-arrow:disabled{opacity:.15}
+.side-note{min-height:1.4em;font-weight:700;color:var(--plains-light);background:#100f29cf;padding:2px 12px}.side-note.warn{color:#ff9a8a}
+.menu .menu-fight:disabled{filter:grayscale(1);opacity:.5}

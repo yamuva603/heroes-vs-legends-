@@ -163,8 +163,8 @@ test('Tidal Utopia retains its animated sea creatures',()=>{
 
 import {MENU_GROUPS,MENU_MODES} from '../menu.mjs';
 
-test('the title shows seven mode bars down the left; Scrap Box and The Lab open their choices',()=>{
-    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Battle Tower','Scrap Box','Online','The Lab','How to Play','Options','Studio']);
+test('the title shows six mode bars down the left; Scrap Box and The Lab open their choices',()=>{
+    assert.deepEqual(MENU_GROUPS.map(group=>group.label),['Battle Tower','Scrap Box','Online','The Lab','Options','Studio']);
     // Arcade is called the Battle Tower on screen; its stages are floors.
     const screens=read('../match-screens.mjs');
     for(const text of ["'BATTLE TOWER'","'FLOOR '","'BATTLE TOWER · FLOOR '","'TOWER CLEARED'"])assert(screens.includes(text),text);
@@ -173,7 +173,7 @@ test('the title shows seven mode bars down the left; Scrap Box and The Lab open 
     const byId=id=>MENU_GROUPS.find(group=>group.id===id);
     assert.deepEqual(byId('versus').modes,['versus','team','trio']);
     assert.equal(byId('versus').opponent,true,'Versus can be against a person or the CPU');
-    assert.deepEqual(byId('training').modes,['training','team-training','challenge','replay']);
+    assert.deepEqual(byId('training').modes,['tutorial','help','training','team-training','challenge','replay']);
     // Every mode is reachable, and the CPU versions match their person versions.
     const reachable=new Set(MENU_GROUPS.flatMap(group=>group.modes));
     for(const mode of MENU_MODES)assert(reachable.has(mode.id)||['versus-cpu','team-cpu','trio-cpu'].includes(mode.id),mode.id);
