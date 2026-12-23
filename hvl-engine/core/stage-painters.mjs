@@ -354,7 +354,7 @@ const rooftop={
             // The billboard cycles through ads.
             {
                 const [bx,by,bw,bh]=data.board,[x,y]=v.at(bx,by),[x2,y2]=v.at(bx+bw,by+bh);
-                const ads=[['MYTHS &','MAYHEM','#ffb02a'],['FIGHT','TONIGHT','#ff4fa3'],['PULSE','ENERGY','#4ff0ff'],['RAMEN','24 H','#ffd24f']];
+                const ads=[['FRACTURED','PLAINS','#ffb02a'],['FIGHT','TONIGHT','#ff4fa3'],['PULSE','ENERGY','#4ff0ff'],['RAMEN','24 H','#ffd24f']];
                 const slot=Math.floor(t/200),ad=ads[slot%ads.length],fade=Math.min(1,(t%200)/12);
                 c.fillStyle='#0a0714';c.fillRect(x,y,x2-x,y2-y);
                 c.save();c.globalAlpha=fade;
@@ -362,7 +362,7 @@ const rooftop={
                 c.globalAlpha=.45*fade;c.fillStyle=g;c.fillRect(x,y,x2-x,y2-y);c.globalAlpha=fade;
                 c.fillStyle=ad[2];c.textAlign='center';c.textBaseline='middle';
                 c.font=`italic 900 ${Math.round((y2-y)*.34)}px "Arial Black",Impact,sans-serif`;
-                c.fillText(ad[0],(x+x2)/2,y+(y2-y)*.32);c.fillText(ad[1],(x+x2)/2,y+(y2-y)*.72);
+                c.fillText(ad[0],(x+x2)/2,y+(y2-y)*.32,(x2-x)*.92);c.fillText(ad[1],(x+x2)/2,y+(y2-y)*.72,(x2-x)*.92);
                 c.fillStyle='rgba(0,0,0,.25)';for(let sy=y;sy<y2;sy+=3)c.fillRect(x,sy,x2-x,1);
                 c.restore();
                 glow(c,(x+x2)/2,(y+y2)/2,(x2-x)*.7,ad[2],.12);

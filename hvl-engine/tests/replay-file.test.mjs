@@ -31,5 +31,5 @@ test('a saved replay file plays back the same fight',async()=>{
 
 test('a file that is not a replay gives a clear message',async()=>{
     let message='';try{await unpackReplay(new Blob(['hello']));}catch(error){message=error.message;}
-    assert.match(message,/isn't a Myths & Mayhem replay/);
+    assert.match(message,/isn't a Fractured Plains replay/);
 });

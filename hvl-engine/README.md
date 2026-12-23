@@ -2,7 +2,7 @@
 
 [**Play locally**](../README.md) · [Testing guide](TESTING_GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Sprite intake](design/incoming/README.md)
 
-The source on `myths-v-legends-v2` powers the **Myths & Mayhem** title screen. The internal engine is HVL. Use the [repository root](../) for the Windows launchers and Node commands.
+The source on `myths-v-legends-v2` powers the **Fractured Plains** title screen. The internal engine is HVL. Use the [repository root](../) for the Windows launchers and Node commands.
 
 ## Work from this folder
 

@@ -25,8 +25,8 @@ export async function unpackReplay(blob){
     try{
         const text=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
         record=JSON.parse(text);
-    }catch{throw Error('That file isn\'t a Myths & Mayhem replay.');}
+    }catch{throw Error('That file isn\'t a Fractured Plains replay.');}
     if(record?.kind!==REPLAY_KIND||!Array.isArray(record.tapes)||!record.tapes.length||!record.settings?.ids)
-        throw Error('That file isn\'t a Myths & Mayhem replay.');
+        throw Error('That file isn\'t a Fractured Plains replay.');
     return record;
 }

@@ -4,7 +4,7 @@
 
 A local 2D fighting game for desktop browsers. Climb the Battle Tower against the CPU, fight a friend or the CPU in the Scrap Box, or practice solo and 2v2 tags and assists in The Lab. Choose Guy, Pulseforge, Vera Strike, Astrid, Ronin-7 or B.
 
-The current title screen says **Myths & Mayhem**. HVL is the engine name.
+The current title screen says **Fractured Plains**. HVL is the engine name.
 
 ![Guy and Pulseforge in Training at Tokyo Station](hvl-engine/docs/tokyo-training.png)
 

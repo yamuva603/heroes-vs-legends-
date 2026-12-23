@@ -11,7 +11,7 @@ async function encodeCode(value){
 }
 async function decodeCode(code,kind){
     const clean=String(code??'').replace(/\s+/g,'');
-    if(!clean.startsWith(CODE_PREFIX))throw Error('That isn\'t a Myths & Mayhem code.');
+    if(!clean.startsWith(CODE_PREFIX))throw Error('That isn\'t a Fractured Plains code.');
     const text=atob(clean.slice(CODE_PREFIX.length).replace(/-/g,'+').replace(/_/g,'/'));
     const bytes=Uint8Array.from(text,char=>char.charCodeAt(0));
     const value=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
