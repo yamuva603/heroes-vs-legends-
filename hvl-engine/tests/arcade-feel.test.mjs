@@ -19,11 +19,11 @@ test('Pulseforge plays in Fast tuning with no tuning panel on screen',()=>{
     assert.equal(project.characters.find(c=>c.id==='pulseforge-reactor').speed,5,'the project itself is untouched');
 });
 
-test('the menus fill the screen: press start, a moving stage behind, a VS splash',()=>{
+test('the menus fill the screen: press start, illustrated backdrop, VS splash',()=>{
     assert.match(css,/body:has\(#intro:not\(\[hidden\]\)\) header[^{]*\{display:none\}/);
     assert.match(css,/\.menu\{position:fixed;inset:0;/);
     assert.match(menu,/'PRESS START'/);
-    assert.match(menu,/el\('canvas','menu-backdrop'\)/);
+    assert.match(menu,/el\('img','menu-backdrop'\)/);
     assert.match(menu,/const splash=el\('div','menu-screen menu-splash'\)/);
     // Arcade keeps its own VS card and training goes straight in.
     assert.match(menu,/if\(choice\.id==='arcade'\|\|choice\.mode\.includes\('training'\)\)\{sfx\('start'\);onStart\(picked\);return;\}/);
@@ -145,14 +145,18 @@ test('the results screen shows the pose, the round score and both sides\' number
 
 import {TITLE_SCENE} from '../core/stage-painters.mjs';
 
-test('the title and every menu screen sit over Tidal Utopia, in a white-and-blue theme',()=>{
+test('the illustrated title layers ship with the standalone game',()=>{
+    const pack=read('../pack-offline.mjs');
+    for(const file of ['assets/fractured-plains.png','assets/plains-logo.png']){
+        assert(menu.includes("asset('"+file+"')"));
+        assert(pack.includes("source:'"+file+"'"));
+    }
+    assert(menu.includes("logo.alt='Fractured Plains'"));
+});
+
+test('Tidal Utopia retains its animated sea creatures',()=>{
     assert.equal(TITLE_SCENE.backdrop.painter,'tidal-utopia');
     assert.equal(typeof STAGE_PAINTERS['tidal-utopia'].animate,'function');
-    // The scene runs live behind the menus, so its sea creatures leap.
-    assert(menu.includes('const art=paintedBackdrop(TITLE_SCENE);'));
-    assert(menu.includes('art.painter.animate?.(c,view,false,art.data)'));
-    assert(css.includes('/* Tidal theme:'));
-    assert(css.includes('--sky:#3fa9f5'));
     // Creatures rise out of the water: they are clipped at the waterline.
     assert(read('../core/stage-painters.mjs').includes('const aboveWater=(waterY,draw)=>'));
 });

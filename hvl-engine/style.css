@@ -567,3 +567,84 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .ml-steps{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}.ml-steps .ml-input{justify-content:flex-start}
 .ml-next{color:#ffd23a;font-weight:900}
 .ml-combo .ml-caption{text-align:left}
+
+/* Fractured Plains. Keep the mode rail and fighter previews in their slots. */
+.menu{--plains-ink:#100f29;--plains-light:#a4efff;--plains-font:"Lucida Console",Consolas,monospace}
+.menu .menu-backdrop{image-rendering:auto;object-position:40% center}
+.menu .plains-wind{pointer-events:none;background:transparent!important;image-rendering:pixelated}
+.menu:not(:has(.menu-title:not([hidden]))) .plains-wind{display:none}
+@media(prefers-reduced-motion:reduce){.menu .plains-wind{display:none}}
+@media(max-aspect-ratio:6/5){.menu .menu-backdrop{object-position:32% center}}
+@media(max-aspect-ratio:3/4){.menu .menu-backdrop{object-position:19% center}}
+.menu:not(:has(.menu-title.awaiting:not([hidden]))) .menu-backdrop{filter:brightness(.57) saturate(.87)}
+.menu .menu-title.awaiting{display:block;padding:0;cursor:pointer}
+.menu-title.awaiting .menu-hero{display:none}
+.menu .menu-title.awaiting .menu-title-middle{display:block;padding:0}
+.plains-logo{position:absolute;top:1vh;left:50%;transform:translateX(-50%);width:min(44vw,38vh);height:auto;pointer-events:none;filter:drop-shadow(0 4px 2px #100e38a6)}
+.awaiting .plains-logo{top:32%;transform:translate(-50%,-50%);width:min(64vw,94vh)}
+.menu .menu-title .menu-press,
+.menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item){
+  --edge:10px;--cut:polygon(var(--edge) 0,calc(100% - var(--edge)) 0,100% var(--edge),100% calc(100% - var(--edge)),calc(100% - var(--edge)) 100%,var(--edge) 100%,0 calc(100% - var(--edge)),0 var(--edge));
+  isolation:isolate;background:none;border:0;border-radius:0;box-shadow:none;clip-path:none;overflow:visible;transform:none;
+  transition:filter .15s;color:white;text-shadow:0 2px #10102d}
+.menu .menu-title .menu-press{
+  position:absolute;left:50%;top:68%;transform:translate(-50%,-50%);margin:0;padding:.36em 2em;
+  font:900 clamp(19px,min(2vw,3.7vh),38px)/1.1 var(--plains-font);letter-spacing:.025em;white-space:nowrap;
+  animation:plains-pulse 1.6s ease-in-out infinite alternate}
+@keyframes plains-pulse{from{filter:drop-shadow(0 0 4px #336fff)}to{filter:drop-shadow(0 0 10px #5bcdff)}}
+.menu .menu-title :is(.menu-press,.menu-bar,.menu-sub-item)::before,
+.menu .menu-title :is(.menu-press,.menu-bar,.menu-sub-item)::after{
+  content:"";position:absolute;inset:0;clip-path:var(--cut);background:#afa7e47a;animation:none;width:auto;z-index:-2;pointer-events:none}
+.menu .menu-title :is(.menu-press,.menu-bar,.menu-sub-item)::after{
+  inset:2px;z-index:-1;background:linear-gradient(115deg,#12102af5,#272044e6)}
+.menu .menu-title :is(.menu-press,.menu-bar.active,.menu-sub-item.active)::before{background:linear-gradient(#e5ffff,#61c7ff 50%,#c8fcff)}
+.menu .menu-title :is(.menu-press,.menu-bar.active,.menu-sub-item.active)::after{
+  inset:3px;background:linear-gradient(#253578,#10132e 26%,#14122b 76%,#263f88)}
+.menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item){
+  width:min(390px,40vw);height:8vh;min-height:40px;padding:0 18px;gap:12px}
+.menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item).active{
+  filter:drop-shadow(0 0 6px #438bff);outline:none}
+.menu .menu-title .menu-title-nav b{
+  color:#f4ebff;font:900 clamp(15px,2.7vh,24px)/1.1 var(--plains-font);letter-spacing:.025em;text-shadow:0 2px #080819}
+.menu .menu-title .menu-title-nav .active b{color:white;text-shadow:0 0 8px #5788ff}
+.menu .menu-title .menu-title-nav small{color:#d5cee8;font:500 clamp(11px,1.6vh,15px)/1.2 "Segoe UI",sans-serif;text-shadow:none}
+.menu .menu-title .menu-title-nav .menu-bar-icon{background:none;box-shadow:none;color:#ffa781;font:900 clamp(16px,2.8vh,24px) var(--plains-font)}
+.menu .menu-title .menu-title-nav .active .menu-bar-icon{color:var(--plains-light);background:none;box-shadow:none}
+.press-pointers::before,.press-pointers::after{
+  content:"";position:absolute;top:30%;width:.45em;height:40%;background:var(--plains-light);
+  clip-path:polygon(0 0,40% 0,100% 50%,40% 100%,0 100%,55% 50%)}
+.press-pointers::before{left:-.75em;transform:scaleX(-1)}
+.press-pointers::after{right:-.75em}
+.menu .menu-title:not(.awaiting) .menu-title-middle{padding:22vh 0 0 4vw;gap:1.5vh}
+.menu .menu-title:not(.awaiting) .menu-help{margin:0;background:#100f29cf;border-radius:2px;font-size:clamp(10px,1.4vh,14px)}
+.menu .menu-title-nav :is(.menu-bars,.menu-sub){gap:1vh}
+.menu .menu-title .menu-title-nav .menu-toggle-value{color:var(--plains-light);font-weight:bold}
+.menu .menu-title .menu-title-nav .menu-sub-item b::before{content:none}
+.menu .menu-title .menu-title-nav button:focus-visible{outline:2px solid white;outline-offset:3px}
+.menu :is(.menu-option,.menu-back,.menu-stage-card,.menu-time,.menu-fight){border-radius:3px}
+.menu :is(.menu-option,.menu-stage-card,.menu-time,.menu-back){background:#15132def;border:2px solid #827fa8;color:white;text-shadow:none}
+.menu :is(.menu-option,.menu-stage-card,.menu-time) :is(b,small,.menu-option-value,.menu-time-value){color:#f6efff;text-shadow:none}
+.menu :is(.menu-option,.menu-stage-card,.menu-time).active{background:#213565;border-color:#a4efff;box-shadow:0 0 12px #5790ff}
+.menu :is(.menu-option,.menu-stage-card,.menu-time).active :is(b,small,.menu-option-value,.menu-time-value){color:white}
+@media(max-width:900px){
+  .menu .menu-title:not(.awaiting) .menu-title-middle{padding-left:0;justify-items:center}
+  .menu .menu-title:not(.awaiting) .menu-help{justify-self:center}
+  .menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item){width:min(90vw,380px)}
+  .awaiting .plains-logo{width:min(80vw,94vh)}
+  .plains-logo{width:min(90vw,38vh)}
+}
+@media(max-aspect-ratio:6/5){
+  .awaiting .plains-logo{width:68vw;left:59%}
+}
+@media(max-aspect-ratio:3/4){
+  .awaiting .plains-logo{width:94vw;left:50%;top:17%}
+  .menu .menu-title .menu-press{top:82%}
+}
+@media(max-height:570px){
+  .menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item){min-height:32px;height:9vh}
+  .menu .menu-title .menu-title-nav small:not(.menu-toggle-value){display:none}
+  .menu .menu-title .menu-title-nav .menu-toggle-value{display:inline}
+  .menu-title .menu-toggle .menu-bar-text{display:flex;align-items:center;gap:10px}
+  .menu .menu-title:not(.awaiting) .menu-title-middle{padding-top:21vh}
+}
+@media(prefers-reduced-motion:reduce){.menu .menu-title .menu-press{animation:none}}

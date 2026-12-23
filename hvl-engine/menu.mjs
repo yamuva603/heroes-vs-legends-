@@ -1,7 +1,7 @@
 // Arcade front end: title menu -> hexagon character select -> stage select.
 // DOM-only wiring kept apart from app.mjs; it hands the finished choice back
 // through onStart and never touches the match itself.
-import {paintedThumbnail,paintedBackdrop,TITLE_SCENE} from './core/stage-painters.mjs';
+import {paintedThumbnail} from './core/stage-painters.mjs';
 import {drawWings} from './core/feather-wings.mjs';
 
 // Stage cards per row on the stage screen (style.css .menu-stages matches).
@@ -96,35 +96,59 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         }catch{}
     }
 
-    // ---- Moving backdrop ----------------------------------------------
-    // Every menu screen sits over Tidal Utopia. The scene pans slowly back and
-    // forth and runs live, so dolphins, the whale, the manta and flying fish
-    // leap in and out of the sea behind the menus.
-    const backdrop=el('canvas','menu-backdrop');backdrop.width=480;backdrop.height=270;
-    function drawBackdrop(now){
-        const c=backdrop.getContext('2d'),W=backdrop.width,H=backdrop.height;
-        c.imageSmoothingEnabled=false;c.fillStyle='#0d2a52';c.fillRect(0,0,W,H);
-        const art=paintedBackdrop(TITLE_SCENE);
-        if(art?.canvas){
-            const source=art.canvas,w=source.width,h=source.height,sh=h*.92,sw=Math.min(w,sh*16/9);
-            const sx=(w-sw)*(.08+.84*(.5-.5*Math.cos(now/30000))),sy=(h-sh)*.4,s=W/sw;
-            c.drawImage(source,sx,sy,sw,sh,0,0,W,H);
-            const view={W,H,k:s,state:{tick:Math.floor(now/(1000/60)),events:[]},at:(x,y)=>[(x-sx)*s,(y-sy)*s]};
-            art.painter.animate?.(c,view,false,art.data);art.painter.animate?.(c,view,true,art.data);
+    const backdrop=el('img','menu-backdrop');
+    backdrop.alt='';backdrop.src=asset('assets/fractured-plains.png');
+    // Same cover crop as the painting. Draw a loose second scarf tail at
+    // the collar, with waves travelling outwards along a fixed cloth length.
+    const wind=el('canvas','menu-backdrop plains-wind');
+    wind.width=836;wind.height=471;wind.setAttribute('aria-hidden','true');
+    const sky=wind.getContext('2d'),still=window.matchMedia('(prefers-reduced-motion: reduce)');
+    let windFrame=-1;
+    function drawWind(tick){
+        const frame=Math.floor(tick/4);
+        if(frame===windFrame||still.matches)return;
+        windFrame=frame;
+        const t=frame/15;
+        sky.clearRect(0,0,wind.width,wind.height);
+        let x=143,y=160;
+        const gust=.45+.12*Math.sin(t*1.7);
+        for(let i=0;i<160;i++){
+            const u=i/160,phase=i*.077-t*4.4;
+            const angle=.28+.17*Math.sin(t*1.3)+gust*Math.sin(phase)+.13*Math.sin(phase*2.1);
+            const prev=Math.round(x);
+            x-=Math.cos(angle);y-=Math.sin(angle);
+            const h=Math.round((5+5*Math.sin(Math.PI*u)+2*Math.cos(phase)) * Math.min(1,(1-u)*7));
+            const left=Math.round(x),top=Math.round(y-h/2);
+            if(prev===left||h<1)continue;
+            sky.fillStyle='#09081e';sky.fillRect(left,top-1,1,h+3);
+            sky.fillStyle=Math.cos(phase)>.2?'#2746ae':'#152b81';sky.fillRect(left,top,1,h);
+            sky.fillStyle='#09184e';sky.fillRect(left,top+Math.floor(h*.65),1,Math.ceil(h*.35));
+            if(Math.sin(phase)>.25){sky.fillStyle='#526ad0';sky.fillRect(left,top,1,1);}
         }
-        // A soft sea-blue vignette so the frosted menus stand out.
-        const shade=c.createRadialGradient(W/2,H*.45,H*.25,W/2,H*.45,W*.62);
-        shade.addColorStop(0,'rgba(10,50,100,.04)');shade.addColorStop(1,'rgba(8,34,74,.5)');
-        c.fillStyle=shade;c.fillRect(0,0,W,H);
+        for(let i=0;i<45;i++){
+            const sx=160+(i*137)%670,sy=6+(i*i*37)%109;
+            const shine=Math.max(0,Math.sin(t*(1+i%4*.29)+i*11))**8;
+            sky.globalAlpha=shine*.9;sky.fillStyle='#d5eaff';
+            const r=Math.round(shine*(i%3===0?3:1));
+            sky.fillRect(sx-r,sy,r*2+1,1);sky.fillRect(sx,sy-r,1,r*2+1);
+        }
+        sky.fillStyle='#fff1b0';
+        for(let i=0;i<54;i++){
+            const age=(t*(.12+i%5*.02)+i*.618)%1;
+            sky.globalAlpha=.78*Math.sin(age*Math.PI);
+            sky.fillRect(Math.floor((i*157)%960-145*age),Math.floor(293+i*71%170-35*age+5*Math.sin(t*2+i)),1+i%3,1);
+        }
+        sky.globalAlpha=1;
     }
 
     // ---- Title screen -------------------------------------------------
     // Opens on PRESS START; the first key, click or pad button brings in the
     // mode list. Two random fighters stand either side.
     const title=el('div','menu-screen menu-title awaiting');
-    const logo=el('div','menu-logo');
-    logo.append(el('span','menu-logo-top','MYTHS'),el('span','menu-logo-amp','&'),el('span','menu-logo-bottom','MAYHEM'));
-    const press=el('p','menu-press','PRESS START');
+    const logo=el('img','plains-logo');
+    logo.alt='Fractured Plains';logo.src=asset('assets/plains-logo.png');
+    const press=el('button','menu-press','PRESS START');
+    const pointers=el('span','press-pointers');pointers.setAttribute('aria-hidden','true');press.append(pointers);
     // The main modes are long bars down the left edge under the logo. Scrap Box
     // and The Lab open a short list beside them: 1 v 1 or teams, and for Scrap
     // Box whether Player 2 is a person or the CPU.
@@ -346,7 +370,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     // The saved round time is where the stage screen starts.
     {const saved=TIME_OPTIONS.indexOf(options?.get('seconds'));if(saved>=0)timeIndex=saved;}
 
-    root.append(backdrop,title,select,stage,splash,optionsScreen);
+    root.append(backdrop,wind,title,select,stage,splash,optionsScreen);
 
     // ---- Flow ---------------------------------------------------------
     const perSide=()=>choice.team?choice.size??2:1;
@@ -590,7 +614,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         const sentence=String(text).split(/(?<=\.)\s/)[0];
         return sentence.length>150?sentence.slice(0,147)+'…':sentence;
     }
-    // One animation loop while the menu shows: the moving backdrop, the title
+    // One animation loop while the menu shows: the title
     // fighters and the idle animation in each side panel, mirrored for P2.
     const images=new Map();
     const image=src=>{let img=images.get(src);if(!img){img=new Image();img.src=asset(src);images.set(src,img);}return img.complete&&img.naturalWidth?img:null;};
@@ -600,8 +624,8 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         const frame=()=>{
             if(root.hidden)return;
             const now=performance.now(),tick=Math.floor((now-started)/1000*60);
-            drawBackdrop(now);
-            if(screen==='title')heroes.forEach((hero,side)=>drawIdle(hero.canvas,hero.fighter,tick,side,1.6));
+            if(screen==='title')drawWind(tick);
+            if(screen==='title'&&!title.classList.contains('awaiting'))heroes.forEach((hero,side)=>drawIdle(hero.canvas,hero.fighter,tick,side,1.6));
             if(screen==='select')sides.forEach((view,side)=>drawIdle(view.canvas,view.shown,tick,side));
             animation=requestAnimationFrame(frame);
         };

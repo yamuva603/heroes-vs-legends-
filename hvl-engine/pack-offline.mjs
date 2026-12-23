@@ -21,6 +21,7 @@ const types={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp'
     '.wav':'audio/wav','.ogg':'audio/ogg','.mp3':'audio/mpeg','.woff':'font/woff','.woff2':'font/woff2'};
 // The HUD and menu derive portraits by ID. Alter frames have a derived path too.
 const references=assetReferences(config);
+references.push({source:'assets/fractured-plains.png'},{source:'assets/plains-logo.png'});
 for(const fighter of config.characters){
     references.push({source:'assets/portraits/'+fighter.id+'.png'});
     if(fighter.alterForm)references.push(...assetReferences(buildAlterSpec(fighter)));
