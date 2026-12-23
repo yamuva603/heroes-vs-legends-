@@ -7,6 +7,55 @@ import {previewFight} from '../core/prediction.mjs';
 import {impact,rebound,movementOptions} from '../core/impact.mjs';
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const roster=Object.keys(stories);
+import {FINISHERS} from '../core/fighter-traits.mjs';
+import {smartSparInput} from '../core/smart-spar.mjs';
+const arcade={...project,rules:{...project.rules,arcadeImpact:true}};
+test('both heavy button layouts spend a full bar and trigger one named super per fighter',()=>{
+    for(const c of project.characters)for(const button of ['arcade-heavy','hp']){
+        const {state:s,step}=createMatch(arcade,{ids:[c.id,'guy']});
+        const [a,b]=s.fighters;
+        a.meter=100;b.x=s.stage.width-b.spec.push-38;a.x=b.x-74;
+        step({press:[button,'hk']});
+        assert.equal(a.meter,0,c.id);
+        assert.equal(a.state,FINISHERS[c.id].move,c.id);
+        assert.equal(s.events.find(e=>e.kind==='super')?.name,FINISHERS[c.id].name);
+        const events=[];
+        for(let i=0;i<60;i++){step();events.push(...s.events);}
+        const hits=events.filter(e=>e.kind==='hit');
+        assert.equal(hits.length,a.spec.moves[FINISHERS[c.id].move].windows?.length??1,c.id);
+        assert.equal(hits.at(-1).force,2);
+        assert.equal(events.filter(e=>e.kind==='wall').length,hits.at(-1).lift?0:1,c.id);
+    }
+});
+
+test('a CPU confirms a close super, respects cooldown and will not spend on block',()=>{
+    for(const c of project.characters){
+        const {state:s}=createMatch(arcade,{ids:[c.id,'guy']});
+        const [a,b]=s.fighters;
+        Object.assign(a,{state:'lp',meter:100,attackOutcome:'hit',combo:2});
+        Object.assign(b,{state:'hit',stun:16,x:a.x+70});
+        const choose=()=>smartSparInput(a,b,s,0,true,true,true,'hard',true).press;
+        assert.deepEqual(choose(),['hp','hk'],c.id);
+        a.moveReady={[FINISHERS[c.id].move]:90};
+        assert.notDeepEqual(choose(),['hp','hk']);
+        a.moveReady={};a.attackOutcome='block';b.state='block';
+        assert.notDeepEqual(choose(),['hp','hk']);
+    }
+});
+
+for(const c of project.characters)test(c.id+' confirms medium into launcher, jump, air light, medium and heavy',()=>{
+    const {state:s,step}=createMatch(arcade,{ids:[c.id,'pulseforge-reactor']});
+    const [a,b]=s.fighters;b.x=a.x+70;
+    for(const [button,held] of [['mk'],['hp',{down:true}],['jump',{up:true}],['lp'],['mp'],['hk']]){
+        while(s.freeze)step();
+        step({press:[button],...held});
+        if(button==='jump'){assert.ok(a.y<0);continue;}
+        for(let i=0;i<20&&!s.events.some(e=>e.kind==='hit');i++)step();
+        assert.ok(s.events.some(e=>e.kind==='hit'),button+' during '+a.state);
+    }
+    assert.equal(a.combo,5);
+    assert.ok(b.hardLanding);
+});
 import {signatureClip} from '../core/showtime.mjs';
 import {drawAccent} from '../core/costume.mjs';
 test('All layered signature cels draw distinct art without displacing body contacts',()=>{

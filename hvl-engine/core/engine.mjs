@@ -6,7 +6,7 @@ import {validateAssets} from './assets.mjs';
 import {movementOptions,impact,rebound} from './impact.mjs';
 import {buildAlterSpec,updateAlterForm} from './alter-form.mjs';
 import {withMediumNormals} from './medium-normals.mjs';
-import {startTrait,flowCancel,stride,launchTrait,absorbBarge,traitContact} from './fighter-traits.mjs';
+import {startTrait,flowCancel,stride,launchTrait,absorbBarge,traitContact,FINISHERS,readyFinisher,finishTrait} from './fighter-traits.mjs';
 
 export const HZ = 60;
 export const BUTTONS = ['lp','mp','hp','lk','mk','hk','special','throw','dash'];
@@ -328,7 +328,7 @@ export function animationFrame(clip,tick){
 export function spriteOf(actor){
     return animationFrame(actor.spec.animations[actor.state],actor.age);
 }
-const enter=(a,state)=>{if(a.state!==state){a.state=state;a.age=0;}};
+const enter=(a,state)=>{if(a.state!==state){a.state=state;a.age=0;delete a.finisher;}};
 const crouching=a=>a.state==='crouch'||a.state==='block-low'||a.state.startsWith('crouch-');
 const hurt=a=>spriteOf(a)?.frame.hurtbox??(crouching(a)?{...a.spec.hurt,y:a.spec.hurt.y*.65,h:a.spec.hurt.h*.65}:a.spec.hurt);
 export const activeWindow=(move,age)=>move.windows?move.windows.findIndex(([from,to])=>from<=age&&age<to):
@@ -389,7 +389,7 @@ export function createMatch(config,options={}) {
     validate(config,behaviors);
     const stage=options.stageId?(config.stages??[]).find(stage=>stage.id===options.stageId)??(config.stage.id===options.stageId?config.stage:null):config.stage;
     if(!stage)throw Error('Unknown stage '+options.stageId);
-    const rules=config.rules??{};
+    const rules=config.rules?.arcadeImpact?{juggleLimit:7,minimumComboScale:.35,...config.rules}:config.rules??{};
     // CPU difficulty: easy, normal (default) or hard, from the match options or project
     // rules; a [p1,p2] pair sets each side separately.
     const cpuSetting=options.cpuLevel??rules.cpuLevel??'normal';
@@ -466,15 +466,20 @@ export function createMatch(config,options={}) {
             a.pending.push({action:candidates[0].action,commands:candidates,tick:s.tick});
             if(observe)observe({kind:'buffer',side,button,action:candidates[0].action,candidates:candidates.map(c=>c.move??c.action)});
         }
+        const heavyPunch=buttons=>buttons?.includes('hp')||buttons?.includes('arcade-heavy');
+        const chord=heavyPunch(press)&&(press.includes('hk')||input.held?.includes('hk'))||
+            press.includes('hk')&&heavyPunch(input.held);
+        const superMove=rules.arcadeImpact&&onGround(a)&&chord&&readyFinisher(a,s.tick);
+        if(superMove)buffer([{action:superMove.move,finisher:true,posture:'ground'}],'hp+hk');
         const used=new Set();
-        for(const button of press){
+        for(const button of superMove?[]:press){
             const normal=matchCommands(registry,a,{...input,press},button,s.tick);
             const special=advanced.filter(command=>(command.trigger??'press')==='press'&&command.buttons.includes(button));
             if(special.some(command=>used.has(command)))continue;
             for(const command of special)used.add(command);
             buffer([...special,...normal].sort((x,y)=>(y.priority??0)-(x.priority??0)),button);
         }
-        buffer(advanced.filter(command=>!used.has(command)),null);
+        if(!superMove)buffer(advanced.filter(command=>!used.has(command)),null);
         a.pending=a.pending.filter(x=>x.commands.some(command=>s.tick-x.tick<=(command.buffer??8)));
     }
     function tag(side,forced){
@@ -649,9 +654,16 @@ export function createMatch(config,options={}) {
             const canAct=(p,command)=>{
                 const {action}=command,moveId=command.move??action;
                 const candidate=a.spec.moves[moveId];
+                if(command.finisher&&readyFinisher(a,s.tick)?.move!==moveId)return false;
                 selected=command;
                 const cancel=()=>{
                     if(!current)return false;
+                    if(command.finisher)return a.attackOutcome==='hit'&&/^(crouch-)?[lmh][pk]$/.test(a.state)||
+                        a.age<=2&&/^(crouch-)?h[pk]$/.test(a.state);
+                    if(rules.arcadeImpact&&a.attackOutcome==='hit'&&a.spec.abilityVersion){
+                        if(['mp','mk','crouch-mp','crouch-mk'].includes(a.state)&&moveId==='crouch-hp')return true;
+                        if(['air-mp','air-mk'].includes(a.state)&&['air-hp','air-hk'].includes(moveId))return true;
+                    }
                     if(flowCancel(a,moveId,s.tick))return true;
                     if(!current.cancelRules)return a.hit&&current.cancel?.includes(action);
                     return current.cancelRules.some(rule=>rule.to===action&&
@@ -711,7 +723,11 @@ export function createMatch(config,options={}) {
                     delete a.hitWindow;
                     const move=a.spec.moves[a.state];
                     startTrait(a,moveId,s.tick);
-                    a.meter-=move.cost??0;
+                    if(selected.finisher){
+                        a.meter-=100;a.finisher=moveId;
+                        emit('super',a.x,a.y-90,index);
+                        Object.assign(s.events.at(-1),FINISHERS[a.spec.id]);
+                    }else a.meter-=move.cost??0;
                     if(move.brakeOnStart)a.vx=0;
                     if(move.cooldown){
                         a.moveReady??={};
@@ -828,7 +844,8 @@ export function createMatch(config,options={}) {
     };
     const result=(a,b,m,input,position,target,contact)=>{
         // Keep the defender in hitstun until the finishing window of a string.
-        const finish=!m.finishLast||activeWindow(m,a.age)===m.windows.length-1;
+        const superHit=contact?.source==='fighter'&&a.finisher&&a.finisher===a.state&&FINISHERS[a.spec.id];
+        const finish=!(m.finishLast||superHit&&m.windows)||activeWindow(m,a.age)===m.windows.length-1;
         const knockdown=finish&&m.knockdown,launch=finish&&m.launch;
         const damageReadout=a.spec.damageReadout===true;
         const back=b.facing===1?input.left:input.right;
@@ -858,11 +875,12 @@ export function createMatch(config,options={}) {
             if(sequence===1&&rules.variedCpuCombos&&m.level!=='throw'&&
                 (options.bots?.[1-target]||target===0&&training.enabled&&training.dummy==='smart-spar'))a.comboStyle=((a.comboStyle??-1)+1)%3;
             a.combo=sequence;a.comboUntil=s.tick+(rules.comboWindow??55);
-            const power=a.powerStance&&contact?.source==='fighter'&&m.level!=='throw'?1.12:1;
+            const power=superHit?superHit.power:a.powerStance&&contact?.source==='fighter'&&m.level!=='throw'?1.12:1;
             damage=Math.min(b.life,Math.max(1,Math.round(m.damage*power*(rules.damageMultiplier??1)*
                 Math.max(rules.minimumComboScale??.45,1-(sequence-1)*(rules.comboDecay??.12))*gutsScale(b))));
             b.life-=damage;
             traitContact(a,b,m,contact,s.tick);
+            if(superHit&&finish)finishTrait(a,s.tick);
             delete b.flightUntil;
             const cpu=options.bots?.[1-target]||target===0&&training.enabled&&training.dummy==='smart-spar';
             if(cpu&&m.level!=='throw'&&rules.variedCpuCombos){
@@ -929,7 +947,18 @@ export function createMatch(config,options={}) {
         a.meter=clamp(a.meter+(guard?(m.blockMeterGain??5):(m.meterGain??12)),0,a.spec.meter);
         b.meter=clamp(b.meter+6,0,b.spec.meter);
         if(rules.arcadeImpact)impact(a,b,m,guard,s.tick,emit,target,finish);
-        s.freeze=Math.max(s.freeze,m.stop);
+        if(superHit&&finish&&!guard&&b.life>0&&!launch&&!b.bounced){
+            b.vx=a.facing*(a.spec.id==='lion-blade'?16:12);
+            b.vy=-5;b.y=Math.min(-1,b.y);b.bounce='wall';b.hardLanding=true;
+        }
+        const strike=rules.arcadeImpact&&!guard&&finish&&contact?.source==='fighter'&&m.level!=='throw';
+        const heavy=strike&&(superHit||launch||m.damage>=80);
+        if(strike&&!onGround(a)&&!grounded&&!knockdown&&!launch&&!m.fallFinish&&/^air-[lm][pk]$/.test(a.state)){
+            // Carry a falling opponent for the next link without resetting the juggle budget.
+            b.vy=Math.min(b.vy,Math.max(-3,a.vy-1));b.vx*=.65;
+        }
+        // Leave chain starters on their authored timing so buffered follow-ups survive.
+        s.freeze=Math.max(s.freeze,m.stop+(superHit&&finish?5:heavy&&(knockdown||launch)?2:0));
         if(refined(a)&&contact?.hitbox&&contact.hurtbox){
             const {hitbox,hurtbox}=contact;
             emit(guard?'block':'hit',(Math.max(hitbox.x,hurtbox.x)+Math.min(hitbox.x+hitbox.w,hurtbox.x+hurtbox.w))/2,
@@ -937,6 +966,8 @@ export function createMatch(config,options={}) {
             s.events.at(-1).contact={hitbox,hurtbox};
         }else emit(guard?'block':'hit',position.x,position.y,target);
         if(rules.arcadeImpact&&!guard)s.events.at(-1).force=Math.min(2,Math.max(.55,(m.damage??50)/65));
+        if(heavy)Object.assign(s.events.at(-1),{direction:a.facing,lift:!!launch,
+            force:superHit?2:Math.max(1.35,s.events.at(-1).force),tint:FINISHERS[a.spec.id]?.color});
         if(damageReadout)s.events.at(-1).damage=damage;
         if(a.spec.defense?.guardRules||b.spec.defense?.guardRules)
             Object.assign(s.events.at(-1),{attackLevel:high?'overhead':m.level,guardMode,holdingBack:!!back});
@@ -992,7 +1023,7 @@ export function createMatch(config,options={}) {
                 }
                 case 'smart-spar':second=teamPlay&&s.teams?.[1]?.rosterIds.length>1?
                     teamSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu,cpuLevel(1)):
-                    smartSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu,cpuLevel(1));break;
+                    smartSparInput(dummy,s.fighters[0],s,1,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu,cpuLevel(1),rules.arcadeImpact);break;
                 case 'spar':{
                     const opponent=s.fighters[0],profile=dummy.spec.ai??{};
                     const distance=Math.abs(dummy.x-opponent.x),cadence=profile.cadence??24,range=profile.range??80;
@@ -1008,7 +1039,7 @@ export function createMatch(config,options={}) {
         const inputs=[first,second].map((input,side)=>normalizeDirections(
             options.bots?.[side]?(teamPlay&&s.teams?.[side]?.rosterIds.length>1?
                 teamSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu,cpuLevel(side)):
-                smartSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu,cpuLevel(side))):input,config.input?.opposites));
+                smartSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu,cpuLevel(side),rules.arcadeImpact)):input,config.input?.opposites));
         if(s.freeze===0)actors.forEach((actor,side)=>{
             if(refined(actor)&&!actor.stun&&!actor.spec.moves[actor.state]&&!actor.mobilityAction&&!actor.customState)
                 actor.facing=actor.x<=actors[1-side].x?1:-1;

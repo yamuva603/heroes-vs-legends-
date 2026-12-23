@@ -1,6 +1,34 @@
 // Stock roster passives. All state lives on the active fighter, never on
 // shared moves or clips. Tagging out resets temporary powers like flight.
 const VEIL=40,HEAT=3,OVERHEAT=180,MOMENTUM=3;
+// Full-meter finishers use the fighter's own strike windows and art.
+export const FINISHERS={
+    guy:{move:'twin-cut',name:'Ghost Cross',color:'#a0ffdd',power:1.85},
+    'pulseforge-reactor':{move:'piston-cycle',name:'Fusion Drive',color:'#ff9a40',power:1.9},
+    'vera-strike':{move:'orchid-chain',name:'Orchid Storm',color:'#ff88df',power:2},
+    astrid:{move:'halo-lift',name:'Heavenward',color:'#fff5aa',power:2.05},
+    'synth-dual-saber':{move:'servo-riser',name:'Overclock',color:'#62ecff',power:2.1},
+    'arcane-katana-mage':{move:'palm-break',name:'Void Seal',color:'#c293ff',power:1.9},
+    overload:{move:'split-flare',name:'Meltdown',color:'#ff4634',power:1.8},
+    'lion-blade':{move:'crown-break',name:'Royal Siege',color:'#ffcf56',power:1.65},
+};
+export function readyFinisher(a,tick){
+    const finisher=a.spec.abilityVersion&&FINISHERS[a.spec.id];
+    if(finisher&&a.meter>=100&&a.spec.moves[finisher.move]&&(a.moveReady?.[finisher.move]??0)<=tick)return finisher;
+}
+
+export function finishTrait(a,tick){
+    switch(a.spec.id){
+    case 'guy':a.smokeClone={x:a.x,y:a.y,facing:a.facing,until:tick+VEIL};break;
+    case 'pulseforge-reactor':a.heat=HEAT;break;
+    case 'vera-strike':a.flowHits=MOMENTUM;a.flowUntil=tick+120;break;
+    case 'astrid':a.flightUntil=tick+105;a.y=-1;a.vy=-10;break;
+    case 'synth-dual-saber':a.powerStance=true;break;
+    case 'arcane-katana-mage':a.meter=Math.min(a.spec.meter,a.meter+35);break;
+    case 'overload':a.hotUntil=tick+OVERHEAT;break;
+    case 'lion-blade':a.crest=true;break;
+    }
+}
 export function traitReadout(a,tick){
     if(!a.spec.abilityVersion)return null;
     const gauge=(label,value,max,active=value>=max)=>({label,value:Math.max(0,Math.min(value,max)),max,active});

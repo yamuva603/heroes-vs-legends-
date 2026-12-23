@@ -290,6 +290,17 @@ function drawImpact(c,p,elapsed,x,y,scale,floorY){
     const t=elapsed/p.duration,seed=p.seed??0;
     c.save();c.translate(x,y);
     if(p.kind==='hit'){
+        if(p.direction){
+            c.save();c.scale(p.direction,1);
+            if(p.lift)c.rotate(-1.1);
+            c.fillStyle=p.tint??'#ffce71';
+            for(let i=-2;i<=2;i++){
+                const reach=(44+elapsed*7-Math.abs(i)*10)*scale;
+                c.beginPath();c.moveTo(0,0);c.lineTo(reach,i*reach*.22);
+                c.lineTo(reach*.45,(i*reach*.1+5*scale));c.fill();
+            }
+            c.restore();
+        }
         const reach=(18+elapsed*5.5)*scale,core=Math.max(0,(1-t*1.8))*15*scale;
         c.rotate((seed%8)*.39);
         c.fillStyle=p.style?.color??'#ffb24a';
@@ -663,7 +674,7 @@ export function renderGame(canvas, cache){
         const floor=stage.ground+above;
         if(tick!==state.tick){
             for(const e of events){
-                if(['armor','decoy','perfect','wall','bounce','tech','burst'].includes(e.kind))accent={...e,until:state.tick+24};
+                if(['armor','decoy','perfect','wall','bounce','tech','burst','super'].includes(e.kind))accent={...e,until:state.tick+24};
                 if(stage.audience&&(['ground-impact','tag','tag-entry','replacement'].includes(e.kind)||
                     e.kind==='hit'&&fighters.some(fighter=>fighter.combo>=3&&fighter.comboUntil>=state.tick))&&
                     (!cheer||state.tick-cheer.tick>=51))cheer={tick:state.tick,x:e.x};
@@ -675,7 +686,7 @@ export function renderGame(canvas, cache){
                     revert:{color:'#b45cff',life:20,scale:1.8,shake:0},
                 }[e.kind]??null;
                 if(e.kind==='hit'||e.kind==='block'||style?.shake!==undefined)
-                    shock=(style?.shake??(e.kind==='hit'?6:3))*(cam.shake??1)*(e.force??1);
+                    shock=Math.max(shock,Math.min(12,(style?.shake??(e.kind==='hit'?6:3))*(cam.shake??1)*(e.force??1)));
                 const duration=style?.life??(e.kind==='hit'?12:e.kind==='block'?10:14);
                 particles.push({...e,style,duration,life:duration,seed:particles.length+state.tick});
                 // Real time, so a pause or the frozen K.O. frame never leaves
@@ -1002,7 +1013,8 @@ export function renderGame(canvas, cache){
         fx.post(c,fxView);
         if(accent&&accent.until>state.tick&&accent.until-state.tick<=24){
             c.save();c.textAlign='center';c.font='italic 900 17px system-ui';c.lineWidth=4;c.strokeStyle='#06132b';c.fillStyle='#ffeb95';
-            const word=({tech:'AIR RECOVERY',burst:'AIR DASH',wall:'WALL BOUNCE',perfect:'PERFECT GUARD'})[accent.kind]??accent.kind.toUpperCase();
+            if(accent.color)c.fillStyle=accent.color;
+            const word=accent.name?.toUpperCase()??({tech:'AIR RECOVERY',burst:'AIR DASH',wall:'WALL BOUNCE',perfect:'PERFECT GUARD'})[accent.kind]??accent.kind.toUpperCase();
             const tx=clamp(screenX(accent.x),95,W-95),ty=clamp(screenY(accent.y)-83+accent.until-state.tick,135,H-110);
             c.strokeText(word,tx,ty);c.fillText(word,tx,ty);c.restore();
         }

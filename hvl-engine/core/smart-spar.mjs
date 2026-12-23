@@ -1,4 +1,5 @@
 import {onGround} from './movement.mjs';
+import {readyFinisher} from './fighter-traits.mjs';
 import {comboRecipes} from '../combo-recipes.mjs';
 
 // Route-following CPU combos. When a CPU's opening hit lands, it picks one of
@@ -135,7 +136,7 @@ export function chooseCpuCombo(actor,target,move,state){
 }
 
 // CPU fighters send player inputs through the same command and collision system.
-export function smartSparInput(dummy,opponent,state,side=1,careful=false,situational=false,lively=false,level='normal'){
+export function smartSparInput(dummy,opponent,state,side=1,careful=false,situational=false,lively=false,level='normal',arcade=false){
     const skill=cpuProfile(level);
     const distance=Math.abs(dummy.x-opponent.x);
     const toward=opponent.x>=dummy.x?{right:true}:{left:true};
@@ -153,6 +154,21 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     const phase=(state.tick+side*29)%89;
     const press=(button,held={})=>({...held,press:[button]});
     const canCancel=action=>own.cancelRules?.some(rule=>rule.to===action&&rule.on==='hit');
+    if(arcade&&!state.freeze&&!dummy.throwMotion&&!dummy.hardLanding){
+        // Roll once per stun, so a missed recovery doesn't get five retries.
+        if(dummy.state==='hit'&&dummy.stun===5&&!onGround(dummy)&&roll(state,side,81)<skill.punish)
+            return press('jump',away);
+        const finisher=onGround(dummy)&&onGround(opponent)&&!dummy.stun&&readyFinisher(dummy,state.tick);
+        if(finisher&&opponent.state==='hit'&&opponent.stun>0&&dummy.attackOutcome==='hit'&&
+            /^(crouch-)?[lmh][pk]$/.test(dummy.state)&&!dummy.pending.length){
+            const move=dummy.spec.moves[finisher.move],range=move.box.x+move.box.w;
+            const projected=distance+Math.max(0,opponent.vx*dummy.facing)*move.startup;
+            if(projected<=range+10&&opponent.stun>move.startup&&
+                (level!=='easy'||opponent.life<55)&&
+                (dummy.combo>=2||opponent.life<55||skill.punish>=.9&&distance<90))
+                return {press:['hp','hk']};
+        }
+    }
     // Only count visible starts. A rolling history forgets stale habits.
     if(skill.punish>.9&&!state.freeze){
         const memory=dummy.scouting??={recent:[]};
@@ -188,6 +204,12 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
             if(routed)return routed;
         }
         if(own.followJump)return press('jump',{up:true});
+        if(arcade&&skill.punish>=.9&&onGround(opponent)&&distance<96&&
+            /^(crouch-)?m[pk]$/.test(dummy.state)&&dummy.spec.moves['crouch-hp']?.followJump)
+            return press('hp',{down:true});
+        if(arcade&&skill.punish>=.9&&dummy.state==='air-lp'&&canCancel('mp')&&
+            !onGround(opponent)&&distance<87&&Math.abs(opponent.y-dummy.y)<40)return press('mp');
+        if(arcade&&['air-mp','air-mk'].includes(dummy.state))return press('hk');
         const style=dummy.comboStyle;
         if(vera){
             if(!onGround(dummy)){

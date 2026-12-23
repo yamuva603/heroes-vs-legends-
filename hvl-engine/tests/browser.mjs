@@ -356,7 +356,8 @@ try{
         HTMLAnchorElement.prototype.click=function(){};
         document.getElementById('artJson').click();
         document.getElementById('portableProject').click();`);
-    await when('downloads.length===2');
+    // Portable export reads and encodes the entire roster and every stage.
+    await when('downloads.length===2',60000);
     assert.equal(await js("(async()=>JSON.parse(await downloads[0].text()).some(row=>row.animation==='idle'))()"),true);
     await js("document.getElementById('restoreRevision').click()");
     assert.equal(await js("hvl.project.characters.some(actor=>actor.id==='dev-flight')"),false);
