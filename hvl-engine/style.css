@@ -601,9 +601,21 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 .menu .menu-title :is(.menu-press,.menu-bar.active,.menu-sub-item.active)::after{
   inset:3px;background:linear-gradient(#253578,#10132e 26%,#14122b 76%,#263f88)}
 .menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item){
-  width:min(390px,40vw);height:8vh;min-height:40px;padding:0 18px;gap:12px}
+  --cut:polygon(0 0,100% 0,calc(100% - 30px) 100%,0 100%);
+  width:min(420px,40vw);height:8vh;min-height:40px;padding:0 44px 0 clamp(24px,3.4vw,56px);gap:14px;
+  transition:width .18s cubic-bezier(.2,1.2,.4,1),filter .15s}
+/* The bars run in from the left edge, so only their other sides have a border. */
+.menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item)::after{inset:2px 3px 2px 0}
 .menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item).active{
-  filter:drop-shadow(0 0 6px #438bff);outline:none}
+  width:min(460px,44vw);filter:drop-shadow(0 0 6px #438bff);outline:none}
+.menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item).active::after{inset:3px 4px 3px 0}
+/* A mode's choices slide into the slots its bars just left. */
+.menu .menu-title .menu-title-nav .menu-sub{animation:none}
+.menu .menu-title:not(.awaiting) .menu-sub-item{animation:menu-from-left .3s cubic-bezier(.2,1.2,.4,1) both}
+.menu .menu-title .menu-sub-item:nth-child(2){animation-delay:45ms}
+.menu .menu-title .menu-sub-item:nth-child(3){animation-delay:90ms}
+.menu .menu-title .menu-sub-item:nth-child(4){animation-delay:135ms}
+.menu .menu-title .menu-sub-item:nth-child(n+5){animation-delay:180ms}
 .menu .menu-title .menu-title-nav b{
   color:#f4ebff;font:900 clamp(15px,2.7vh,24px)/1.1 var(--plains-font);letter-spacing:.025em;text-shadow:0 2px #080819}
 .menu .menu-title .menu-title-nav .active b{color:white;text-shadow:0 0 8px #5788ff}
@@ -615,21 +627,21 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
   clip-path:polygon(0 0,40% 0,100% 50%,40% 100%,0 100%,55% 50%)}
 .press-pointers::before{left:-.75em;transform:scaleX(-1)}
 .press-pointers::after{right:-.75em}
-.menu .menu-title:not(.awaiting) .menu-title-middle{padding:22vh 0 0 4vw;gap:1.5vh}
-.menu .menu-title:not(.awaiting) .menu-help{margin:0;background:#100f29cf;border-radius:2px;font-size:clamp(10px,1.4vh,14px)}
+.menu .menu-title:not(.awaiting) .menu-title-middle{padding:22vh 0 0;gap:1.5vh}
+.menu .menu-title:not(.awaiting) .menu-help{margin:0 0 0 clamp(24px,3.4vw,56px);background:#100f29cf;border-radius:2px;font-size:clamp(10px,1.4vh,14px)}
 .menu .menu-title-nav :is(.menu-bars,.menu-sub){gap:1vh}
 .menu .menu-title .menu-title-nav .menu-toggle-value{color:var(--plains-light);font-weight:bold}
 .menu .menu-title .menu-title-nav .menu-sub-item b::before{content:none}
-.menu .menu-title .menu-title-nav button:focus-visible{outline:2px solid white;outline-offset:3px}
+.menu .menu-title .menu-title-nav button:focus-visible{outline:none}
+.menu .menu-title .menu-title-nav button:focus-visible::before{background:white}
 .menu :is(.menu-option,.menu-back,.menu-stage-card,.menu-time,.menu-fight){border-radius:3px}
 .menu :is(.menu-option,.menu-stage-card,.menu-time,.menu-back){background:#15132def;border:2px solid #827fa8;color:white;text-shadow:none}
 .menu :is(.menu-option,.menu-stage-card,.menu-time) :is(b,small,.menu-option-value,.menu-time-value){color:#f6efff;text-shadow:none}
 .menu :is(.menu-option,.menu-stage-card,.menu-time).active{background:#213565;border-color:#a4efff;box-shadow:0 0 12px #5790ff}
 .menu :is(.menu-option,.menu-stage-card,.menu-time).active :is(b,small,.menu-option-value,.menu-time-value){color:white}
 @media(max-width:900px){
-  .menu .menu-title:not(.awaiting) .menu-title-middle{padding-left:0;justify-items:center}
-  .menu .menu-title:not(.awaiting) .menu-help{justify-self:center}
-  .menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item){width:min(90vw,380px)}
+  .menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item){width:min(80vw,380px)}
+  .menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item).active{width:min(88vw,420px)}
   .awaiting .plains-logo{width:min(80vw,94vh)}
   .plains-logo{width:min(90vw,38vh)}
 }
@@ -647,4 +659,4 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
   .menu-title .menu-toggle .menu-bar-text{display:flex;align-items:center;gap:10px}
   .menu .menu-title:not(.awaiting) .menu-title-middle{padding-top:21vh}
 }
-@media(prefers-reduced-motion:reduce){.menu .menu-title .menu-press{animation:none}}
+@media(prefers-reduced-motion:reduce){.menu .menu-title :is(.menu-press,.menu-bar,.menu-sub-item){animation:none!important;transition:none}}

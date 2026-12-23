@@ -187,6 +187,12 @@ test('the title shows seven mode bars down the left; Scrap Box and The Lab open 
     assert(css.includes('clip-path:polygon(0 0,100% 0,calc(100% - 30px) 100%,0 100%)'));
     assert(css.includes('.menu-title-nav{display:flex;'));
     assert(menu.includes("if(action==='ok'||action==='right')"),'right opens a bar');
+    // The restyle on top of those rules keeps the bars against the left edge
+    // with a slanted end, and the highlighted bar is the longer one.
+    const plains=css.slice(css.indexOf('/* Fractured Plains.'));
+    assert(plains.includes('--cut:polygon(0 0,100% 0,calc(100% - 30px) 100%,0 100%)'));
+    assert(plains.includes('.menu-title-middle{padding:22vh 0 0;'));
+    assert.match(plains,/\.active\{\s*width:min\(460px,44vw\)/);
     // Opening a mode swaps the bars for its choices, so only one list shows.
     assert(css.includes('.menu-bars.has-sub{display:none}'));
     assert(menu.includes("button.append(el('span','menu-bar-icon',icon),text);"),'choices are drawn as bars');
