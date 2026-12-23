@@ -147,7 +147,7 @@ import {TITLE_SCENE} from '../core/stage-painters.mjs';
 
 test('the illustrated title layers ship with the standalone game',()=>{
     const pack=read('../pack-offline.mjs');
-    for(const file of ['assets/fractured-plains.png','assets/plains-logo.png']){
+    for(const file of ['assets/fractured-plains.png','assets/plains-logo.png','assets/plains-cloth.png']){
         assert(menu.includes("asset('"+file+"')"));
         assert(pack.includes("source:'"+file+"'"));
     }

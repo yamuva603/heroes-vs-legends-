@@ -571,7 +571,7 @@ body:has(#game.fight-view:not([hidden])) main{max-width:none;padding:0}
 /* Fractured Plains. Keep the mode rail and fighter previews in their slots. */
 .menu{--plains-ink:#100f29;--plains-light:#a4efff;--plains-font:"Lucida Console",Consolas,monospace}
 .menu .menu-backdrop{image-rendering:auto;object-position:40% center}
-.menu .plains-wind{pointer-events:none;background:transparent!important;image-rendering:pixelated}
+.menu .plains-wind{pointer-events:none;background:transparent!important}
 .menu:not(:has(.menu-title:not([hidden]))) .plains-wind{display:none}
 @media(prefers-reduced-motion:reduce){.menu .plains-wind{display:none}}
 @media(max-aspect-ratio:6/5){.menu .menu-backdrop{object-position:32% center}}

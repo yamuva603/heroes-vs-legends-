@@ -1,6 +1,7 @@
 // Arcade front end: title menu -> hexagon character select -> stage select.
 // DOM-only wiring kept apart from app.mjs; it hands the finished choice back
 // through onStart and never touches the match itself.
+import {PAINTING,createPlainsWind} from './plains-wind.mjs';
 import {paintedThumbnail} from './core/stage-painters.mjs';
 import {drawWings} from './core/feather-wings.mjs';
 
@@ -98,35 +99,28 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
 
     const backdrop=el('img','menu-backdrop');
     backdrop.alt='';backdrop.src=asset('assets/fractured-plains.png');
-    // Same cover crop as the painting. Draw a loose second scarf tail at
-    // the collar, with waves travelling outwards along a fixed cloth length.
+    // The painting's own cape, scarf, robe and banners blow in the wind on a
+    // canvas with the same cover crop (plains-wind.mjs), under twinkling stars
+    // and drifting sand.
     const wind=el('canvas','menu-backdrop plains-wind');
-    wind.width=836;wind.height=471;wind.setAttribute('aria-hidden','true');
+    wind.width=PAINTING.width;wind.height=PAINTING.height;wind.setAttribute('aria-hidden','true');
     const sky=wind.getContext('2d'),still=window.matchMedia('(prefers-reduced-motion: reduce)');
-    let windFrame=-1;
+    let windFrame=-1,cloth=null;
+    const clothSheet=el('img');
+    clothSheet.onload=()=>{try{cloth=createPlainsWind(clothSheet);}catch{}};
+    clothSheet.src=asset('assets/plains-cloth.png');
     function drawWind(tick){
-        const frame=Math.floor(tick/4);
+        const frame=Math.floor(tick/3);
         if(frame===windFrame||still.matches)return;
         windFrame=frame;
-        const t=frame/15;
+        const t=frame/20;
+        sky.setTransform(1,0,0,1,0,0);
         sky.clearRect(0,0,wind.width,wind.height);
-        let x=143,y=160;
-        const gust=.45+.12*Math.sin(t*1.7);
-        for(let i=0;i<160;i++){
-            const u=i/160,phase=i*.077-t*4.4;
-            const angle=.28+.17*Math.sin(t*1.3)+gust*Math.sin(phase)+.13*Math.sin(phase*2.1);
-            const prev=Math.round(x);
-            x-=Math.cos(angle);y-=Math.sin(angle);
-            const h=Math.round((5+5*Math.sin(Math.PI*u)+2*Math.cos(phase)) * Math.min(1,(1-u)*7));
-            const left=Math.round(x),top=Math.round(y-h/2);
-            if(prev===left||h<1)continue;
-            sky.fillStyle='#09081e';sky.fillRect(left,top-1,1,h+3);
-            sky.fillStyle=Math.cos(phase)>.2?'#2746ae':'#152b81';sky.fillRect(left,top,1,h);
-            sky.fillStyle='#09184e';sky.fillRect(left,top+Math.floor(h*.65),1,Math.ceil(h*.35));
-            if(Math.sin(phase)>.25){sky.fillStyle='#526ad0';sky.fillRect(left,top,1,1);}
-        }
+        cloth?.draw(sky,t);
+        sky.setTransform(2,0,0,2,0,0);
         for(let i=0;i<45;i++){
             const sx=160+(i*137)%670,sy=6+(i*i*37)%109;
+            if(Math.hypot(sx-600,sy-150)<160)continue; // Not in front of the planet.
             const shine=Math.max(0,Math.sin(t*(1+i%4*.29)+i*11))**8;
             sky.globalAlpha=shine*.9;sky.fillStyle='#d5eaff';
             const r=Math.round(shine*(i%3===0?3:1));
