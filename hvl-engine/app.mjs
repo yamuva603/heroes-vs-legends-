@@ -13,10 +13,12 @@ import {animationChecklist,animationRequirements,createFighterTemplate,qualityRe
 import {labLessons,makeCombatLab} from './combat-lab.mjs';
 import {circuit,stories,challenge} from './core/circuits.mjs';
 import {createMenu} from './menu.mjs';
+import {TIME_OPTIONS} from './menu.mjs';
 import {restoreStageLighting} from './core/stage-painters.mjs';
 import {createMatchFlow,createMatchReplay,createArcadeRun,introCall} from './core/match-flow.mjs';
 import {createMatchScreens} from './match-screens.mjs';
 import {createOnlineLobby} from './online.mjs';
+import {createPartyLockstep,mergeInputs,ownersOf} from './core/party.mjs';
 import {previewFight} from './core/prediction.mjs';
 import {openRanked,rankedLink} from './ranked.mjs';
 import {alarmAt,alarmVoices} from './core/lake-lodge.mjs';
@@ -27,7 +29,7 @@ import {createMatchStats} from './core/match-stats.mjs';
 import {withMediumNormals} from './core/medium-normals.mjs';
 import {withPulseTuning} from './pulse-tuning.mjs';
 import {watchVersion} from './game-version.mjs';
-import {readMap} from './button-setup.mjs';
+import {boundTo,buttonName,readMap} from './button-setup.mjs';
 import {defaultRoute,deviceFor} from './side-select.mjs';
 import {TUTORIAL,createTutorial,createTutorialPanel,tutorialView} from './tutorial.mjs';
 const $=id=>document.getElementById(id);
@@ -630,7 +632,9 @@ const SUM_EVERY=60;
 let lobby=null,online=null;
 function openOnline(){
     lobby??=createOnlineLobby({root:onlineRoot,project:()=>project,onConnected,onLeave:onlineLeft,onWatcher:addWatcher,onWatching:startWatching,
-        onRanked:()=>openRanked(defaults,startRanked)});
+        onRanked:()=>openRanked(defaults,startRanked),
+        partyRules:()=>({roster:playableRoster(),stages:playableStages().length,times:TIME_OPTIONS.length,time:TIME_OPTIONS.indexOf(99)}),
+        onParty:followParty,onPartyEnd:leaveParty});
     $('intro').hidden=true;
     lobby.open();
 }
@@ -663,6 +667,60 @@ function onConnected({link,side}){
     link.on.sum=message=>{if(netplay&&message.n===netplay.number)compareSums(message.f,message.s,1);};
     showOnlineSelect();
 }
+// Four players (party.mjs, core/party.mjs): the room's state arrives after
+// every change and this follows it, to the room screen, the character select
+// or a fight. `online` is set up as for two players, over the room's links.
+function followParty(party,state){
+    if(online?.party!==party){
+        dropOnline();
+        online={party,link:{send:message=>party.send(message)},side:0,matches:0,early:[],watchers:[],last:null,after:null,rtt:undefined};
+        party.on.in=message=>{
+            if(netplay&&message.n===netplay.number)netplay.lockstep.receive(message.p,message.f,message.i);
+            else if(online&&message.n>(netplay?.number??online.matches))online.early.push(message);
+        };
+        // Players check their fight against the host's.
+        party.on.sum=message=>{if(netplay&&message.n===netplay.number)compareSums(message.f,message.s,1);};
+        party.on.ping=()=>{if(online){online.rtt=party.rtt;paintPing();}};
+    }
+    if(state.phase==='fight'){
+        if(online.matches>=state.match||online.starting===state.match){settleAgain();return;}
+        const rematch=online.starting===state.match-1&&!!online.last&&matchStarted;
+        online.starting=state.match;online.matches=state.match-1;
+        online.owners=ownersOf(state.seats);online.players=state.seats.filter(id=>id!==null);
+        if(rematch)startNetplay(online.last);
+        else menu.partyFight({state,teams:[state.picks.slice(0,2),state.picks.slice(2)]});
+        return;
+    }
+    if(netplay||matchStarted||state.phase==='room'){
+        endNetplay();stopWatchingQuietly();sendToWatchers({t:'w-wait'});
+        screens.hide();matchStarted=false;paused=false;menu.offline();
+        $('game').hidden=true;$('studio').hidden=true;
+    }
+    $('intro').hidden=state.phase==='room';
+    if(state.phase==='room')return;
+    menu.partyScreen({player:party.player,state,owners:ownersOf(state.seats),ask:message=>party.ask(message),leave:()=>showMenu()});
+}
+function leaveParty(){
+    dropOnline();endNetplay();menu?.offline();stopWatchingQuietly();
+    screens.hide();$('game').hidden=true;$('intro').hidden=true;matchStarted=false;paused=false;
+}
+// The fighters this player controls, as [side,slot] pairs.
+const partySlots=()=>online?.owners?.flatMap((team,side)=>team.flatMap((id,slot)=>id===online.party.player?[[side,slot]]:[]))??[];
+// Whose turn it is, for a player who shares a team.
+const roleBadge=Object.assign(document.createElement('div'),{className:'role-badge',hidden:true});
+$('game').append(roleBadge);
+function paintRole(){
+    const mine=netplay?.party?partySlots():[];
+    roleBadge.hidden=mine.length!==1||flow.phase==='over';
+    if(roleBadge.hidden)return;
+    const [side,slot]=mine[0],team=flow.match.state.teams[side],active=team.activeIndex===slot;
+    const out=!active&&!(team.reserves?.[slot]?.life>0);
+    const pad=lastDevice==='pad',name=action=>{const code=boundTo(pad?padBindings(0):keyBindings(0),action)[0];return code===undefined?null:buttonName(pad?'pad':'keys',code);};
+    const text=active?'YOU’RE IN':out?'YOUR FIGHTER IS OUT':lastDevice==='touch'?'ON THE BENCH · TAG to jump in · ASSIST to help':
+        'ON THE BENCH · '+(name('tag')??name('throw')??'Tag')+' to jump in · '+(name('assist')??name('special')??'Assist')+' to help';
+    if(roleBadge.textContent!==text)roleBadge.textContent=text;
+    roleBadge.classList.toggle('in',active);
+}
 // 1 v 1 or 2 v 2 (menu.mjs), kept for the next match and for a reconnect.
 function noteFormat({size,round}){if(size===1||size===2){online.size=lobby.size=size;online.round=round;}}
 function showOnlineSelect(){
@@ -680,12 +738,13 @@ function showOnlineSelect(){
         leave:()=>showMenu()});
 }
 function startNetplay({ids,teams=null,stageId,seconds}){
-    const {side,link}=online,number=++online.matches;
+    const {link,party=null}=online,number=++online.matches,side=party?partySlots()[0][0]:online.side;
     stopWatchingQuietly();
     online.last={ids,teams,stageId,seconds};online.after={n:number,mine:null,theirs:null};
-    netplay={side,link,number,lockstep:createLockstep({side,rollback:10}),sums:[new Map(),new Map()],waiting:null,log:[],sent:0};
+    netplay={side,link,number,party,host:party?party.host:side===0,
+        lockstep:party?createPartyLockstep({player:party.player,players:online.players}):createLockstep({side,rollback:10}),sums:[new Map(),new Map()],waiting:null,log:[],sent:0};
     sendToWatchers(watchStart());
-    for(const message of online.early.splice(0))if(message.n===number)netplay.lockstep.receive(message.f,message.i);
+    for(const message of online.early.splice(0))if(message.n===number)netplay.lockstep.receive(...(party?[message.p]:[]),message.f,message.i);
     lastChoice={menu:'online'};arcade=null;cpuOverride=null;
     matchSeconds=seconds;$('speed').value='1';
     if(paused)togglePause();
@@ -718,11 +777,17 @@ function onlineLeft(reason,here,why){
 // fighters and stage; Back to Lobby on either side sends both to the select.
 function wantAgain(want){
     const after=online?.after;if(!after)return;
+    if(online.party){online.party.ask({k:'again',n:after.n,want});return;}
     after.mine=want;online.link.send({t:'again',n:after.n,want});
     if(want==='lobby'){online.after=null;showOnlineSelect();return;}
     settleAgain();
 }
 function settleAgain(){
+    if(online?.party){
+        const {state,player}=online.party,voted=Object.keys(state.votes).length,all=online.players?.length;
+        if(voted)screens.note((state.votes[player]?'Waiting for the others · ':'')+voted+' of '+all+' want a rematch');
+        return;
+    }
     const after=online?.after;if(!after)return;
     if(after.mine==='rematch'&&after.theirs==='rematch'){online.after=null;startNetplay(online.last);return;}
     if(after.theirs==='lobby'){
@@ -733,7 +798,7 @@ function settleAgain(){
     if(after.mine==='rematch')screens.note('Waiting for your friend to pick Rematch…');
     else if(after.theirs==='rematch')screens.note('Your friend wants a rematch!');
 }
-function endNetplay(){stopSharing();netplay=null;netBadge.hidden=true;pingBadge.hidden=true;keepTickingWhileHidden();}
+function endNetplay(){stopSharing();netplay=null;netBadge.hidden=true;roleBadge.hidden=true;pingBadge.hidden=true;keepTickingWhileHidden();}
 // What both browsers must agree on: the round, the tick and each fighter.
 function fightSum(){
     const state=flow.match.state;
@@ -765,14 +830,19 @@ function netplayInputs(){
     }
     if(!lock.ready()){
         netplay.waiting??=performance.now();
-        if(performance.now()-netplay.waiting>300){netBadge.textContent='WAITING FOR YOUR FRIEND…';netBadge.hidden=false;}
+        if(performance.now()-netplay.waiting>300){netBadge.textContent=netplay.party?'WAITING FOR '+lock.missing().map(id=>id===0?'THE HOST':'PLAYER '+(id+1)).join(' AND ')+'…':'WAITING FOR YOUR FRIEND…';netBadge.hidden=false;}
         return null;
     }
     netplay.waiting=null;netBadge.hidden=true;
-    const inputs=lock.take();
+    const taken=lock.take(),inputs=netplay.party?mergeInputs(taken,online.owners,flow.match.state.teams):taken;
     // Kept for spectators (the host sends them on); see addWatcher.
-    if(netplay.side===0){netplay.log.push(structuredClone(inputs));if(netplay.log.length-netplay.sent>=4)flushWatchers();}
+    if(netplay.host){netplay.log.push(structuredClone(inputs));if(netplay.log.length-netplay.sent>=4)flushWatchers();}
     return inputs;
+}
+// The frames past the confirmed fight, for the display (core/prediction.mjs).
+function aheadInputs(){
+    const ahead=netplay.lockstep.preview();
+    return netplay.party?ahead.map(inputs=>state=>mergeInputs(inputs,online.owners,state.teams)):ahead;
 }
 let run=null,trial=null;
 function startCircuit(){
@@ -925,7 +995,7 @@ function finishMatch(){
     const winner=flow.winner;
     flushWatchers();
     stopSharing();
-    if(netplay)recordOnline(matchSettings.ids[netplay.side],winner===null?'draw':winner===netplay.side?'win':'loss');
+    if(netplay)recordOnline(netplay.party?matchSettings.teams[netplay.side][partySlots()[0][1]]:matchSettings.ids[netplay.side],winner===null?'draw':winner===netplay.side?'win':'loss');
     else if(!spectate&&winner===0&&!playerOptions.unlocked&&!$('bot1').checked)setPlayerOption('unlocked',true);
     if(playerOptions.voices)say(winner===null?'Draw':'Knockout!',project.audio?.master??1);
     stopRecording('Match over.');
@@ -1878,7 +1948,8 @@ function render(now){
         if(whole>=1&&Math.abs(ticks-whole)<.06)seconds=whole/HZ;
         const advanced=!paused?clock(seconds):0;
         const display=replay?.match.state??(netplay?.preview&&flow.phase==='fight'?
-            netplay.preview(match.state,netplay.lockstep.preview()):match.state);
+            netplay.preview(match.state,aheadInputs()):match.state);
+        paintRole();
         const presentation=renderEvents.splice(0);
         if(!paused&&!document.hidden&&!$('game').hidden){
             const volume=project.audio?.master??1;

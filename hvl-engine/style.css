@@ -837,3 +837,29 @@ body:has(#intro:not([hidden]) .menu-title:not([hidden])) .update-note{display:gr
 .menu .side-arrow:not(:disabled):hover{background:#5790ff55}.menu .side-arrow:disabled{opacity:.15}
 .side-note{min-height:1.4em;font-weight:700;color:var(--plains-light);background:#100f29cf;padding:2px 12px}.side-note.warn{color:#ff9a8a}
 .menu .menu-fight:disabled{filter:grayscale(1);opacity:.5}
+
+/* Online 2 v 2 with four players: the room, the shared character select and
+   the line that says whose turn it is. */
+.party-share{display:grid;grid-template-columns:1fr 1fr;gap:8px}.party-share .online-room{grid-column:1/-1}
+.party-teams{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.party-team{display:grid;gap:6px;padding:8px;background:#66e8e31c;box-shadow:inset 0 3px #66e8e3}
+.party-team-2{background:#ff5a6a1c;box-shadow:inset 0 3px #ff5a6a}
+.party-name{text-align:center;font:900 15px var(--plains-font);color:#66e8e3}.party-team-2 .party-name{color:#ff7d89}
+.menu .party-seat{display:grid;gap:2px;padding:8px 10px;text-align:center;border:0;border-radius:0;background:#15132def;box-shadow:inset 0 0 0 2px var(--plains-edge);color:#f4ebff;opacity:1}
+.party-seat b{font:900 14px var(--plains-font)}.party-seat small{font-size:11px;color:var(--plains-soft)}
+.menu .party-seat.empty{background:none;box-shadow:inset 0 0 0 1px #827fa899}.party-seat.empty b{color:#a7a2cc}
+.menu .party-seat.mine{background:#213565;box-shadow:inset 0 0 0 2px var(--plains-light)}
+.menu .party-seat:not(:disabled):is(:hover,:focus-visible){background:#253578;outline:none}
+.menu .menu-cell.far-p1{background:#2f8f8c}.menu .menu-cell.far-p2{background:#a83a48}
+.party-slot{display:grid;justify-items:center;gap:3px}.party-slot small{font-size:11px;font-weight:700;color:var(--plains-soft)}
+.role-badge{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:30;padding:4px 14px;white-space:nowrap;background:#100f29d9;box-shadow:inset 0 -2px #827fa8;color:#d5cee8;font:700 13px "Segoe UI",system-ui,sans-serif;pointer-events:none}
+.role-badge[hidden]{display:none}.role-badge.in{color:#a4efff;box-shadow:inset 0 -2px #61c7ff}
+@media(max-height:500px){
+    .role-badge{bottom:6px;font-size:11px;padding:3px 10px}
+    .online-panel{grid-auto-rows:max-content}
+    .menu .online-panel:has(.party-teams){gap:6px;padding:8px 14px}.online-panel:has(.party-teams) .online-text{margin:0;font-size:13px}
+    .online-panel:has(.party-teams)>button{padding-block:6px;min-height:0}
+    .party-share{grid-template-columns:1fr 1fr 1fr;align-items:center}
+    .menu .party-share .online-room{grid-column:auto;padding:4px;font-size:22px;border-width:2px}
+    .party-teams{gap:8px}.party-team{padding:4px 6px;gap:4px}.menu .party-seat{padding:3px 8px}.party-how{display:none}
+}

@@ -110,11 +110,14 @@ const parse=message=>{try{return JSON.parse(message);}catch{return null;}};
 // The host's side. offerCode is the invite code from hostOffer(); onAnswer
 // gets the friend's reply code once. Returns {code, close}.
 export async function hostRoom(offerCode,onAnswer,room=makeRoomCode(),channel=''){
-    let guest=null,answered=false;
+    // A friend who got the invite but never answered (closed the page, say)
+    // stops holding the room after a while.
+    let guest=null,answered=false,knocked=0;
     const relay=await openRelay((topic,message)=>{
         const value=parse(message);if(!value?.g)return;
         if(topic===TOPIC+room+'/'+channel+'join'){
-            guest??=value.g;
+            if(guest!==value.g&&Date.now()-knocked>12000)guest=value.g;
+            if(guest===value.g)knocked=Date.now();
             if(value.g===guest&&!answered)relay.publish(TOPIC+room+'/'+channel+'offer',JSON.stringify({g:guest,code:offerCode}));
         }else if(topic===TOPIC+room+'/'+channel+'answer'&&value.g===guest&&!answered&&typeof value.code==='string'){
             answered=true;onAnswer(value.code);

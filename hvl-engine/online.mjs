@@ -16,14 +16,21 @@ import {hostRoom,joinRoom,cleanRoomCode,quickMatch} from './relay.mjs';
 import {hostOffer,joinOffer} from './peer.mjs';
 import {watchMatch} from './spectator.mjs';
 import {onlineRecords} from './leaderboard.mjs';
+import {createPartyHost,joinParty} from './party.mjs';
+import {ownersOf} from './core/party.mjs';
 export {hostOffer,joinOffer};
-export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=null,onWatching=null,onRanked}){
+export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=null,onWatching=null,onRanked,partyRules=null,onParty=null,onPartyEnd=null}){
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
     // Which build and fight data this is. The ending changes when the menu's
     // messages do, so an older open page is told to reload instead of stalling.
-    const gamePrint=()=>fightFingerprint(project())+'-teams';
+    const gamePrint=()=>fightFingerprint(project())+'-party';
     // Fighters per side for the matches this player hosts or searches for.
     let size=1;
+    // 2 v 2 with a person for each fighter: a room for four (party.mjs).
+    let four=false,party=null;
+    const FORMATS=['1 v 1 · One fighter each','2 v 2 · 2 players, two fighters each','2 v 2 · 4 players, one fighter each'];
+    const format=()=>four?2:size-1;
+    function closeParty(){const was=party;party=null;was?.close();}
     const button=(label,onclick,className='')=>{const node=el('button','menu-item online-button '+className);node.append(el('b','',label));node.onclick=onclick;return node;};
     let link=null,pending=null,room=null,lastRoom=null,side=0,step='start',message='',messageKind='',rtts=[];
     // What was typed or made survives a repaint.
@@ -68,6 +75,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
     // Closes the link and the screen; `quiet` when the app is already leaving.
     function leave(quiet=false){
         stopPending();stopWatchHost();
+        closeParty();
         const was=link;link=null;
         if(was){was.onClose=null;was.close();}
         hide();if(quiet!==true)onLeave?.();
@@ -92,6 +100,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
     function paint(){
         const screen=el('div','menu-screen online-screen');
         const titles={start:'Fight a friend on another computer',host:'Host a match',join:'Join a match',long:'Connect with long codes','long-host':'Host with long codes','long-join':'Join with long codes',mismatch:'Connected',quick:'Quick Match',public:'Quick Match'};
+        titles.party='Four-player room';
         titles.reconnect='Connection lost';
         titles.records='My online record';
         titles.watch='Watch a match';titles.watching='Watching';
@@ -101,7 +110,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
         screen.append(head,panel);
         if(step==='start'){
             panel.append(el('p','online-text','One of you hosts and gets a room code. Send it to your friend; they join with it, and you\'re in.'),
-                button(size===2?'◀ 2 v 2 · Two fighters each ▶':'◀ 1 v 1 · One fighter each ▶',()=>{size=size===2?1:2;paint();},'online-format'),
+                button('◀ '+FORMATS[format()]+' ▶',()=>{const next=(format()+1)%3;four=next===2;size=next?2:1;paint();},'online-format'),
                 button('Host a match',()=>startHost(),'online-go'),button('Join a match',startJoin),
                 button('Quick Match',()=>{step='public';status('');paint();}),
                 button('Ranked arena',onRanked),
@@ -110,6 +119,8 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
             const records=el('button','online-link','My online record · This device');
             records.onclick=()=>{step='records';status('');paint();};
             panel.append(records,button('Back',()=>leave(),'online-back'));
+        }else if(step==='party'){
+            paintParty(panel);
         }else if(step==='records'){
             const table=el('table');
             table.style.cssText='font:600 14px/1.65 system-ui;text-align:right;font-variant-numeric:tabular-nums';
@@ -190,13 +201,80 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
         root.replaceChildren(screen);
     }
 
+    // The four-player room: the code to share and the two teams. Clicking a
+    // spot moves there, swapping with whoever has it.
+    function paintParty(panel){
+        const state=party?.state,code=party?.code;
+        if(!state){panel.append(el('p','online-text','Opening the room…'),button('Cancel',cancel,'online-back'));return;}
+        const room=el('div','online-room',code??'·····');
+        const copyLink=button('Copy invite link',()=>copy(inviteLink(code),copyLink));copyLink.disabled=!code;
+        const copyCode=button('Copy room code',()=>copy(code,copyCode));copyCode.disabled=!code;
+        const share=el('div','party-share');share.append(room,copyLink,copyCode);
+        const teams=el('div','party-teams');
+        for(const team of [0,1]){
+            const box=el('div','party-team party-team-'+(team+1));
+            box.append(el('b','party-name','Team '+(team+1)));
+            for(const seat of [team*2,team*2+1]){
+                const id=state.seats[seat],mine=id===party.player;
+                const spot=el('button','party-seat'+(id===null?' empty':'')+(mine?' mine':''));
+                spot.append(el('b','',id===null?'Open spot':mine?'You':'Player '+(id+1)),
+                    el('small','',[id===0?'Host':'',seat%2?'Starts on the bench':'Starts the fight'].filter(Boolean).join(' · ')));
+                spot.disabled=mine;
+                spot.onclick=()=>party?.ask({k:'seat',to:seat});
+                box.append(spot);
+            }
+            teams.append(box);
+        }
+        const count=state.seats.filter(id=>id!==null).length,ready=!!ownersOf(state.seats);
+        panel.append(share,teams);
+        if(party.host){
+            const start=button(count<4&&ready?'Start with '+count+' players':'Choose fighters',()=>party?.ask({k:'start'}),'online-go');
+            start.disabled=!ready;panel.append(start);
+        }
+        panel.append(el('p','online-text',state.note||(count<4?'Waiting for friends: '+count+' of 4 here. '+(ready?'An open spot\'s fighter goes to the teammate.':'Each team needs a player.'):
+                party.host?'Everyone is here.':'Everyone is here. The host starts.')),
+            el('p','online-text party-how','You fight while your fighter is in. From the bench you can still press Assist to help or Tag to jump in.'),
+            button('Leave the room',cancel,'online-back'));
+    }
+    // The room changed: this screen shows it until the host starts; after
+    // that the app and its menus take over.
+    function partyState(state){
+        if(state.phase==='room'){step='party';message='';messageKind='';show();}else hide();
+        onParty?.(party,state);
+    }
+    async function startParty(){
+        stopPending();closeParty();lastMode='';lastRoom=null;step='party';status('');
+        // The first state arrives while the room is still being made.
+        let first=null;
+        let made=null;
+        made=createPartyHost({print:gamePrint(),rules:partyRules(),
+            onState:state=>{if(made&&party===made)partyState(state);else first=state;},
+            onCode:code=>openWatchers(code),
+            onError:error=>{if(party!==made)return;closeParty();onPartyEnd?.();failed(error);}});
+        party=made;partyState(first);
+    }
+    function enterParty(live){
+        // attach() set this link up for two players; from here it is the room's.
+        link=null;lastRoom=null;pending=null;
+        const joined=joinParty(live,{
+            onState:state=>{if(party===joined)partyState(state);},
+            onEnd:()=>{
+                if(party!==joined)return;
+                party=null;onPartyEnd?.();
+                step='start';show();status('The host closed the room or the connection dropped.','bad');
+            }});
+        party=joined;step='party';paint();
+    }
+
     // The link dropped mid-session: the host re-hosts the same room and the
     // friend keeps knocking on it for about a minute and a half.
     function reconnect(){
         const was=lastRoom;stopPending();step='reconnect';message='';show();
         if(was.side===0)startHost(was.code);else joinRoomCode(was.code,6);
     }
-    function cancel(){stopPending();step='start';status('');paint();}
+    function cancel(){
+        if(party){stopWatchHost();closeParty();onPartyEnd?.();root.hidden=false;}
+        stopPending();step='start';status('');paint();}
     function failed(error){
         stopPending();step='start';status(error.message,'bad');paint();
     }
@@ -221,6 +299,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
     }
     // Room codes: the host's invite waits on the brokers until a friend knocks.
     async function startHost(code,quick=false){
+        if(four&&!code&&!quick&&partyRules){void startParty();return;}
         stopPending();lastMode=quick?'search':'host';step=quick?'quick':code?'reconnect':'host';paint();
         status(quick?'Opponent found. Connecting…':code?'Waiting for your friend to come back…':'Making your room code…');
         const attempt={};pending=attempt;
@@ -260,7 +339,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
                 if(pending!==attempt){waiting.cancel();throw Error('cancelled');}
                 pending=waiting;status('Found it. Connecting…');
                 return waiting.code;
-            },quick?25000:15000,'',controller.signal);
+            },25000,'',controller.signal); // Four-player rooms let friends in one at a time.
             if(pending!==waiting){joined.close();return;}
             room=joined;
             const live=await waiting.connected();
@@ -354,7 +433,9 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
         };
         link.on.hello=message=>{
             if(message.print!==print){step='mismatch';status('');show();return;}
-            status('');hide();
+            status('');
+            if(message.party){enterParty(live);return;}
+            hide();
             onConnected({link,side});
         };
         link.onClose=reason=>{

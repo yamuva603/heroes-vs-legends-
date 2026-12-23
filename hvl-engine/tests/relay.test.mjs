@@ -133,7 +133,7 @@ test('spectators knock on the room\'s watch channel and replay the host\'s input
     assert.match(online,/\},15000,'w'\);/);
     assert.match(online,/if\(side===0&&code\)openWatchers\(code\);/);
     // The host logs every confirmed frame and sends it on in small batches.
-    assert.match(app,/if\(netplay\.side===0\)\{netplay\.log\.push\(structuredClone\(inputs\)\);if\(netplay\.log\.length-netplay\.sent>=4\)flushWatchers\(\);\}/);
+    assert.match(app,/if\(netplay\.host\)\{netplay\.log\.push\(structuredClone\(inputs\)\);if\(netplay\.log\.length-netplay\.sent>=4\)flushWatchers\(\);\}/);
     assert.match(app,/function finishMatch\(\)\{\n    const winner=flow\.winner;\n    flushWatchers\(\);/);
     // A late spectator gets every frame so far and catches up.
     assert.match(app,/live\.send\(\{t:'w-in',n:netplay\.number,from:0,frames:netplay\.log\}\)/);
