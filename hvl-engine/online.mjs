@@ -19,6 +19,11 @@ import {onlineRecords} from './leaderboard.mjs';
 export {hostOffer,joinOffer};
 export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=null,onWatching=null,onRanked}){
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
+    // Which build and fight data this is. The ending changes when the menu's
+    // messages do, so an older open page is told to reload instead of stalling.
+    const gamePrint=()=>fightFingerprint(project())+'-teams';
+    // Fighters per side for the matches this player hosts or searches for.
+    let size=1;
     const button=(label,onclick,className='')=>{const node=el('button','menu-item online-button '+className);node.append(el('b','',label));node.onclick=onclick;return node;};
     let link=null,pending=null,room=null,lastRoom=null,side=0,step='start',message='',messageKind='',rtts=[];
     // What was typed or made survives a repaint.
@@ -44,7 +49,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
                     try{
                         const live=await mine.accept(reply);
                         if(stopped){live.close();return;}
-                        count++;live.send({t:'hello',print:fightFingerprint(project())});
+                        count++;live.send({t:'hello',print:gamePrint()});
                         onWatcher?.(live);
                     }catch{}
                     hosted?.close();hosted=null;made=null;
@@ -96,6 +101,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
         screen.append(head,panel);
         if(step==='start'){
             panel.append(el('p','online-text','One of you hosts and gets a room code. Send it to your friend; they join with it, and you\'re in.'),
+                button(size===2?'◀ 2 v 2 · Two fighters each ▶':'◀ 1 v 1 · One fighter each ▶',()=>{size=size===2?1:2;paint();},'online-format'),
                 button('Host a match',()=>startHost(),'online-go'),button('Join a match',startJoin),
                 button('Quick Match',()=>{step='public';status('');paint();}),
                 button('Ranked arena',onRanked),
@@ -120,7 +126,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
             panel.append(el('p','online-text','Completed online matches in this browser on this device only. Fighters are sorted by wins.'),
                 table,button('Back',cancel,'online-back'));
         }else if(step==='public'){
-            panel.append(el('p','online-text','Find a stranger playing the same build. A direct connection can reveal your network address to the other player. Only search if you are comfortable with that.'),
+            panel.append(el('p','online-text','Find a stranger playing the same build for a '+(size===2?'2 v 2':'1 v 1')+' match. A direct connection can reveal your network address to the other player. Only search if you are comfortable with that.'),
                 button('Find opponent',search,'online-go'),button('Back',cancel,'online-back'));
         }else if(step==='quick'){
             panel.append(el('p','online-text','Looking for a player with matching game data.'),
@@ -205,7 +211,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
         const attempt={cancel(){controller.abort();}};pending=attempt;
         searchTimer=setTimeout(()=>{if(pending===attempt)failed(Error('No opponent found yet. Try again.'));},45000);
         try{
-            const queue=await quickMatch(fightFingerprint(project()),({host,code})=>{
+            const queue=await quickMatch(gamePrint()+(size===2?'-2v2':''),({host,code})=>{
                 if(pending!==attempt)return;
                 stopPending();
                 if(host)startHost(code,true);else joinRoomCode(code,1,true);
@@ -297,7 +303,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
     }
     function attachWatch(live){
         pending=null;link=live;side=2;lastRoom=null;
-        const print=fightFingerprint(project());
+        const print=gamePrint();
         link.on.ping=message=>link.send({t:'pong',at:message.at});
         link.on.hello=message=>{
             if(message.print!==print){step='mismatch';status('');show();return;}
@@ -339,7 +345,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
     function attach(live,mySide,code=null){
         clearTimeout(searchTimer);
         pending=null;link=live;side=mySide;rtts=[];lastRoom=code?{code,side:mySide}:null;
-        const print=fightFingerprint(project());
+        const print=gamePrint();
         link.on.ping=message=>link.send({t:'pong',at:message.at});
         link.on.pong=message=>{
             if(!Number.isFinite(message.at))return;
@@ -389,6 +395,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
         delay(){const sorted=[...rtts].sort((a,b)=>a-b);if(link&&side===0)measure();return delayForRoundTrip(sorted.length?sorted[sorted.length>>1]:100);},
         leave,
         get link(){return link;},
+        get size(){return size;},set size(value){size=value;},
         get isOpen(){return !root.hidden;},
     };
 }

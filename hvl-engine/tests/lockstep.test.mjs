@@ -81,7 +81,7 @@ test('online versus reuses the regular select screens and keeps both browsers on
     const menu=readFileSync(new URL('../menu.mjs',import.meta.url),'utf8');
     const app=readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
     // Same hexagon select, stage select and VS splash as offline; only the host starts.
-    assert.match(menu,/online\(\{side,send,leave\}\)\{[^]*?show\('select'\);/);
+    assert.match(menu,/online\(\{side,send,leave,size=1,round=0\}\)\{[^]*?show\('select'\);/);
     assert.match(menu,/function start\(\)\{\n\s*if\(guest\(\)\)return;/);
     assert.match(menu,/if\(net\)\{paintOnlineSelect\(\);return;\}/);
     // Local training switches never reach an online fight, and the menu's

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {stickDirections,TOUCH_BUTTONS} from '../touch.mjs';
+import {stickDirections,TEAM_BUTTONS,TOUCH_BUTTONS} from '../touch.mjs';
 
 test('the touch stick turns a thumb position into directions, diagonals included',()=>{
     const dirs=(dx,dy)=>[...stickDirections(dx,dy,16)].sort().join('+');
@@ -16,4 +16,5 @@ test('the touch stick turns a thumb position into directions, diagonals included
 
 test('the touch buttons cover all six attacks, throw, special and signature',()=>{
     assert.deepEqual(TOUCH_BUTTONS.flat().map(button=>button.action),['lp','mp','hp','lk','mk','hk','throw','special','signature']);
+    assert.deepEqual(TEAM_BUTTONS.map(button=>button.action),['tag','assist']);
 });

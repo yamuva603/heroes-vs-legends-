@@ -10,6 +10,8 @@ export const TOUCH_BUTTONS=[
     [{action:'lk',label:'LK'},{action:'mk',label:'MK'},{action:'hk',label:'HK'}],
     [{action:'throw',label:'THROW'},{action:'special',label:'SP'},{action:'signature',label:'SIG'}],
 ];
+// Team fights only: above the attack buttons (style.css shows them by mode).
+export const TEAM_BUTTONS=[{action:'tag',label:'TAG'},{action:'assist',label:'ASSIST'}];
 // Which directions a thumb this far from the stick's centre is pressing.
 export function stickDirections(dx,dy,dead=16){
     const pressed=new Set();
@@ -53,7 +55,7 @@ export function createTouchControls({host,bindings,win=window,doc=document}){
 
     // Buttons: held while the finger is down.
     const pad=el('div','touch-buttons'),letGo=[];
-    for(const row of TOUCH_BUTTONS)for(const {action,label} of row){
+    for(const row of [TEAM_BUTTONS,...TOUCH_BUTTONS])for(const {action,label} of row){
         const button=el('button','touch-button touch-'+action,label);button.type='button';
         let pointer=null;
         const up=()=>{if(pointer===null)return;pointer=null;button.classList.remove('down');send('keyup',codeFor(action));};

@@ -5,6 +5,7 @@ import {PAINTING,createPlainsWind} from './plains-wind.mjs';
 import {paintedThumbnail} from './core/stage-painters.mjs';
 import {drawWings} from './core/feather-wings.mjs';
 import {createButtonSetup} from './button-setup.mjs';
+import {createSideSelect,defaultRoute} from './side-select.mjs';
 
 // Stage cards per row on the stage screen (style.css .menu-stages matches).
 export const STAGE_COLUMNS=3;
@@ -29,20 +30,21 @@ export const MENU_MODES=[
     {id:'team-training',label:'Team Training',header:'The Lab · Team',hint:'Practice tags and assists',mode:'team-training',team:true},
     {id:'replay',label:'Watch a Replay',hint:'Play back a saved replay file'},
     {id:'tutorial',label:'Tutorial',hint:'Learn to fight, one step at a time'},
-    {id:'help',label:'Moves & Controls',hint:'Every fighter\'s moves and the buttons'},
+    {id:'help',label:'How to Play',hint:'Every fighter\'s moves and the buttons'},
     {id:'options',label:'Options',hint:'Sound, CPU and display'},
     {id:'studio',label:'Studio',hint:'Edit fighters, moves and stages'},
 ];
 // The title screen's tiles. A group with more than one mode opens a list of
 // them; Versus also lets Player 2 be a person or the CPU.
 // Icons for the choices inside Scrap Box and The Lab.
-const SUB_ICONS={versus:'VS',team:'2v2',training:'1P','team-training':'2v2',replay:'▶',help:'?'};
+const SUB_ICONS={versus:'VS',team:'2v2',training:'1P','team-training':'2v2',replay:'▶',tutorial:'★',help:'?',challenge:'✦'};
+// Two people on this computer: these ask who sits on which side first.
+const LOCAL_MODES=['versus','team','trio'];
 export const MENU_GROUPS=[
     {id:'arcade',label:'Battle Tower',icon:'♜',hint:'Climb it floor by floor',modes:['arcade','survival','tournament','boss']},
     {id:'versus',label:'Scrap Box',icon:'VS',hint:'Fight a friend or the CPU',modes:['versus','team','trio'],opponent:true},
     {id:'online',label:'Online',icon:'⚔',hint:'Fight a friend on another computer',modes:['online']},
-    {id:'training',label:'The Lab',icon:'⚗',hint:'Practice solo or as a team',modes:['training','team-training','challenge','replay']},
-    {id:'help',label:'How to Play',icon:'?',hint:'Tutorial, moves and controls',modes:['tutorial','help']},
+    {id:'training',label:'The Lab',icon:'⚗',hint:'Learn, practice and watch replays',modes:['tutorial','help','training','team-training','challenge','replay']},
     {id:'options',label:'Options',icon:'⚙',hint:'Sound, CPU and display',modes:['options']},
     {id:'studio',label:'Studio',icon:'✎',hint:'Edit the game',modes:['studio']},
 ];
@@ -62,7 +64,7 @@ export function hexLayout(count){
     return cells;
 }
 
-export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},onOnline=null,onHelp=null,onReplayFile=null,onTutorial=null,buttons=null,loaded=()=>1,options=null,asset=url=>url}){
+export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},onOnline=null,onHelp=null,onReplayFile=null,onTutorial=null,buttons=null,sides:sideStore=null,loaded=()=>1,options=null,asset=url=>url}){
     const fighters=roster.map(id=>project.characters.find(character=>character.id===id)).filter(Boolean);
     const RANDOM={id:'random',name:'Random',color:'#d6b25a'};
     // Random sits in the centre cell; the fighters ring around it.
@@ -73,7 +75,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     // the friend's cursor and picks arrive as messages; the host (side 0)
     // chooses the stage and time. Null offline.
     let net=null,remoteCursor=1;
-    const ONLINE_CHOICE={id:'online',label:'Online Versus',header:'Online Versus',mode:'versus'};
+    const onlineChoice=size=>size===2?
+        {id:'online',label:'Online Versus',header:'Online · 2 v 2',mode:'team',team:true}:
+        {id:'online',label:'Online Versus',header:'Online · 1 v 1',mode:'versus'};
 
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
     const portrait=id=>asset('assets/portraits/'+id+'.png');
@@ -249,7 +253,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     });
     const selectFoot=el('div','menu-foot');
     const back=el('button','menu-back','Back');back.onclick=goBack;
-    selectFoot.append(back,el('span','menu-help','Arrows / WASD to move · Enter or U to pick · Esc to go back'));
+    // Online, the host can change between 1 v 1 and 2 v 2 here (or with T).
+    const format=el('button','menu-back menu-format');format.hidden=true;format.onclick=()=>switchFormat();
+    selectFoot.append(back,format,el('span','menu-help','Arrows / WASD to move · Enter or U to pick · Esc to go back'));
     select.append(selectHead,sides[0].panel,grid,sides[1].panel,selectFoot);
 
     // ---- Stage select -------------------------------------------------
@@ -369,7 +375,10 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
 
     const setup=createButtonSetup({store:buttons??{get:()=>({}),set(){},reset(){}},sfx,onBack:()=>{sfx('back');show('options');}});
 
-    root.append(backdrop,wind,title,select,stage,splash,optionsScreen,setup.element);
+    const sidePick=createSideSelect({keys:set=>buttons?.get('keys',set)??{},sfx,onChange:route=>sideStore?.set(route),
+        onBack:()=>{sfx('back');show('title');},onDone:()=>{sfx('ok');show('select');}});
+
+    root.append(backdrop,wind,title,select,stage,splash,optionsScreen,setup.element,sidePick.element);
 
     // ---- Flow ---------------------------------------------------------
     const perSide=()=>choice.team?choice.size??2:1;
@@ -377,7 +386,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     // Online, the friend's side (guest() = this player isn't the host).
     const guest=()=>!!net&&net.side!==0;
     const both=()=>picks[0].length===perSide()&&picks[1].length===perSide();
-    function sendCursor(){if(net&&screen==='select'&&!picks[net.side].length)net.send({k:'cursor',i:cursor});}
+    function sendCursor(){if(net&&screen==='select'&&picks[net.side].length<perSide())net.send({k:'cursor',i:cursor});}
     function sendStage(){if(net&&!guest())net.send({k:'stage',i:stageIndex,time:timeIndex});}
     function show(name){
         const from=screen;screen=name;
@@ -385,13 +394,16 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         optionsScreen.hidden=name!=='options';
         setup.element.hidden=name!=='buttons';
         if(name==='buttons')setup.open();
+        sidePick.element.hidden=name!=='sides';
+        if(name==='sides')sidePick.open(sideStore?.get()??defaultRoute());
         if(name==='options')paintOptions();
         if(name==='title'){if(from!=='title'||!heroes[0].fighter)rollHeroes();paintTitle();}
         if(name==='select')paintSelect();
         if(name==='stage'){while(paintCard());paintStage();warm();sendStage();}
         loop();
     }
-    function pickMode(id){
+    // `again`: straight back to the characters, with the sides already picked.
+    function pickMode(id,again=false){
         title.classList.remove('awaiting');
         if(id==='online'){sfx('ok');onOnline?.();return;}
         if(id==='help'){sfx('ok');onHelp?.();return;}
@@ -403,7 +415,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         if(choice.id==='options'){sfx('ok');optionIndex=0;show('options');return;}
         sfx('ok');
         picks=[[],[]];cursor=1;
-        show('select');
+        show(LOCAL_MODES.includes(id)&&!again?'sides':'select');
     }
     function resolve(entry,side){
         if(entry!==RANDOM)return entry.id;
@@ -418,7 +430,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         if(entry!==RANDOM&&picks[side].includes(entry.id))return; // a team needs two different fighters
         const id=resolve(entry,side);
         picks[side].push(id);
-        net?.send({k:'pick',id});
+        net?.send({k:'pick',id,round:net.round});
         sfx('pick');
         cells[cursor].classList.remove('picked');void cells[cursor].offsetWidth;cells[cursor].classList.add('picked');
         // Arcade: the ladder picks the CPU opponents, on the only playable stage.
@@ -428,17 +440,18 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         paintSelect();
     }
     function goBack(){
+        if(screen==='sides'){sfx('back');show('title');return;}
         if(screen==='select'||screen==='stage')sfx('back');
         if(net){
             // Online: undo your own pick (both go back to the select), or leave.
-            if(picks[net.side].length){picks[net.side].pop();net.send({k:'unpick'});show('select');}
+            if(picks[net.side].length){picks[net.side].pop();net.send({k:'unpick',round:net.round});show('select');}
             else if(screen==='select')net.leave();
             return;
         }
         if(screen==='stage'){picks[1].pop();show('select');return;}
         if(screen==='select'){
             const side=picks[1].length?1:0;
-            if(picks[side].length)picks[side].pop();else show('title');
+            if(picks[side].length)picks[side].pop();else show(LOCAL_MODES.includes(choice.id)?'sides':'title');
             if(screen==='select')paintSelect();
         }
     }
@@ -449,7 +462,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         const [p1,p2]=picks;
         const picked={mode:choice.mode,menu:choice.id,cpu:!!choice.cpu,ids:[p1[0],p2[0]],
             teams:choice.team?[p1,p2]:null,stageId:stages[stageIndex]?.id,seconds:TIME_OPTIONS[timeIndex]};
-        net?.send({k:'go',ids:picked.ids,i:stageIndex,time:timeIndex});
+        net?.send({k:'go',ids:picked.ids,teams:picked.teams,i:stageIndex,time:timeIndex});
         onWarm(picked);
         // Arcade has its own VS card and training goes straight in.
         if(choice.id==='arcade'||choice.mode.includes('training')){sfx('start');onStart(picked);return;}
@@ -462,10 +475,38 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         if(next!==timeIndex){timeIndex=next;sfx('move');if(!net)options?.set('seconds',TIME_OPTIONS[timeIndex]);sendStage();}
         paintStage();
     }
+    // Online 1 v 1 or 2 v 2. The host decides; every change starts a new round
+    // of picks, so one still on its way from before it is ignored.
+    function setFormat(size,round){
+        net.size=size;net.round=round;choice=onlineChoice(size);picks=[[],[]];
+        clearTimeout(splashTimer);launching=null;
+        show('select');
+    }
+    const sendFormat=()=>net.send({k:'format',size:net.size,round:net.round});
+    function switchFormat(){
+        if(!net||guest()||screen!=='select')return;
+        sfx('ok');setFormat(net.size===2?1:2,net.round+1);sendFormat();
+    }
+    const known=ids=>Array.isArray(ids)&&ids.length<=perSide()&&ids.every(id=>fighters.some(fighter=>fighter.id===id));
     // A message from the friend's menu (online only).
     function receive(message){
         if(!net)return;
         const other=1-net.side;
+        if(message.k==='format'&&guest()&&[1,2].includes(message.size)){
+            if(message.round!==net.round||message.size!==net.size)setFormat(message.size,message.round);
+            return;
+        }
+        // The friend just got here: tell them what they missed.
+        if(message.k==='sync'&&!root.hidden){
+            if(!guest())sendFormat();
+            net.send({k:'picks',ids:picks[net.side],round:net.round});return;
+        }
+        if(['pick','unpick','picks'].includes(message.k)&&message.round!==net.round)return;
+        if(message.k==='picks'&&known(message.ids)&&['select','stage'].includes(screen)){
+            picks[other]=[...message.ids];
+            const next=both()?'stage':'select';
+            if(screen!==next)show(next);else if(next==='select')paintSelect();else paintStage();
+        }
         if(message.k==='cursor'&&entries[message.i]){remoteCursor=message.i;if(screen==='select')paintSelect();}
         if(message.k==='pick'&&fighters.some(fighter=>fighter.id===message.id)&&picks[other].length<perSide()){
             picks[other].push(message.id);sfx('pick');
@@ -478,8 +519,10 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         }
         if(message.k==='go'&&guest()){
             stageIndex=Math.max(0,Math.min(stages.length-1,message.i|0));timeIndex=Math.max(0,Math.min(TIME_OPTIONS.length-1,message.time|0));
-            if(Array.isArray(message.ids))picks=message.ids.map(id=>[id]);
-            const picked={mode:choice.mode,menu:choice.id,cpu:false,ids:[picks[0][0],picks[1][0]],teams:null,
+            const chosen=choice.team?message.teams:Array.isArray(message.ids)?message.ids.map(id=>[id]):null;
+            if(Array.isArray(chosen)&&chosen.length===2&&chosen.every(ids=>known(ids)&&ids.length===perSide()))picks=chosen.map(ids=>[...ids]);
+            if(!both())return;
+            const picked={mode:choice.mode,menu:choice.id,cpu:false,ids:[picks[0][0],picks[1][0]],teams:choice.team?picks.map(ids=>[...ids]):null,
                 stageId:stages[stageIndex]?.id,seconds:TIME_OPTIONS[timeIndex]};
             onWarm(picked);
             launching=picked;paintSplash();show('splash');sfx('start');
@@ -542,6 +585,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     function paintSelect(){
         const side=picking(),entry=entries[cursor];
         selectMode.textContent=(choice.header??choice.label).toUpperCase();
+        format.hidden=!net||guest();
         if(net){paintOnlineSelect();return;}
         const who=side===1&&choice.cpu?'the CPU':side===1&&choice.mode.includes('training')?'the training dummy':'Player '+(side+1);
         const which=perSide()===3?'fighter '+(picks[side].length+1)+' of 3':perSide()===2?(picks[side].length?'the partner':'the lead fighter'):'a fighter';
@@ -573,7 +617,8 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     function paintOnlineSelect(){
         const own=net.side,other=1-own,hover=[0,0];hover[own]=cursor;hover[other]=remoteCursor;
         const done=side=>picks[side].length===perSide();
-        selectPrompt.textContent=!done(own)?'Choose your fighter':!done(other)?'Waiting for your friend to choose…':'Both fighters chosen';
+        format.textContent=net.size===2?'Switch to 1 v 1':'Switch to 2 v 2';
+        selectPrompt.textContent=!done(own)?(net.size!==2?'Choose your fighter':picks[own].length?'Choose your partner':'Choose your lead fighter'):!done(other)?'Waiting for your friend to choose…':'Both fighters chosen';
         cells.forEach((cell,index)=>{
             const item=entries[index];
             cell.classList.toggle('cursor-p1',index===hover[0]&&!done(0));
@@ -687,8 +732,11 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             if(!event.repeat)setup.key(event.code);
             return;
         }
-        const action=nav[event.code];if(!action)return;
         if(event.target?.matches?.('input,select,textarea'))return;
+        // Each half of the keyboard moves itself.
+        if(screen==='sides'&&!event.repeat&&sidePick.key(event.code)){event.preventDefault();event.stopPropagation();return;}
+        if(net&&event.code==='KeyT'&&!event.repeat)switchFormat();
+        const action=nav[event.code];if(!action)return;
         event.preventDefault();event.stopPropagation();
         if(event.repeat)return;
         stopRepeat();
@@ -705,6 +753,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     function act(action){
         if(screen==='splash'){if(action==='ok'||action==='back')launch();return;}
         if(screen==='buttons'){setup.act(action);return;}
+        if(screen==='sides'){if(action==='ok')sidePick.finish();if(action==='back')goBack();return;}
         if(screen==='options'){
             const count=OPTION_ROWS.length,before=optionIndex,row=OPTION_ROWS[optionIndex];
             if(action==='up')optionIndex=(optionIndex+count-1)%count;
@@ -768,7 +817,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     // fresh presses count, so a button still held from the fight or the
     // previous screen does nothing until it is let go.
     const PAD_BUTTONS={12:'up',13:'down',14:'left',15:'right',0:'ok',9:'ok',1:'back',8:'back'};
-    const padHeld=new Map();
+    const padHeld=new Map(),menuAct=act;
     function padActions(pad){
         const on=new Set();
         for(const [button,action] of Object.entries(PAD_BUTTONS))if(pad.buttons[button]?.pressed)on.add(action);
@@ -781,7 +830,10 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         const pads=[...(navigator.getGamepads?.()??[])].filter(Boolean);
         const choosing=!root.hidden&&screen==='buttons'&&setup.waiting;
         if(choosing)setup.scan(pads);
-        for(const pad of pads){
+        sidePick.plugged(pads.length);
+        pads.forEach((pad,seat)=>{
+            // On Pick a side each controller moves itself, one step a press.
+            const act=action=>screen==='sides'&&['left','right'].includes(action)?sidePick.pad(seat,action):menuAct(action);
             // Hidden menu (or a panel such as How to Play over it): everything
             // counts as held, so nothing fires on return.
             const covered=root.hidden||choosing||!!document.querySelector('body>.pause:not([hidden])');
@@ -792,11 +844,11 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
                 if(since===undefined){
                     held.set(action,now);
                     if(fresh&&!root.hidden&&padActions(pad).has(action))act(action);
-                }else if(!root.hidden&&STEPS.has(action)&&now-since>REPEAT_DELAY){held.set(action,now-REPEAT_DELAY+REPEAT_RATE);act(action);}
+                }else if(!root.hidden&&screen!=='sides'&&STEPS.has(action)&&now-since>REPEAT_DELAY){held.set(action,now-REPEAT_DELAY+REPEAT_RATE);act(action);}
             }
             for(const action of [...held.keys()])if(!on.has(action))held.delete(action);
             padHeld.set(pad.index,held);
-        }
+        });
     }
     requestAnimationFrame(pollPads);
 
@@ -805,15 +857,18 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     return {
         show:()=>show('title'),
         // Back to the hexagon select in a given mode (victory screen's Character Select).
-        select(modeId){pickMode(modeId);},
+        select(modeId){pickMode(modeId,true);},
         // Online versus: open the character select for a connected pair. `send`
         // carries menu messages to the friend, whose replies come in through
         // receive(); `leave` is Back with nothing picked.
-        online({side,send,leave}){
-            net={side,send,leave};choice=ONLINE_CHOICE;picks=[[],[]];
+        // `size` is fighters per side and `round` counts the host's changes of it.
+        online({side,send,leave,size=1,round=0}){
+            net={side,send,leave,size,round};choice=onlineChoice(size);picks=[[],[]];
             cursor=1;remoteCursor=1;stageIndex=0;timeIndex=Math.max(0,TIME_OPTIONS.indexOf(99));
             clearTimeout(splashTimer);launching=null;
             show('select');
+            if(side===0)sendFormat();
+            send({k:'sync'});
         },
         receive,
         offline(){net=null;},
