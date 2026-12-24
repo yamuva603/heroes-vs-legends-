@@ -22,6 +22,7 @@ const types={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp'
 // The HUD and menu derive portraits by ID. Alter frames have a derived path too.
 const references=assetReferences(config);
 references.push({source:'assets/afterglow.mp3'},{source:'assets/thin-ice.mp3'});
+references.push({source:'assets/pick-your-side.mp3'});
 references.push({source:'assets/fractured-plains.png'},{source:'assets/plains-logo.png'},{source:'assets/plains-cloth.png'});
 for(const fighter of config.characters){
     references.push({source:'assets/portraits/'+fighter.id+'.png'});

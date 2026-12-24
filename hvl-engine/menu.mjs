@@ -88,42 +88,44 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     // Short synth blips for moving, choosing and going back, at the
     // project's effects volume. The context starts on the first key or click.
     let audio=null;
-    // Afterglow includes 240 ms of matching audio on either side of the
+    // Both tracks include 240 ms of matching audio on either side of the
     // loop, plus the raw LAME encoder/decoder delay (no gapless tag).
-    const loopStart=.24+1105/48000,loopEnd=loopStart+90;
-    let themeBuffer,themeSource,themeGain,loadingTheme=false;
+    const loopStart=.24+1105/48000;
+    const titleTrack={file:'assets/afterglow.mp3',seconds:90,volume:'titleMusic'};
+    const selectTrack={file:'assets/pick-your-side.mp3',seconds:16,volume:'selectMusic'};
+    let currentTrack,themeSource,themeGain;
     function syncTheme(){
-        const level=(options?.get('titleMusic')??1)*(options?.get('master')??1)*.55;
-        const audible=!root.hidden&&!document.hidden&&['title','options','buttons'].includes(screen)&&level>0;
-        if(!audible){
-            if(themeSource){
-                const t=audio.currentTime;
-                themeGain.gain.setTargetAtTime(0,t,.035);
-                themeSource.stop(t+.2);themeSource=null;
-            }
-            return;
+        const track=screen==='select'?selectTrack:['title','options','buttons'].includes(screen)?titleTrack:null;
+        const level=track?(options?.get(track.volume)??1)*(options?.get('master')??1)*.55:0;
+        const audible=!root.hidden&&!document.hidden&&level>0;
+        if(themeSource&&(!audible||currentTrack!==track)){
+            const t=audio.currentTime;
+            themeGain.gain.setTargetAtTime(0,t,.035);
+            themeSource.stop(t+.2);themeSource=null;currentTrack=null;
         }
-        if(typeof AudioContext==='undefined')return;
+        if(!audible||typeof AudioContext==='undefined')return;
         try{
             audio??=new AudioContext();
-            if(!themeBuffer){
-                if(loadingTheme)return;
-                loadingTheme=true;
-                fetch(asset('assets/afterglow.mp3')).then(response=>{
-                    if(!response.ok)throw Error('Missing title theme');
+            if(!track.buffer){
+                if(track.loading)return;
+                track.loading=true;
+                fetch(asset(track.file)).then(response=>{
+                    if(!response.ok)throw Error('Missing menu music');
                     return response.arrayBuffer();
                 }).then(bytes=>audio.decodeAudioData(bytes)).then(buffer=>{
-                    themeBuffer=buffer;syncTheme();
-                }).catch(()=>{loadingTheme=false;});
+                    // The player may have moved on while the track decoded.
+                    track.buffer=buffer;syncTheme();
+                }).catch(()=>{track.loading=false;});
                 return;
             }
             if(!themeSource){
                 themeGain=audio.createGain();themeGain.gain.value=0;
                 themeSource=audio.createBufferSource();
-                themeSource.buffer=themeBuffer;themeSource.loop=true;
-                themeSource.loopStart=loopStart;themeSource.loopEnd=loopEnd;
+                themeSource.buffer=track.buffer;themeSource.loop=true;
+                themeSource.loopStart=loopStart;themeSource.loopEnd=loopStart+track.seconds;
                 themeSource.connect(themeGain);themeGain.connect(audio.destination);
                 themeSource.start(0,loopStart);
+                currentTrack=track;
             }
             themeGain.gain.setTargetAtTime(level,audio.currentTime,.025);
         }catch{/* A missing audio device must not block menu navigation. */}
@@ -367,6 +369,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         {key:'music',label:'Fighter themes',hint:'Player 1 music on stages without a soundtrack',values:[false,true],show:v=>v?'On':'Off'},
         {key:'stageMusic',label:'Stage music',hint:'Frozen Lake · Thin Ice',values:VOLUMES,show:percent},
         {key:'titleMusic',label:'Title music',hint:'Shattered Sky · Afterglow',values:VOLUMES,show:percent},
+        {key:'selectMusic',label:'Character select music',hint:'Pick Your Side',values:VOLUMES,show:percent},
         {key:'voices',label:'Voice calls',hint:'Requires a local English speech voice',values:[false,true],show:v=>v?'On':'Off'},
         {key:'alt',label:'P1 colors',hint:'Win a local match to unlock',values:[false,true],show:v=>options?.get('unlocked')?(v?'Alternate':'Original'):'Locked'},
         {key:'master',label:'Master volume',hint:'Everything you hear',values:VOLUMES,show:percent},

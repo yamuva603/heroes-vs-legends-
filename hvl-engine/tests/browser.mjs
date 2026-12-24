@@ -63,9 +63,14 @@ try{
     }
     await command('Page.addScriptToEvaluateOnNewDocument',{source:`
         window.themeStarts=0;
+        window.selectStarts=0;window.selectStops=0;
         window.lakeStarts=0;window.lakeStops=0;
         const startSource=AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start=function(...args){
+            if(this.loop&&Math.abs(this.loopEnd-this.loopStart-16)<.0001){
+                window.selectStarts++;window.selectSource=this;
+                this.addEventListener('ended',()=>window.selectStops++);
+            }
             if(this.loop&&this.loopEnd-this.loopStart===20){
                 window.lakeStarts++;window.lakeSource=this;window.lakeOffset=args[1]-this.loopStart;
                 this.addEventListener('ended',()=>window.lakeStops++);
@@ -79,7 +84,10 @@ try{
     `});
     await command('Page.navigate',{url:process.env.HVL_OFFLINE?pathToFileURL(path.resolve(process.env.HVL_OFFLINE)).href:origin});
     await when("!!window.hvl && !!document.querySelector('.menu-press')");
-    for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+    const pressStart=async()=>{
+        for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+    };
+    await pressStart();
     await when("window.titleSource?.context.state==='running'",20000);
     assert.equal(await js('themeStarts'),1);
     assert.equal(await js('titleSource.loopEnd-titleSource.loopStart'),90);
@@ -89,15 +97,23 @@ try{
     })`),'title loop joins cleanly in both channels');
     const enter=async(mode='Training',names=['Guy','Guy'])=>{
         await when("!!window.hvl && !document.getElementById('intro').hidden");
+        if(await js("!!document.querySelector('.menu-title.awaiting')"))await pressStart();
         await js(`[...document.querySelectorAll('.menu-title .menu-item')].find(b=>b.querySelector('b').textContent===${JSON.stringify(mode)}).click()`);
         // Studio's development examples have no shipping portraits.
         await when(`[...document.querySelectorAll('.menu-cell img')].filter(img=>img.naturalWidth>0).length>=6`);
-        await js(`for(const name of ${JSON.stringify(names)})document.querySelector('.menu-cell[aria-label="'+name+'"]').click();
-            document.querySelector('.menu-fight').click()`);
+        await when("selectStarts===selectStops+1&&window.selectSource?.context.state==='running'",15000);
+        await js(`for(const name of ${JSON.stringify(names)})document.querySelector('.menu-cell[aria-label="'+name+'"]').click()`);
+        await when('selectStops===selectStarts');
+        await js("document.querySelector('.menu-fight').click()");
         await when('hvl.match.state.tick>0');
     };
     await enter('Training',['Vera Strike','Guy']);
     await when('window.themeEnded===true');
+    assert.equal(await js('selectStarts'),1);
+    assert(await js(`selectSource.buffer.duration>selectSource.loopEnd&&[0,1].every(channel=>{
+        const samples=selectSource.buffer.getChannelData(channel),rate=selectSource.buffer.sampleRate;
+        return samples.some(v=>Math.abs(v)>.05)&&Math.abs(samples[Math.round(selectSource.loopStart*rate)]-samples[Math.round(selectSource.loopEnd*rate)-1])<.02;
+    })`),'character selection music is audible and loops cleanly');
     assert.equal(await js('themeStarts'),1);
     await when("hvl.match.state.fighters[0].spec.id==='vera-strike'");
     assert.equal(await js('lakeStarts'),0);
