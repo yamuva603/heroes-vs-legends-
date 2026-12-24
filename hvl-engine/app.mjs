@@ -334,6 +334,54 @@ const sidePad=()=>padBindings(deviceFor(inputRoute().pads,0));
 // What Player 1 last used, so the tutorial names the right buttons.
 let lastDevice='keys';
 let latestAudio;
+// Thin Ice has 240 ms of guard audio and the same LAME delay as Afterglow.
+const lakeStart=.24+1105/48000,lakeDuration=20;
+let lakeBuffer,lakeTrack,lakeLoading=false,lakeOffset=0,lakeRetryAt=0;
+function syncLakeMusic(){
+    const ctx=latestAudio;
+    const inLake=!editing&&!$('game').hidden&&(replay?.match??match)?.state.stage.id==='frozen-lake';
+    const level=(project.audio?.master??1)*(playerOptions.stageMusic??1)*.55;
+    if(!inLake||paused||document.hidden||!level||ctx?.state!=='running'){
+        if(lakeTrack){
+            const t=ctx.currentTime;
+            lakeOffset=(lakeOffset+t-lakeTrack.started)%lakeDuration;
+            lakeTrack.gain.gain.setTargetAtTime(0,t,.03);
+            lakeTrack.source.stop(t+.16);
+            lakeTrack=null;
+        }
+        if(!inLake)lakeOffset=0;
+        return;
+    }
+    if(lakeTrack){
+        if(lakeTrack.level!==level){
+            lakeTrack.level=level;
+            lakeTrack.gain.gain.setTargetAtTime(level,ctx.currentTime,.03);
+        }
+        return;
+    }
+    if(!lakeBuffer){
+        if(lakeLoading||ctx.currentTime<lakeRetryAt)return;
+        lakeLoading=true;
+        fetch(menuAsset('assets/thin-ice.mp3')).then(response=>{
+            if(!response.ok)throw Error('Missing Frozen Lake theme');
+            return response.arrayBuffer();
+        }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
+            lakeBuffer=buffer;
+        }).catch(error=>{
+            lakeRetryAt=ctx.currentTime+30;
+            reportRuntime('audio',error.message);
+        }).finally(()=>{lakeLoading=false;});
+        return;
+    }
+    const source=ctx.createBufferSource(),gain=ctx.createGain(),started=ctx.currentTime;
+    source.buffer=lakeBuffer;source.loop=true;
+    source.loopStart=lakeStart;source.loopEnd=lakeStart+lakeDuration;
+    gain.gain.value=0;gain.gain.setTargetAtTime(level,started,.045);
+    source.connect(gain);gain.connect(ctx.destination);
+    source.start(started,lakeStart+lakeOffset);
+    lakeTrack={source,gain,started,level};
+}
+document.addEventListener('visibilitychange',syncLakeMusic);
 const soundVoices=new Set();
 let crowdVoice,lastCrowdTick=-Infinity;
 function playSoundCue(source,volume,maxVoices){
@@ -403,9 +451,15 @@ function countdownCue(view){
     g.gain.setValueAtTime(.05*volume,now);g.gain.exponentialRampToValueAtTime(.0005,now+(fight?.4:.14));
     o.connect(g);g.connect(ctx.destination);o.start();o.stop(now+(fight?.42:.16));
 }
-window.addEventListener('pointerdown',()=>{try{latestAudio??=new AudioContext();void latestAudio.resume();}catch{}},{once:true});
-// Keyboard and pad players start the sound too.
-window.addEventListener('keydown',()=>{try{latestAudio??=new AudioContext();void latestAudio.resume();}catch{}},{once:true});
+// Capture the initial gesture before the title menu consumes navigation keys.
+function unlockFightAudio(){
+    try{
+        latestAudio??=new AudioContext();
+        if(latestAudio.state==='suspended')void latestAudio.resume().catch(()=>{});
+    }catch{/* Sound is optional. */}
+}
+window.addEventListener('pointerdown',unlockFightAudio,true);
+window.addEventListener('keydown',unlockFightAudio,true);
 // `set`: which half of the keyboard; `side`: who it plays for.
 function setCommand(code,set,side){
     const keys=keyBindings(set),action=Object.hasOwn(keys,code)?keys[code]:null;
@@ -1930,6 +1984,7 @@ setFighters();setEditor();refreshRevisions();reset();
 let previous=performance.now();
 let perfStart=previous,perfFrames=0,perfTicks=0;
 function render(now){
+    syncLakeMusic();
     lastFrame=performance.now();
     const elapsed=now-previous,dt=Math.min(.12,elapsed/1000);previous=now;
     if(helpMenu.isOpen)helpMenu.poll(navigator.getGamepads?.());
@@ -1953,7 +2008,7 @@ function render(now){
         const presentation=renderEvents.splice(0);
         if(!paused&&!document.hidden&&!$('game').hidden){
             const volume=project.audio?.master??1;
-            if(playerOptions.music)score(latestAudio,volume,display.fighters[0].spec.id);
+            if(playerOptions.music&&display.stage.id!=='frozen-lake')score(latestAudio,volume,display.fighters[0].spec.id);
             if(playerOptions.voices&&advanced)for(const a of match.state.fighters)
                 if(a.state===a.spec.signature&&a.age===1&&!match.state.freeze)say('Strike!',volume,a.spec.id);
         }

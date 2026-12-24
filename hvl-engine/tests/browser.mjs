@@ -63,8 +63,13 @@ try{
     }
     await command('Page.addScriptToEvaluateOnNewDocument',{source:`
         window.themeStarts=0;
+        window.lakeStarts=0;window.lakeStops=0;
         const startSource=AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start=function(...args){
+            if(this.loop&&this.loopEnd-this.loopStart===20){
+                window.lakeStarts++;window.lakeSource=this;window.lakeOffset=args[1]-this.loopStart;
+                this.addEventListener('ended',()=>window.lakeStops++);
+            }
             if(this.loop&&this.buffer?.duration>89){
                 window.themeStarts++;window.titleSource=this;
                 this.addEventListener('ended',()=>window.themeEnded=true);
@@ -95,6 +100,18 @@ try{
     await when('window.themeEnded===true');
     assert.equal(await js('themeStarts'),1);
     await when("hvl.match.state.fighters[0].spec.id==='vera-strike'");
+    assert.equal(await js('lakeStarts'),0);
+    await js("const lakePicker=document.getElementById('playStage');lakePicker.value='frozen-lake';lakePicker.dispatchEvent(new Event('change'))");
+    assert.equal(await js('hvl.match.state.stage.id'),'frozen-lake');
+    await when("lakeStarts===1&&lakeSource.context.state==='running'&&hvl.match.state.tick>18",15000);
+    assert(await js('lakeSource.buffer.duration>lakeSource.loopEnd&&lakeSource.buffer.getChannelData(0).some(v=>Math.abs(v)>.05)'));
+    await js("document.getElementById('step').click()");
+    await when('lakeStops===1');
+    await js("document.getElementById('pause').click()");
+    await when('lakeStarts===2&&lakeOffset>0');
+    await js("lakePicker.value='tokyo-station';lakePicker.dispatchEvent(new Event('change'))");
+    await when('lakeStops===2');
+    assert.equal(await js('lakeStarts'),2);
     assert(await js("!hvl.match.state.fighters[0].spec.animations['violet-crescent'].frames.some(f=>f.rotation)"));
     assert(await js("!document.querySelector('#p1 option[value=volt]')"));
     if(process.env.HVL_VERA_SCREENSHOT){

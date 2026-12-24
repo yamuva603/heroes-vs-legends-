@@ -364,7 +364,8 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const VOLUMES=[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1];
     const OPTION_ROWS=[
         {key:'buttons',label:'Buttons',hint:'Choose your keys and controller buttons',open:()=>show('buttons')},
-        {key:'music',label:'Fight music',hint:'Synth theme based on Player 1',values:[false,true],show:v=>v?'On':'Off'},
+        {key:'music',label:'Fighter themes',hint:'Player 1 music on stages without a soundtrack',values:[false,true],show:v=>v?'On':'Off'},
+        {key:'stageMusic',label:'Stage music',hint:'Frozen Lake · Thin Ice',values:VOLUMES,show:percent},
         {key:'titleMusic',label:'Title music',hint:'Shattered Sky · Afterglow',values:VOLUMES,show:percent},
         {key:'voices',label:'Voice calls',hint:'Requires a local English speech voice',values:[false,true],show:v=>v?'On':'Off'},
         {key:'alt',label:'P1 colors',hint:'Win a local match to unlock',values:[false,true],show:v=>options?.get('unlocked')?(v?'Alternate':'Original'):'Locked'},
