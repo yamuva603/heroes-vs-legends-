@@ -61,7 +61,27 @@ try{
         assert.deepEqual(result.failed,[]);
         console.log('Browser unit tests:',await js('document.getElementById("summary").textContent'));
     }
+    await command('Page.addScriptToEvaluateOnNewDocument',{source:`
+        window.themeStarts=0;
+        const startSource=AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start=function(...args){
+            if(this.loop&&this.buffer?.duration>89){
+                window.themeStarts++;window.titleSource=this;
+                this.addEventListener('ended',()=>window.themeEnded=true);
+            }
+            return startSource.apply(this,args);
+        };
+    `});
     await command('Page.navigate',{url:process.env.HVL_OFFLINE?pathToFileURL(path.resolve(process.env.HVL_OFFLINE)).href:origin});
+    await when("!!window.hvl && !!document.querySelector('.menu-press')");
+    for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+    await when("window.titleSource?.context.state==='running'",20000);
+    assert.equal(await js('themeStarts'),1);
+    assert.equal(await js('titleSource.loopEnd-titleSource.loopStart'),90);
+    assert(await js(`titleSource.loopEnd<titleSource.buffer.duration&&[0,1].every(channel=>{
+        const samples=titleSource.buffer.getChannelData(channel),rate=titleSource.buffer.sampleRate;
+        return Math.abs(samples[Math.round(titleSource.loopStart*rate)]-samples[Math.round(titleSource.loopEnd*rate)-1])<.02;
+    })`),'title loop joins cleanly in both channels');
     const enter=async(mode='Training',names=['Guy','Guy'])=>{
         await when("!!window.hvl && !document.getElementById('intro').hidden");
         await js(`[...document.querySelectorAll('.menu-title .menu-item')].find(b=>b.querySelector('b').textContent===${JSON.stringify(mode)}).click()`);
@@ -72,6 +92,8 @@ try{
         await when('hvl.match.state.tick>0');
     };
     await enter('Training',['Vera Strike','Guy']);
+    await when('window.themeEnded===true');
+    assert.equal(await js('themeStarts'),1);
     await when("hvl.match.state.fighters[0].spec.id==='vera-strike'");
     assert(await js("!hvl.match.state.fighters[0].spec.animations['violet-crescent'].frames.some(f=>f.rotation)"));
     assert(await js("!document.querySelector('#p1 option[value=volt]')"));

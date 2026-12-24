@@ -88,6 +88,53 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     // Short synth blips for moving, choosing and going back, at the
     // project's effects volume. The context starts on the first key or click.
     let audio=null;
+    // Afterglow includes 240 ms of matching audio on either side of the
+    // loop, plus the raw LAME encoder/decoder delay (no gapless tag).
+    const loopStart=.24+1105/48000,loopEnd=loopStart+90;
+    let themeBuffer,themeSource,themeGain,loadingTheme=false;
+    function syncTheme(){
+        const level=(options?.get('titleMusic')??1)*(options?.get('master')??1)*.55;
+        const audible=!root.hidden&&!document.hidden&&['title','options','buttons'].includes(screen)&&level>0;
+        if(!audible){
+            if(themeSource){
+                const t=audio.currentTime;
+                themeGain.gain.setTargetAtTime(0,t,.035);
+                themeSource.stop(t+.2);themeSource=null;
+            }
+            return;
+        }
+        if(typeof AudioContext==='undefined')return;
+        try{
+            audio??=new AudioContext();
+            if(!themeBuffer){
+                if(loadingTheme)return;
+                loadingTheme=true;
+                fetch(asset('assets/afterglow.mp3')).then(response=>{
+                    if(!response.ok)throw Error('Missing title theme');
+                    return response.arrayBuffer();
+                }).then(bytes=>audio.decodeAudioData(bytes)).then(buffer=>{
+                    themeBuffer=buffer;syncTheme();
+                }).catch(()=>{loadingTheme=false;});
+                return;
+            }
+            if(!themeSource){
+                themeGain=audio.createGain();themeGain.gain.value=0;
+                themeSource=audio.createBufferSource();
+                themeSource.buffer=themeBuffer;themeSource.loop=true;
+                themeSource.loopStart=loopStart;themeSource.loopEnd=loopEnd;
+                themeSource.connect(themeGain);themeGain.connect(audio.destination);
+                themeSource.start(0,loopStart);
+            }
+            themeGain.gain.setTargetAtTime(level,audio.currentTime,.025);
+        }catch{/* A missing audio device must not block menu navigation. */}
+    }
+    function unlockTheme(){
+        if(!root.hidden&&audio?.state==='suspended')void audio.resume().catch(()=>{});
+    }
+    root.addEventListener('click',unlockTheme,true);
+    window.addEventListener('keydown',unlockTheme,true);
+    document.addEventListener('visibilitychange',syncTheme);
+    new MutationObserver(syncTheme).observe(root,{attributes:true,attributeFilter:['hidden']});
     const BLIPS={move:['square',700,700,.045,.035],ok:['square',520,1040,.11,.05],back:['triangle',420,200,.1,.06],
         start:['sawtooth',180,900,.4,.045],pick:['square',330,990,.16,.05]};
     function sfx(kind){
@@ -318,6 +365,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const OPTION_ROWS=[
         {key:'buttons',label:'Buttons',hint:'Choose your keys and controller buttons',open:()=>show('buttons')},
         {key:'music',label:'Fight music',hint:'Synth theme based on Player 1',values:[false,true],show:v=>v?'On':'Off'},
+        {key:'titleMusic',label:'Title music',hint:'Shattered Sky · Afterglow',values:VOLUMES,show:percent},
         {key:'voices',label:'Voice calls',hint:'Requires a local English speech voice',values:[false,true],show:v=>v?'On':'Off'},
         {key:'alt',label:'P1 colors',hint:'Win a local match to unlock',values:[false,true],show:v=>options?.get('unlocked')?(v?'Alternate':'Original'):'Locked'},
         {key:'master',label:'Master volume',hint:'Everything you hear',values:VOLUMES,show:percent},
@@ -362,6 +410,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             (value?document.documentElement.requestFullscreen?.():document.exitFullscreen?.())?.then?.(done,done);
         }
         else options?.set(row.key,value);
+        if(row.key==='master'||row.key==='titleMusic')syncTheme();
         sfx('move');paintOptions();
     }
     function paintOptions(){
@@ -390,6 +439,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     function sendStage(){if(net?.party&&!guest()){net.ask({k:'stage',i:stageIndex,time:timeIndex});return;}if(net&&!guest())net.send({k:'stage',i:stageIndex,time:timeIndex});}
     function show(name){
         const from=screen;screen=name;
+        syncTheme();
         title.hidden=name!=='title';select.hidden=name!=='select';stage.hidden=name!=='stage';splash.hidden=name!=='splash';
         optionsScreen.hidden=name!=='options';
         setup.element.hidden=name!=='buttons';

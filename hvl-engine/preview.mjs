@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const league=process.env.HVL_RANKED_DB?
     (await import('../ranked/server.mjs')).leagueAPI(process.env.HVL_RANKED_DB,process.env.HVL_ORIGIN):null;
-const mime={'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.ogg':'audio/ogg','.json':'application/json','.md':'text/markdown'};
+const mime={'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.ogg':'audio/ogg','.mp3':'audio/mpeg','.json':'application/json','.md':'text/markdown'};
 http.createServer(async(req,res)=>{
     if(league&&req.url==='/ranked')return league(req,res);
     try{
