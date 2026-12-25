@@ -5,6 +5,7 @@ import {drawAbility} from './ability-effects.mjs';
 import {WEIGHT} from './hit-feel.mjs';
 import {alterImage} from './alter-form.mjs';
 import {drawWings} from './feather-wings.mjs';
+import {HUD_FONT,UI,hudText} from './hud-style.mjs';
 import {createFx} from './fx.mjs';
 import {drawTrainingRig} from './training-rig.mjs';
 import {paintedBackdrop} from './stage-painters.mjs';
@@ -340,7 +341,6 @@ function drawImpact(c,p,elapsed,x,y,scale,floorY){
     c.restore();
 }
 
-const HUD_FONT='"Arial Black","Segoe UI Black",Impact,system-ui,sans-serif';
 const HUD_GAP=46,HUD_EDGE=26;
 // Slanted bar outline: the inner end (by the timer) is cut at an angle.
 function hudBar(c,x,w,y,h,side){
@@ -350,17 +350,14 @@ function hudBar(c,x,w,y,h,side){
     else{c.moveTo(x,y);c.lineTo(x+w,y);c.lineTo(x+w-slant,y+h);c.lineTo(x,y+h);}
     c.closePath();
 }
-// Head portrait in a slanted frame at the outer end of each life bar. Missing
+// Head portrait in a square frame at the outer end of each life bar. Missing
 // portraits (Studio fighters, the combat lab) fall back to initials.
 const PORTRAIT=54;
-function drawPortrait(c,cache,spec,x,y,size,side,{dim=false,accent='#d9e4f2'}={}){
+function drawPortrait(c,cache,spec,x,y,size,side,{dim=false,accent=UI.bone}={}){
     c.save();
-    c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=8;c.shadowOffsetY=2;
-    c.fillStyle='#0a1222';c.fillRect(x-3,y-3,size+6,size+6);
-    c.shadowColor='transparent';
-    const back=c.createLinearGradient(0,y,0,y+size);
-    back.addColorStop(0,spec?.color??'#66e8e3');back.addColorStop(1,'#0b1326');
-    c.globalAlpha=.55;c.fillStyle=back;c.fillRect(x,y,size,size);c.globalAlpha=1;
+    c.fillStyle=UI.ink;c.fillRect(x-5,y-5,size+10,size+10);
+    c.fillStyle=dim?UI.edge:accent;c.fillRect(x-2,y-2,size+4,size+4);
+    c.fillStyle=UI.dusk;c.fillRect(x,y,size,size);
     const image=spec&&cache?.('assets/portraits/'+spec.id+'.png');
     if(dim)c.filter='grayscale(1) brightness(.55)';
     if(image){
@@ -368,44 +365,30 @@ function drawPortrait(c,cache,spec,x,y,size,side,{dim=false,accent='#d9e4f2'}={}
         // Portraits face right; P2's faces inward.
         if(side){c.translate(x+size,y);c.scale(-1,1);c.drawImage(image,0,0,size,size);}
         else c.drawImage(image,x,y,size,size);
-    }else{
-        c.font='900 '+Math.round(size*.4)+'px '+HUD_FONT;c.textAlign='center';c.fillStyle='#ffffff';
-        c.fillText((spec?.name??'?').split(/\s+/).map(part=>part[0]).join('').slice(0,2).toUpperCase(),x+size/2,y+size*.64);
-    }
+    }else hudText(c,(spec?.name??'?').split(/\s+/).map(part=>part[0]).join('').slice(0,2).toUpperCase(),
+        x+size/2,y+size*.64,{size:size>40?20:10,align:'center'});
     c.restore();
-    c.save();c.lineWidth=2;c.strokeStyle=dim?'#4a5672':accent;c.strokeRect(x-1,y-1,size+2,size+2);c.restore();
 }
 function drawLifeBar(c,a,side,trailLife,W,tick,cache){
     const px=side?W-HUD_EDGE-PORTRAIT:HUD_EDGE;
-    drawPortrait(c,cache,a.spec,px,14,PORTRAIT,side,{accent:'#ffd23a'});
+    drawPortrait(c,cache,a.spec,px,14,PORTRAIT,side,{accent:side?UI.p2:UI.p1});
     const inner=HUD_EDGE+PORTRAIT+10;
     const w=W/2-HUD_GAP-inner,x=side?W/2+HUD_GAP:inner,y=24,h=22;
     const ratio=clamp(a.life/a.spec.life,0,1),trailRatio=clamp(trailLife/a.spec.life,0,1);
     c.save();
-    c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=8;c.shadowOffsetY=2;
-    hudBar(c,x-3,w+6,y-3,h+6,side);c.fillStyle='#0a1222';c.fill();
-    c.shadowColor='transparent';
-    hudBar(c,x,w,y,h,side);c.fillStyle='#2a0d14';c.fill();c.clip();
+    hudBar(c,x-4,w+8,y-4,h+8,side);c.fillStyle=UI.ink;c.fill();
+    hudBar(c,x,w,y,h,side);c.fillStyle=UI.dusk;c.fill();c.clip();
     // Bars drain toward the timer, like an arcade cabinet.
     const span=(r)=>side?[x+w*(1-r),w*r]:[x,w*r];
     // What the bench can still heal, under the damage trail.
-    if(a.cap>a.life){const [rx,rw]=span(clamp(a.cap/a.spec.life,0,1));c.fillStyle='#9c2f58';c.fillRect(rx,y,rw,h);}
-    const [tx,tw]=span(trailRatio);c.fillStyle='#e8433a';c.fillRect(tx,y,tw,h);
+    if(a.cap>a.life){const [rx,rw]=span(clamp(a.cap/a.spec.life,0,1));c.fillStyle=UI.edge;c.fillRect(rx,y,rw,h);}
+    const danger=ratio<.3,blink=danger&&Math.sin(tick*.25)>.4;
+    const [tx,tw]=span(trailRatio);c.fillStyle=danger?UI.bone:UI.p2;c.fillRect(tx,y,tw,h);
     const [lx,lw]=span(ratio);
-    const danger=ratio<.3,pulse=danger?.5+.5*Math.sin(tick*.25):0;
-    const life=c.createLinearGradient(0,y,0,y+h);
-    if(danger){life.addColorStop(0,'#ffd0a0');life.addColorStop(.45,'#ff8a3a');life.addColorStop(1,'#c4361c');}
-    else{life.addColorStop(0,'#fff6b0');life.addColorStop(.45,'#ffd23a');life.addColorStop(1,'#e48a12');}
-    c.fillStyle=life;c.fillRect(lx,y,lw,h);
-    if(pulse){c.fillStyle=`rgba(255,255,255,${(.25*pulse).toFixed(3)})`;c.fillRect(lx,y,lw,h);}
-    c.fillStyle='rgba(255,255,255,.35)';c.fillRect(lx,y+2,lw,3);
+    c.fillStyle=blink?UI.bone:danger?UI.p2:UI.gold;c.fillRect(lx,y,lw,h);
     c.restore();
-    hudBar(c,x,w,y,h,side);c.lineWidth=2;c.strokeStyle='#d9e4f2';c.stroke();
     c.save();
-    c.font='italic 900 17px '+HUD_FONT;c.textAlign=side?'right':'left';
-    c.lineWidth=4;c.strokeStyle='#071022';c.lineJoin='round';
-    const name=a.spec.name.toUpperCase(),nx=side?x+w-2:x+2;
-    c.strokeText(name,nx,y+h+21);c.fillStyle='#ffffff';c.fillText(name,nx,y+h+21);
+    hudText(c,a.spec.name.toUpperCase(),side?x+w-2:x+2,y+h+24,{size:20,align:side?'right':'left'});
     c.restore();
 }
 function drawReserves(c,team,side,W,tick,project,cache){
@@ -414,34 +397,26 @@ function drawReserves(c,team,side,W,tick,project,cache){
     reserves.forEach(({id,index},row)=>{
         const spec=project?.characters?.find(character=>character.id===id);
         const life=team.reserves[index]?.life??0,ratio=clamp(life/Math.max(1,spec?.life??1),0,1);
-        const y=76+row*(size+6),dead=life<=0;
+        const y=80+row*(size+10),dead=life<=0;
         const px=side?W-inner-size:inner;
         drawPortrait(c,cache,spec,px,y,size,side,{dim:dead});
-        const bx=side?px-8-barW:px+size+8,by=y+4;
+        const bx=side?px-10-barW:px+size+10,by=y+2;
         c.save();
-        hudBar(c,bx-2,barW+4,by-2,barH+4,side);c.fillStyle='#0a1222';c.fill();
-        hudBar(c,bx,barW,by,barH,side);c.fillStyle='#2a0d14';c.fill();c.clip();
-        const fill=c.createLinearGradient(0,by,0,by+barH);
-        fill.addColorStop(0,'#fff6b0');fill.addColorStop(1,'#e48a12');c.fillStyle=fill;
+        hudBar(c,bx-3,barW+6,by-3,barH+6,side);c.fillStyle=UI.ink;c.fill();
+        hudBar(c,bx,barW,by,barH,side);c.fillStyle=UI.dusk;c.fill();c.clip();
         const lw=barW*ratio,red=barW*(dead?0:clamp((team.reserves[index]?.cap??0)/Math.max(1,spec?.life??1),0,1));
-        if(red>lw){c.fillStyle='#9c2f58';c.fillRect(side?bx+barW-red:bx,by,red,barH);c.fillStyle=fill;}
-        c.fillRect(side?bx+barW-lw:bx,by,lw,barH);
+        if(red>lw){c.fillStyle=UI.edge;c.fillRect(side?bx+barW-red:bx,by,red,barH);}
+        c.fillStyle=UI.gold;c.fillRect(side?bx+barW-lw:bx,by,lw,barH);
         c.restore();
-        hudBar(c,bx,barW,by,barH,side);c.lineWidth=1.5;c.strokeStyle='#d9e4f2';c.stroke();
         c.save();
-        c.font='italic 900 11px '+HUD_FONT;c.textAlign=side?'right':'left';c.lineJoin='round';c.lineWidth=3;c.strokeStyle='#071022';
-        const name=(spec?.name??id).toUpperCase()+(dead?' · K.O.':''),nx=side?bx+barW:bx;
-        c.strokeText(name,nx,by+barH+12);c.fillStyle=dead?'#8b96ab':'#ffffff';c.fillText(name,nx,by+barH+12);
+        hudText(c,(spec?.name??id).toUpperCase()+(dead?'  K.O.':''),side?bx+barW:bx,by+barH+14,{color:dead?UI.mist:UI.bone,align:side?'right':'left'});
         c.restore();
     });
     // Tag and assist readiness beside the reserve row.
     const seconds=ticks=>Math.ceil(ticks/HZ*10)/10+'s';
     const text=(team.tagCooldown>0?'TAG '+seconds(team.tagCooldown):'TAG ✓')+'   '+(team.assistCooldown>0?'ASSIST '+seconds(team.assistCooldown):'ASSIST ✓');
-    c.save();
-    c.font='700 11px system-ui,sans-serif';c.textAlign=side?'right':'left';c.lineJoin='round';c.lineWidth=3;c.strokeStyle='#071022';
-    const tx=side?W-inner-size-8-barW-14:inner+size+8+barW+14;
-    c.strokeText(text,tx,89);c.fillStyle=team.tagCooldown>0?'#c6d6ea':'#ffe58a';c.fillText(text,tx,89);
-    c.restore();
+    const tx=side?W-inner-size-10-barW-14:inner+size+10+barW+14;
+    c.save();hudText(c,text,tx,91,{color:team.tagCooldown>0?UI.mist:UI.gold,align:side?'right':'left'});c.restore();
 }
 // HUD motion kept per canvas and side, timed by the wall clock so it also runs
 // while the round banner holds the match still: meters ease up as they fill,
@@ -455,30 +430,28 @@ function hudState(c,key){
 // How worn the guard is, under the life bar; hidden while it is fresh.
 function drawGuard(c,a,side,W,tick){
     if(!(a.guardWear>0))return;
-    const w=112,y=53,x=side?W/2+HUD_GAP:W/2-HUD_GAP-w,ratio=clamp(a.guardWear/GUARD_LIMIT,0,1),hot=ratio>.65;
+    const w=112,y=55,x=side?W/2+HUD_GAP:W/2-HUD_GAP-w,ratio=clamp(a.guardWear/GUARD_LIMIT,0,1),hot=ratio>.65;
     c.save();
-    c.fillStyle='rgba(6,12,26,.82)';c.fillRect(x-2,y-2,w+4,10);
-    c.globalAlpha=hot?.7+.3*Math.sin(tick*.5):1;
-    c.fillStyle=hot?'#ff5a6a':'#7fd4ff';c.fillRect(side?x:x+w*(1-ratio),y,w*ratio,6);
-    c.globalAlpha=1;c.font='900 10px '+HUD_FONT;c.textAlign=side?'left':'right';c.lineJoin='round';c.lineWidth=3;c.strokeStyle='#071022';
-    const tx=side?x+w+7:x-7;
-    c.strokeText('GUARD',tx,y+7);c.fillStyle=hot?'#ff9aa4':'#c6d6ea';c.fillText('GUARD',tx,y+7);
+    c.fillStyle=UI.ink;c.fillRect(x-3,y-3,w+6,12);
+    c.fillStyle=!hot?UI.mist:Math.sin(tick*.5)>0?UI.p2:UI.bone;c.fillRect(side?x:x+w*(1-ratio),y,w*ratio,6);
+    hudText(c,'GUARD',side?x+w+8:x-8,y+7,{color:hot?UI.p2:UI.mist,align:side?'left':'right'});
     c.restore();
 }
 // Meter in quarters, the size of one Rush Cancel: two buy a Combo Breaker,
 // four a super.
 function drawPower(c,a,side,W,H){
-    const w=230,gap=3,y=H-11,x=side?W-HUD_EDGE-w:HUD_EDGE,part=(w-gap*3)/4,ratio=clamp(a.meter/a.spec.meter,0,1)*4;
+    const w=230,gap=3,y=H-12,x=side?W-HUD_EDGE-w:HUD_EDGE,part=(w-gap*3)/4,ratio=clamp(a.meter/a.spec.meter,0,1)*4;
     c.save();
+    c.fillStyle=UI.ink;c.fillRect(x-4,y-3,w+8,11);
     for(let i=0;i<4;i++){
         const fill=clamp(ratio-i,0,1),px=side?x+w-part-i*(part+gap):x+i*(part+gap);
-        c.fillStyle='rgba(6,12,26,.82)';c.fillRect(px-1,y-1,part+2,7);
-        c.fillStyle=ratio>=4?'#ffe58a':fill===1?'#7dffb0':'#4f7f98';c.fillRect(side?px+part*(1-fill):px,y,part*fill,5);
+        c.fillStyle=UI.dusk;c.fillRect(px,y,part,5);
+        c.fillStyle=ratio>=4?UI.gold:fill===1?UI.bone:UI.edge;c.fillRect(side?px+part*(1-fill):px,y,part*fill,5);
     }
     c.restore();
 }
 function drawMeter(c,a,side,info,W,H,tick){
-    const w=230,h=12,y=H-28,x=side?W-HUD_EDGE-w:HUD_EDGE;
+    const w=230,h=12,y=H-30,x=side?W-HUD_EDGE-w:HUD_EDGE;
     // A special that costs no meter shows its cooldown recharge instead.
     const signature=a.spec.moves?.[a.spec.signature],charge=signature&&!(signature.cost>0);
     const remaining=charge?Math.max(0,(a.moveReady?.[a.spec.signature]??0)-tick):0;
@@ -492,75 +465,39 @@ function drawMeter(c,a,side,info,W,H,tick){
     m.ghost=Math.max(m.shown,m.ghost-dt*.9);
     if(ready&&!m.ready)m.readyAt=now;
     m.ready=ready;
-    const shown=m.shown;
+    const shown=m.shown,flash=now-m.readyAt<450;
     c.save();
-    c.fillStyle='rgba(6,12,26,.82)';c.fillRect(x-3,y-3,w+6,h+6);
-    const fill=c.createLinearGradient(0,y,0,y+h);
-    fill.addColorStop(0,'#e9fbff');fill.addColorStop(.35,a.spec.color??'#66e8e3');fill.addColorStop(1,'#1b3c72');
-    c.fillStyle=fill;
-    const fw=w*shown;c.fillRect(side?x+w-fw:x,y,fw,h);
+    c.fillStyle=UI.ink;c.fillRect(x-4,y-4,w+8,h+8);
+    c.fillStyle=UI.dusk;c.fillRect(x,y,w,h);
+    const fw=w*shown;c.fillStyle=flash?UI.bone:ready||active?UI.gold:UI.mist;c.fillRect(side?x+w-fw:x,y,fw,h);
     if(m.ghost>shown){
-        const gw=w*(m.ghost-shown);c.fillStyle='rgba(255,255,255,.5)';c.fillRect(side?x+w-fw-gw:x+fw,y,gw,h);
+        const gw=w*(m.ghost-shown);c.fillStyle=UI.bone;c.fillRect(side?x+w-fw-gw:x+fw,y,gw,h);
     }
-    if(ready||active){
-        c.globalAlpha=.25+.2*Math.sin(tick*.2);c.fillStyle='#ffffff';c.fillRect(side?x+w-fw:x,y,fw,h);c.globalAlpha=1;
-    }
-    c.fillStyle='rgba(6,12,26,.9)';
+    c.fillStyle=UI.ink;
     for(let i=1;i<4;i++)c.fillRect(Math.round(x+w*i/4)-1,y,2,h);
-    c.strokeStyle=ready?'#ffe58a':'#8fa6c4';c.lineWidth=1.5;c.strokeRect(x-.5,y-.5,w+1,h+1);
-    const flash=(now-m.readyAt)/450;
-    if(flash>=0&&flash<1){
-        const grow=2+flash*10;c.globalAlpha=1-flash;c.strokeStyle='#ffe58a';c.lineWidth=2;
-        c.strokeRect(x-grow,y-grow,w+grow*2,h+grow*2);c.globalAlpha=1;
-    }
-    c.textAlign=side?'right':'left';c.lineJoin='round';c.lineWidth=3;c.strokeStyle='#071022';
-    c.font='900 15px '+HUD_FONT;
-    const amount=charge?(remaining?'':'★'):String(Math.floor(a.meter)),ax=side?x-8:x+w+8;
-    if(amount){c.textAlign=side?'right':'left';c.strokeText(amount,ax,y+h);c.fillStyle=charge?'#ffe58a':'#ffffff';c.fillText(amount,ax,y+h);}
-    if(info){
-        c.font='700 11px system-ui,sans-serif';c.textAlign=side?'right':'left';
-        const label=info.text.toUpperCase(),lx=side?x+w:x;
-        c.strokeText(label,lx,y-7);
-        c.fillStyle=ready?'#ffe58a':active?'#fff6c8':'#c6d6ea';c.fillText(label,lx,y-7);
-    }
+    if(!charge)hudText(c,String(Math.floor(a.meter)),side?x-10:x+w+10,y+h+1,{size:20,align:side?'right':'left'});
+    if(info)hudText(c,info.text.toUpperCase(),side?x+w:x,y-9,{color:ready||active?UI.gold:UI.mist,align:side?'right':'left'});
     c.restore();
 }
 function drawTimer(c,text,W){
     c.save();
-    const x=W/2-36,y=14,w=72,h=50;
-    c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=8;c.shadowOffsetY=2;
-    const back=c.createLinearGradient(0,y,0,y+h);back.addColorStop(0,'#1b2846');back.addColorStop(1,'#070d1c');
-    c.fillStyle=back;c.beginPath();c.roundRect?c.roundRect(x,y,w,h,7):c.rect(x,y,w,h);c.fill();
-    c.shadowColor='transparent';c.lineWidth=2;c.strokeStyle='#d6b25a';c.stroke();
-    c.font='900 30px '+HUD_FONT;c.textAlign='center';c.lineJoin='round';
-    c.lineWidth=4;c.strokeStyle='#050a16';c.strokeText(text,W/2,y+38);
-    c.fillStyle='#fff3c4';c.fillText(text,W/2,y+38);
+    c.fillStyle=UI.ink;c.fillRect(W/2-36,14,72,50);
+    hudText(c,text,W/2+2,50,{size:30,align:'center',outline:null});
     c.restore();
 }
 function drawFinish(c,state,fighters,W,H){
     c.save();
-    const band=c.createLinearGradient(0,H/2-60,0,H/2+60);
-    band.addColorStop(0,'rgba(5,10,24,0)');band.addColorStop(.2,'rgba(5,10,24,.85)');
-    band.addColorStop(.8,'rgba(5,10,24,.85)');band.addColorStop(1,'rgba(5,10,24,0)');
-    c.fillStyle=band;c.fillRect(0,H/2-60,W,120);
     const knockout=fighters.some(fighter=>fighter.life<=0);
     const headline=state.winner===null?'DRAW':knockout?'K.O.':'TIME';
-    c.textAlign='center';c.lineJoin='round';
-    c.font='italic 900 54px '+HUD_FONT;c.lineWidth=7;c.strokeStyle='#3a0d0a';c.strokeText(headline,W/2,H/2+4);
-    const gold=c.createLinearGradient(0,H/2-40,0,H/2+6);gold.addColorStop(0,'#fff8c8');gold.addColorStop(1,'#ffb02a');
-    c.fillStyle=gold;c.fillText(headline,W/2,H/2+4);
-    if(state.winner!==null){
-        c.font='italic 900 20px '+HUD_FONT;c.lineWidth=4;c.strokeStyle='#071022';
-        const text=fighters[state.winner].spec.name.toUpperCase()+' WINS';
-        c.strokeText(text,W/2,H/2+36);c.fillStyle='#ffffff';c.fillText(text,W/2,H/2+36);
-    }
+    hudText(c,headline,W/2,H/2+4,{size:80,color:UI.gold,align:'center'});
+    if(state.winner!==null)hudText(c,fighters[state.winner].spec.name.toUpperCase()+' WINS',W/2,H/2+42,{size:30,align:'center'});
     c.restore();
 }
 
 // Round-win markers in a row under the timer box (which ends at y=64),
 // Player 1's to the left of centre and Player 2's to the right. An empty
-// slot is a dark gem; a won round lights up gold with a glow and a shine.
-function drawRoundPips(c,rounds,side,W,tick=0){
+// slot is dark; a won round fills with gold.
+function drawRoundPips(c,rounds,side,W){
     const size=26,gap=6,y=67,inner=W/2-6;
     // A round just won: its marker pops in large and settles, with a flash.
     const m=hudState(c,'pips'+side),now=hudNow(),wins=rounds.wins[side];
@@ -572,23 +509,11 @@ function drawRoundPips(c,rounds,side,W,tick=0){
     for(let i=0;i<rounds.roundsToWin;i++){
         const cx=side?W-inner+i*(size+gap)+size/2:inner-i*(size+gap)-size/2,won=i<wins;
         const popping=won&&i===wins-1&&pop>=0&&pop<1;
-        c.save();
-        if(popping){const s=1+.8*(1-pop)**2;c.translate(cx,y+size/2);c.scale(s,s);c.translate(-cx,-(y+size/2));}
-        const gem=()=>{c.beginPath();c.moveTo(cx,y);c.lineTo(cx+size/2,y+size/2);c.lineTo(cx,y+size);c.lineTo(cx-size/2,y+size/2);c.closePath();};
-        gem();
-        if(won){
-            const fill=c.createLinearGradient(0,y,0,y+size);
-            fill.addColorStop(0,'#fff6c8');fill.addColorStop(.45,'#ffd23a');fill.addColorStop(1,'#c46a10');
-            c.fillStyle=fill;c.shadowColor='#ffb02a';c.shadowBlur=10+4*Math.sin(tick/9);c.fill();c.shadowBlur=0;
-            c.lineWidth=2;c.strokeStyle='#fff6c8';c.stroke();
-            // A small highlight on the upper facet.
-            c.fillStyle='rgba(255,255,255,.75)';c.beginPath();c.moveTo(cx,y+3);c.lineTo(cx+4,y+size/2-1);c.lineTo(cx,y+size/2-1);c.closePath();c.fill();
-        }else{
-            c.fillStyle='rgba(8,14,28,.9)';c.fill();
-            c.lineWidth=2;c.strokeStyle='#7f95b8';c.stroke();
-            c.fillStyle='rgba(127,149,184,.25)';c.beginPath();c.arc(cx,y+size/2,2.5,0,Math.PI*2);c.fill();
-        }
-        if(popping){gem();c.globalAlpha=(1-pop)*.85;c.fillStyle='#ffffff';c.fill();}
+        c.save();c.translate(cx,y+size/2);
+        if(popping){const s=1+.8*(1-pop)**2;c.scale(s,s);}
+        const gem=r=>{c.beginPath();c.moveTo(0,-r);c.lineTo(r,0);c.lineTo(0,r);c.lineTo(-r,0);c.closePath();c.fill();};
+        c.fillStyle=UI.ink;gem(size/2);
+        c.fillStyle=popping&&pop<.4?UI.bone:won?UI.gold:UI.dusk;gem(size/2-4);
         c.restore();
     }
     c.restore();
@@ -599,27 +524,10 @@ function drawRoundCall(c,rounds,W,H){
     const fight=kind==='fight',count=kind==='count';
     const grow=Math.min(1,local/(count?6:8)),fade=Math.min(1,(span-local)/8);
     c.save();
-    c.globalAlpha=Math.max(0,count?1:fade);
-    const band=c.createLinearGradient(0,H/2-56,0,H/2+56);
-    band.addColorStop(0,'rgba(5,10,24,0)');band.addColorStop(.25,'rgba(5,10,24,.78)');
-    band.addColorStop(.75,'rgba(5,10,24,.78)');band.addColorStop(1,'rgba(5,10,24,0)');
-    c.fillStyle=band;c.fillRect(0,H/2-56,W,112);
-    if(count){
-        // A ring that closes in on the number over each beat.
-        const ring=1-local/span;
-        c.strokeStyle='rgba(255,210,58,'+(.25+.5*ring).toFixed(2)+')';c.lineWidth=5;
-        c.beginPath();c.arc(W/2,H/2-6,46+ring*60,0,Math.PI*2);c.stroke();
-    }
     c.globalAlpha=Math.max(0,fade);
     const scale=count?2.3-1.3*grow:1.6-.6*grow;
-    c.translate(W/2,H/2+(count?26:18));c.scale(scale,scale);
-    c.textAlign='center';c.lineJoin='round';
-    c.font='italic 900 '+(fight?64:count?80:52)+'px '+HUD_FONT;c.lineWidth=8;c.strokeStyle=fight||count?'#3a0d0a':'#071022';
-    c.strokeText(text,0,0);
-    const fill=c.createLinearGradient(0,-60,0,4);
-    if(fight||count){fill.addColorStop(0,'#fff8c8');fill.addColorStop(1,count?'#ffb02a':'#ff6a2a');}
-    else{fill.addColorStop(0,'#ffffff');fill.addColorStop(1,'#9fe8ff');}
-    c.fillStyle=fill;c.fillText(text,0,0);
+    c.translate(W/2,H/2+20);c.scale(scale,scale);
+    hudText(c,text,0,0,{size:fight||count?80:60,color:fight||count?UI.gold:UI.bone,align:'center'});
     c.restore();
 }
 
@@ -918,9 +826,7 @@ export function renderGame(canvas, cache){
                 c.stroke();c.restore();
             }
             if(fighters[0].spec.id===fighters[1].spec.id&&!a.spec.trainingRig){
-                c.fillStyle=side?'#ffcf83':'#8ff0fb';
-                c.font='bold 12px system-ui';c.textAlign='center';
-                c.fillText('P'+(side+1),x,y+(a.spec.hurt.y-16)*zoom);
+                hudText(c,'P'+(side+1),x,y+(a.spec.hurt.y-16)*zoom,{color:side?UI.p2:UI.p1,align:'center'});
             }
             if(debug){
                 for(const [type,regions] of Object.entries(allBoxes(a)))for(const b of regions){
@@ -1066,11 +972,10 @@ export function renderGame(canvas, cache){
         drawLayers(stage,true);
         fx.post(c,fxView);
         if(accent&&accent.until>state.tick&&accent.until-state.tick<=24){
-            c.save();c.textAlign='center';c.font='italic 900 17px system-ui';c.lineWidth=4;c.strokeStyle='#06132b';c.fillStyle='#ffeb95';
-            if(accent.color)c.fillStyle=accent.color;
+            c.save();
             const word=accent.name?.toUpperCase()??({tech:'AIR RECOVERY',burst:'AIR DASH',wall:'WALL BOUNCE',perfect:'PERFECT GUARD',rush:'RUSH CANCEL',breaker:'COMBO BREAKER','guard-break':'GUARD BREAK','combo-tag':'COMBO TAG',snap:'FORCED SWITCH','team-super':'TEAM SUPER'})[accent.kind]??accent.kind.toUpperCase();
             const tx=clamp(screenX(accent.x),95,W-95),ty=clamp(screenY(accent.y)-83+accent.until-state.tick,135,H-110);
-            c.strokeText(word,tx,ty);c.fillText(word,tx,ty);c.restore();
+            hudText(c,word,tx,ty,{size:20,color:accent.color??UI.gold,align:'center'});c.restore();
         }
         // Every mode uses the same life bar and portrait; team modes stack
         // the reserve partner's bar underneath.
@@ -1084,16 +989,16 @@ export function renderGame(canvas, cache){
             const trait=traitReadout(a,state.tick);
             if(trait){
                 c.save();const x=i?W-367:265,y=H-31;
-                c.fillStyle='#08142aed';c.fillRect(x,y,102,20);
-                c.fillStyle=trait.active?'#ffe677':'#89d9ff';c.fillRect(x,y+17,102*trait.value/trait.max,3);
-                c.font='italic 900 11px system-ui';c.textAlign='center';c.fillText(trait.label,x+51,y+13);c.restore();
+                c.fillStyle=UI.ink;c.fillRect(x,y-3,102,23);
+                c.fillStyle=trait.active?UI.gold:UI.mist;c.fillRect(x,y+17,102*trait.value/trait.max,3);
+                hudText(c,trait.label,x+51,y+11,{color:trait.active?UI.gold:UI.bone,align:'center'});c.restore();
             }
         });
         if(trainingHint){
-            c.font='600 12px system-ui';c.textAlign='left';
+            c.font='400 10px '+HUD_FONT;c.textAlign='left';
             const width=Math.ceil(c.measureText(trainingHint).width)+14;
-            c.fillStyle='#081423e8';c.fillRect(28,teamHud?122:86,width,21);
-            c.fillStyle='#f2dfb0';c.fillText(trainingHint,35,teamHud?137:101);
+            c.fillStyle=UI.ink;c.fillRect(28,teamHud?122:86,width,21);
+            c.fillStyle=UI.bone;c.fillText(trainingHint,35,teamHud?137:101);
         }
         // Training and untimed rounds (a limit past 999 s) show the infinity sign.
         drawTimer(c,state.training||state.roundTime>999*HZ?'∞':String(Math.ceil(state.roundTime/HZ)),W);
@@ -1105,7 +1010,7 @@ export function renderGame(canvas, cache){
             c.save();c.globalAlpha=Math.min(1,(15-a.age)/5);
             c.translate(side?W:0,teamHud?143:86);if(side)c.scale(-1,1);
             c.beginPath();c.moveTo(0,0);c.lineTo(218,0);c.lineTo(169,68);c.lineTo(0,68);c.closePath();
-            c.fillStyle='#111734';c.fill();c.strokeStyle='#ffe677';c.lineWidth=4;c.stroke();c.clip();
+            c.fillStyle=UI.night;c.fill();c.strokeStyle=UI.gold;c.lineWidth=4;c.stroke();c.clip();
             c.drawImage(portrait,-a.age,-36,240,240);c.restore();
         }
         if(state.phase==='finish'&&fx.bannerReady())drawFinish(c,state,fighters,W,H);

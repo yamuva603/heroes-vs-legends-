@@ -37,40 +37,39 @@ export const MENU_MODES=[
 ];
 // The title screen's tiles. A group with more than one mode opens a list of
 // them; Versus also lets Player 2 be a person or the CPU.
-// Icons for the choices inside Scrap Box and The Lab.
-const SUB_ICONS={versus:'VS',team:'2v2',training:'1P','team-training':'2v2',replay:'▶',tutorial:'★',help:'?',challenge:'✦'};
+
 // Two people on this computer: these ask who sits on which side first.
 const LOCAL_MODES=['versus','team','trio'];
 export const MENU_GROUPS=[
-    {id:'arcade',label:'Battle Tower',icon:'♜',hint:'Climb it floor by floor',modes:['arcade','survival','tournament','boss']},
-    {id:'versus',label:'Scrap Box',icon:'VS',hint:'Fight a friend or the CPU',modes:['versus','team','trio'],opponent:true},
-    {id:'online',label:'Online',icon:'⚔',hint:'Fight a friend on another computer',modes:['online']},
-    {id:'training',label:'The Lab',icon:'⚗',hint:'Learn, practice and watch replays',modes:['tutorial','help','training','team-training','challenge','replay']},
-    {id:'options',label:'Options',icon:'⚙',hint:'Sound, CPU and display',modes:['options']},
-    {id:'studio',label:'Studio',icon:'✎',hint:'Edit the game',modes:['studio']},
+    {id:'arcade',label:'Battle Tower',hint:'Climb it floor by floor',modes:['arcade','survival','tournament','boss']},
+    {id:'versus',label:'Scrap Box',hint:'Fight a friend or the CPU',modes:['versus','team','trio'],opponent:true},
+    {id:'online',label:'Online',hint:'Fight a friend on another computer',modes:['online']},
+    {id:'training',label:'The Lab',hint:'Learn, practice and watch replays',modes:['tutorial','help','training','team-training','challenge','replay']},
+    {id:'options',label:'Options',hint:'Sound, CPU and display',modes:['options']},
+    {id:'studio',label:'Studio',hint:'Edit the game',modes:['studio']},
 ];
 
-// Pointy-top hexagon cells laid out ring by ring around a centre emblem, so
-// the roster always fills out a hexagon. Cells past the roster stay locked.
+// Pointy-top hexagons in three rows, the outer two equally long, with exactly
+// one per entry so none is ever empty. Rows that touch differ by an odd count
+// (that is what makes them interlock) and as little as the total allows. The
+// middle cell comes first, then the rest in reading order.
 export function hexLayout(count){
-    const cells=[];
-    for(let ring=1;cells.length<count;ring++){
-        // Every axial cell at this distance from the centre, clockwise from the top left.
-        const around=[];
-        for(let q=-ring;q<=ring;q++)for(let r=-ring;r<=ring;r++)
-            if(Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))===ring)around.push({q,r,x:q+r/2,y:r*.75});
-        const angle=cell=>(Math.atan2(cell.y,cell.x)+Math.PI*2.5+.01)%(Math.PI*2);
-        cells.push(...around.sort((a,b)=>angle(a)-angle(b)));
+    let rows=[count],best=Infinity;
+    for(let outer=1;count-outer*2>0;outer++){
+        const middle=count-outer*2,score=Math.abs(middle-outer)*2+(middle<outer?1:0);
+        if((middle-outer)%2&&score<best){best=score;rows=[outer,middle,outer];}
     }
-    return cells;
+    const cells=rows.flatMap((length,row)=>Array.from({length},(_,i)=>({x:i-(length-1)/2,y:(row-(rows.length-1)/2)*.75})));
+    const centre=cells.reduce((a,b)=>Math.hypot(b.x,b.y)<Math.hypot(a.x,a.y)?b:a);
+    return [centre,...cells.filter(cell=>cell!==centre)];
 }
 
 export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=()=>{},onOnline=null,onHelp=null,onReplayFile=null,onTutorial=null,buttons=null,sides:sideStore=null,loaded=()=>1,options=null,asset=url=>url}){
     const fighters=roster.map(id=>project.characters.find(character=>character.id===id)).filter(Boolean);
     const RANDOM={id:'random',name:'Random',color:'#d6b25a'};
-    // Random sits in the centre cell; the fighters ring around it.
+    // Random sits in the centre cell, with the fighters around it.
     const entries=[RANDOM,...fighters];
-    const layout=[{q:0,r:0,x:0,y:0},...hexLayout(fighters.length)];
+    const layout=hexLayout(entries.length);
     let screen='title',choice=MENU_MODES[0],titleIndex=0,picks=[[],[]],cursor=0,stageIndex=0,animation=0,timeIndex=2,timeFocus=false;
     // Online versus (see online()): this player picks only their own side and
     // the friend's cursor and picks arrive as messages; the host (side 0)
@@ -206,8 +205,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const titleButtons=MENU_GROUPS.map((group,index)=>{
         const button=el('button','menu-bar');button.setAttribute('role','menuitem');
         button.style.setProperty('--i',String(index));
-        const text=el('span','menu-bar-text');text.append(el('b','',group.label),el('small','',group.hint));
-        button.append(el('span','menu-bar-icon',group.icon),text);
+        button.append(el('b','',group.label));
         button.onmouseenter=()=>{if(sub)return;if(titleIndex!==index&&!title.classList.contains('awaiting'))sfx('move');titleIndex=index;paintTitle();};
         button.onclick=event=>{event.stopPropagation();title.classList.remove('awaiting');titleIndex=index;openGroup(group);};
         tiles.append(button);return button;
@@ -219,23 +217,22 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const subs=new Map(MENU_GROUPS.filter(group=>group.modes.length>1).map(group=>{
         const panel=el('div','menu-sub');panel.hidden=true;panel.setAttribute('role','menu');
         const entry={group,panel,rows:[]};
-        // Each choice is drawn as a mode bar, icon and all, and takes the slot
-        // of the bar it replaces: the first choice sits where Battle Tower was.
-        const bar=(className,icon,label,detail)=>{
-            const button=el('button','menu-item menu-sub-item '+className),text=el('span','menu-bar-text');
-            button.setAttribute('role','menuitem');text.append(el('b','',label),detail);
-            button.append(el('span','menu-bar-icon',icon),text);return button;
+        // Each choice is drawn as a mode bar and takes the slot of the bar it
+        // replaces: the first choice sits where Battle Tower was.
+        const bar=(className,label,...detail)=>{
+            const button=el('button','menu-item menu-sub-item '+className);
+            button.setAttribute('role','menuitem');button.append(el('b','',label),...detail);return button;
         };
         for(const id of group.modes){
             const mode=MENU_MODES.find(item=>item.id===id);
-            const button=bar('',SUB_ICONS[id]??'▶',mode.label,el('small','',mode.hint));
-            entry.rows.push({button,run:()=>pickMode(modeFor(group,id))});
+            const button=bar('',mode.label);
+            entry.rows.push({button,hint:mode.hint,run:()=>pickMode(modeFor(group,id))});
         }
         if(group.opponent){
-            const value=el('small','menu-toggle-value'),button=bar('menu-toggle','⇄','Opponent',value);
-            entry.rows.push({button,toggle:true,value,run:()=>{opponentCpu=!opponentCpu;sfx('move');paintTitle();}});
+            const value=el('small','menu-toggle-value'),button=bar('menu-toggle','Opponent',value);
+            entry.rows.push({button,hint:'Player 2 is a person or the CPU',toggle:true,value,run:()=>{opponentCpu=!opponentCpu;sfx('move');paintTitle();}});
         }
-        const back=bar('menu-sub-back','◀','Back',el('small','','Return to the modes'));
+        const back=bar('menu-sub-back','Back');
         entry.rows.push({button:back,run:()=>closeGroup()});
         entry.rows.forEach((row,i)=>{
             row.button.onmouseenter=()=>{if(sub===entry){subIndex=i;paintTitle();}};
@@ -256,7 +253,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const heroes=[0,1].map(side=>{const canvas=el('canvas','menu-hero menu-hero-'+(side?'right':'left'));canvas.width=320;canvas.height=300;return {canvas,fighter:null};});
     const middle=el('div','menu-title-middle');
     const titleNav=el('div','menu-title-nav');titleNav.append(tiles,...[...subs.values()].map(entry=>entry.panel));
-    middle.append(logo,press,titleNav,el('p','menu-help','Arrows or WASD to move · Enter or U to choose · Esc to go back'));
+    // One line under the bars says what the highlighted one is.
+    const titleHint=el('p','menu-help');
+    middle.append(logo,press,titleNav,titleHint);
     title.append(heroes[0].canvas,middle,heroes[1].canvas);
     title.onclick=()=>wake();
     function wake(){
@@ -291,11 +290,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const cells=layout.map((spot,index)=>{
         const entry=entries[index],cell=el('button','menu-cell');
         cell.style.setProperty('--x',String(spot.x));cell.style.setProperty('--y',String(spot.y));
-        if(!entry){cell.classList.add('locked');cell.disabled=true;grid.append(cell);return cell;}
         cell.style.setProperty('--tint',entry.color??'#66e8e3');
         if(entry===RANDOM){cell.classList.add('menu-cell-random');cell.append(el('span','menu-random','?'));}
         else{const img=el('img');setPortrait(img,entry.id);img.alt='';cell.append(img);}
-        cell.append(el('span','menu-cell-name',entry.name));
         cell.setAttribute('aria-label',entry.name);
         cell.onmouseenter=()=>{if(cursor===index)return;cursor=index;sendCursor();paintSelect();};
         cell.onclick=()=>{cursor=index;confirmPick();};
@@ -305,7 +302,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const back=el('button','menu-back','Back');back.onclick=goBack;
     // Online, the host can change between 1 v 1 and 2 v 2 here (or with T).
     const format=el('button','menu-back menu-format');format.hidden=true;format.onclick=()=>switchFormat();
-    selectFoot.append(back,format,el('span','menu-help','Arrows / WASD to move · Enter or U to pick · Esc to go back'));
+    selectFoot.append(back,format);
     select.append(selectHead,sides[0].panel,grid,sides[1].panel,selectFoot);
 
     // ---- Stage select -------------------------------------------------
@@ -386,7 +383,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const optionList=el('div','menu-list menu-option-list');optionList.setAttribute('role','menu');
     const optionButtons=OPTION_ROWS.map((row,index)=>{
         const button=el('button','menu-item menu-option'+(row.key==='back'?' menu-option-back':'')),text=el('span','menu-bar-text');
-        button.setAttribute('role','menuitem');text.append(el('b','',row.label),el('small','',row.hint));button.append(text);
+        button.setAttribute('role','menuitem');text.append(el('b','',row.label));button.append(text);
         if(row.values){
             const less=el('span','menu-option-arrow','◀'),value=el('span','menu-option-value'),more=el('span','menu-option-arrow','▶');
             less.onclick=event=>{event.stopPropagation();optionIndex=index;stepOption(-1);};
@@ -398,7 +395,8 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         button.onclick=()=>{optionIndex=index;if(row.values)stepOption(1);else if(row.open){sfx('ok');row.open();}else closeOptions();};
         optionList.append(button);return button;
     });
-    optionsScreen.append(optionsHead,optionList,el('p','menu-help','Up / down to choose · Left / right to change · Esc to go back'));
+    const optionHint=el('p','menu-help');
+    optionsScreen.append(optionsHead,optionList,optionHint);
     const optionValue=row=>row.key==='seconds'?TIME_OPTIONS[timeIndex]:row.key==='fullscreen'?!!document.fullscreenElement:options?.get(row.key);
     function stepOption(direction){
         const row=OPTION_ROWS[optionIndex];if(!row.values)return;
@@ -421,6 +419,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     function paintOptions(){
         optionButtons[optionIndex]?.scrollIntoView({block:'nearest'});
         optionButtons.forEach((button,index)=>button.classList.toggle('active',index===optionIndex));
+        optionHint.textContent=OPTION_ROWS[optionIndex].hint;
         for(const row of OPTION_ROWS)if(row.value)row.value.textContent=row.show(optionValue(row));
     }
     function closeOptions(){sfx('back');show('title');titleButtons[titleIndex]?.focus({preventScroll:true});}
@@ -646,6 +645,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     function paintTitle(){
         titleButtons.forEach((button,index)=>button.classList.toggle('active',index===titleIndex));
         tiles.classList.toggle('has-sub',!!sub);
+        titleHint.textContent=sub?sub.rows[subIndex].hint??'Return to the modes':MENU_GROUPS[titleIndex].hint;
         for(const entry of subs.values()){
             entry.panel.hidden=entry!==sub;
             entry.rows.forEach((row,i)=>{

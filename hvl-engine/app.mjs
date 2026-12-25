@@ -577,6 +577,8 @@ function setFighters(){
     for(const value of ['team','team-training'])$('mode').querySelector('[value="'+value+'"]').disabled=!project.teamMode;
     if(!project.teamMode&&['team','team-training'].includes($('mode').value))$('mode').value='training';
     applyPlayerOptions();
+    // The fight HUD draws with these on the canvas, which doesn't wait for a font.
+    for(const weight of [400,700])void document.fonts?.load(weight+' 10px "Plains Pixel"').catch(()=>{});
     menu??=createMenu({root:$('intro'),project,roster:playableRoster(),stages:playableStages(),asset:menuAsset,onStart:startFromMenu,onWarm:warmMatch,onOnline:openOnline,onHelp:openHelp,onReplayFile:openReplayFile,onTutorial:startTutorial,buttons:buttonStore,sides:{get:()=>sideRoute,set:route=>{sideRoute=route;}},loaded:warmProgress,onStudio:()=>tab(true),
         options:{get:key=>key==='cpuLevel'?$('cpuLevel').value:key in playerOptions?playerOptions[key]:['voices','music','alt','unlocked'].includes(key)?false:project.audio?.[key]??1,set:setPlayerOption}});
     document.getElementById('boot')?.remove();

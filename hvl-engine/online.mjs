@@ -123,7 +123,7 @@ export function createOnlineLobby({root,project,onConnected,onLeave,onWatcher=nu
             paintParty(panel);
         }else if(step==='records'){
             const table=el('table');
-            table.style.cssText='font:600 14px/1.65 system-ui;text-align:right;font-variant-numeric:tabular-nums';
+            table.style.cssText='font-size:15px;line-height:1.65;text-align:right;font-variant-numeric:tabular-nums';
             const row=(values,tag='td')=>{
                 const tr=el('tr');
                 for(const value of values)tr.append(el(tag,'',value));

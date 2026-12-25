@@ -21,6 +21,7 @@
 //   {rim, tint, tintAlpha, reflection, lamps:[[u,v,width]], petals}
 // where lamp u/v are fractions of the backdrop image above the floor line.
 
+import {UI,hudText} from './hud-style.mjs';
 import {SPRAY,SWING_WIDTH,WEIGHT,finishOf,finishPath,recoilOf,strengthOf,swingOf,zoneOf} from './hit-feel.mjs';
 
 const hash=n=>{n=Math.imul(n^61^(n>>>16),9);n^=n>>>4;n=Math.imul(n,0x27d4eb2d);return ((n^(n>>>15))>>>0)/4294967296;};
@@ -525,7 +526,6 @@ export function createFx(){
         c.restore();
     }
 
-    const HUD_FONT='"Arial Black","Segoe UI Black",Impact,system-ui,sans-serif';
     // On top of the HUD: combo counters and the super name sweep.
     function hud(c,view){
         const {W,state}=view;
@@ -534,19 +534,11 @@ export function createFx(){
             const fade=Math.min(1,(combo.until-state.tick)/15),pop=Math.max(0,1-(state.tick-combo.pop)/8);
             const x=side?W-40:40,y=150;
             c.save();c.globalAlpha=fade;c.translate(x,y);c.scale(1+pop*.35,1+pop*.35);
-            c.textAlign=side?'right':'left';c.lineJoin='round';
-            c.font='italic 900 44px '+HUD_FONT;c.lineWidth=7;c.strokeStyle='#120818';
-            c.strokeText(String(combo.shown),0,0);
-            const g=c.createLinearGradient(0,-38,0,4);g.addColorStop(0,'#fff6c8');g.addColorStop(.5,'#ffc23a');g.addColorStop(1,'#ff6a1a');
-            c.fillStyle=g;c.fillText(String(combo.shown),0,0);
+            const align=side?'right':'left';
+            hudText(c,String(combo.shown),0,0,{size:50,color:UI.gold,align});
             const numberWidth=c.measureText(String(combo.shown)).width;
-            c.font='italic 900 18px '+HUD_FONT;c.lineWidth=5;
-            const label='HITS',lx=side?-numberWidth-8:numberWidth+8;
-            c.strokeText(label,lx,-4);c.fillStyle='#ffffff';c.fillText(label,lx,-4);
-            if(combo.damage!==undefined){
-                c.font='italic 800 14px '+HUD_FONT;c.lineWidth=4;
-                const text=combo.damage+' DMG';c.strokeText(text,0,22);c.fillStyle='#ffd9a0';c.fillText(text,0,22);
-            }
+            hudText(c,'HITS',side?-numberWidth-4:numberWidth+4,0,{size:20,align});
+            if(combo.damage!==undefined)hudText(c,combo.damage+' DMG',0,20,{size:10,align});
             c.restore();
         });
         tags.forEach((tag,side)=>{
@@ -554,9 +546,7 @@ export function createFx(){
             if(t<0||t>50)return;
             const pop=Math.max(0,1-t/6),fade=Math.min(1,(50-t)/12);
             c.save();c.globalAlpha=fade;c.translate(side?W-40:40,196);c.scale(1+pop*.4,1+pop*.4);
-            c.textAlign=side?'right':'left';c.lineJoin='round';
-            c.font='italic 900 20px '+HUD_FONT;c.lineWidth=5;c.strokeStyle='#120818';
-            c.strokeText(tag.text,0,0);c.fillStyle=tag.text==='COUNTER'?'#ff6a3a':'#6ad8ff';c.fillText(tag.text,0,0);
+            hudText(c,tag.text,0,0,{size:20,color:tag.text==='COUNTER'?UI.p2:UI.bone,align:side?'right':'left'});
             c.restore();
         });
         supers.forEach((s,side)=>{
@@ -565,12 +555,8 @@ export function createFx(){
             const enter=Math.min(1,t/8),leave=t>42?(t-42)/13:0;
             const y=200,dir=side?-1:1,x=W/2+dir*(-W*.6*(1-enter)+W*.7*leave);
             c.save();c.globalAlpha=1-leave;
-            c.fillStyle='rgba(6,8,20,.72)';c.fillRect(0,y-30,W,46);
-            c.fillStyle=s.color;c.fillRect(0,y-30,W,3);c.fillRect(0,y+13,W,3);
-            c.font='italic 900 30px '+HUD_FONT;c.textAlign='center';c.lineJoin='round';
-            c.lineWidth=6;c.strokeStyle='#05060f';const name=s.name.toUpperCase();
-            c.strokeText(name,x,y);c.fillStyle='#ffffff';c.fillText(name,x,y);
-            c.globalCompositeOperation='lighter';c.globalAlpha=(1-leave)*.5;c.fillStyle=s.color;c.fillText(name,x,y);
+            c.fillStyle=UI.ink;c.fillRect(0,y-32,W,46);
+            hudText(c,s.name.toUpperCase(),x,y+2,{size:30,color:UI.gold,align:'center'});
             c.restore();
         });
     }

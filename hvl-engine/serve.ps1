@@ -5,7 +5,7 @@ $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath($PSScriptRoot)
 $types=@{'.html'='text/html';'.mjs'='text/javascript';'.js'='text/javascript';'.css'='text/css';'.json'='application/json';
     '.png'='image/png';'.jpg'='image/jpeg';'.jpeg'='image/jpeg';'.svg'='image/svg+xml';'.webp'='image/webp';
-    '.wav'='audio/wav';'.ogg'='audio/ogg';'.mp3'='audio/mpeg'}
+    '.wav'='audio/wav';'.ogg'='audio/ogg';'.mp3'='audio/mpeg';'.ttf'='font/ttf'}
 # A second launcher can run alongside the first one.
 for ($attempt=0; $attempt -lt 10; $attempt++) {
     $url="http://127.0.0.1:$Port/"

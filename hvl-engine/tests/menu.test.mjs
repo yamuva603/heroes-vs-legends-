@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {hexLayout,MENU_MODES} from '../menu.mjs';
+import {HUD_FONT,UI} from '../core/hud-style.mjs';
 import {STAGE_PAINTERS} from '../core/stage-painters.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
@@ -10,18 +11,35 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const hidden=['pulseforge','velastrike'];
 const roster=project.characters.filter(character=>!hidden.includes(character.id));
 
-test('character select cells fill out a hexagon around the centre emblem',()=>{
-    const distance=cell=>Math.max(Math.abs(cell.q),Math.abs(cell.r),Math.abs(cell.q+cell.r));
-    const six=hexLayout(6);
-    assert.equal(six.length,6);
-    assert.ok(six.every(cell=>distance(cell)===1),'the first six cells ring the centre');
-    assert.equal(new Set(six.map(cell=>cell.q+','+cell.r)).size,6);
-    // Roster plus Random fills ring one exactly; a bigger roster opens a full second ring.
-    const cells=hexLayout(roster.length+1).length;
-    assert.ok(cells>=roster.length+1&&[6,18,36].includes(cells),'whole rings only: '+cells);
-    const grown=hexLayout(7);
-    assert.equal(grown.length,18);
-    assert.equal(grown.filter(cell=>distance(cell)===2).length,12);
+test('character select has one hexagon per fighter plus Random, and none left empty',()=>{
+    const rows=cells=>[...new Set(cells.map(cell=>cell.y))].sort((a,b)=>a-b).map(y=>cells.filter(cell=>cell.y===y).length);
+    for(let count=5;count<=24;count++){
+        const cells=hexLayout(count);
+        assert.equal(cells.length,count,'no spare cells for '+count);
+        assert.equal(new Set(cells.map(cell=>cell.x+','+cell.y)).size,count,'no two share a spot');
+        const [top,middle,bottom]=rows(cells);
+        assert.equal(top,bottom,'the outer rows match');
+        assert.equal(Math.abs(middle-top)%2,1,'neighbouring rows interlock');
+        // Random takes the first cell, which is the one nearest the centre.
+        assert.ok(cells.every(cell=>Math.hypot(cell.x,cell.y)>=Math.hypot(cells[0].x,cells[0].y)));
+    }
+    assert.deepEqual(rows(hexLayout(7)),[2,3,2]);
+    assert.deepEqual(rows(hexLayout(9)),[2,5,2]);
+});
+
+test('the menus, the fight HUD and the stylesheet share one palette, one font and flat shapes',()=>{
+    const css=readFileSync(new URL('../style.css',import.meta.url),'utf8');
+    for(const [name,colour] of Object.entries(UI))assert.ok(css.includes('--'+name+':'+colour),name+' is the same in both');
+    for(const file of ['plains-pixel.ttf','plains-pixel-bold.ttf']){
+        assert.ok(css.includes('url(assets/fonts/'+file+')'));
+        assert.ok(existsSync(new URL('../assets/fonts/'+file,import.meta.url)),file);
+    }
+    assert.ok(HUD_FONT.startsWith('"Plains Pixel"'));
+    assert.ok(!/Arial|Segoe|Consolas|Impact|ui-monospace/.test(css),'no other lettering');
+    assert.ok(!/drop-shadow|backdrop-filter/.test(css),'no glow or frosted glass');
+    // Every colour is one of the named ones, solid or let through a little.
+    const named=new Set(Object.values(UI));
+    for(const [colour] of css.matchAll(/#[0-9a-f]{3,8}\b/gi))assert.ok(named.has(colour.slice(0,7).toLowerCase()),colour);
 });
 
 test('every selectable fighter has a head portrait and an idle animation',()=>{

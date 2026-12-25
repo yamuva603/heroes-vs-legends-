@@ -27,6 +27,7 @@ repository. `AGENTS.md` remains the binding repository instruction file.
 | Training and diagnostics | `core/training-rig.mjs`, `core/diagnostics.mjs` |
 | Fighter and stage data | `project.json`, `templates/` |
 | Browser shell and setup UI | `index.html`, `app.mjs`, `style.css` |
+| Look of the menus and fight HUD | One palette and one pixel font, both flat: `:root` in `style.css` and the same list in `core/hud-style.mjs` (`tests/menu.test.mjs` keeps them equal and rejects any other colour). Gold is for the selected item. The font is drawn in `design/plains-pixel.pl`; run it after changing a letter |
 | Regression coverage | `tests/` |
 
 Do not replace these files with an older handoff or standalone HTML artifact.

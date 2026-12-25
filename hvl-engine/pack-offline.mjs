@@ -18,7 +18,7 @@ const config={...rawConfig,
 };
 const embedded=new Map();
 const types={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml',
-    '.wav':'audio/wav','.ogg':'audio/ogg','.mp3':'audio/mpeg','.woff':'font/woff','.woff2':'font/woff2'};
+    '.wav':'audio/wav','.ogg':'audio/ogg','.mp3':'audio/mpeg','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf'};
 // The HUD and menu derive portraits by ID. Alter frames have a derived path too.
 const references=assetReferences(config);
 references.push({source:'assets/afterglow.mp3'},{source:'assets/thin-ice.mp3'});
@@ -51,7 +51,11 @@ for(const name of pending){
         });
     imports['hvl/'+name]='data:text/javascript;base64,'+Buffer.from(code).toString('base64');
 }
-const htmlSource=await read('index.html'),css=await read('style.css');
+// Fonts and pictures named in the stylesheet travel inside it.
+const urls=/url\((assets\/[^)]+)\)/g,rawCss=await read('style.css');
+const cssFiles=new Map(await Promise.all([...new Set([...rawCss.matchAll(urls)].map(match=>match[1]))].map(async source=>
+    [source,'data:'+types[path.extname(source)]+';base64,'+(await fs.readFile(path.join(root,source))).toString('base64')])));
+const htmlSource=await read('index.html'),css=rawCss.replace(urls,(_,source)=>'url('+cssFiles.get(source)+')');
 const styleTag='<link rel="stylesheet" href="./style.css">',entry='<script type="module" src="./app.mjs"></script>';
 if(!htmlSource.includes(styleTag)||!htmlSource.includes(entry))throw Error('Check the HTML stylesheet and app entry point');
 const html=htmlSource.replace(styleTag,()=>'<style>'+css+'</style>').replace(entry,()=>[

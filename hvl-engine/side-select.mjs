@@ -28,7 +28,7 @@ export function createSideSelect({keys,sfx,onChange,onBack,onDone}){
     const board=el('div','side-board'),note=el('p','side-note');
     const foot=el('div','menu-foot'),back=el('button','menu-back','Back'),go=el('button','menu-fight primary','Continue');
     back.onclick=()=>onBack();go.onclick=()=>finish();
-    foot.append(back,el('span','menu-help','Move left or right on your own keys or controller · Enter to continue · Esc to go back'),go);
+    foot.append(back,el('span','menu-help','Move left or right on your own keys or controller'),go);
     root.append(head,board,note,foot);
     let route=defaultRoute(),pads=0;
 
@@ -37,15 +37,15 @@ export function createSideSelect({keys,sfx,onChange,onBack,onDone}){
         const top=el('div','side-row side-top');
         top.append(el('b','side-p1','Player 1'),el('b','','Not playing'),el('b','side-p2','Player 2'));
         const devices=[
-            {kind:'keys',index:0,icon:'⌨',label:'Keyboard left',detail:keyNames(0)},
-            {kind:'keys',index:1,icon:'⌨',label:'Keyboard right',detail:keyNames(1)},
-            ...Array.from({length:pads},(_,index)=>({kind:'pads',index,icon:'🎮',label:'Controller '+(index+1),detail:'D-pad or stick'})),
+            {kind:'keys',index:0,label:'Keyboard left',detail:keyNames(0)},
+            {kind:'keys',index:1,label:'Keyboard right',detail:keyNames(1)},
+            ...Array.from({length:pads},(_,index)=>({kind:'pads',index,label:'Controller '+(index+1),detail:'D-pad or stick'})),
         ];
         board.replaceChildren(top,...devices.map(device=>{
             const side=route[device.kind][device.index],row=el('div','side-row');
             const card=el('div','side-card side-at-'+(side<0?'off':'p'+(side+1)));
             card.style.gridColumn=String(COLUMNS.indexOf(side)+1);
-            const text=el('span','side-text');text.append(el('b','',device.icon+' '+device.label),el('small','',device.detail));
+            const text=el('span','side-text');text.append(el('b','',device.label),el('small','',device.detail));
             const arrow=(sign,direction)=>{
                 const button=el('button','side-arrow',sign);
                 button.setAttribute('aria-label','Move '+device.label+' '+direction);
