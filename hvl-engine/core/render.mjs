@@ -378,7 +378,7 @@ function meterFrame(){
         return open?0:y>=2&&x<252-y*.35?1:0;
     },{seed:9,seam:38,wear:1.2}));
 }
-function drawPortrait(c,cache,spec,x,y,size,side,{dim=false,accent=null}={}){
+function drawPortrait(c,cache,spec,x,y,size,side,{dim=false}={}){
     c.save();
     if(size<PORTRAIT){
         c.fillStyle=UI.ink;c.fillRect(x-6,y-6,size+12,size+12);
@@ -397,11 +397,10 @@ function drawPortrait(c,cache,spec,x,y,size,side,{dim=false,accent=null}={}){
     }else hudText(c,(spec?.name??'?').split(/\s+/).map(part=>part[0]).join('').slice(0,2).toUpperCase(),
         x+size/2,y+size*.64,{size:size>40?20:10,align:'center'});
     c.restore();
-    if(accent){c.fillStyle=accent;c.fillRect(x,y+size-4,size,4);}
 }
 function drawLifeBar(c,a,side,trailLife,W,tick,cache){
     const px=side?W-HUD_EDGE-PORTRAIT:HUD_EDGE;
-    drawPortrait(c,cache,a.spec,px,12,PORTRAIT,side,{accent:side?UI.p2:UI.p1});
+    drawPortrait(c,cache,a.spec,px,12,PORTRAIT,side);
     const w=W/2-HUD_GAP-HUD_INNER,x=side?W/2+HUD_GAP:HUD_INNER,{y,h}=BAR;
     const ratio=clamp(a.life/a.spec.life,0,1),trailRatio=clamp(trailLife/a.spec.life,0,1);
     c.save();
