@@ -4,6 +4,7 @@ import {advancedCommands,compileCommands,directionCode,eligibleCommands,isAdvanc
 import {beginMovement,canMove,movementVelocity,onGround,validateMovement} from './movement.mjs';
 import {validateAssets} from './assets.mjs';
 import {movementOptions,impact,rebound} from './impact.mjs';
+import {HOP,comboBreaker,fluidOptions,leapOf,noteWishes,specialJump,spendSpecialJump} from './arcade-rules.mjs';
 import {buildAlterSpec,updateAlterForm} from './alter-form.mjs';
 import {withMediumNormals} from './medium-normals.mjs';
 import {startTrait,flowCancel,stride,launchTrait,absorbBarge,traitContact,FINISHERS,readyFinisher,finishTrait} from './fighter-traits.mjs';
@@ -581,7 +582,7 @@ export function createMatch(config,options={}) {
     function recoveryCommand(actor,input){
         if(!input.press?.includes('throw'))return null;
         const defense=actor.spec.defense;
-        if(actor.throwMotion&&actor.throwMotion.age<(defense?.throwEscapeWindow??0))return {type:'throw-escape'};
+        if(actor.throwMotion&&actor.throwMotion.age<(defense?.throwEscapeWindow??0)+(rules.arcadeImpact&&defense?.throwEscapeWindow?3:0))return {type:'throw-escape'};
         const direction=Number(!!input.right)-Number(!!input.left);
         if(direction&&defense?.recoveryRollDuration&&onGround(actor)&&actor.state==='knockdown')
             return {type:'recovery-roll',direction};
@@ -679,6 +680,8 @@ export function createMatch(config,options={}) {
                 const motion=ability(moveId);
                 if(motion)return canMove(motion,a,moveId,s.tick)&&
                     (!locked||!!motion.cancel&&cancel());
+                if(action==='jump'&&rules.arcadeImpact&&(a.mobilityAction?.key==='dash'&&onGround(a)&&a.age>=2||
+                    specialJump(a,current,s.tick)))return true;
                 if(action==='jump'||action==='dash')return onGround(a)&&(!locked||!!current?.cancelRules&&cancel());
                 const eligible=!!candidate&&!(candidate.groundOnly&&!onGround(a))&&!(candidate.airThrow&&onGround(a))&&(!candidate.flightOnly||a.flightUntil>s.tick)&&(!candidate.alterOnly||a.formUntil>s.tick)&&!(candidate.transform&&a.formUntil>s.tick)&&a.meter>=(candidate.cost??0)&&(a.moveReady?.[moveId]??0)<=s.tick;
                 const dashOpen=refined(a)&&['dash','backdash'].includes(a.mobilityAction?.key)&&a.age>=2;
@@ -699,21 +702,30 @@ export function createMatch(config,options={}) {
                     inputTick:desired.tick,delayTicks:s.tick-desired.tick});
                 a.pending.splice(0,a.pending.indexOf(desired)+1);
                 if(selected.consume&&a.commandInput)a.commandInput.consumed=s.tick;
+                const fromSpecial=rules.arcadeImpact&&action==='jump'&&specialJump(a,current,s.tick);
                 delete a.attackOutcome;
                 delete a.moveDirection;
                 const motion=ability(moveId);
                 const nextState=a.spec.states?.[moveId];
                 if(custom?.exitEvent)emit(custom.exitEvent,a.x,a.y,index);
                 delete a.customState;
+                if(rules.arcadeImpact&&action==='jump'&&!motion){
+                    if(a.mobilityAction?.key==='dash')a.leap=leapOf(a.spec);
+                    if(fromSpecial)spendSpecialJump(a,s.tick);
+                    a.jumpedAt=s.tick;
+                }
                 if(refined(a))delete a.mobilityAction;
                 if(nextState){
                     a.state=moveId;a.age=0;a.customState=true;locked=true;
                 }else if(motion){beginMovement(a,moveId,motion,input,s.tick);locked=true;}
                 else if(action==='jump'){
                     a.vy=-(current?.followJump??a.spec.jump);a.y=-.01;enter(a,'jump');
+                    // A tap shorter than one frame is a short hop too.
+                    if(rules.arcadeImpact&&input.press?.includes('jump')&&input.release?.includes('jump'))a.vy*=HOP;
                     if(refined(a)){
                         const direction=(input.right?1:0)-(input.left?1:0);
                         a.vx=direction*a.spec.speed+(current?.followJump&&!direction?a.facing*1.2:0);
+                        if(a.leap)a.vx=(direction||a.facing)*a.spec.speed*a.leap;
                         locked=false;
                     }
                 }
@@ -746,7 +758,7 @@ export function createMatch(config,options={}) {
                 if(!a.customState)enter(a,input.down?'crouch':d?(d===a.facing?'walk':'back-walk'):'idle');
             }else if(!locked&&!onGround(a)){
                 const d=(input.right?1:0)-(input.left?1:0);
-                a.vx=approach(a.vx,d*a.spec.speed*stride(a,s.tick),mobility.airAcceleration??a.spec.acceleration*.28);
+                a.vx=approach(a.vx,d*a.spec.speed*stride(a,s.tick)*(d===a.facing?a.leap??1:1),mobility.airAcceleration??a.spec.acceleration*.28);
                 if(a.flightUntil>s.tick)a.vy=approach(a.vy,((input.down?1:0)-(input.up?1:0))*4,1.5);
             }else if(refined(a)&&!onGround(a)&&a.spec.moves[a.state]?.airDrift){
                 const d=(input.right?1:0)-(input.left?1:0);
@@ -1050,6 +1062,11 @@ export function createMatch(config,options={}) {
             if(recovery){
                 a.recoveryCommand??=recovery;
                 inputs[i]={...inputs[i],press:inputs[i].press.filter(button=>button!=='throw')};
+            }
+            if(rules.arcadeImpact){
+                noteWishes(a,inputs[i],s.tick);
+                if(!s.freeze&&!comboBreaker(a,actors[1-i],s.tick,emit,i))
+                    inputs[i]=fluidOptions(a,actors[1-i],inputs[i],s.tick,emit,i);
             }
             if(rules.arcadeImpact&&!s.freeze)inputs[i]=movementOptions(a,inputs[i],s.tick,emit,i)??inputs[i];
             remember(a,inputs[i],i);

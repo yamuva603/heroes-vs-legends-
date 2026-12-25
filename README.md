@@ -40,6 +40,20 @@ Navigate with **W/S** or the arrow keys. **Enter** confirms a selection. During 
 | Tag / assist in team modes | P / L | Numpad 7 / 8 |
 | Pushblock | M | Numpad 9 |
 
+Every fighter also has these (listed in **Esc → Move List** too). The small gauge at the bottom is your meter, in quarters.
+
+| Move | How |
+| --- | --- |
+| Short hop / super jump | Tap jump and let go at once / down, then jump |
+| Dash jump / air dash | Jump during a dash / dash in the air, either way |
+| Rush Cancel | Dash as a ground attack connects. Costs 1 quarter, then 2, then 3 in the same combo |
+| Special jump cancel | Jump as a close special hits, once per combo |
+| Perfect Guard | Start holding away just before the hit |
+| Combo Breaker | Pushblock while being hit. Costs 2 quarters; doesn't work on supers |
+| Air recovery / throw escape | Jump with a direction as the stun ends / Throw as soon as you are grabbed |
+
+Blocking too much fills the GUARD bar, and a full one leaves you wide open. It drains when the pressure stops.
+
 Guy uses **O** for his overhead. Every fighter has medium attacks; until they get their own drawings, they reuse the heavy attack's drawings on faster timing. Specials also have fighter-specific motion inputs.
 
 ## Fight a friend online

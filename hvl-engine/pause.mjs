@@ -13,6 +13,21 @@ export const ACTION_LABELS={left:'Left (walk / guard)',right:'Right (walk / guar
     lp:'Light punch (LP)',mp:'Medium punch (MP)','arcade-heavy':'Heavy punch (HP)',hp:'Heavy punch (HP)',lk:'Light kick (LK)',
     mk:'Medium kick (MK)',hk:'Heavy kick (HK)',special:'Special (SP)',signature:'Signature (SIG)',throw:'Throw',dash:'Dash',
     pushblock:'Pushblock',tag:'Tag partner',assist:'Call assist'};
+// Moves everyone has (core/arcade-rules.mjs, core/impact.mjs). The gauge at
+// the bottom of the fight is split into quarters.
+export const UNIVERSAL=[
+    ['Short hop','Tap Jump and let go at once'],
+    ['Dash jump','Jump during a forward dash'],
+    ['Air dash','Dash in the air, toward or away'],
+    ['Super jump','Down, then Jump'],
+    ['Rush Cancel','Dash as a ground attack connects · 1 quarter, then 2, then 3'],
+    ['Special jump cancel','Jump as a close special hits · once per combo'],
+    ['Perfect Guard','Start holding away just before the hit'],
+    ['Combo Breaker','Pushblock while being hit · 2 quarters'],
+    ['Air recovery','Jump with a direction as the stun ends'],
+    ['Throw escape','Throw as soon as you are grabbed'],
+    ['Guard Break','Blocking too much opens you up. The GUARD bar warns you'],
+];
 const ACTION_ORDER=['left','right','down','jump','lp','mp','arcade-heavy','hp','lk','mk','hk','special','signature','throw','dash','pushblock','tag','assist'];
 const MOVEMENT={dash:'Dash',backdash:'Back dash','super-jump':'Super jump','air-boost':'Air dash'};
 export const SECTION_ORDER=['Specials','Signature','Command normals','Normals','Throws','Movement'];
@@ -351,6 +366,16 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         const finisher=fighter.spec.abilityVersion&&FINISHERS[fighter.spec.id];
         if(finisher)parts.push(el('p','pause-note ml-legend',finisher.name+' · HP + HK together on the ground at 100 meter. Can cancel a connected normal. Shares the cooldown of '+(fighter.spec.moves[finisher.move]?.name??finisher.move)+'.'));
         if(finisher)parts.push(el('p','pause-note ml-legend','Air combo · MK → ↓ + HP → jump → LP → MP → HK. Press each attack as the last one hits.'));
+        if(finisher){
+            const block=el('section','ml-section');
+            block.append(el('h4','ml-banner','Every fighter'));
+            for(const [name,how] of UNIVERSAL){
+                const row=el('div','ml-row'),left=el('div','ml-left'),right=el('div','ml-right');
+                left.append(el('div','ml-move',name));right.append(el('div','ml-caption',how));
+                row.append(left,right);block.append(row);
+            }
+            parts.push(block);
+        }
         for(const section of moveList.sections){
             const block=el('section','ml-section');
             block.append(el('h4','ml-banner',SECTION_NAMES[section.title]??section.title));

@@ -158,6 +158,9 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         // Roll once per stun, so a missed recovery doesn't get five retries.
         if(dummy.state==='hit'&&dummy.stun===5&&!onGround(dummy)&&roll(state,side,81)<skill.punish)
             return press('jump',away);
+        // Now and then, spend half a bar to get out of a long combo.
+        if(dummy.state==='hit'&&dummy.age===1&&dummy.meter>=50&&opponent.combo>=4&&level!=='easy'&&
+            roll(state,side,83)<skill.punish*.3)return press('pushblock');
         const finisher=onGround(dummy)&&onGround(opponent)&&!dummy.stun&&readyFinisher(dummy,state.tick);
         if(finisher&&opponent.state==='hit'&&opponent.stun>0&&dummy.attackOutcome==='hit'&&
             /^(crouch-)?[lmh][pk]$/.test(dummy.state)&&!dummy.pending.length){

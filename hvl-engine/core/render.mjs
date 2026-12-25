@@ -1,5 +1,6 @@
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {traitReadout} from './fighter-traits.mjs';
+import {GUARD_LIMIT} from './arcade-rules.mjs';
 import {drawAbility} from './ability-effects.mjs';
 import {alterImage} from './alter-form.mjs';
 import {drawWings} from './feather-wings.mjs';
@@ -445,6 +446,31 @@ function hudState(c,key){
     let all=hudMotion.get(c);if(!all){all={};hudMotion.set(c,all);}
     return all[key]??={};
 }
+// How worn the guard is, under the life bar; hidden while it is fresh.
+function drawGuard(c,a,side,W,tick){
+    if(!(a.guardWear>0))return;
+    const w=112,y=53,x=side?W/2+HUD_GAP:W/2-HUD_GAP-w,ratio=clamp(a.guardWear/GUARD_LIMIT,0,1),hot=ratio>.65;
+    c.save();
+    c.fillStyle='rgba(6,12,26,.82)';c.fillRect(x-2,y-2,w+4,10);
+    c.globalAlpha=hot?.7+.3*Math.sin(tick*.5):1;
+    c.fillStyle=hot?'#ff5a6a':'#7fd4ff';c.fillRect(side?x:x+w*(1-ratio),y,w*ratio,6);
+    c.globalAlpha=1;c.font='900 10px '+HUD_FONT;c.textAlign=side?'left':'right';c.lineJoin='round';c.lineWidth=3;c.strokeStyle='#071022';
+    const tx=side?x+w+7:x-7;
+    c.strokeText('GUARD',tx,y+7);c.fillStyle=hot?'#ff9aa4':'#c6d6ea';c.fillText('GUARD',tx,y+7);
+    c.restore();
+}
+// Meter in quarters, the size of one Rush Cancel: two buy a Combo Breaker,
+// four a super.
+function drawPower(c,a,side,W,H){
+    const w=230,gap=3,y=H-11,x=side?W-HUD_EDGE-w:HUD_EDGE,part=(w-gap*3)/4,ratio=clamp(a.meter/a.spec.meter,0,1)*4;
+    c.save();
+    for(let i=0;i<4;i++){
+        const fill=clamp(ratio-i,0,1),px=side?x+w-part-i*(part+gap):x+i*(part+gap);
+        c.fillStyle='rgba(6,12,26,.82)';c.fillRect(px-1,y-1,part+2,7);
+        c.fillStyle=ratio>=4?'#ffe58a':fill===1?'#7dffb0':'#4f7f98';c.fillRect(side?px+part*(1-fill):px,y,part*fill,5);
+    }
+    c.restore();
+}
 function drawMeter(c,a,side,info,W,H,tick){
     const w=230,h=12,y=H-28,x=side?W-HUD_EDGE-w:HUD_EDGE;
     // A special that costs no meter shows its cooldown recharge instead.
@@ -674,7 +700,7 @@ export function renderGame(canvas, cache){
         const floor=stage.ground+above;
         if(tick!==state.tick){
             for(const e of events){
-                if(['armor','decoy','perfect','wall','bounce','tech','burst','super'].includes(e.kind))accent={...e,until:state.tick+24};
+                if(['armor','decoy','perfect','wall','bounce','tech','burst','super','rush','breaker','guard-break'].includes(e.kind))accent={...e,until:state.tick+24};
                 if(stage.audience&&(['ground-impact','tag','tag-entry','replacement'].includes(e.kind)||
                     e.kind==='hit'&&fighters.some(fighter=>fighter.combo>=3&&fighter.comboUntil>=state.tick))&&
                     (!cheer||state.tick-cheer.tick>=51))cheer={tick:state.tick,x:e.x};
@@ -682,6 +708,9 @@ export function renderGame(canvas, cache){
                     'tag-entry':{color:'#b9f6ff',life:18,scale:1.8,shake:1},
                     replacement:{color:'#ffd27d',life:22,scale:2.1,shake:2},
                     assist:{color:'#8ecbff',life:16,scale:1.4,shake:0},
+                    rush:{color:'#7dffb0',life:18,scale:1.7,shake:1},
+                    breaker:{color:'#7fd4ff',life:30,scale:3.2,shake:7},
+                    'guard-break':{color:'#ff5a6a',life:30,scale:3,shake:7},
                     transform:{color:'#ff2a3a',life:34,scale:3.4,shake:4},
                     revert:{color:'#b45cff',life:20,scale:1.8,shake:0},
                 }[e.kind]??null;
@@ -1014,7 +1043,7 @@ export function renderGame(canvas, cache){
         if(accent&&accent.until>state.tick&&accent.until-state.tick<=24){
             c.save();c.textAlign='center';c.font='italic 900 17px system-ui';c.lineWidth=4;c.strokeStyle='#06132b';c.fillStyle='#ffeb95';
             if(accent.color)c.fillStyle=accent.color;
-            const word=accent.name?.toUpperCase()??({tech:'AIR RECOVERY',burst:'AIR DASH',wall:'WALL BOUNCE',perfect:'PERFECT GUARD'})[accent.kind]??accent.kind.toUpperCase();
+            const word=accent.name?.toUpperCase()??({tech:'AIR RECOVERY',burst:'AIR DASH',wall:'WALL BOUNCE',perfect:'PERFECT GUARD',rush:'RUSH CANCEL',breaker:'COMBO BREAKER','guard-break':'GUARD BREAK'})[accent.kind]??accent.kind.toUpperCase();
             const tx=clamp(screenX(accent.x),95,W-95),ty=clamp(screenY(accent.y)-83+accent.until-state.tick,135,H-110);
             c.strokeText(word,tx,ty);c.fillText(word,tx,ty);c.restore();
         }
@@ -1024,6 +1053,8 @@ export function renderGame(canvas, cache){
         fighters.forEach((a,i)=>{
             drawLifeBar(c,a,i,trail[i]??a.life,W,state.tick,cache);
             if(teamHud)drawReserves(c,state.teams[i],i,W,state.tick,project,cache);
+            drawGuard(c,a,i,W,state.tick);
+            if(project?.rules?.arcadeImpact)drawPower(c,a,i,W,H);
             drawMeter(c,a,i,signatureReadout(a,state.tick),W,H,state.tick);
             const trait=traitReadout(a,state.tick);
             if(trait){
