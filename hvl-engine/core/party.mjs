@@ -22,7 +22,9 @@ export function mergeInputs(inputs,owners,teams){
         const active=teams[side]?.activeIndex??0,lead=inputs[team[active]]??EMPTY_INPUT,mate=team[1-active];
         if(mate===team[active])return lead;
         const calls=(inputs[mate]?.press??[]).map(button=>Object.hasOwn(CALLS,button)?CALLS[button]:null).filter(Boolean);
-        return calls.length?{...lead,press:[...new Set([...lead.press,...calls])]}:lead;
+        // A call is aimed with the caller's own directions.
+        const {left,right,down}=inputs[mate]??{};
+        return calls.length?{...lead,press:[...new Set([...lead.press,...calls])],aim:{left:!!left,right:!!right,down:!!down}}:lead;
     });
 }
 

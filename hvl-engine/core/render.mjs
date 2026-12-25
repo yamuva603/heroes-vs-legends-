@@ -386,6 +386,8 @@ function drawLifeBar(c,a,side,trailLife,W,tick,cache){
     hudBar(c,x,w,y,h,side);c.fillStyle='#2a0d14';c.fill();c.clip();
     // Bars drain toward the timer, like an arcade cabinet.
     const span=(r)=>side?[x+w*(1-r),w*r]:[x,w*r];
+    // What the bench can still heal, under the damage trail.
+    if(a.cap>a.life){const [rx,rw]=span(clamp(a.cap/a.spec.life,0,1));c.fillStyle='#9c2f58';c.fillRect(rx,y,rw,h);}
     const [tx,tw]=span(trailRatio);c.fillStyle='#e8433a';c.fillRect(tx,y,tw,h);
     const [lx,lw]=span(ratio);
     const danger=ratio<.3,pulse=danger?.5+.5*Math.sin(tick*.25):0;
@@ -419,7 +421,9 @@ function drawReserves(c,team,side,W,tick,project,cache){
         hudBar(c,bx,barW,by,barH,side);c.fillStyle='#2a0d14';c.fill();c.clip();
         const fill=c.createLinearGradient(0,by,0,by+barH);
         fill.addColorStop(0,'#fff6b0');fill.addColorStop(1,'#e48a12');c.fillStyle=fill;
-        const lw=barW*ratio;c.fillRect(side?bx+barW-lw:bx,by,lw,barH);
+        const lw=barW*ratio,red=barW*(dead?0:clamp((team.reserves[index]?.cap??0)/Math.max(1,spec?.life??1),0,1));
+        if(red>lw){c.fillStyle='#9c2f58';c.fillRect(side?bx+barW-red:bx,by,red,barH);c.fillStyle=fill;}
+        c.fillRect(side?bx+barW-lw:bx,by,lw,barH);
         c.restore();
         hudBar(c,bx,barW,by,barH,side);c.lineWidth=1.5;c.strokeStyle='#d9e4f2';c.stroke();
         c.save();
@@ -700,7 +704,7 @@ export function renderGame(canvas, cache){
         const floor=stage.ground+above;
         if(tick!==state.tick){
             for(const e of events){
-                if(['armor','decoy','perfect','wall','bounce','tech','burst','super','rush','breaker','guard-break'].includes(e.kind))accent={...e,until:state.tick+24};
+                if(['armor','decoy','perfect','wall','bounce','tech','burst','super','rush','breaker','guard-break','combo-tag','snap','team-super'].includes(e.kind))accent={...e,until:state.tick+24};
                 if(stage.audience&&(['ground-impact','tag','tag-entry','replacement'].includes(e.kind)||
                     e.kind==='hit'&&fighters.some(fighter=>fighter.combo>=3&&fighter.comboUntil>=state.tick))&&
                     (!cheer||state.tick-cheer.tick>=51))cheer={tick:state.tick,x:e.x};
@@ -711,6 +715,9 @@ export function renderGame(canvas, cache){
                     rush:{color:'#7dffb0',life:18,scale:1.7,shake:1},
                     breaker:{color:'#7fd4ff',life:30,scale:3.2,shake:7},
                     'guard-break':{color:'#ff5a6a',life:30,scale:3,shake:7},
+                    'combo-tag':{color:'#ffe58a',life:22,scale:2.2,shake:3},
+                    snap:{color:'#ff9a40',life:28,scale:2.8,shake:7},
+                    'team-super':{color:'#ffe58a',life:34,scale:3.6,shake:7},
                     transform:{color:'#ff2a3a',life:34,scale:3.4,shake:4},
                     revert:{color:'#b45cff',life:20,scale:1.8,shake:0},
                 }[e.kind]??null;
@@ -1043,7 +1050,7 @@ export function renderGame(canvas, cache){
         if(accent&&accent.until>state.tick&&accent.until-state.tick<=24){
             c.save();c.textAlign='center';c.font='italic 900 17px system-ui';c.lineWidth=4;c.strokeStyle='#06132b';c.fillStyle='#ffeb95';
             if(accent.color)c.fillStyle=accent.color;
-            const word=accent.name?.toUpperCase()??({tech:'AIR RECOVERY',burst:'AIR DASH',wall:'WALL BOUNCE',perfect:'PERFECT GUARD',rush:'RUSH CANCEL',breaker:'COMBO BREAKER','guard-break':'GUARD BREAK'})[accent.kind]??accent.kind.toUpperCase();
+            const word=accent.name?.toUpperCase()??({tech:'AIR RECOVERY',burst:'AIR DASH',wall:'WALL BOUNCE',perfect:'PERFECT GUARD',rush:'RUSH CANCEL',breaker:'COMBO BREAKER','guard-break':'GUARD BREAK','combo-tag':'COMBO TAG',snap:'FORCED SWITCH','team-super':'TEAM SUPER'})[accent.kind]??accent.kind.toUpperCase();
             const tx=clamp(screenX(accent.x),95,W-95),ty=clamp(screenY(accent.y)-83+accent.until-state.tick,135,H-110);
             c.strokeText(word,tx,ty);c.fillText(word,tx,ty);c.restore();
         }

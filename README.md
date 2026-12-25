@@ -54,6 +54,17 @@ Every fighter also has these (listed in **Esc → Move List** too). The small ga
 
 Blocking too much fills the GUARD bar, and a full one leaves you wide open. It drains when the pressure stops.
 
+In team fights:
+
+| Move | How |
+| --- | --- |
+| Combo Tag | Tag as a ground attack connects. Your partner continues the combo. Costs 1 quarter |
+| Forced Switch | Hold away and Tag as a ground attack connects. Drags in the opponent's partner and locks their tag. Costs 2 quarters |
+| Assists | Assist to strike, toward + Assist to rush in, down + Assist to launch |
+| Team Super | Assist during your super |
+
+The dark red part of a life bar heals while that fighter rests on the bench.
+
 Guy uses **O** for his overhead. Every fighter has medium attacks; until they get their own drawings, they reuse the heavy attack's drawings on faster timing. Specials also have fighter-specific motion inputs.
 
 ## Fight a friend online

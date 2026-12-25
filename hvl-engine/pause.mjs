@@ -28,6 +28,17 @@ export const UNIVERSAL=[
     ['Throw escape','Throw as soon as you are grabbed'],
     ['Guard Break','Blocking too much opens you up. The GUARD bar warns you'],
 ];
+// And these with a partner on the bench.
+export const TEAM_MOVES=[
+    ['Tag','Tag while standing free'],
+    ['Combo Tag','Tag as a ground attack connects · 1 quarter'],
+    ['Forced Switch','Hold away and Tag as a ground attack connects · 2 quarters'],
+    ['Strike assist','Assist'],
+    ['Rush assist','Hold toward and Assist · closes the distance'],
+    ['Launch assist','Hold ↓ and Assist · knocks them up'],
+    ['Team Super','Assist during your super · your partner joins in'],
+    ['Red health','Some of the damage you take heals while you rest on the bench'],
+];
 const ACTION_ORDER=['left','right','down','jump','lp','mp','arcade-heavy','hp','lk','mk','hk','special','signature','throw','dash','pushblock','tag','assist'];
 const MOVEMENT={dash:'Dash',backdash:'Back dash','super-jump':'Super jump','air-boost':'Air dash'};
 export const SECTION_ORDER=['Specials','Signature','Command normals','Normals','Throws','Movement'];
@@ -367,14 +378,16 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         if(finisher)parts.push(el('p','pause-note ml-legend',finisher.name+' · HP + HK together on the ground at 100 meter. Can cancel a connected normal. Shares the cooldown of '+(fighter.spec.moves[finisher.move]?.name??finisher.move)+'.'));
         if(finisher)parts.push(el('p','pause-note ml-legend','Air combo · MK → ↓ + HP → jump → LP → MP → HK. Press each attack as the last one hits.'));
         if(finisher){
-            const block=el('section','ml-section');
-            block.append(el('h4','ml-banner','Every fighter'));
-            for(const [name,how] of UNIVERSAL){
-                const row=el('div','ml-row'),left=el('div','ml-left'),right=el('div','ml-right');
-                left.append(el('div','ml-move',name));right.append(el('div','ml-caption',how));
-                row.append(left,right);block.append(row);
+            for(const [title,moves] of [['Every fighter',UNIVERSAL],['Team fights',TEAM_MOVES]]){
+                const block=el('section','ml-section');
+                block.append(el('h4','ml-banner',title));
+                for(const [name,how] of moves){
+                    const row=el('div','ml-row'),left=el('div','ml-left'),right=el('div','ml-right');
+                    left.append(el('div','ml-move',name));right.append(el('div','ml-caption',how));
+                    row.append(left,right);block.append(row);
+                }
+                parts.push(block);
             }
-            parts.push(block);
         }
         for(const section of moveList.sections){
             const block=el('section','ml-section');
