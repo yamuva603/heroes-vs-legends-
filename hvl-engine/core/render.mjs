@@ -6,6 +6,7 @@ import {WEIGHT} from './hit-feel.mjs';
 import {alterImage} from './alter-form.mjs';
 import {drawWings} from './feather-wings.mjs';
 import {HUD_FONT,UI,hudText} from './hud-style.mjs';
+import {PIXEL,carve,crackLevel,drawLightning,drawShards,keptStone,placeStone} from './stone.mjs';
 import {createFx} from './fx.mjs';
 import {drawTrainingRig} from './training-rig.mjs';
 import {paintedBackdrop} from './stage-painters.mjs';
@@ -352,11 +353,39 @@ function hudBar(c,x,w,y,h,side){
 }
 // Head portrait in a square frame at the outer end of each life bar. Missing
 // portraits (Studio fighters, the combat lab) fall back to initials.
-const PORTRAIT=54;
-function drawPortrait(c,cache,spec,x,y,size,side,{dim=false,accent=UI.bone}={}){
+const PORTRAIT=72,HUD_INNER=HUD_EDGE+PORTRAIT+10;
+const BAR={y:24,h:22};
+// Stone shapes are worked out for Player 1 and mirrored for Player 2.
+function stonePiece(c,side,W,x,y,stone){
+    c.save();if(side){c.translate(W,0);c.scale(-1,1);}
+    placeStone(c,stone,x,y);c.restore();
+}
+// The block around a portrait and its life bar, with an opening for each. It
+// cracks as the fighter's life falls.
+function lifeFrame(W,level){
+    const right=W/2-HUD_GAP,x0=HUD_EDGE-12,y0=0,w=right+16-x0,h=98;
+    return keptStone('life '+W+' '+level,()=>carve(w/PIXEL,h/PIXEL,(bx,by)=>{
+        const x=x0+bx*PIXEL,y=y0+by*PIXEL;
+        const face=x>=HUD_EDGE&&x<HUD_EDGE+PORTRAIT&&y>=12&&y<12+PORTRAIT;
+        const bar=y>=BAR.y&&y<BAR.y+BAR.h&&x>=HUD_INNER&&x<right-(y-BAR.y)*.7;
+        if(face||bar)return 0;
+        return (x<HUD_EDGE+PORTRAIT+8&&y>=2)||(y>=10&&y<BAR.y+BAR.h+12)?1:0;
+    },{seed:5,crack:level,seam:46}));
+}
+function meterFrame(){
+    return keptStone('meter',()=>carve(254/PIXEL,40/PIXEL,(bx,by)=>{
+        const x=bx*PIXEL,y=by*PIXEL,open=x>=12&&x<242&&((y>=10&&y<22)||(y>=28&&y<34));
+        return open?0:y>=2&&x<252-y*.35?1:0;
+    },{seed:9,seam:38,wear:1.2}));
+}
+function drawPortrait(c,cache,spec,x,y,size,side,{dim=false,accent=null}={}){
     c.save();
-    c.fillStyle=UI.ink;c.fillRect(x-5,y-5,size+10,size+10);
-    c.fillStyle=dim?UI.edge:accent;c.fillRect(x-2,y-2,size+4,size+4);
+    if(size<PORTRAIT){
+        c.fillStyle=UI.ink;c.fillRect(x-6,y-6,size+12,size+12);
+        c.fillStyle=UI.rock;c.fillRect(x-4,y-4,size+8,size+8);
+        c.fillStyle=UI.rockLit;c.fillRect(x-4,y-4,size+8,2);
+        c.fillStyle=UI.ink;c.fillRect(x-1,y-1,size+2,size+2);
+    }
     c.fillStyle=UI.dusk;c.fillRect(x,y,size,size);
     const image=spec&&cache?.('assets/portraits/'+spec.id+'.png');
     if(dim)c.filter='grayscale(1) brightness(.55)';
@@ -368,16 +397,15 @@ function drawPortrait(c,cache,spec,x,y,size,side,{dim=false,accent=UI.bone}={}){
     }else hudText(c,(spec?.name??'?').split(/\s+/).map(part=>part[0]).join('').slice(0,2).toUpperCase(),
         x+size/2,y+size*.64,{size:size>40?20:10,align:'center'});
     c.restore();
+    if(accent){c.fillStyle=accent;c.fillRect(x,y+size-4,size,4);}
 }
 function drawLifeBar(c,a,side,trailLife,W,tick,cache){
     const px=side?W-HUD_EDGE-PORTRAIT:HUD_EDGE;
-    drawPortrait(c,cache,a.spec,px,14,PORTRAIT,side,{accent:side?UI.p2:UI.p1});
-    const inner=HUD_EDGE+PORTRAIT+10;
-    const w=W/2-HUD_GAP-inner,x=side?W/2+HUD_GAP:inner,y=24,h=22;
+    drawPortrait(c,cache,a.spec,px,12,PORTRAIT,side,{accent:side?UI.p2:UI.p1});
+    const w=W/2-HUD_GAP-HUD_INNER,x=side?W/2+HUD_GAP:HUD_INNER,{y,h}=BAR;
     const ratio=clamp(a.life/a.spec.life,0,1),trailRatio=clamp(trailLife/a.spec.life,0,1);
     c.save();
-    hudBar(c,x-4,w+8,y-4,h+8,side);c.fillStyle=UI.ink;c.fill();
-    hudBar(c,x,w,y,h,side);c.fillStyle=UI.dusk;c.fill();c.clip();
+    hudBar(c,x-2,w+4,y-2,h+4,side);c.fillStyle=UI.dusk;c.fill();c.clip();
     // Bars drain toward the timer, like an arcade cabinet.
     const span=(r)=>side?[x+w*(1-r),w*r]:[x,w*r];
     // What the bench can still heal, under the damage trail.
@@ -386,37 +414,46 @@ function drawLifeBar(c,a,side,trailLife,W,tick,cache){
     const [tx,tw]=span(trailRatio);c.fillStyle=danger?UI.bone:UI.p2;c.fillRect(tx,y,tw,h);
     const [lx,lw]=span(ratio);
     c.fillStyle=blink?UI.bone:danger?UI.p2:UI.gold;c.fillRect(lx,y,lw,h);
+    c.globalAlpha=.3;c.fillStyle=UI.bone;c.fillRect(lx,y,lw,4);c.fillStyle=UI.ink;c.fillRect(lx,y+h-6,lw,6);
     c.restore();
+    // The stone gives way a step at a time: it jolts and drops chips.
+    const level=crackLevel(ratio),m=hudState(c,'stone'+side),now=hudNow();
+    if(m.level===undefined||level<m.level)m.brokeAt=-1e9;else if(level>m.level)m.brokeAt=now;
+    m.level=level;
+    const age=(now-m.brokeAt)/1000,jolt=age<.25?Math.round(Math.sin(age*90)*(1-age*4)*2)*PIXEL:0;
+    stonePiece(c,side,W,HUD_EDGE-12,jolt,lifeFrame(W,level));
+    c.save();drawShards(c,side?W/2+HUD_GAP:HUD_EDGE,48,W/2-HUD_GAP-HUD_EDGE,age,level+side*9);c.restore();
     c.save();
-    hudText(c,a.spec.name.toUpperCase(),side?x+w-2:x+2,y+h+24,{size:20,align:side?'right':'left'});
+    hudText(c,a.spec.name.toUpperCase(),side?x+w-6:x+6,y+h+30,{size:20,align:side?'right':'left'});
     c.restore();
 }
 function drawReserves(c,team,side,W,tick,project,cache){
     const reserves=team.rosterIds.map((id,index)=>({id,index})).filter(entry=>entry.index!==team.activeIndex);
-    const size=26,barW=132,barH=9,inner=HUD_EDGE+PORTRAIT+10;
+    const size=26,barW=132,barH=9,inner=HUD_INNER+8;
     reserves.forEach(({id,index},row)=>{
         const spec=project?.characters?.find(character=>character.id===id);
         const life=team.reserves[index]?.life??0,ratio=clamp(life/Math.max(1,spec?.life??1),0,1);
-        const y=80+row*(size+10),dead=life<=0;
+        const y=88+row*(size+14),dead=life<=0;
         const px=side?W-inner-size:inner;
         drawPortrait(c,cache,spec,px,y,size,side,{dim:dead});
         const bx=side?px-10-barW:px+size+10,by=y+2;
         c.save();
-        hudBar(c,bx-3,barW+6,by-3,barH+6,side);c.fillStyle=UI.ink;c.fill();
+        hudBar(c,bx-6,barW+12,by-5,barH+10,side);c.fillStyle=UI.ink;c.fill();
+        hudBar(c,bx-4,barW+8,by-3,barH+6,side);c.fillStyle=UI.rock;c.fill();
         hudBar(c,bx,barW,by,barH,side);c.fillStyle=UI.dusk;c.fill();c.clip();
         const lw=barW*ratio,red=barW*(dead?0:clamp((team.reserves[index]?.cap??0)/Math.max(1,spec?.life??1),0,1));
         if(red>lw){c.fillStyle=UI.edge;c.fillRect(side?bx+barW-red:bx,by,red,barH);}
         c.fillStyle=UI.gold;c.fillRect(side?bx+barW-lw:bx,by,lw,barH);
         c.restore();
         c.save();
-        hudText(c,(spec?.name??id).toUpperCase()+(dead?'  K.O.':''),side?bx+barW:bx,by+barH+14,{color:dead?UI.mist:UI.bone,align:side?'right':'left'});
+        hudText(c,(spec?.name??id).toUpperCase()+(dead?'  K.O.':''),side?bx+barW:bx,by+barH+16,{color:dead?UI.mist:UI.bone,align:side?'right':'left'});
         c.restore();
     });
     // Tag and assist readiness beside the reserve row.
     const seconds=ticks=>Math.ceil(ticks/HZ*10)/10+'s';
     const text=(team.tagCooldown>0?'TAG '+seconds(team.tagCooldown):'TAG ✓')+'   '+(team.assistCooldown>0?'ASSIST '+seconds(team.assistCooldown):'ASSIST ✓');
     const tx=side?W-inner-size-10-barW-14:inner+size+10+barW+14;
-    c.save();hudText(c,text,tx,91,{color:team.tagCooldown>0?UI.mist:UI.gold,align:side?'right':'left'});c.restore();
+    c.save();hudText(c,text,tx,99,{color:team.tagCooldown>0?UI.mist:UI.gold,align:side?'right':'left'});c.restore();
 }
 // HUD motion kept per canvas and side, timed by the wall clock so it also runs
 // while the round banner holds the match still: meters ease up as they fill,
@@ -430,7 +467,7 @@ function hudState(c,key){
 // How worn the guard is, under the life bar; hidden while it is fresh.
 function drawGuard(c,a,side,W,tick){
     if(!(a.guardWear>0))return;
-    const w=112,y=55,x=side?W/2+HUD_GAP:W/2-HUD_GAP-w,ratio=clamp(a.guardWear/GUARD_LIMIT,0,1),hot=ratio>.65;
+    const w=112,y=62,x=side?W/2+HUD_GAP:W/2-HUD_GAP-w,ratio=clamp(a.guardWear/GUARD_LIMIT,0,1),hot=ratio>.65;
     c.save();
     c.fillStyle=UI.ink;c.fillRect(x-3,y-3,w+6,12);
     c.fillStyle=!hot?UI.mist:Math.sin(tick*.5)>0?UI.p2:UI.bone;c.fillRect(side?x:x+w*(1-ratio),y,w*ratio,6);
@@ -440,9 +477,9 @@ function drawGuard(c,a,side,W,tick){
 // Meter in quarters, the size of one Rush Cancel: two buy a Combo Breaker,
 // four a super.
 function drawPower(c,a,side,W,H){
-    const w=230,gap=3,y=H-12,x=side?W-HUD_EDGE-w:HUD_EDGE,part=(w-gap*3)/4,ratio=clamp(a.meter/a.spec.meter,0,1)*4;
+    const w=230,gap=3,y=H-11,x=side?W-HUD_EDGE-w:HUD_EDGE,part=(w-gap*3)/4,ratio=clamp(a.meter/a.spec.meter,0,1)*4;
     c.save();
-    c.fillStyle=UI.ink;c.fillRect(x-4,y-3,w+8,11);
+    c.fillStyle=UI.ink;c.fillRect(x,y-1,w,7);
     for(let i=0;i<4;i++){
         const fill=clamp(ratio-i,0,1),px=side?x+w-part-i*(part+gap):x+i*(part+gap);
         c.fillStyle=UI.dusk;c.fillRect(px,y,part,5);
@@ -467,22 +504,32 @@ function drawMeter(c,a,side,info,W,H,tick){
     m.ready=ready;
     const shown=m.shown,flash=now-m.readyAt<450;
     c.save();
-    c.fillStyle=UI.ink;c.fillRect(x-4,y-4,w+8,h+8);
-    c.fillStyle=UI.dusk;c.fillRect(x,y,w,h);
-    const fw=w*shown;c.fillStyle=flash?UI.bone:ready||active?UI.gold:UI.mist;c.fillRect(side?x+w-fw:x,y,fw,h);
+    c.fillStyle=UI.night;c.fillRect(x,y-1,w,h+2);
+    // Charged with the lightning from the broken moon; it spills over the
+    // stone once the super is ready.
+    const fw=w*shown,fx=side?x+w-fw:x,lit=ready||active;
+    c.fillStyle=flash?UI.bone:lit?UI.bolt:UI.edge;c.fillRect(fx,y,fw,h);
+    drawLightning(c,fx,y,fw,h,tick,side+1,lit?UI.bone:UI.bolt);
     if(m.ghost>shown){
         const gw=w*(m.ghost-shown);c.fillStyle=UI.bone;c.fillRect(side?x+w-fw-gw:x+fw,y,gw,h);
     }
     c.fillStyle=UI.ink;
     for(let i=1;i<4;i++)c.fillRect(Math.round(x+w*i/4)-1,y,2,h);
-    if(!charge)hudText(c,String(Math.floor(a.meter)),side?x-10:x+w+10,y+h+1,{size:20,align:side?'right':'left'});
-    if(info)hudText(c,info.text.toUpperCase(),side?x+w:x,y-9,{color:ready||active?UI.gold:UI.mist,align:side?'right':'left'});
+    stonePiece(c,side,W,HUD_EDGE-12,H-40,meterFrame());
+    if(lit)drawLightning(c,x,y-9,w,8,tick+2,side+5,UI.bolt);
+    if(!charge)hudText(c,String(Math.floor(a.meter)),side?x-34:x+w+34,y-14,{size:20,align:side?'left':'right'});
+    if(info)hudText(c,info.text.toUpperCase(),side?x+w:x,y-14,{color:ready||active?UI.gold:UI.mist,align:side?'right':'left'});
     c.restore();
 }
 function drawTimer(c,text,W){
     c.save();
-    c.fillStyle=UI.ink;c.fillRect(W/2-36,14,72,50);
-    hudText(c,text,W/2+2,50,{size:30,align:'center',outline:null});
+    // A keystone that locks the two life bars together.
+    placeStone(c,keptStone('timer',()=>carve(100/PIXEL,78/PIXEL,(x,y)=>{
+        const half=48-y*PIXEL*.16;return y>=1&&Math.abs(x*PIXEL-49)<half?1:0;
+    },{seed:14,wear:1.2})),W/2-50,0);
+    c.fillStyle=UI.ink;c.fillRect(W/2-34,14,68,46);
+    c.fillStyle=UI.rockLit;c.fillRect(W/2-34,60,68,2);
+    hudText(c,text,W/2+2,48,{size:30,align:'center',outline:null});
     c.restore();
 }
 function drawFinish(c,state,fighters,W,H){
@@ -494,11 +541,11 @@ function drawFinish(c,state,fighters,W,H){
     c.restore();
 }
 
-// Round-win markers in a row under the timer box (which ends at y=64),
+// Round-win markers in a row under the timer box (which ends at y=78),
 // Player 1's to the left of centre and Player 2's to the right. An empty
 // slot is dark; a won round fills with gold.
 function drawRoundPips(c,rounds,side,W){
-    const size=26,gap=6,y=67,inner=W/2-6;
+    const size=26,gap=6,y=78,inner=W/2-6;
     // A round just won: its marker pops in large and settles, with a flash.
     const m=hudState(c,'pips'+side),now=hudNow(),wins=rounds.wins[side];
     if(m.wins===undefined||wins<m.wins)m.popAt=-1e9;
@@ -512,7 +559,7 @@ function drawRoundPips(c,rounds,side,W){
         c.save();c.translate(cx,y+size/2);
         if(popping){const s=1+.8*(1-pop)**2;c.scale(s,s);}
         const gem=r=>{c.beginPath();c.moveTo(0,-r);c.lineTo(r,0);c.lineTo(0,r);c.lineTo(-r,0);c.closePath();c.fill();};
-        c.fillStyle=UI.ink;gem(size/2);
+        c.fillStyle=UI.ink;gem(size/2+2);c.fillStyle=UI.rock;gem(size/2);c.fillStyle=UI.ink;gem(size/2-3);
         c.fillStyle=popping&&pop<.4?UI.bone:won?UI.gold:UI.dusk;gem(size/2-4);
         c.restore();
     }
@@ -988,17 +1035,18 @@ export function renderGame(canvas, cache){
             drawMeter(c,a,i,signatureReadout(a,state.tick),W,H,state.tick);
             const trait=traitReadout(a,state.tick);
             if(trait){
-                c.save();const x=i?W-367:265,y=H-31;
-                c.fillStyle=UI.ink;c.fillRect(x,y-3,102,23);
-                c.fillStyle=trait.active?UI.gold:UI.mist;c.fillRect(x,y+17,102*trait.value/trait.max,3);
-                hudText(c,trait.label,x+51,y+11,{color:trait.active?UI.gold:UI.bone,align:'center'});c.restore();
+                c.save();const x=i?W-382:280,y=H-29;
+                placeStone(c,keptStone('trait',()=>carve(59,17,(bx,by)=>bx>=5&&bx<54&&by>=4&&by<13?0:1,{seed:21,wear:1})),x-8,y-10);
+                c.fillStyle=UI.ink;c.fillRect(x,y-3,102,20);
+                c.fillStyle=trait.active?UI.gold:UI.mist;c.fillRect(x+2,y+13,98*trait.value/trait.max,3);
+                hudText(c,trait.label,x+51,y+9,{color:trait.active?UI.gold:UI.bone,align:'center'});c.restore();
             }
         });
         if(trainingHint){
             c.font='400 10px '+HUD_FONT;c.textAlign='left';
             const width=Math.ceil(c.measureText(trainingHint).width)+14;
-            c.fillStyle=UI.ink;c.fillRect(28,teamHud?122:86,width,21);
-            c.fillStyle=UI.bone;c.fillText(trainingHint,35,teamHud?137:101);
+            c.fillStyle=UI.ink;c.fillRect(28,teamHud?136:104,width,21);
+            c.fillStyle=UI.bone;c.fillText(trainingHint,35,teamHud?151:119);
         }
         // Training and untimed rounds (a limit past 999 s) show the infinity sign.
         drawTimer(c,state.training||state.roundTime>999*HZ?'∞':String(Math.ceil(state.roundTime/HZ)),W);
@@ -1008,7 +1056,7 @@ export function renderGame(canvas, cache){
             const portrait=cache('assets/portraits/'+(a.spec.alterOf??a.spec.id)+'.png');
             if(!portrait)continue;
             c.save();c.globalAlpha=Math.min(1,(15-a.age)/5);
-            c.translate(side?W:0,teamHud?143:86);if(side)c.scale(-1,1);
+            c.translate(side?W:0,teamHud?150:104);if(side)c.scale(-1,1);
             c.beginPath();c.moveTo(0,0);c.lineTo(218,0);c.lineTo(169,68);c.lineTo(0,68);c.closePath();
             c.fillStyle=UI.night;c.fill();c.strokeStyle=UI.gold;c.lineWidth=4;c.stroke();c.clip();
             c.drawImage(portrait,-a.age,-36,240,240);c.restore();

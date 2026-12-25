@@ -1,3 +1,4 @@
+import {crackLevel} from '../core/stone.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -83,4 +84,10 @@ test('Training shows the input log and attack frame data over the fight',()=>{
     assert.match(html,/<div id="trainingHud" class="training-hud" hidden[^>]*><ol id="inputLog"[^>]*><\/ol><div id="frameCard"/);
     assert.match(app,/function trainingReadout\(actor,move\)\{/);
     assert.match(app,/\n        trainingReadout\(a,m\);\n/);
+});
+
+test('life bar stone cracks in steps as life falls and mends when it is refilled',()=>{
+    assert.deepEqual([1,.76,.75,.51,.5,.3,.29,0].map(crackLevel),[0,0,1,1,2,2,3,3]);
+    // The last step is the same moment the bar itself turns red.
+    assert.match(readFileSync(new URL('../core/render.mjs',import.meta.url),'utf8'),/const danger=ratio<\.3,/);
 });

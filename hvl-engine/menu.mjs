@@ -5,6 +5,8 @@ import {personaOf} from './core/cpu-mind.mjs';
 import {PAINTING,createPlainsWind} from './plains-wind.mjs';
 import {paintedThumbnail} from './core/stage-painters.mjs';
 import {drawWings} from './core/feather-wings.mjs';
+import {carve,drawBanner,keptStone} from './core/stone.mjs';
+import {UI} from './core/hud-style.mjs';
 import {createButtonSetup} from './button-setup.mjs';
 import {createSideSelect,defaultRoute} from './side-select.mjs';
 
@@ -74,7 +76,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     // Online versus (see online()): this player picks only their own side and
     // the friend's cursor and picks arrive as messages; the host (side 0)
     // chooses the stage and time. Null offline.
-    let net=null,remoteCursor=1;
+    let net=null,remoteCursor=1,lockTimer=0;
     const onlineChoice=size=>size===2?
         {id:'online',label:'Online Versus',header:'Online · 2 v 2',mode:'team',team:true}:
         {id:'online',label:'Online Versus',header:'Online · 1 v 1',mode:'versus'};
@@ -278,12 +280,35 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const sides=[0,1].map(side=>{
         const panel=el('section','menu-side menu-side-'+(side?'p2':'p1'));
         const tag=el('span','menu-side-tag');
-        const canvas=el('canvas','menu-preview');canvas.width=320;canvas.height=300;
+        // Behind everything, a torn banner in the fighter's colour and the
+        // stone they stand on; their name hangs between it and them.
+        const banner=el('canvas','menu-banner'),foot=el('div','menu-side-foot');
+        const canvas=el('canvas','menu-preview');canvas.width=720;canvas.height=600;
         const name=el('h3','menu-side-name'),role=el('span','menu-side-role'),bio=el('p','menu-side-bio');
         const slots=el('div','menu-slots');
-        panel.append(tag,canvas,name,role,bio,slots);
-        return {panel,tag,canvas,name,role,bio,slots};
+        foot.append(role,bio,slots);
+        panel.append(banner,tag,name,canvas,foot);
+        return {panel,tag,banner,foot,canvas,name,role,bio,slots,posed:0};
     });
+    // One word a line, as big as the banner allows.
+    function setName(view,text){
+        if(view.name.textContent===text)return;
+        view.name.textContent=text;
+        view.name.style.setProperty('--letters',String(Math.max(3,...text.split(' ').map(word=>word.length))));
+        view.name.style.setProperty('--lines',String(text.split(' ').length));
+        view.name.style.animation='none';void view.name.offsetWidth;view.name.style.animation='';
+    }
+    function drawSide(view,tick,side){
+        const c=view.banner.getContext('2d'),w=Math.ceil(view.panel.clientWidth/3),h=Math.ceil(view.panel.clientHeight/3);
+        if(!w||!h)return;
+        if(view.banner.width!==w||view.banner.height!==h){view.banner.width=w;view.banner.height=h;}
+        c.clearRect(0,0,w,h);c.imageSmoothingEnabled=false;
+        const ledge=Math.min(h-12,Math.round(view.foot.offsetTop/3)-3);
+        drawBanner(c,Math.max(20,w-14),Math.min(h,ledge+10),tick,view.shown?.color??UI.edge,side*2);
+        const stone=keptStone('ledge '+[w,h-ledge,side],()=>carve(w,h-ledge,(x,y)=>x>0&&x<w-1&&x>y*.12&&x<w-y*.12?1:0,{seed:31+side,seam:0,dark:1.3}));
+        if(stone)c.drawImage(stone,0,ledge);
+        drawIdle(view.canvas,view.shown,tick,side,2.35,tick-view.posed);
+    }
     const grid=el('div','menu-hex');
     const span=layout.reduce((m,c)=>({x:Math.max(m.x,Math.abs(c.x)),y:Math.max(m.y,Math.abs(c.y))}),{x:0,y:0});
     grid.style.setProperty('--cols',String(span.x*2+1));grid.style.setProperty('--rows',String(span.y*2+1.33));
@@ -478,7 +503,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         return pool[(Date.now()+side*7)%pool.length].id;
     }
     function confirmPick(){
-        const entry=entries[cursor];if(!entry)return;
+        const entry=entries[cursor];if(!entry||lockTimer)return;
         if(net?.party){partyPick(entry);return;}
         const side=picking();
         if(net&&picks[side].length===perSide())return; // waiting for the friend
@@ -491,10 +516,13 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         // Arcade: the ladder picks the CPU opponents, on the only playable stage.
         if(choice.solo){onStart({menu:choice.id,ids:[id],stageId:stages[stageIndex].id});return;}
         if(choice.id==='arcade'){start();return;}
-        if(net?both():picks[1].length===perSide()){show('stage');return;}
+        if(net&&both()){show('stage');return;}
         paintSelect();
+        // Hold a moment on the last pick so their pose is seen.
+        if(!net&&picks[1].length===perSide())lockTimer=setTimeout(()=>{lockTimer=0;if(screen==='select'&&!net&&both())show('stage');},650);
     }
     function goBack(){
+        clearTimeout(lockTimer);lockTimer=0;
         if(screen==='sides'){sfx('back');show('title');return;}
         if(screen==='select'||screen==='stage')sfx('back');
         if(net?.party){
@@ -695,9 +723,9 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         sides.forEach((view,index)=>{
             view.tag.textContent=sideLabel(index);
             view.panel.classList.toggle('picking',index===side);
-            const shown=index===side&&entry&&entry!==RANDOM?entry:spec(picks[index].at(-1));
+            const shown=index===side&&entry?entry===RANDOM?null:entry:spec(picks[index].at(-1));
             view.shown=shown;
-            view.name.textContent=index===side&&entry===RANDOM?'Random':shown?.name??'—';
+            setName(view,index===side&&entry===RANDOM?'Random':shown?.name??'—');
             view.role.textContent=index===side&&entry===RANDOM?'Leave it to fate':[shown?.classification,shown?.faction].filter(Boolean).join(' · ');
             view.bio.textContent=index===side&&entry===RANDOM?'':shortBio(shown?.bio);
             view.slots.replaceChildren(...Array.from({length:perSide()},(_,slot)=>{
@@ -735,7 +763,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             view.tag.textContent=sideLabel(side);
             view.panel.classList.toggle('picking',team.some(at=>!state.picks[at]));
             view.shown=shown;
-            view.name.textContent=random?'Random':shown?.name??'—';
+            setName(view,random?'Random':shown?.name??'—');
             view.role.textContent=random?'Leave it to fate':[shown?.classification,shown?.faction].filter(Boolean).join(' · ');
             view.bio.textContent=random?'':shortBio(shown?.bio);
             view.slots.replaceChildren(...team.map(at=>{
@@ -765,7 +793,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             view.tag.textContent=sideLabel(index);
             view.panel.classList.toggle('picking',!done(index));
             view.shown=shown;
-            view.name.textContent=random?'Random':shown?.name??'—';
+            setName(view,random?'Random':shown?.name??'—');
             view.role.textContent=random?'Leave it to fate':[shown?.classification,shown?.faction].filter(Boolean).join(' · ');
             view.bio.textContent=random?'':shortBio(shown?.bio);
             view.slots.replaceChildren(...Array.from({length:perSide()},(_,slot)=>{
@@ -807,19 +835,29 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             const now=performance.now(),tick=Math.floor((now-started)/1000*60);
             if(screen==='title')drawWind(tick);
             if(screen==='title'&&!title.classList.contains('awaiting'))heroes.forEach((hero,side)=>drawIdle(hero.canvas,hero.fighter,tick,side,1.6));
-            if(screen==='select')sides.forEach((view,side)=>drawIdle(view.canvas,view.shown,tick,side));
+            if(screen==='select')sides.forEach((view,side)=>{
+                // A new pick strikes a pose: their heavy punch, once.
+                const count=[picks,net?.party?[0,1].map(at=>net.state.picks.slice(at*2,at*2+2).filter(Boolean)):null].filter(Boolean).at(-1)[side].length;
+                if(count>(view.count??0)){view.posed=tick;view.posing=count;}
+                view.count=count;drawSide(view,tick,side);
+            });
             animation=requestAnimationFrame(frame);
         };
         frame();
     }
-    function drawIdle(canvas,fighter,tick,side,zoom=1.12){
+    function drawIdle(canvas,fighter,tick,side,zoom=1.12,poseAge=Infinity){
         const c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);
         if(!fighter)return;
-        const frames=fighter.animations?.idle?.frames??[];
-        const total=frames.reduce((sum,f)=>sum+(f.ticks??6),0)||1;
-        let t=tick%total,current=frames[0];
+        const pose=fighter.animations?.hp?.frames??[],length=list=>list.reduce((sum,f)=>sum+(f.ticks??6),0);
+        const posing=poseAge>=0&&poseAge<length(pose);
+        const frames=posing?pose:fighter.animations?.idle?.frames??[];
+        const total=length(frames)||1;
+        let t=posing?poseAge:tick%total,current=frames[0];
         for(const f of frames){if(t<(f.ticks??6)){current=f;break;}t-=f.ticks??6;}
-        let img=current&&image(current.image);if(!img)return;
+        // A pose cel still loading shows the stance instead of nothing.
+        let img=current&&image(current.image);
+        if(!img&&posing){current=fighter.animations?.idle?.frames?.[0];img=current&&image(current.image);}
+        if(!img)return;
         const originalCrop=current.crop;
         const scale=(fighter.scale??1)*zoom,[ax,ay]=current.anchor??[img.width/2,img.height];
         c.save();c.imageSmoothingEnabled=!!fighter.smoothSprites;

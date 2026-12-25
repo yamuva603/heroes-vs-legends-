@@ -140,7 +140,7 @@ test('the results screen shows the pose, the round score and both sides\' number
     assert.match(app,/screens\.victory\(result,choose\);/);
     assert.match(css,/\.result-pose\{[^}]*background:none!important/);
     // Round markers: bigger gems under the timer box.
-    assert.match(render,/const size=26,gap=6,y=67,inner=W\/2-6;/);
+    assert.match(render,/const size=26,gap=6,y=78,inner=W\/2-6;/);
 });
 
 import {TITLE_SCENE} from '../core/stage-painters.mjs';

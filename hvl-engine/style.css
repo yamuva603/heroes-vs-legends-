@@ -7,7 +7,7 @@
 @font-face{font-family:"Plains Pixel";src:url(assets/fonts/plains-pixel.ttf);font-weight:400;font-display:block}
 @font-face{font-family:"Plains Pixel";src:url(assets/fonts/plains-pixel-bold.ttf);font-weight:700;font-display:block}
 :root{--ink:#14112b;--night:#231e44;--dusk:#3b3365;--edge:#6f6596;--mist:#bdb4d6;--bone:#f7eedd;--gold:#f5b84c;
-  --p1:#5fd3e2;--p2:#f0605f;--good:#84d68c;--font:"Plains Pixel",system-ui,sans-serif}
+  --p1:#5fd3e2;--p2:#f0605f;--good:#84d68c;--rock:#8f6a62;--rockLit:#c79a76;--rockDark:#5a4252;--bolt:#9a6bff;--font:"Plains Pixel",system-ui,sans-serif}
 :root{color-scheme:dark;--bg:var(--ink);--panel:var(--night);--line:var(--dusk);--text:var(--bone);--muted:var(--mist);--cyan:var(--p1);--violet:var(--mist);font:15px/1.45 var(--font)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}header,main{max-width:1440px;margin:auto;padding:20px clamp(14px,4vw,56px)}
 header{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line)}h1,h2,h3,p{margin:0}
@@ -889,3 +889,25 @@ body:has(#intro:not([hidden]) .menu-title:not([hidden])) .update-note{display:gr
   .menu .menu-foot :is(.menu-back,.menu-fight){padding-block:6px}.menu .menu-time{padding:4px 10px}
 }
 @media(max-width:620px){.menu .menu-fight{padding:10px 24px 10px 14px;font-size:15px}.menu .menu-time-label{display:none}.menu .menu-versus-team b{font-size:13px}.menu .menu-head .menu-prompt{font-size:18px}}
+/* Character select: each fighter stands large on broken stone before a torn
+   banner in their colour, with their name across it. Drawn in menu.mjs. */
+.menu .menu-select{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:8px 0;height:100vh;height:100dvh;overflow:hidden}
+.menu .menu-select .menu-hex{--hw:clamp(56px,min(8vw,16vh),128px);z-index:2}
+.menu .menu-side{position:relative;container-type:inline-size;align-self:stretch;justify-self:stretch;max-width:520px;width:auto;min-height:0;padding:0;gap:0;background:none;border:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;align-content:stretch}
+.menu .menu-side-p1{justify-self:start;width:100%}.menu .menu-side-p2{justify-self:end;width:100%}
+.menu .menu-banner{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;border:0;background:none}
+.menu .menu-side-tag{position:relative;z-index:3;grid-row:1;margin:10px 22px 0}
+.menu .menu-side-name{position:relative;grid-row:2;margin:min(2vh,14px) 0 0;width:100%;word-spacing:100vw;line-height:.95;font-size:min(calc(92cqw/(var(--letters)*.78)),calc(24vh/var(--lines)),150px);text-shadow:.08em .08em var(--ink);animation:menu-name .18s steps(3) both}
+.menu .menu-side .menu-preview{grid-row:1/4;grid-column:1;position:relative;z-index:1;align-self:end;justify-self:center;width:auto;height:min(100%,62vh);max-width:none;aspect-ratio:720/600;margin:0 -100%;pointer-events:none;image-rendering:pixelated}
+.menu .menu-side>:is(.menu-side-tag,.menu-side-name,.menu-side-foot){grid-column:1}
+.menu .menu-side-foot{position:relative;z-index:2;grid-row:4;width:100%;min-height:96px;padding:16px 9% 12px;display:grid;justify-items:center;align-content:center;gap:5px}
+.menu .menu-side-role{color:var(--gold);font-size:15px;text-shadow:.13em .13em var(--ink)}
+.menu .menu-side-bio{padding:0;min-height:0;max-width:340px;color:var(--bone);font-size:13px;text-shadow:.13em .13em var(--ink)}
+.menu .menu-side:not(.picking) .menu-side-name{color:var(--mist)}
+@keyframes menu-name{from{transform:translateY(-24px)}to{transform:none}}
+@media(max-height:500px){.menu .menu-side-foot{min-height:26px;padding:8px 9% 6px}.menu .menu-side-tag{margin:0 10px;font-size:15px}.menu .menu-side-foot:has(.menu-slots>:only-child){min-height:22px}.menu .menu-side .menu-preview{height:min(100%,58vh)}}
+@media(max-width:620px){.menu .menu-select{grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(0,1fr) auto}.menu .menu-select .menu-hex{--hw:min(17vw,9vh)}.menu .menu-side .menu-preview{height:min(70%,34vh)}.menu .menu-side-bio{display:none}.menu .menu-side-foot{min-height:76px}}
+.menu .menu-side-role{font-size:clamp(13px,1.9vh,20px)}.menu .menu-side-bio{font-size:clamp(12px,1.7vh,18px);max-width:28em}
+.menu .menu-side .menu-preview{height:min(100%,68vh)}
+@media(max-height:500px){.menu .menu-side .menu-preview{height:min(100%,58vh)}}
+@media(max-width:620px){.menu .menu-side .menu-preview{height:min(70%,34vh)}.menu .menu-slots{gap:5px}.menu .menu-slot{width:36px;height:36px}.menu .menu-side-foot{padding-inline:4%}}
