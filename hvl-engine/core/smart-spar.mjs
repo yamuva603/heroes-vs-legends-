@@ -1,6 +1,7 @@
 import {onGround} from './movement.mjs';
 import {readyFinisher} from './fighter-traits.mjs';
 import {comboRecipes} from '../combo-recipes.mjs';
+import {THINK,attackWeights,guardsLow,habit,heightChance,moodOf,pickWeighted,planWeight,wakeWeights,watch,worthOf,actKind,tryIdea} from './cpu-mind.mjs';
 
 // Route-following CPU combos. When a CPU's opening hit lands, it picks one of
 // the verified combo recipes that continues from that move and follows it
@@ -137,7 +138,9 @@ export function chooseCpuCombo(actor,target,move,state){
 
 // CPU fighters send player inputs through the same command and collision system.
 export function smartSparInput(dummy,opponent,state,side=1,careful=false,situational=false,lively=false,level='normal',arcade=false){
-    const skill=cpuProfile(level);
+    const mind=arcade?watch(state,side,dummy,opponent):null;
+    const skill=mind?{...cpuProfile(level),...THINK[level]??THINK.normal}:cpuProfile(level);
+    const persona=mind&&moodOf(dummy,state.tick);
     const distance=Math.abs(dummy.x-opponent.x);
     const toward=opponent.x>=dummy.x?{right:true}:{left:true};
     const away=toward.right?{left:true}:{right:true};
@@ -153,6 +156,18 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     const signatureReady=ability&&dummy.meter>=(ability.cost??0)&&(dummy.moveReady?.[signature]??0)<=state.tick;
     const phase=(state.tick+side*29)%89;
     const press=(button,held={})=>({...held,press:[button]});
+    // One roll per visible move of theirs (or of ours), however long it runs.
+    const seen={tick:state.tick-opponent.age},mine={tick:state.tick-dummy.age};
+    const blockThreat=()=>{
+        const air=!onGround(opponent),low=threat.level==='low'&&!air;
+        const high=air||['high','overhead'].includes(threat.level);
+        const wrong=(low||high&&!air)&&roll(seen,side,37)>=heightChance(mind,skill,threat,low);
+        return {...away,down:high===wrong};
+    };
+    // Head-high shots are ducked; the rest are jumped only if a jump clears them.
+    const jumpable=shot=>!shot.duckable&&
+        -((shot.offsetY??-55)+(shot.box?.y??0))<dummy.spec.jump**2/2/dummy.spec.gravity-12;
+    const leap=()=>{dummy.cpuOver=state.tick;return press('jump',{...toward,up:true});};
     const canCancel=action=>own.cancelRules?.some(rule=>rule.to===action&&rule.on==='hit');
     if(arcade&&!state.freeze&&!dummy.throwMotion&&!dummy.hardLanding){
         // Roll once per stun, so a missed recovery doesn't get five retries.
@@ -160,7 +175,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
             return press('jump',away);
         // Now and then, spend half a bar to get out of a long combo.
         if(dummy.state==='hit'&&dummy.age===1&&dummy.meter>=50&&opponent.combo>=4&&level!=='easy'&&
-            roll(state,side,83)<skill.punish*.3)return press('pushblock');
+            roll(state,side,83)<skill.punish*(mind&&dummy.life<dummy.spec.life*.35?.6:.3))return press('pushblock');
         const finisher=onGround(dummy)&&onGround(opponent)&&!dummy.stun&&readyFinisher(dummy,state.tick);
         if(finisher&&opponent.state==='hit'&&opponent.stun>0&&dummy.attackOutcome==='hit'&&
             /^(crouch-)?[lmh][pk]$/.test(dummy.state)&&!dummy.pending.length){
@@ -173,7 +188,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         }
     }
     // Only count visible starts. A rolling history forgets stale habits.
-    if(skill.punish>.9&&!state.freeze){
+    if(!mind&&skill.punish>.9&&!state.freeze){
         const memory=dummy.scouting??={recent:[]};
         if(opponent.age===1&&(threat||opponent.state==='jump')){
             memory.recent.push(opponent.state==='jump'?'jump':threat.projectile?'shot':threat.level);
@@ -190,15 +205,32 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
             if(dummy.meter>=80&&signatureReady&&distance<110&&opponent.stun>8&&onGround(opponent))return press('signature');
         }
     }
+    if(mind&&dummy.throwMotion)return dummy.throwMotion.age<2&&
+        roll({tick:state.tick-dummy.throwMotion.age},side,31)<skill.tech+(1-skill.tech)*skill.adapt*habit(mind,'throw')?press('throw'):{};
     if(dummy.throwMotion)return dummy.throwMotion.age<2&&phase<65?press('throw'):{};
     if(dummy.state==='knockdown'&&dummy.age===2)return press('throw',away);
     if(state.freeze)return own?{}:away;
+    if(mind&&dummy.stun&&/^block/.test(dummy.state)){
+        const held=threat&&threat.level!=='throw'?blockThreat():{...away,down:dummy.state==='block-low'};
+        // Shove them off now and then, more often with a wall behind.
+        const walled=Math.min(dummy.x,state.stage.width-dummy.x)<130;
+        if(dummy.age===3&&!dummy.pushblockUsed&&roll(state,side,85)<skill.mix*(walled?.35:.1))return press('pushblock',held);
+        return held;
+    }
     if(dummy.stun)return away;
     if(own){
         // Guy: slash out of Smoke Veil when it ends next to the opponent.
         if(guy&&dummy.state==='smoke-veil'&&dummy.age>=6&&distance<125&&onGround(opponent)&&phase<62&&!dummy.pending.length)
             return press('hp');
+        // Blocked: pay for a dash and keep the pressure on.
+        if(mind&&dummy.attackOutcome==='block'&&skill.adapt>=.7&&dummy.meter>=50&&onGround(dummy)&&onGround(opponent)&&
+            !dummy.pending.length&&!own.projectile&&dummy.spec.mobility?.abilities?.dash&&roll(mine,side,47)<.14*(persona.rush??.5)){
+            dummy.cpuPlan={kind:'pressure',start:state.tick-1,until:state.tick+26,gap:0,low:true,ability:false,poke:0};
+            dummy.cpuPlanLife=dummy.life;
+            return press('dash',toward);
+        }
         if(dummy.attackOutcome!=='hit'||dummy.pending.length)return {};
+        if(mind&&roll(mine,side,101)<skill.drop)return {};
         // Easy CPUs drop their combos after a few hits.
         if(skill.maxCombo&&state.tick<=dummy.comboUntil&&dummy.combo>=skill.maxCombo)return {};
         if(own.finishLast&&dummy.age<own.windows.at(-1)[0])return {};
@@ -269,7 +301,28 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         const height=projectile.y-dummy.y;
         return gap>=-38&&gap<=Math.abs(velocity)*11+24&&height<-30&&height>dummy.spec.hurt.y-24;
     }))return {down:true};
+    // Anything else in the air on its way here is guarded, or jumped when they
+    // keep sending more.
+    const shot=mind&&onGround(dummy)&&state.projectiles.find(projectile=>{
+        if(projectile.owner===side||projectile.burning)return false;
+        const velocity=projectile.vx??projectile.facing*projectile.spec.speed;
+        const gap=(dummy.x-projectile.x)*Math.sign(velocity);
+        return gap>-20&&gap<Math.abs(velocity)*14+44&&projectile.age>=2;
+    });
+    if(shot){
+        const sent={tick:state.tick-shot.age};
+        const eta=(Math.abs(dummy.x-shot.x)-30)/Math.max(1,Math.abs(shot.vx??shot.spec.speed));
+        if(eta>=8&&jumpable(shot.spec)&&roll(sent,side,91)<skill.adapt*(.15+.5*habit(mind,'shot')))return leap();
+        if(roll(sent,side,93)<skill.guard)return {...away,down:!['high','overhead'].includes(shot.move?.level)};
+    }
     const protectedTarget=opponent.throwMotion||['knockdown','rise','recovery-roll'].includes(opponent.state);
+    if(mind&&skill.mix&&protectedTarget&&!opponent.throwMotion&&onGround(dummy)){
+        // They are down: pick a spot and an idea for when they get up.
+        mind.oki??={kind:pickWeighted(wakeWeights(persona,mind,skill,{overhead:!!overheadInput(Infinity)}),roll(state,side,87))};
+        mind.oki.until=state.tick+18;
+        const spot={press:62,throw:56,overhead:66,guard:96,space:190}[mind.oki.kind];
+        return distance>spot+8?toward:distance<spot-14?away:{};
+    }
     if(careful&&protectedTarget)return {};
     // Astrid in flight: rain Wing Shots from range, Wingspear up close.
     if(astrid&&dummy.flightUntil>state.tick&&!dummy.stun){
@@ -286,14 +339,25 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if(distance<100&&dummy.y<-70)return press('hp',toward);
         return {...(shooting||distance<100?away:toward),...rise};
     }
+    if(!onGround(dummy)&&dummy.cpuHop&&state.tick-dummy.cpuHop<30){
+        // A short hop: let go of jump at once, then swing on the way over.
+        if(state.tick-dummy.cpuHop===1)return {...toward,release:['jump']};
+        if(dummy.vy>-3&&distance<112&&onGround(opponent))return press(distance<70?'lk':'hk',toward);
+        return toward;
+    }
+    // On the way over a projectile: arrive first, swing after.
+    if(!onGround(dummy)&&dummy.cpuOver&&state.tick-dummy.cpuOver<50&&distance>112)return toward;
     if(!onGround(dummy)){
         // Choose a falling attack while there is still time for startup. Roll
         // once per jump rather than requiring a particular global clock phase.
         const liningUp=dummy.cpuPlan?.kind==='air-shot';
-        if(situational&&dummy.vy>0&&dummy.y<-44&&onGround(opponent)&&!opponent.stun&&
+        // Dives that keep getting swatted are used less.
+        const dives=!mind||roll(mine,side,103)<worthOf(mind,'air','dive',skill);
+        const dived=input=>{if(mind&&input)tryIdea(mind,'air','dive',dummy,opponent);return input;};
+        if(dives&&situational&&dummy.vy>0&&dummy.y<-44&&onGround(opponent)&&!opponent.stun&&
             (liningUp||roll({tick:state.tick-dummy.age},side,63)<(level==='easy'?.32:skill.punish>=.9?.86:.7))){
             const air=techniqueInput(dummy,opponent,state,distance,toward,away,'air',side);
-            if(air)return air;
+            if(air)return dived(air);
         }
         if(liningUp&&dummy.vy<=0)return distance<190?away:{};
         // Keep room for the forward travel of a plunge. Airborne fighters
@@ -306,12 +370,13 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         }
         // Astrid closes the gap from a normal jump with Starfall Dive; up close she
         // uses air normals instead.
-        if(astrid&&dummy.spec.moves['starfall-dive']&&onGround(opponent)&&distance>=52&&distance<150&&dummy.y<-50&&dummy.vy>0&&
-            (dummy.moveReady?.['starfall-dive']??0)<=state.tick&&phase%2===0)return press('special',{down:true});
+        if(dives&&astrid&&dummy.spec.moves['starfall-dive']&&onGround(opponent)&&distance>=52&&distance<150&&dummy.y<-50&&dummy.vy>0&&
+            (dummy.moveReady?.['starfall-dive']??0)<=state.tick&&phase%2===0)return dived(press('special',{down:true}));
         if(vera&&onGround(opponent)&&distance<100&&dummy.y<-40&&dummy.vy>1&&phase%2===0)return press('hk',{...toward,down:true});
         if(vera&&onGround(opponent)&&distance<92&&dummy.y<-5&&dummy.y>-92)return press('lk');
         if(!onGround(opponent)&&distance<112&&Math.abs(dummy.y-opponent.y)<58)return press('lp',toward);
         if((guy||pulse)&&distance<95&&dummy.y<-32&&dummy.vy>2)return press('hk',{...toward,down:true});
+        if(mind&&skill.mix&&onGround(opponent)&&distance<92&&dummy.vy>1&&dummy.y<-24&&dummy.y>-80)return press('hk',toward);
         return toward;
     }
     // Intercept rising opponents before the claymore would pass under them.
@@ -321,7 +386,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     // Anti-airs against a jump-in: Guy's invincible Skyward Cut, Pulseforge's Pulse Blast,
     // Vera's Violet Crescent and Astrid's Seraph Pillar.
     const antiAir=guy?'rising-slash':pulse?'pulse-blast':dummy.spec.id==='vera-strike'?'violet-crescent':astrid?'seraph-pillar':null;
-    if(antiAir&&dummy.spec.moves[antiAir]&&!onGround(opponent)&&!opponent.stun&&!(opponent.flightUntil>state.tick)&&
+    if(!mind&&antiAir&&dummy.spec.moves[antiAir]&&!onGround(opponent)&&!opponent.stun&&!(opponent.flightUntil>state.tick)&&
         distance<112&&opponent.y<-35&&opponent.y>-170&&opponent.vy>0&&(skill.punish>=.4?phase%3===0:phase%5===0))
         return press('special',{...toward,down:true});
     // Use new tools in neutral only after the reaction delay. Never read the
@@ -330,6 +395,42 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         dummy.meter>=(dummy.spec.moves[id].cost??0);
     const red=dummy.spec.id==='overload';
     const routed=dummy.spec.abilityVersion&&situational&&level!=='easy';
+    if(mind&&!onGround(opponent)&&!opponent.stun&&!(opponent.flightUntil>state.tick)&&opponent.vy>0&&distance<128){
+        // One call per jump: swat it, or guard and hope. Jumping in over and
+        // over makes the answer all but certain.
+        const waiting=skill.antiAir+(1-skill.antiAir)*skill.adapt*habit(mind,'jump');
+        if(roll(seen,side,43)<waiting){
+            if(opponent.y<-30&&opponent.y>-150&&distance<106){
+                if(antiAir&&ready(antiAir))return press('special',{...toward,down:true});
+                if(lion&&ready('crown-break'))return press('mk',away);
+                if(red&&ready('flare-rise'))return press('special',{...toward,down:true});
+                if(synth&&ready('servo-riser')||ready('moon-rise'))return press('mp',away);
+                if(opponent.y>-96&&distance<88)return press('hp',{down:true});
+            }
+            return threat?blockThreat():{};
+        }
+        return roll(seen,side,45)<skill.guard?away:{};
+    }
+    // They swing whenever we are close: guard first and answer the recovery.
+    if(mind&&onGround(opponent)&&!opponent.stun&&distance<112){
+        const swings=skill.adapt*Math.max(habit(mind,'mid'),habit(mind,'low'),habit(mind,'mash'));
+        const window={tick:state.tick-state.tick%14},over=!threat||opponent.age>=threat.startup+threat.active;
+        const due=threat&&threat.startup+threat.active+threat.recovery-opponent.age<=5;
+        const counter=due&&roll(window,side,97)<swings*.45&&dummy.spec.commands?.find(cmd=>
+            !cmd.motion&&dummy.spec.moves[cmd.action]?.counter&&ready(cmd.action));
+        if(counter)return {press:[...counter.buttons],...away};
+        // Blocked it: the turn is ours for a moment, so take it.
+        if(threat&&over&&opponent.attackOutcome!=='hit'&&distance<=86&&roll(seen,side,99)<skill.punish)return press('lp');
+        if(!threat&&roll(window,side,95)<swings*.6)return {...away,down:guardsLow(mind,skill)};
+    }
+    // Go over a projectile they can be expected to throw.
+    if(mind&&threat?.projectile&&onGround(opponent)&&distance>145&&distance<420&&opponent.age>=skill.react[0]&&opponent.age<=threat.startup){
+        const eta=threat.startup-opponent.age+(distance-70)/Math.max(1,threat.projectile.speed??20);
+        if(eta>=8&&eta<=15&&jumpable(threat.projectile)&&roll(seen,side,49)<skill.adapt*(.2+.7*habit(mind,'shot')))return leap();
+    }
+    // Someone who always walks in to throw gets a low kick on the way.
+    if(mind&&opponent.state==='walk'&&!opponent.stun&&distance<80&&roll(seen,side,53)<skill.adapt*habit(mind,'throw'))
+        return press('lk',{down:true});
     if(routed&&!onGround(opponent)&&opponent.vy>0&&opponent.y<-32&&opponent.y>-145&&distance<98&&!opponent.stun){
         if(lion&&ready('crown-break'))return press('mk',away);
         if(red&&ready('flare-rise'))return press('special',{...toward,down:true});
@@ -345,20 +446,39 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
             if(counter)return counter;
         }
         if(routed&&remaining+threat.active<=0&&opponent.attackOutcome!=='hit'&&distance<=78&&
-            threat.recovery+remaining+threat.active>=dummy.spec.moves.lp.startup&&roll(state,side,56)<skill.punish)
+            threat.recovery+remaining+threat.active>=dummy.spec.moves.lp.startup&&roll(mind?seen:state,side,56)<skill.punish)
             return press('lp');
     }
     // Give visible attacks a short reaction window so pressure can still catch the bot.
     const threatRange=threat?.effect?.kind==='beam'?threat.box.x+threat.box.w:120;
     // One guard roll per opposing attack; Normal and Hard always try to guard.
     const guards=skill.guard>=1||roll({tick:state.tick-opponent.age},side,23)<skill.guard;
+    if(mind){
+        // A move they keep using is recognised sooner.
+        const known=threat?Math.round(2.4*skill.adapt*habit(mind,actKind(opponent))):0;
+        if(guards&&threat&&threat.level!=='throw'&&opponent.age>=Math.max(3,skill.react[roll(seen,side,29)<.5?0:1]-known)&&
+            distance<threatRange&&opponent.age<threat.startup+threat.active)return blockThreat();
+        // They are up: carry out the idea from the knockdown.
+        const oki=mind.oki;
+        if(oki){
+            const done=()=>{delete mind.oki;delete dummy.cpuPlan;dummy.cpuLastPress=state.tick;};
+            if(state.tick>oki.until||opponent.stun||!onGround(opponent)||oki.kind==='space')delete mind.oki;
+            else if(oki.kind==='guard')return {...away,down:guardsLow(mind,skill)};
+            else if(!threat&&distance<100){
+                done();
+                if(oki.kind==='throw')return distance<69?press('throw'):toward;
+                if(oki.kind==='overhead')return overheadInput()??press('mk');
+                return roll(state,side,89)<.55?press('lk',{down:true}):press('mk');
+            }
+        }
+    }else
     if(guards&&threat&&threat.level!=='throw'&&opponent.age>=(phase<48?skill.react[0]:skill.react[1])&&distance<threatRange&&
         opponent.age<threat.startup+threat.active){
         const overhead=['high','overhead'].includes(threat.level)||!onGround(opponent);
         return {...away,down:!overhead};
     }
     // In lively mode abilities come out only during plans that allow them.
-    const plan=lively&&onGround(opponent)?currentPlan(dummy,opponent,state,side,distance,skill):null;
+    const plan=lively&&onGround(opponent)?currentPlan(dummy,opponent,state,side,distance,skill,mind,persona):null;
     const abilities=!plan||plan.ability;
     // Make room for a diagonal shot when disengaging, or close the gap
     // against a distant opponent. Recheck range on descent.
@@ -450,13 +570,46 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if(distance>230&&phase>=20&&phase<34)return press('special');
     }
     if(lively){
-        const planned=livelyNeutral(dummy,opponent,state,side,distance,plan,{press,toward,away,threat},skill);
+        const planned=livelyNeutral(dummy,opponent,state,side,distance,plan,{press,toward,away,threat,seen:mind?seen:state},skill);
         if(planned)return planned;
         const pressed=closeRange();
         if(pressed.press)dummy.cpuLastPress=state.tick;
         return pressed;
     }
     return closeRange();
+    // The first ready overhead that can be done standing, if the fighter has one.
+    function overheadInput(reach=distance){
+        const found=dummy.spec.commands?.find(cmd=>{
+            const m=dummy.spec.moves[cmd.action];
+            return m&&!cmd.motion&&cmd.posture==='ground'&&m.level==='overhead'&&!m.projectile&&
+                (dummy.moveReady?.[cmd.action]??0)<=state.tick&&dummy.meter>=(m.cost??0)&&
+                !(m.alterOnly&&!(dummy.formUntil>state.tick))&&(reach===Infinity||reach<=m.box.x+m.box.w+20);
+        });
+        if(!found)return null;
+        const {direction,buttons}=found;
+        return {press:[...buttons],down:direction==='2'||direction==='3',
+            ...(direction==='4'?away:direction==='6'||direction==='3'?toward:{})};
+    }
+    function mixUp(){
+        if(opponent.stun>0)return press('lp');
+        const overhead=overheadInput(),weights=attackWeights(persona,mind,skill,{distance,overhead,hop:distance>40});
+        if(threat&&opponent.age<threat.startup+threat.active)weights.throw=0;
+        // Nothing is swung from too far away to land.
+        const reaches=id=>{const m=dummy.spec.moves[id];return !!m&&distance<=m.box.x+m.box.w+opponent.spec.push-4;};
+        for(const [idea,id] of [['jab','lp'],['low','crouch-lk'],['medium','mk'],['heavy','hk']])if(!reaches(id))weights[idea]=0;
+        if(!Object.values(weights).some(weight=>weight>0))return toward;
+        const idea=pickWeighted(weights,roll(state,side,61));
+        tryIdea(mind,'open',idea,dummy,opponent);
+        switch(idea){
+            case 'low':return press('lk',{down:true});
+            case 'medium':return press('mk');
+            case 'heavy':return press('hk');
+            case 'throw':return press('throw');
+            case 'overhead':return overhead;
+            case 'hop':dummy.cpuHop=state.tick;return press('jump',{...toward,up:true});
+            default:return press('lp');
+        }
+    }
     function closeRange(){
     if(distance>230&&(pulse||astrid&&(state.tick>>6)%2===0)&&!state.projectiles.some(p=>p.owner===side)&&phase<18)return press('special');
     if(distance>140)return dummy.mobilityAction?toward:press('dash',toward);
@@ -465,6 +618,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     if(!onGround(opponent)&&distance<85&&opponent.y<-12)return press('hp',{down:true});
     if(!onGround(opponent)||distance>100)return toward;
     if(opponent.stun>0&&['knockdown','rise','block','block-low'].includes(opponent.state))return {};
+    if(mind&&skill.mix)return mixUp();
     if(vera&&distance>=50&&distance<=85&&phase>=63)return press('jump',{up:true});
     if(distance<69&&phase<12&&(!careful||!threat||opponent.age>=threat.startup+threat.active))return press('throw');
     if(guy&&opponent.state==='crouch'&&phase>=76)return press('arcade-heavy');
@@ -552,22 +706,27 @@ function techniqueInput(actor,target,state,distance,toward,away,kind,side){
     return {press:[...buttons],down:direction==='2'||direction==='3',
         ...(direction==='4'?away:direction==='6'||direction==='3'?toward:{})};
 }
-function choosePlan(dummy,opponent,state,side,distance,skill=CPU_LEVELS.normal){
-    const temper=TEMPER[dummy.spec.id]??{aggro:.5,zone:.3};
+function choosePlan(dummy,opponent,state,side,distance,skill=CPU_LEVELS.normal,mind=null,persona=null){
+    const temper=persona??TEMPER[dummy.spec.id]??{aggro:.5,zone:.3};
     const health=dummy.life/dummy.spec.life,theirs=opponent.life/opponent.spec.life;
     // Press a lead and finish a weak opponent; turtle a little when losing badly.
     // An opponent who has neither attacked nor moved for three seconds is
     // turtling: walk in and press instead of zoning and waiting forever.
     const passive=state.tick-(dummy.cpuOppActiveAt??state.tick)>180;
-    const aggro=Math.min(.9,Math.max(.15,temper.aggro+(health-theirs)*.25+(theirs<.25?.2:0)-(health<.25?.12:0)+(passive?.3:0)));
+    const aggro=Math.min(.9,Math.max(.15,temper.aggro+(health-theirs)*.25+(theirs<.25?.2:0)-(health<.25?.12:0)+(passive?.3:0)+
+        // Last fifteen seconds: sit on a lead, or go and get it back.
+        // Pairs have twice the health to get through, so they keep the pace up.
+        (mind&&skill.mix&&state.assists?.16:0)+
+        (mind&&skill.mix&&!state.training&&state.roundTime<900?health>theirs&&!state.assists?-.2:.25:0)));
     const cornered=Math.min(dummy.x,state.stage.width-dummy.x)<120;
     const options=[];
-    const add=(kind,weight,min,max)=>{weight*=skill[kind]??1;if(passive&&(kind==='zone'||kind==='hold'))weight*=.3;if(weight>0)options.push({kind,weight,min,max});};
+    const add=(kind,weight,min,max)=>{weight*=skill[kind]??1;if(mind)weight*=planWeight(kind,persona,mind,skill,opponent);if(passive&&(kind==='zone'||kind==='hold'))weight*=.3;if(weight>0)options.push({kind,weight,min,max});};
     if(distance>230){
         add('approach',2,30,60);add('dash-in',aggro*1.2,1,1);
         add('hold',1.1*(1-aggro),18,36);add('zone',temper.zone*2.4,1,1);
     }else if(distance>120){
         add('approach',1.2,18,36);add('poke',1.3,1,1);add('jump-in',aggro*.8,1,1);
+        if(mind&&skill.mix)add('bait',(state.assists?.2:.45)*skill.mix,24,46);
         add('hold',1.4*(1.1-aggro),16,32);add('space',cornered?0:1.1*(1-aggro)+.2,18,34);add('zone',temper.zone*1.4,1,1);
     }else{
         add('pressure',aggro*1.5,16,34);add('poke',.7,1,1);add('hold',1.6*(1.15-aggro),16,30);
@@ -576,23 +735,24 @@ function choosePlan(dummy,opponent,state,side,distance,skill=CPU_LEVELS.normal){
     const total=options.reduce((sum,option)=>sum+option.weight,0);
     let pick=roll(state,side,3)*total;
     const option=options.find(item=>(pick-=item.weight)<0)??options.at(-1);
+    if(mind)tryIdea(mind,'plan',option.kind,dummy,opponent);
     return {kind:option.kind,start:state.tick,until:state.tick+Math.round(option.min+(option.max-option.min)*roll(state,side,5)),
-        low:roll(state,side,11)<.55,ability:roll(state,side,19)<.2+temper.zone*.45,gap:6+Math.round(roll(state,side,13)*14),poke:Math.floor(roll(state,side,17)*3)};
+        low:mind?guardsLow(mind,skill):roll(state,side,11)<.55,ability:roll(state,side,19)<.2+temper.zone*.45,gap:6+Math.round(roll(state,side,13)*14),poke:Math.floor(roll(state,side,17)*3)};
 }
-function currentPlan(dummy,opponent,state,side,distance,skill){
+function currentPlan(dummy,opponent,state,side,distance,skill,mind,persona){
     const active=opponent.spec.moves[opponent.state]||['walk','back-walk','dash','backdash'].includes(opponent.state);
     if(active||dummy.cpuOppActiveAt===undefined)dummy.cpuOppActiveAt=state.tick;
     // A new plan when the old one runs out or the CPU just took damage.
     if(!dummy.cpuPlan||state.tick>=dummy.cpuPlan.until||dummy.cpuPlanLife!==dummy.life){
-        dummy.cpuPlan=choosePlan(dummy,opponent,state,side,distance,skill);
+        dummy.cpuPlan=choosePlan(dummy,opponent,state,side,distance,skill,mind,persona);
         dummy.cpuPlanLife=dummy.life;
     }
     return dummy.cpuPlan;
 }
-function livelyNeutral(dummy,opponent,state,side,distance,plan,{press,toward,away,threat},skill=CPU_LEVELS.normal){
+function livelyNeutral(dummy,opponent,state,side,distance,plan,{press,toward,away,threat,seen},skill=CPU_LEVELS.normal){
     // Punish an attack that whiffed or was guarded while it recovers.
     if(threat&&onGround(opponent)&&distance<100&&opponent.attackOutcome!=='hit'&&
-        opponent.age>=threat.startup+threat.active&&roll(state,side,7)<skill.punish)return press(distance<82?'lp':'lk');
+        opponent.age>=threat.startup+threat.active&&roll(seen,side,7)<skill.punish)return press(distance<82?'lp':'lk');
     if(!plan)return null;
     const end=()=>{plan.until=state.tick;};
     const ownShot=state.projectiles.some(projectile=>projectile.owner===side);
@@ -604,6 +764,9 @@ function livelyNeutral(dummy,opponent,state,side,distance,plan,{press,toward,awa
         case 'hold':
             // Guard stance: crouch-guard or stand ready; visible attacks are blocked above.
             return distance<170?(plan.low?{...away,down:true}:{}):{};
+        case 'bait':
+            // Step in and out of their reach and wait for the swing that misses.
+            return (state.tick-plan.start)%26<13&&distance>108?toward:away;
         case 'space':
             if(distance>280||Math.min(dummy.x,state.stage.width-dummy.x)<90)end();
             return away;

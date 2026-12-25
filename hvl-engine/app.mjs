@@ -26,6 +26,7 @@ import {createTouchControls,isTouchScreen} from './touch.mjs';
 import {createLockstep,fightFingerprint} from './core/lockstep.mjs';
 import {replayRecord,replayFileName,packReplay,unpackReplay,REPLAY_EXTENSION} from './replay-file.mjs';
 import {createMatchStats} from './core/match-stats.mjs';
+import {cpuNote} from './core/cpu-mind.mjs';
 import {withMediumNormals} from './core/medium-normals.mjs';
 import {withPulseTuning} from './pulse-tuning.mjs';
 import {watchVersion} from './game-version.mjs';
@@ -1051,6 +1052,8 @@ function finishMatch(){
     stopSharing();
     if(netplay)recordOnline(netplay.party?matchSettings.teams[netplay.side][partySlots()[0][1]]:matchSettings.ids[netplay.side],winner===null?'draw':winner===netplay.side?'win':'loss');
     else if(!spectate&&winner===0&&!playerOptions.unlocked&&!$('bot1').checked)setPlayerOption('unlocked',true);
+    // What the CPU read about the player on the left, if that was a person.
+    const note=isBotSide(1)&&!isBotSide(0)?cpuNote(match.state.minds?.[1]):null;
     if(playerOptions.voices)say(winner===null?'Draw':'Knockout!',project.audio?.master??1);
     stopRecording('Match over.');
     $('game').hidden=true;
@@ -1066,7 +1069,7 @@ function finishMatch(){
         if(outcome==='next'){showArcadeCard();return;}
         if(outcome==='champion'){screens.champion({player:arcade.player,continues:arcade.continues},()=>screens.card('Epilogue',stories[arcade.player]?.[1]??'Tower cleared.',showMenu));return;}
         const rival=arcade.current();
-        screens.continue({player:arcade.player,rival:rival.id,stage:rival.stage,total:arcade.ladder.length},pick=>{
+        screens.continue({player:arcade.player,rival:rival.id,stage:rival.stage,total:arcade.ladder.length,note},pick=>{
             if(pick==='continue'){arcade.retry();showArcadeCard();}else showMenu();
         });
         return;
@@ -1076,7 +1079,7 @@ function finishMatch(){
     const arena=$('arena'),backdrop=document.createElement('canvas');
     backdrop.width=arena.width;backdrop.height=arena.height;backdrop.getContext('2d').drawImage(arena,0,0);
     const side=winner===null?0:winner;
-    const result={winners,draw:winner===null,winnerSide:side,score:[...flow.wins],rounds:flow.results.map(entry=>({...entry})),stats:matchStats,backdrop,
+    const result={winners,draw:winner===null,winnerSide:side,score:[...flow.wins],rounds:flow.results.map(entry=>({...entry})),stats:matchStats,backdrop,note,
         names:[0,1].map(i=>matchSettings.teams?.[i]??[matchSettings.ids[i]]),mirror:matchSettings.ids[0]===matchSettings.ids[1],
         replay:!spectate&&matchTapes.some(tape=>tape?.length),online:!!netplay,ranked:!!netplay?.link.ranked,spectator:!!spectate};
     const league=netplay?.link.result;
@@ -1121,9 +1124,11 @@ function watchReplay(tapes,project,settings,onDone){
 }
 // Save Replay: the match's inputs as a small file a friend can watch too
 // (replay-file.mjs). Watch a Replay in The Lab opens one.
+// The fight data plus the CPU's rules of thought: a replay runs both again.
+const replayPrint=()=>fightFingerprint(project)+'-mind';
 async function saveReplay(tapes,settings){
     try{
-        const blob=await packReplay(replayRecord({tapes,settings,print:fightFingerprint(project)}));
+        const blob=await packReplay(replayRecord({tapes,settings,print:replayPrint()}));
         downloadSessionFile(blob,replayFileName(settings));
         screens.note('Replay saved to your downloads.');
     }catch(error){screens.note('Could not save the replay: '+error.message);}
@@ -1143,7 +1148,7 @@ async function playReplayFile(file){
     // The fight view's overlays follow the mode: training panels only for a training replay.
     $('mode').value=lab?'practice':record.settings.training?.enabled?'training':record.settings.teamPlay?'team':'versus';$('game').dataset.mode=$('mode').value;
     $('intro').hidden=true;screens.hide();
-    replayBadge.textContent=record.print===fightFingerprint(project)?'REPLAY · ESC TO SKIP':'REPLAY FROM ANOTHER VERSION · MAY PLAY DIFFERENTLY · ESC TO SKIP';
+    replayBadge.textContent=record.print===replayPrint()?'REPLAY · ESC TO SKIP':'REPLAY FROM ANOTHER VERSION · MAY PLAY DIFFERENTLY · ESC TO SKIP';
     watchReplay(record.tapes,tapeProject,record.settings,()=>{replayBadge.textContent='REPLAY · ESC TO SKIP';showMenu();});
 }
 function stopWatchingQuietly(){if(watching){watching=null;replayBadge.hidden=true;leaveReplay();}}

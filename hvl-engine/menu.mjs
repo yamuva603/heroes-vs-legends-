@@ -1,6 +1,7 @@
 // Arcade front end: title menu -> hexagon character select -> stage select.
 // DOM-only wiring kept apart from app.mjs; it hands the finished choice back
 // through onStart and never touches the match itself.
+import {personaOf} from './core/cpu-mind.mjs';
 import {PAINTING,createPlainsWind} from './plains-wind.mjs';
 import {paintedThumbnail} from './core/stage-painters.mjs';
 import {drawWings} from './core/feather-wings.mjs';
@@ -374,7 +375,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         {key:'alt',label:'P1 colors',hint:'Win a local match to unlock',values:[false,true],show:v=>options?.get('unlocked')?(v?'Alternate':'Original'):'Locked'},
         {key:'master',label:'Master volume',hint:'Everything you hear',values:VOLUMES,show:percent},
         {key:'effects',label:'Effects volume',hint:'Hits, menus and the crowd',values:VOLUMES,show:percent},
-        {key:'cpuLevel',label:'CPU difficulty',hint:'How hard the CPU fights',values:['easy','normal','hard','expert','nightmare'],show:value=>value[0].toUpperCase()+value.slice(1)},
+        {key:'cpuLevel',label:'CPU difficulty',hint:'How well the CPU reads you and punishes mistakes',values:['easy','normal','hard','expert','nightmare'],show:value=>value[0].toUpperCase()+value.slice(1)},
         {key:'seconds',label:'Round time',hint:'Starting time on the stage screen',values:TIME_OPTIONS,show:timeLabel},
         {key:'fullscreen',label:'Fullscreen',hint:'Fill the whole screen',values:[false,true],show:value=>value?'On':'Off'},
         {key:'back',label:'Back',hint:'Return to the title'},
@@ -662,7 +663,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
                 card.style.setProperty('--tint',spec(id)?.color??'#66e8e3');
                 const img=el('img');setPortrait(img,id);img.alt='';card.append(img);team.append(card);
             });
-            team.append(el('b','menu-splash-name',picks[side].map(id=>spec(id)?.name??id).join(' + ')),el('small','',sideLabel(side)));
+            team.append(el('b','menu-splash-name',picks[side].map(id=>spec(id)?.name??id).join(' + ')),el('small','',sideLabel(side)+(side===1&&choice.cpu&&!net&&picks[1].length===1?' · '+personaOf(picks[1][0]).title.toUpperCase():'')));
             return team;
         });
         splash.replaceChildren(sidesView[0],el('span','menu-splash-vs','VS'),sidesView[1],el('p','menu-splash-stage',stageName),el('div','menu-splash-flash'),loadBar());

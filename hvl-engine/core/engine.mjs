@@ -413,6 +413,8 @@ export function createMatch(config,options={}) {
     if(specs.some(x=>!x))throw Error('Unknown fighter');
     const s={tick:0,roundTime:(options.seconds??rules.seconds??99)*HZ,phase:'fight',winner:null,freeze:0,
         fighters:specs.map((c,i)=>createActor(c,stage.spawn[i],i===0?1:-1)), projectiles:[], events:[],stage};
+    // What the CPU learned about its opponent in earlier rounds.
+    if(options.minds)s.minds=structuredClone(options.minds);
     s.teams=teams.map(rosterIds=>({rosterIds:[...rosterIds],activeIndex:0,tagCooldown:0,assistCooldown:0}));
     const training=options.training??{};
     if(training.enabled&&['stand-guard','crouch-guard'].includes(training.dummy)){

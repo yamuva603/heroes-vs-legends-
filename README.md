@@ -67,6 +67,10 @@ The dark red part of a life bar heals while that fighter rests on the bench.
 
 Guy uses **O** for his overhead. Every fighter has medium attacks; until they get their own drawings, they reuse the heavy attack's drawings on faster timing. Specials also have fighter-specific motion inputs.
 
+## The CPU
+
+The CPU remembers what you did on screen during a match, such as jump-ins, projectiles, throws, blocking and how you get up, and plays around it. The results screen names the habit it noticed most. Higher levels read you better and make fewer mistakes; Easy doesn't adapt. Each fighter also has its own style, shown on the VS screen: Guy is a Trickster, Pulseforge a Gunner, Vera a Rushdown, Astrid a Skirmisher, Ronin-7 a Duelist, B a Stalker, Overload a Berserker and Lion Blade a Vanguard.
+
 ## Fight a friend online
 
 Both players open the [browser version](https://yamuva603.github.io/heroes-vs-legends-/) and choose **Online** on the title. Pick **1 v 1** or **2 v 2** (two fighters each, with tags and assists) with the button above **Host a match**; the host can also switch it on the character select. A third setting, **2 v 2 · 4 players**, opens a room for four with a person for each fighter (see below). One picks **Host a match** and sends either the invite link (it opens the game and joins) or the five-letter room code, like `K7Q2M`; the other clicks the link or picks **Join a match** and types the code. Character select opens on both screens. After a fight, **Rematch** goes again as soon as both pick it. A ping badge in the corner shows the connection, and if it drops, both games reconnect to the same room by themselves. Up to four more friends can pick **Watch a match** with the same code to follow every fight live. The room code only helps the two browsers find each other, through free public message brokers; the fight itself runs directly between the two computers, with no game server.

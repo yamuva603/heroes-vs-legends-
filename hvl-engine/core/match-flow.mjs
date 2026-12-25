@@ -3,6 +3,7 @@
 // createMatch with the same settings, so the engine keeps its single-round
 // semantics ('fight' -> 'finish') and existing tests are untouched.
 import {createMatch,HZ} from './engine.mjs';
+import {carryMinds} from './cpu-mind.mjs';
 
 export const ROUND_CALL_TICKS=Math.round(HZ*.9);     // the part of the intro that reads "ROUND n"
 export const COUNT_BEAT_TICKS=Math.round(HZ*.6);     // each of 3, 2, 1
@@ -14,6 +15,11 @@ export const ROUND_OUTRO_TICKS=Math.round(HZ*2.2);   // K.O. / TIME banner held 
 export const OUTRO_SKIP_AFTER=Math.round(HZ*.75);
 const OUTRO_SKIP_LEFT=Math.round(HZ*.15);
 
+// The next round's settings: the same, plus what a CPU has learned so far.
+const nextSettings=(settings,match)=>{
+    const minds=carryMinds(match.state.minds);
+    return minds?{...settings,minds}:settings;
+};
 // Training (and the combat lab) stay one endless round.
 export const usesRounds=settings=>!settings?.training?.enabled;
 
@@ -80,7 +86,7 @@ export function createMatchFlow(project,settings,options={}){
             return;
         }
         flow.round++;
-        flow.match=make(project,settings);
+        flow.match=make(project,nextSettings(settings,flow.match));
         flow.phase=introTicks>0?'intro':'fight';flow.timer=introTicks;
     }
     return flow;
@@ -165,7 +171,7 @@ export function createMatchReplay(tapes,project,settings,{hold=HZ,make=createMat
             replay.match.state.events=[];
             if(wait-->0)return;
             round++;index=0;
-            if(!replay.done)replay.match=make(project,settings);
+            if(!replay.done)replay.match=make(project,nextSettings(settings,replay.match));
         }};
     return replay;
 }

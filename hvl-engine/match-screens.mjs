@@ -4,6 +4,7 @@
 
 import {mirrorTexture} from './core/mirror-palette.mjs';
 import {drawWings} from './core/feather-wings.mjs';
+import {personaOf} from './core/cpu-mind.mjs';
 
 export function createMatchScreens({root,project,asset=url=>url}){
     const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
@@ -96,6 +97,8 @@ export function createMatchScreens({root,project,asset=url=>url}){
         options[index].button.focus({preventScroll:true});
     },true);
 
+    // The habit of yours the CPU was playing around.
+    const cpuTip=note=>{const tip=el('p','result-tip');tip.append(el('b','','THE CPU NOTICED'),' '+note);return tip;};
     const levelName=level=>({easy:'Easy',normal:'Normal',hard:'Hard'})[level]??level;
     return {
         hide,
@@ -121,13 +124,13 @@ export function createMatchScreens({root,project,asset=url=>url}){
                 const box=el('div','result-fighter '+className);
                 box.append(portrait(id),el('b','',name(id)),el('small','',label));return box;
             };
-            row.append(side(player,'P1','result-p1'),el('span','result-vs','VS'),side(rival,'CPU · '+levelName(cpuLevel),'result-p2'));
+            row.append(side(player,'P1','result-p1'),el('span','result-vs','VS'),side(rival,'CPU · '+levelName(cpuLevel)+' · '+personaOf(rival).title,'result-p2'));
             screen.append(row,el('p','menu-help','Enter or U to fight'));
             open(screen,{pick:()=>go(),auto:2600});
         },
         // Match over: the winner's full-body pose over a still of the fight,
         // the round score, a win line and each side's numbers.
-        victory({winners,draw=false,winnerSide=0,score=null,rounds=null,stats=null,backdrop=null,names=null,mirror=false,replay=false,online=false,spectator=false,ranked=false},pick){
+        victory({winners,draw=false,winnerSide=0,score=null,rounds=null,stats=null,backdrop=null,note=null,names=null,mirror=false,replay=false,online=false,spectator=false,ranked=false},pick){
             const screen=el('div','menu-screen result-screen result-victory');
             if(backdrop){const bg=el('div','result-bg');bg.append(backdrop);screen.append(bg);}
             const stageRow=el('div','result-layout');
@@ -170,6 +173,7 @@ export function createMatchScreens({root,project,asset=url=>url}){
                 line('PERFECT ROUNDS',stats.perfects);
                 panel.append(table);
             }
+            if(note)panel.append(cpuTip(note));
             stageRow.append(poses,panel);screen.append(stageRow);
             const replayChoice=replay?[{id:'replay',label:'Watch Replay'},{id:'save',label:'Save Replay'}]:[];
             if(ranked){
@@ -187,13 +191,14 @@ export function createMatchScreens({root,project,asset=url=>url}){
             line.textContent=text;
         },
         // Arcade loss: retry the same opponent or give up.
-        continue({player,rival,stage,total},pick){
+        continue({player,rival,stage,total,note=null},pick){
             const screen=el('div','menu-screen result-screen result-continue');
             screen.append(el('span','menu-mode','BATTLE TOWER · FLOOR '+stage+'/'+total),el('h2','result-title','CONTINUE?'));
             const row=el('div','result-row');
             const lost=portrait(player,'result-large result-defeated');
             row.append(lost,el('span','result-vs','VS'),portrait(rival));
             screen.append(row,el('p','menu-help','Defeated by '+name(rival)));
+            if(note)screen.append(cpuTip(note));
             open(screen,{pick,choices:[{id:'continue',label:'Continue'},{id:'quit',label:'Quit'}]});
         },
         // Arcade cleared.

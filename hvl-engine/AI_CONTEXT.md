@@ -21,7 +21,7 @@ repository. `AGENTS.md` remains the binding repository instruction file.
 | Rendering and camera | `core/render.mjs`, `style.css` |
 | Input and commands | `core/commands.mjs`, `core/content-tools.mjs` |
 | Team, tag and assist behavior | `core/team-ai.mjs`, `core/engine.mjs`, `app.mjs` |
-| CPU behavior | `core/smart-spar.mjs` |
+| CPU behavior | `core/smart-spar.mjs` (what it presses), `core/cpu-mind.mjs` (habits it has seen, personalities, difficulty) |
 | Training and diagnostics | `core/training-rig.mjs`, `core/diagnostics.mjs` |
 | Fighter and stage data | `project.json`, `templates/` |
 | Browser shell and setup UI | `index.html`, `app.mjs`, `style.css` |
