@@ -6,7 +6,7 @@ import {validateAssets} from './assets.mjs';
 import {movementOptions,impact,rebound} from './impact.mjs';
 import {COMBO_TAG_COOLDOWN,RED_HEAL,SNAP_COST,SNAP_LOCK,SUPER_GLIDE,TAG_COST,TEAM_SUPER_COOLDOWN,aimOf,assistCalled,assistFor,assistSpot,bruise,carryCombo,
     connectedTag,holdForSuper,inSuper,moveAssist,noteCalls,teamSuperOf,teamSuperOn} from './team-combat.mjs';
-import {HOP,comboBreaker,fluidOptions,leapOf,noteWishes,specialJump,spendSpecialJump} from './arcade-rules.mjs';
+import {FALL,GRIP,HOP,SHOVE,comboBreaker,fluidOptions,leapOf,noteWishes,specialJump,spendSpecialJump} from './arcade-rules.mjs';
 import {buildAlterSpec,updateAlterForm} from './alter-form.mjs';
 import {withMediumNormals} from './medium-normals.mjs';
 import {alignStrikes} from './strike-boxes.mjs';
@@ -885,7 +885,10 @@ export function createMatch(config,options={}) {
             if(a.reaction&&a.stun>0&&a.vy>2&&a.spec.reactionCels?.fall&&a.reaction.clip!==a.spec.reactionCels.fall)
                 playReaction(a,'fall');
             const flying=a.flightUntil>s.tick&&!a.stun;
-            const gravity=flying?0:(moveMotionActive?moveMotion.gravity:movement?.gravity)??1;
+            const authored=moveMotionActive?moveMotion.gravity:movement?.gravity;
+            // Authored paths and blade chases keep their exact arcs.
+            const drop=rules.arcadeImpact&&a.vy>0&&authored===undefined&&!(special?.projectile?.pursuit&&!a.stun)?FALL:1;
+            const gravity=flying?0:(authored??1)*drop;
             a.y+=a.vy;
             if(flying){
                 const bounded=clamp(a.y,-175,-14);
@@ -909,7 +912,7 @@ export function createMatch(config,options={}) {
             }
         }
         if(rules.arcadeImpact&&onGround(a)&&a.bounce==='wall')rebound(a,stage,emit,index);
-        if(onGround(a))a.vx=approach(a.vx,0,locked?.38:.08);
+        if(onGround(a))a.vx=approach(a.vx,0,rules.arcadeImpact&&a.stun>0&&/^(hit|block|knockdown)/.test(a.state)?GRIP:locked?.38:.08);
     }
     // Guts: below rules.guts.below of their life a fighter takes less damage,
     // easing linearly down to rules.guts.floor at zero, so a losing fighter
@@ -1026,7 +1029,8 @@ export function createMatch(config,options={}) {
             a.x=clamp(b.x+a.facing*gap,a.spec.push,stage.width-a.spec.push);
             b.facing=a.facing;
         }
-        b.vx=a.facing*(m.throwSide==='back'?-1:1)*(guard?(m.push??4)*.45:(m.push??4));
+        b.vx=a.facing*(m.throwSide==='back'?-1:1)*(guard?(m.push??4)*.45:(m.push??4))*
+            (rules.arcadeImpact&&onGround(b)&&!launch&&!m.throwArc?SHOVE:1);
         a.meter=clamp(a.meter+(guard?(m.blockMeterGain??5):(m.meterGain??12)),0,a.spec.meter);
         b.meter=clamp(b.meter+6,0,b.spec.meter);
         if(rules.arcadeImpact)impact(a,b,m,guard,s.tick,emit,target,finish);

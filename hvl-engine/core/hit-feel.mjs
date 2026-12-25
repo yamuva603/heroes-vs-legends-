@@ -81,13 +81,13 @@ export const SWING_WIDTH={light:5,medium:10,heavy:16};
 // How a round ends, from the blow that ended it. vx and vy throw the loser
 // (pixels a tick), slow is seconds of slow motion, push the camera push-in.
 const FINISH={
-    super: {vx:5,  vy:-10,  gravity:.46,bounce:.42,slow:.95,push:.42,hold:.2, spin:.9},
-    launch:{vx:2.4,vy:-14,  gravity:.56,bounce:.25,slow:.9,push:.32,hold:.12,spin:.35},
-    slam:  {vx:2,  vy:7,    gravity:.6, bounce:.6, slow:.7,push:.34,hold:.12,spin:0},
-    low:   {vx:1.8,vy:-5.4, gravity:.5, bounce:0,  slow:.8,push:.28,hold:.08,spin:-.7},
-    heavy: {vx:5.4,vy:-8,   gravity:.52,bounce:.3, slow:.9,push:.34,hold:.12,spin:.3},
-    medium:{vx:4.2,vy:-7,   gravity:.55,bounce:0,  slow:.9,push:.3, hold:.08,spin:0},
-    light: {vx:1.8,vy:-4.2, gravity:.5, bounce:0,  slow:.9,push:.28,hold:.06,spin:0},
+    super: {vx:5,  vy:-10,  gravity:.58,bounce:.42,slow:.95,push:.42,hold:.2, spin:.9},
+    launch:{vx:2.4,vy:-14,  gravity:.7,bounce:.25,slow:.9,push:.32,hold:.12,spin:.35},
+    slam:  {vx:2,  vy:7,    gravity:.75, bounce:.6, slow:.7,push:.34,hold:.12,spin:0},
+    low:   {vx:1.8,vy:-5.4, gravity:.62, bounce:0,  slow:.8,push:.28,hold:.08,spin:-.7},
+    heavy: {vx:5.4,vy:-8,   gravity:.65,bounce:.3, slow:.9,push:.34,hold:.12,spin:.3},
+    medium:{vx:4.2,vy:-7,   gravity:.68,bounce:0,  slow:.9,push:.3, hold:.08,spin:0},
+    light: {vx:1.8,vy:-4.2, gravity:.62, bounce:0,  slow:.9,push:.28,hold:.06,spin:0},
 };
 export function finishOf(hit){
     const kind=!hit?'medium':hit.strength==='super'?'super':

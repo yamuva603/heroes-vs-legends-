@@ -712,7 +712,7 @@ export function renderGame(canvas, cache){
             for(const p of particles)p.life--;
             particles=particles.filter(p=>p.life>0);shock=Math.max(0,shock-.6);tick=state.tick;
             if(particles.length>150)particles=particles.slice(-150);
-            fx.update(state,events);
+            shock=Math.max(shock,(fx.update(state,events)??0)*(cam.shake??1));
         }
         else if(state.phase==='finish'&&fighters!==state.fighters){
             for(const p of particles)p.life-=frames*.6;

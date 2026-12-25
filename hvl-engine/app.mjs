@@ -404,7 +404,10 @@ function clearCrowd(){
 }
 // A hit's thump and crack: a light one is a short tap, a heavy one lower,
 // longer and with more noise in it.
-const HIT_SOUND={light:[150,80,.07,.02,.012,3200],medium:[115,52,.11,.03,.03,2100],heavy:[82,34,.19,.045,.055,1300],super:[66,26,.32,.055,.07,950]};
+const HIT_SOUND={light:[150,80,.07,.02,.012,3200],medium:[115,52,.11,.03,.03,2100],heavy:[82,34,.19,.045,.055,1300],super:[66,26,.32,.055,.07,950],
+    // Bodies meeting the floor: a slam, and feet coming down from a jump.
+    slam:[70,28,.26,.055,.06,620],step:[92,46,.08,.022,.022,520]};
+let wasAirborne=[false,false];
 let hitNoise=null;
 function hitSound(strength,volume){
     if(volume<=0)return;
@@ -442,6 +445,12 @@ function sound(events){
             if(crowdVoice)lastCrowdTick=stageState.tick;
         }
     }
+    stageState.fighters.forEach((fighter,side)=>{
+        const airborne=fighter.y<0;
+        if(wasAirborne[side]&&!airborne&&fighter.state!=='knockdown'&&latestAudio?.state==='running')
+            hitSound('step',(audio.master??1)*(audio.effects??1));
+        wasAirborne[side]=airborne;
+    });
     for(const e of events){
         const cue=Object.hasOwn(audio.events??{},e.kind)?audio.events[e.kind]:null;
         const source=cue?.src?assetSource(cue.src):null;
@@ -451,6 +460,7 @@ function sound(events){
         }
         if(!latestAudio||latestAudio.state!=='running')continue;
         if(e.kind==='hit'&&e.strength){hitSound(e.strength,(audio.master??1)*(audio.effects??1));continue;}
+        if(['ground-impact','bounce','wall'].includes(e.kind)){hitSound('slam',(audio.master??1)*(audio.effects??1));continue;}
         const ctx=latestAudio,o=ctx.createOscillator(),g=ctx.createGain(),now=ctx.currentTime;
         o.type=e.kind==='block'?'triangle':'square';
         o.frequency.setValueAtTime(e.kind==='launch'?360:e.kind==='block'?220:95,now);

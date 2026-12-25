@@ -4,6 +4,10 @@
 import {beginMovement,onGround} from './movement.mjs';
 
 export const RUSH_COST=25,BREAKER_COST=50,GUARD_LIMIT=420,PERFECT_WINDOW=4,HOP=.62;
+// Weight: bodies drop faster than they rise, so jumps keep their height but
+// lose the float. A shove starts harder and grips the floor sooner, covering
+// about the same ground (distance goes with SHOVE squared over GRIP).
+export const FALL=1.6,SHOVE=1.2,GRIP=.55;
 const HOP_WINDOW=4,WISH=8,NORMAL=/^(crouch-|air-)?[lmh][pk]$/;
 const GUARDS=['block','block-low','block-air'];
 const LEAP={guy:1.45,'vera-strike':1.45,'synth-dual-saber':1.45,'lion-blade':1.2,'pulseforge-reactor':1.2};

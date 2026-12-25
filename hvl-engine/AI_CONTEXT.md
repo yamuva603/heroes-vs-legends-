@@ -22,6 +22,7 @@ repository. `AGENTS.md` remains the binding repository instruction file.
 | Input and commands | `core/commands.mjs`, `core/content-tools.mjs` |
 | Team, tag and assist behavior | `core/team-ai.mjs`, `core/engine.mjs`, `app.mjs` |
 | Hit feel | `core/hit-feel.mjs` (light/medium/heavy/super weight, body reactions, attack sweeps, round finishes), drawn by `core/fx.mjs` |
+| Weight | `FALL`, `SHOVE` and `GRIP` in `core/arcade-rules.mjs` (falls faster than rises, knockback that snaps and stops), landing squash, dust and floor shake in `core/fx.mjs`. Changing them needs a new `rollback-N` in `core/lockstep.mjs` |
 | Where normals strike | `core/strike-boxes.mjs` (boxes measured from the drawings; a row stops applying when that move's art or box in `project.json` changes) |
 | CPU behavior | `core/smart-spar.mjs` (what it presses), `core/cpu-mind.mjs` (habits it has seen, personalities, difficulty) |
 | Training and diagnostics | `core/training-rig.mjs`, `core/diagnostics.mjs` |

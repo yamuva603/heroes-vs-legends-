@@ -23,6 +23,8 @@
 
 import {UI,hudText} from './hud-style.mjs';
 import {SPRAY,SWING_WIDTH,WEIGHT,finishOf,finishPath,recoilOf,strengthOf,swingOf,zoneOf} from './hit-feel.mjs';
+// Fighters whose landings shake the floor.
+const HEAVY=new Set(['lion-blade','pulseforge-reactor']);
 
 const hash=n=>{n=Math.imul(n^61^(n>>>16),9);n^=n>>>4;n=Math.imul(n,0x27d4eb2d);return ((n^(n>>>15))>>>0)/4294967296;};
 const make=(w,h)=>{
@@ -141,12 +143,19 @@ export function createFx(){
         lastTick=state.tick;
         note(state,events);
         const before=[previous[0],previous[1]];
+        let thump=0;
         if(state.phase==='finish'){supers[0]=supers[1]=null;}
         state.fighters.forEach((a,side)=>{
             const prev=previous[side];
             history[side].push({tick:state.tick,x:a.x,y:a.y,state:a.reaction?.clip??a.state,age:a.reaction?.age??a.age,facing:a.facing});
             while(history[side].length>1&&state.tick-history[side][0].tick>14)history[side].shift();
-            if(prev.airborne&&a.y>=0&&!a.stun){landed.set(a,state.tick);puff(a.x,6,28,state.tick);}
+            // A longer drop lands harder; the armoured fighters rattle the floor.
+            if(prev.airborne&&a.y>=0&&(!a.stun||a.state==='land')){
+                const force=Math.min(1,Math.max(.45,(prev.vy??0)/16)),heavy=HEAVY.has(a.spec.id);
+                landed.set(a,{tick:state.tick,force:force*(heavy?1.25:1)});
+                puff(a.x,Math.round(6+6*force+(heavy?4:0)),30+22*force,state.tick);
+                thump=Math.max(thump,heavy?2.6*force:force>.8?1:0);
+            }
             const dashing=a.mobilityAction&&['dash','backdash'].includes(a.mobilityAction.key)&&a.y===0;
             if(dashing&&!prev.dashing)puff(a.x-a.facing*10,4,18,state.tick);
             if(state.phase!=='finish'&&isSuper(a)&&(prev.state!==a.state||!supers[side])&&a.age<=2){
@@ -160,9 +169,10 @@ export function createFx(){
                 if(a.combo!==combo.shown){combo.shown=a.combo;combo.pop=state.tick;}
                 combo.damage=a.comboDamage;combo.until=a.comboUntil+45;
             }
-            previous[side]={state:a.state,dashing,airborne:a.y<0,phase:attackPhase(a)};
+            previous[side]={state:a.state,dashing,airborne:a.y<0,vy:a.vy,phase:attackPhase(a)};
         });
         for(const e of events){
+            if(e.kind==='ground-impact'||e.kind==='bounce'){puff(e.x,14,64,state.tick);thump=Math.max(thump,5.5);}
             if(e.kind!=='hit')continue;
             const caught=before[e.target??0]?.phase;
             if(caught==='startup'||caught==='recovery')tags[1-(e.target??0)]={text:caught==='startup'?'COUNTER':'PUNISH',start:state.tick};
@@ -186,6 +196,7 @@ export function createFx(){
         sparks=sparks.filter(p=>p.age<p.life);
         if(dust.length>80)dust=dust.slice(-80);
         if(sparks.length>120)sparks=sparks.slice(-120);
+        return thump;
     }
 
     const lighting=stage=>({...DEFAULT_LIGHT,...(stage.ambience??{})});
@@ -287,8 +298,8 @@ export function createFx(){
     // slight breathing sway while standing still.
     function squash(a,view){
         let sx=1,sy=1;
-        const since=lastTick-(landed.get(a)??-99);
-        if(since>=0&&since<6&&a.y>=0){const k=(6-since)/6;sx=1+.09*k;sy=1-.1*k;}
+        const landing=landed.get(a),since=lastTick-(landing?.tick??-99);
+        if(since>=0&&since<8&&a.y>=0){const k=(8-since)/8*landing.force;sx=1+.12*k;sy=1-.16*k;}
         else if(a.y<0&&a.vy<0&&a.state==='jump'&&a.age<6){const k=(6-a.age)/6;sx=1-.06*k;sy=1+.08*k;}
         else if(a.state==='idle'&&a.y>=0&&!a.reaction){const breath=Math.sin(lastTick*.075+(a.facing>0?0:1.7));sx=1-.006*breath;sy=1+.012*breath;}
         if(sx===1&&sy===1)return view;

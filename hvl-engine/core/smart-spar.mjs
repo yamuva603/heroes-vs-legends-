@@ -2,6 +2,7 @@ import {onGround} from './movement.mjs';
 import {readyFinisher} from './fighter-traits.mjs';
 import {comboRecipes} from '../combo-recipes.mjs';
 import {THINK,attackWeights,guardsLow,habit,heightChance,moodOf,pickWeighted,planWeight,wakeWeights,watch,worthOf,actKind,tryIdea} from './cpu-mind.mjs';
+import {FALL} from './arcade-rules.mjs';
 
 // Route-following CPU combos. When a CPU's opening hit lands, it picks one of
 // the verified combo recipes that continues from that move and follows it
@@ -681,7 +682,7 @@ function techniqueInput(actor,target,state,distance,toward,away,kind,side){
                     // The engine moves before checking contact. Reject a dive
                     // that would clear the target or land during its startup.
                     if(ahead<vx*travel||
-                        actor.y+actor.vy*start+actor.spec.gravity*start*(start-1)/2+vy*travel>=0)continue;
+                        actor.y+actor.vy*start+actor.spec.gravity*(actor.vy>0?FALL:1)*start*(start-1)/2+vy*travel>=0)continue;
                 }
                 if(dive&&(low||distance<90))score+=3;
             }
