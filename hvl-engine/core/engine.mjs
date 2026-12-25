@@ -9,6 +9,8 @@ import {COMBO_TAG_COOLDOWN,RED_HEAL,SNAP_COST,SNAP_LOCK,SUPER_GLIDE,TAG_COST,TEA
 import {HOP,comboBreaker,fluidOptions,leapOf,noteWishes,specialJump,spendSpecialJump} from './arcade-rules.mjs';
 import {buildAlterSpec,updateAlterForm} from './alter-form.mjs';
 import {withMediumNormals} from './medium-normals.mjs';
+import {alignStrikes} from './strike-boxes.mjs';
+import {HIT_STOP,strengthOf} from './hit-feel.mjs';
 import {startTrait,flowCancel,stride,launchTrait,absorbBarge,traitContact,FINISHERS,readyFinisher,finishTrait} from './fighter-traits.mjs';
 
 export const HZ = 60;
@@ -388,6 +390,8 @@ const blank={};
 export function createMatch(config,options={}) {
     // Six-button layout: fighters without drawn medium attacks get them built from their light and heavy ones.
     config=withMediumNormals(config);
+    // Arcade fights strike where the attack is drawn.
+    if(config.rules?.arcadeImpact)config=alignStrikes(config);
     const behaviors=options.behaviors??{};
     validate(config,behaviors);
     const stage=options.stageId?(config.stages??[]).find(stage=>stage.id===options.stageId)??(config.stage.id===options.stageId?config.stage:null):config.stage;
@@ -1037,7 +1041,9 @@ export function createMatch(config,options={}) {
             b.vy=Math.min(b.vy,Math.max(-3,a.vy-1));b.vx*=.65;
         }
         // Leave chain starters on their authored timing so buffered follow-ups survive.
-        s.freeze=Math.max(s.freeze,m.stop+(superHit&&finish?5:heavy&&(knockdown||launch)?2:0));
+        // Mediums and heavies hold the contact longer, so the three strengths feel different.
+        const strength=strengthOf(a.spec.moves[a.state]===m?a.state:null,m,superHit&&(finish||b.life<=0));
+        s.freeze=Math.max(s.freeze,m.stop+(superHit&&finish?5:heavy&&(knockdown||launch)?2:0),strike?HIT_STOP[strength]:0);
         if(refined(a)&&contact?.hitbox&&contact.hurtbox){
             const {hitbox,hurtbox}=contact;
             emit(guard?'block':'hit',(Math.max(hitbox.x,hurtbox.x)+Math.min(hitbox.x+hitbox.w,hurtbox.x+hurtbox.w))/2,
@@ -1045,6 +1051,7 @@ export function createMatch(config,options={}) {
             s.events.at(-1).contact={hitbox,hurtbox};
         }else emit(guard?'block':'hit',position.x,position.y,target);
         if(rules.arcadeImpact&&!guard)s.events.at(-1).force=Math.min(2,Math.max(.55,(m.damage??50)/65));
+        if(rules.arcadeImpact)Object.assign(s.events.at(-1),{strength,from:a.facing,...(onGround(a)?{}:{plunging:true})});
         if(heavy)Object.assign(s.events.at(-1),{direction:a.facing,lift:!!launch,
             force:superHit?2:Math.max(1.35,s.events.at(-1).force),tint:(contact?.finisher??FINISHERS[a.spec.id])?.color});
         if(damageReadout)s.events.at(-1).damage=damage;

@@ -6,7 +6,10 @@
 //   - floor reflections on glossy stages
 //   - soft ground shadows that shrink while airborne
 //   - landing squash and take-off stretch
-//   - defender shake during hit-stop
+//   - defender shake during hit-stop, and a recoil that follows the blow
+//   - light, medium and heavy hits told apart by burst, shake and flash
+//   - a sweep behind every punch, kick and blade (core/hit-feel.mjs)
+//   - a slow-motion finish shaped by the blow that ended the round
 //   - tinted afterimages behind fast movement
 //   - dust on landings and dashes, extra sparks and debris on heavy hits
 //   - signature "super" flash: the stage dims, a burst flares behind the
@@ -17,6 +20,8 @@
 // Stages opt into ambience with an `ambience` block in project.json:
 //   {rim, tint, tintAlpha, reflection, lamps:[[u,v,width]], petals}
 // where lamp u/v are fractions of the backdrop image above the floor line.
+
+import {SPRAY,SWING_WIDTH,WEIGHT,finishOf,finishPath,recoilOf,strengthOf,swingOf,zoneOf} from './hit-feel.mjs';
 
 const hash=n=>{n=Math.imul(n^61^(n>>>16),9);n^=n>>>4;n=Math.imul(n,0x27d4eb2d);return ((n^(n>>>15))>>>0)/4294967296;};
 const make=(w,h)=>{
@@ -98,8 +103,20 @@ export function createFx(){
         return a.age<m.startup?'startup':a.age>=m.startup+(m.active??0)?'recovery':'active';
     };
     const landed=new WeakMap();
+    // The last blow each side took: how hard, where, and pushed which way.
+    let struck=[null,null];
+    function note(state,events){
+        for(const e of events){
+            if(e.kind!=='hit'&&e.kind!=='block'||e.target==null)continue;
+            const target=state.fighters[e.target],attacker=state.fighters[1-e.target];
+            if(!target||!attacker)continue;
+            struck[e.target]={strength:e.strength??strengthOf(null,{damage:e.damage}),zone:zoneOf(e,target),
+                dir:e.from??attacker.facing,x:e.x,y:e.y,color:attacker.spec.color,guarded:e.kind==='block'};
+        }
+    }
 
     function reset(){
+        struck=[null,null];
         history[0]=[];history[1]=[];previous[0]={};previous[1]={};
         supers[0]=supers[1]=null;dust=[];sparks=[];flashUntil=-1;ko=null;
         tags=[null,null];
@@ -121,6 +138,7 @@ export function createFx(){
     function update(state,events){
         if(state.tick<lastTick)reset();
         lastTick=state.tick;
+        note(state,events);
         const before=[previous[0],previous[1]];
         if(state.phase==='finish'){supers[0]=supers[1]=null;}
         state.fighters.forEach((a,side)=>{
@@ -147,15 +165,19 @@ export function createFx(){
             if(e.kind!=='hit')continue;
             const caught=before[e.target??0]?.phase;
             if(caught==='startup'||caught==='recovery')tags[1-(e.target??0)]={text:caught==='startup'?'COUNTER':'PUNISH',start:state.tick};
-            const heavy=(e.damage??0)>=60;
-            const attacker=state.fighters[1-(e.target??0)];
-            const count=heavy?10:5;
-            for(let i=0;i<count;i++){
-                const r=hash(state.tick*17+i*29),angle=r*Math.PI*2,speed=(heavy?5:3.5)+hash(i*3+state.tick)*3;
-                sparks.push({x:e.x,y:e.y,vx:Math.cos(angle)*speed+(attacker?.facing??1)*1.5,vy:Math.sin(angle)*speed-2,
-                    life:14+(i%4)*3,age:0,color:i%3?'#ffd27a':attacker?.spec.color??'#ffffff'});
+            const attacker=state.fighters[1-(e.target??0)],hit=struck[e.target??0];
+            const strength=hit?.strength??'light',weight=WEIGHT[strength],dir=hit?.dir??attacker?.facing??1;
+            // A fan of sparks in the direction the blow was travelling, with a
+            // few strays so it still reads as a burst.
+            for(let i=0;i<weight.sparks;i++){
+                const r=hash(state.tick*17+i*29)-.5,stray=i%5===4;
+                const angle=(SPRAY[hit?.zone]??0)+r*(stray?6:1.5),speed=weight.speed*(.55+hash(i*3+state.tick)*.8);
+                sparks.push({x:e.x,y:e.y,vx:Math.cos(angle)*speed*dir,vy:Math.sin(angle)*speed-.8,
+                    size:strength==='light'?1.5:strength==='medium'?2:2.8,
+                    life:12+(i%4)*3+(strength==='heavy'||strength==='super'?6:0),age:0,color:i%3?'#ffd27a':attacker?.spec.color??'#ffffff'});
             }
-            if(heavy)flashUntil=Math.max(flashUntil,performance.now()+35);
+            if((strength==='heavy'||strength==='super')&&hit&&(hit.zone==='slam'||hit.zone==='low'))puff(e.x,5,36,state.tick);
+            if(strength==='heavy'||strength==='super')flashUntil=Math.max(flashUntil,performance.now()+35);
         }
         for(const p of dust){p.age++;p.x+=p.vx;p.y+=p.vy;p.vx*=.9;p.vy*=.92;}
         dust=dust.filter(p=>p.age<p.life);
@@ -274,7 +296,52 @@ export function createFx(){
 
     function shake(side,state,flashing,zoom){
         if(!(state.freeze>0)||!flashing)return 0;
-        return (Math.floor(performance.now()/34)%2?3:-3)*zoom;
+        const amount=WEIGHT[struck[side]?.strength]?.shake??3;
+        return (Math.floor(performance.now()/34)%2?amount:-amount)*zoom;
+    }
+    // Throw a struck body the way the blow was going: heads snap back, bodies
+    // fold, legs buckle and blows from above press down. Pivots on the feet,
+    // or on the waist in the air.
+    function recoil(ctx,side,a,x,y,zoom){
+        const pose=recoilOf(struck[side],a);
+        if(!pose)return;
+        const pivot=y-(a.y<0?75*zoom:0);
+        ctx.translate(x+pose.dx*pose.dir*zoom,pivot);ctx.rotate(pose.lean*pose.dir);
+        ctx.scale(pose.sx,pose.sy);ctx.translate(-x,-pivot);
+    }
+    // A hard blow to the body, or from above, doubles a standing fighter over.
+    function reactionClip(side,a){
+        const hit=struck[side],clip=a.spec.reactionCels?.lowHit;
+        if(!hit||hit.guarded||a.state!=='hit'||a.reaction||!(a.stun>0)||a.y<0||!clip||!a.spec.animations[clip])return null;
+        const hard=hit.strength==='heavy'||hit.strength==='super';
+        return hard&&hit.zone==='body'||hit.zone==='slam'&&hit.strength!=='light'?clip:null;
+    }
+    // The sweep of a normal attack: a tapered crescent along the path of the
+    // fist, foot or blade, thin for lights and broad for heavies.
+    function swing(c,a,x,y,zoom){
+        const move=a.spec.moves[a.state],path=swingOf(a.state,move);
+        if(!path)return false;
+        const strength=strengthOf(a.state,move),from=move.startup-(strength==='light'?1:2),fade=strength==='heavy'?5:3;
+        const t=a.age-from,length=move.startup+move.active-from;
+        if(t<=0||t>length+fade)return true;
+        const head=Math.min(1,t/Math.max(2,move.startup+1-from)),tail=Math.max(0,(t-2)/(length+fade-2))*.92;
+        const alpha=t>length?1-(t-length)/(fade+1):1,[s,m,e]=path,points=[];
+        for(let i=0;i<=16;i++){
+            const u=tail+(head-tail)*i/16,v=1-u;
+            const px=v*v*s[0]+2*v*u*m[0]+u*u*e[0],py=v*v*s[1]+2*v*u*m[1]+u*u*e[1];
+            const dx=2*v*(m[0]-s[0])+2*u*(e[0]-m[0]),dy=2*v*(m[1]-s[1])+2*u*(e[1]-m[1]),d=Math.hypot(dx,dy)||1;
+            points.push([px,py,-dy/d,dx/d,Math.pow(i/16,1.4)*(i===16?.35:1)]);
+        }
+        c.save();c.translate(x,y);c.scale(a.facing*zoom,zoom);c.globalCompositeOperation='lighter';
+        for(const [size,color,opacity] of [[1,move.swingTrail?.color??a.spec.color,.62],[.32,'#fff6e0',.55]]){
+            const width=SWING_WIDTH[strength]*size;
+            c.globalAlpha=opacity*alpha*(strength==='light'?.7:1);c.fillStyle=color;c.beginPath();
+            points.forEach(([px,py,nx,ny,w],i)=>c[i?'lineTo':'moveTo'](px+nx*w*width,py+ny*w*width));
+            for(const [px,py,nx,ny,w] of points.toReversed())c.lineTo(px-nx*w*width*.35,py-ny*w*width*.35);
+            c.closePath();c.fill();
+        }
+        c.restore();
+        return true;
     }
 
     // Tinted afterimages trailing fast movement, and a short smear behind
@@ -440,7 +507,7 @@ export function createFx(){
         c.globalCompositeOperation='lighter';
         for(const p of sparks){
             const t=p.age/p.life;
-            c.globalAlpha=1-t;c.strokeStyle=p.color;c.lineWidth=2*zoom;c.lineCap='round';
+            c.globalAlpha=1-t;c.strokeStyle=p.color;c.lineWidth=(p.size??2)*zoom;c.lineCap='round';
             c.beginPath();c.moveTo(screenX(p.x),screenY(p.y));c.lineTo(screenX(p.x-p.vx*1.6),screenY(p.y-p.vy*1.6));c.stroke();
         }
         c.restore();
@@ -510,11 +577,13 @@ export function createFx(){
 
     // ---- Slow-motion K.O. ------------------------------------------------
     // The engine freezes the moment a round is won. For the K.O. banner the
-    // renderer is shown a slow-motion finish instead: the loser is knocked
-    // up and away and lands, the winner's move plays out, and the camera
-    // pushes in on the loser. The match state itself is never touched.
+    // renderer is shown a slow-motion finish instead: the contact holds for a
+    // beat, the loser is thrown the way the last blow was going (launched,
+    // slammed, swept, or blown across the stage by a super) and lands, the
+    // winner's move plays out, and the camera pushes in on the loser. The
+    // match state itself is never touched.
     let ko=null;
-    const SLOW=.3,SLOW_FOR=1.1,PUSH=.3;
+    const SLOW=.3;
     const clipLength=(spec,state)=>(spec.animations[state]?.frames??[]).reduce((sum,frame)=>sum+frame.ticks,0);
     const clipFor=(spec,...names)=>names.find(name=>spec.animations[name])??'hit';
     function knockout(state,now){
@@ -523,16 +592,77 @@ export function createFx(){
         const loser=state.fighters.findIndex(fighter=>fighter.life<=0);
         if(loser<0||state.fighters.every(fighter=>fighter.life<=0)){ko=null;return null;}
         const a=state.fighters[loser],b=state.fighters[1-loser];
-        ko={tick:state.tick,start:now,loser,winner:1-loser,x0:a.x,y0:Math.min(0,a.y),dir:Math.sign(a.x-b.x)||-b.facing,
+        // The finishing blow may not have reached update() yet.
+        note(state,state.events??[]);
+        const hit=struck[loser]?.guarded?null:struck[loser];
+        ko={margin:a.spec.push,finish:finishOf(hit),hit,color:b.spec.color,tick:state.tick,start:now,loser,winner:1-loser,x0:a.x,y0:Math.min(0,a.y),dir:hit?.dir??(Math.sign(a.x-b.x)||-b.facing),
             winnerState:b.state,winnerAge:b.age,width:state.stage.width};
-        flashUntil=now+110;
+        flashUntil=now+(ko.finish.kind==='super'?150:90);
         return ko;
     }
     // Ticks of slow-motion time since the K.O.
     const koTicks=now=>{
-        const seconds=(now-ko.start)/1000;
-        return (seconds<SLOW_FOR?seconds*SLOW:SLOW_FOR*SLOW+(seconds-SLOW_FOR))*60;
+        const {hold,slow}=ko.finish,seconds=Math.max(0,(now-ko.start)/1000-hold);
+        return (seconds<slow?seconds*SLOW:slow*SLOW+(seconds-slow))*60;
     };
+    const koSeconds=()=>(performance.now()-ko.start)/1000;
+    const koSpot=t=>{
+        const path=finishPath(ko.finish,ko.y0,t),margin=ko.margin;
+        return {...path,x:Math.max(margin,Math.min(ko.width-margin,ko.x0+path.x*ko.dir))};
+    };
+    // Camera rattle for the finishing blow and for the body hitting the floor.
+    // Real time, because the match itself is frozen.
+    function koShake(){
+        if(!ko)return {x:0,y:0};
+        const s=koSeconds(),heavy=ko.finish.kind==='super'?13:['light','medium'].includes(ko.finish.kind)?5:9;
+        const since=koTicks(performance.now())-finishPath(ko.finish,ko.y0,0).land;
+        const blow=heavy*Math.max(0,1-s/.35),floor=since>=0?heavy*.7*Math.max(0,1-since/14):0;
+        return {x:Math.sin(s*95)*blow,y:Math.sin(s*80)*floor};
+    }
+    // Speed lines from the point of contact while the blow holds, behind the fighters.
+    function koBack(c,view){
+        if(!ko?.hit)return;
+        const s=koSeconds(),{W,H,screenX,screenY}=view,big=ko.finish.kind==='super',time=big?.8:.45;
+        if(s>time)return;
+        const fade=1-s/time,x=screenX(ko.hit.x),y=screenY(ko.hit.y),reach=Math.hypot(W,H);
+        c.save();c.globalAlpha=fade*(big?.82:.55);c.fillStyle='#04060f';c.fillRect(-20,-20,W+40,H+40);
+        c.globalCompositeOperation='lighter';c.fillStyle=ko.color;
+        const lines=big?34:['light','medium'].includes(ko.finish.kind)?12:22;
+        for(let i=0;i<lines;i++){
+            const angle=(i+hash(i*7+ko.tick)*.8)/lines*Math.PI*2,near=60+hash(i*13+ko.tick)*70+s*260,wide=.006+hash(i*5)*.016;
+            c.globalAlpha=fade*(.2+hash(i*3)*.35);c.beginPath();
+            c.moveTo(x+Math.cos(angle)*near,y+Math.sin(angle)*near);
+            c.lineTo(x+Math.cos(angle-wide)*reach,y+Math.sin(angle-wide)*reach);
+            c.lineTo(x+Math.cos(angle+wide)*reach,y+Math.sin(angle+wide)*reach);c.closePath();c.fill();
+        }
+        c.restore();
+    }
+    // Dust and a ring where the loser meets the floor, in front of the fighters.
+    function koFront(c,view){
+        if(!ko)return;
+        const t=koTicks(performance.now()),land=finishPath(ko.finish,ko.y0,0).land,since=t-land;
+        if(since<0||since>26)return;
+        const {screenX,floor,zoom}=view,x=screenX(koSpot(land).x),k=since/26;
+        const big=['super','slam','launch'].includes(ko.finish.kind)?1.5:1;
+        c.save();c.fillStyle='#d9d2c4';
+        for(let i=0;i<12;i++){
+            const side=i%2?1:-1,far=(18+hash(i*9)*55)*big*(.4+Math.sqrt(k)),r=(6+hash(i*4)*9)*big*(1+k);
+            c.globalAlpha=.42*(1-k);c.beginPath();
+            c.ellipse(x+side*far*zoom,floor-(4+hash(i*6)*26*k*big)*zoom,r*zoom,r*.6*zoom,0,0,Math.PI*2);c.fill();
+        }
+        if(big>1){
+            c.globalCompositeOperation='lighter';c.globalAlpha=.7*(1-k);c.strokeStyle=ko.finish.kind==='super'?ko.color:'#ffe3b0';
+            c.lineWidth=5*(1-k)*zoom;c.beginPath();c.ellipse(x,floor,(30+k*150)*zoom,(7+k*26)*zoom,0,0,Math.PI*2);c.stroke();
+        }
+        c.restore();
+    }
+    // The K.O. banner waits for the body to land, but never past 1.2 s.
+    const bannerReady=()=>!ko||koSeconds()>1.2||koTicks(performance.now())>finishPath(ko.finish,ko.y0,0).land+3;
+    // The match clock has stopped, so the last burst plays out in real time.
+    function settle(frames){
+        for(const list of [sparks,dust])for(const p of list){p.age+=frames;p.x+=p.vx*frames;p.y+=p.vy*frames;}
+        sparks=sparks.filter(p=>p.age<p.life);dust=dust.filter(p=>p.age<p.life);
+    }
     // The fighters as they should be drawn: unchanged outside a K.O.
     function displayFighters(fighters,state){
         const now=performance.now();
@@ -540,17 +670,15 @@ export function createFx(){
         const t=koTicks(now);
         return fighters.map((a,side)=>{
             if(side===ko.loser){
-                const vy=-8.5,g=.55,vx=4.2*ko.dir;
-                const land=(-vy+Math.sqrt(vy*vy-2*g*ko.y0))/g;
-                const margin=a.spec.push;
-                const clampX=x=>Math.max(margin,Math.min(ko.width-margin,x));
-                if(t<land){
-                    return {...a,reaction:null,x:clampX(ko.x0+vx*t),y:ko.y0+vy*t+.5*g*t*t,
-                        state:clipFor(a.spec,'reaction-fall','reaction-launch'),age:Math.floor(t),facing:-ko.dir};
-                }
-                const slide=t-land,landX=ko.x0+vx*land;
-                return {...a,reaction:null,x:clampX(landX+ko.dir*10*(1-Math.exp(-slide/5))),y:0,
-                    state:'knockdown',age:Math.floor(slide),facing:-ko.dir};
+                // The contact pose holds for a beat before the body flies.
+                if(t<=0)return {...a};
+                const spot=koSpot(t);
+                if(spot.phase==='down')return {...a,reaction:null,x:spot.x,y:0,
+                    state:'knockdown',age:Math.floor(spot.slide),facing:-ko.dir};
+                const rising=spot.phase==='fly'&&t<spot.land*.35;
+                const state=ko.finish.kind==='launch'&&rising?clipFor(a.spec,'reaction-launch','reaction-fall'):
+                    clipFor(a.spec,'reaction-fall','reaction-launch');
+                return {...a,reaction:null,x:spot.x,y:Math.min(0,spot.y),state,age:Math.floor(t),facing:-ko.dir,turn:spot.turn*ko.dir};
             }
             // The winner's last move plays out, then they settle into idle.
             const length=clipLength(a.spec,ko.winnerState),age=ko.winnerAge+Math.floor(t);
@@ -562,14 +690,15 @@ export function createFx(){
     function cameraZoom(){
         if(!ko)return 1;
         const k=Math.min(1,(performance.now()-ko.start)/600);
-        return 1+PUSH*(1-(1-k)*(1-k));
+        return 1+ko.finish.push*(1-(1-k)*(1-k));
     }
     function cameraFocus(camera,fighters,stageWidth,half,ease){
         if(!ko)return camera;
-        const target=Math.max(half,Math.min(stageWidth-half,fighters[ko.loser].x*.7+fighters[ko.winner].x*.3));
+        const target=Math.max(half,Math.min(stageWidth-half,fighters[ko.loser].x*.8+fighters[ko.winner].x*.2));
         return stageWidth<=half*2?stageWidth/2:camera+(target-camera)*ease;
     }
 
-    return {update,stageBack,haze,foreground,shadow,squash,shake,afterimages,fighter,front,post,hud,displayFighters,cameraZoom,cameraFocus,
+    return {recoil,reactionClip,swing,koShake,koBack,koFront,bannerReady,settle,struck:()=>struck.map(hit=>hit&&{...hit}),
+        update,stageBack,haze,foreground,shadow,squash,shake,afterimages,fighter,front,post,hud,displayFighters,cameraZoom,cameraFocus,
         tags:()=>tags.map(tag=>tag&&{...tag})};
 }

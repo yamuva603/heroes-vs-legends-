@@ -402,6 +402,28 @@ function clearCrowd(){
     if(crowdVoice){crowdVoice.pause();soundVoices.delete(crowdVoice);crowdVoice=null;}
     lastCrowdTick=-Infinity;
 }
+// A hit's thump and crack: a light one is a short tap, a heavy one lower,
+// longer and with more noise in it.
+const HIT_SOUND={light:[150,80,.07,.02,.012,3200],medium:[115,52,.11,.03,.03,2100],heavy:[82,34,.19,.045,.055,1300],super:[66,26,.32,.055,.07,950]};
+let hitNoise=null;
+function hitSound(strength,volume){
+    if(volume<=0)return;
+    const ctx=latestAudio,now=ctx.currentTime,[from,to,length,thump,crack,tone]=HIT_SOUND[strength]??HIT_SOUND.light;
+    const fade=(level,time)=>{
+        const g=ctx.createGain();g.gain.setValueAtTime(level*volume,now);
+        g.gain.exponentialRampToValueAtTime(.0004*volume,now+time);g.connect(ctx.destination);return g;
+    };
+    const o=ctx.createOscillator();o.type='square';
+    o.frequency.setValueAtTime(from,now);o.frequency.exponentialRampToValueAtTime(to,now+length*.7);
+    o.connect(fade(thump,length));o.start();o.stop(now+length);
+    if(hitNoise?.sampleRate!==ctx.sampleRate){
+        hitNoise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.35),ctx.sampleRate);
+        const data=hitNoise.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+    }
+    const n=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
+    n.buffer=hitNoise;filter.type='lowpass';filter.frequency.value=tone;
+    n.connect(filter);filter.connect(fade(crack,length*.8));n.start();n.stop(now+length);
+}
 function sound(events){
     const audio=(replay?(replay.project??session.project):matchProject).audio??{};
     const stageState=(replay?.match??match).state;
@@ -428,6 +450,7 @@ function sound(events){
             continue;
         }
         if(!latestAudio||latestAudio.state!=='running')continue;
+        if(e.kind==='hit'&&e.strength){hitSound(e.strength,(audio.master??1)*(audio.effects??1));continue;}
         const ctx=latestAudio,o=ctx.createOscillator(),g=ctx.createGain(),now=ctx.currentTime;
         o.type=e.kind==='block'?'triangle':'square';
         o.frequency.setValueAtTime(e.kind==='launch'?360:e.kind==='block'?220:95,now);

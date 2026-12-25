@@ -2,6 +2,7 @@ import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {traitReadout} from './fighter-traits.mjs';
 import {GUARD_LIMIT} from './arcade-rules.mjs';
 import {drawAbility} from './ability-effects.mjs';
+import {WEIGHT} from './hit-feel.mjs';
 import {alterImage} from './alter-form.mjs';
 import {drawWings} from './feather-wings.mjs';
 import {createFx} from './fx.mjs';
@@ -291,6 +292,7 @@ function drawImpact(c,p,elapsed,x,y,scale,floorY){
     const t=elapsed/p.duration,seed=p.seed??0;
     c.save();c.translate(x,y);
     if(p.kind==='hit'){
+        scale*=WEIGHT[p.strength]?.size??1;
         if(p.direction){
             c.save();c.scale(p.direction,1);
             if(p.lift)c.rotate(-1.1);
@@ -701,7 +703,7 @@ export function renderGame(canvas, cache){
         camera=fightCameraCenter(stage.width,half,cam.edgePadding??0,left,right,camera,ease(cam.smoothing??.14));
         camera=fx.cameraFocus(camera,fighters,stage.width,half,ease(.1));
         const above=clamp(-(fighters[0].y+fighters[1].y)*(cam.verticalTracking??.15),0,cam.verticalLimit??48);
-        const floor=stage.ground+above;
+        const floor=stage.ground+above+Math.round(fx.koShake().y);
         if(tick!==state.tick){
             for(const e of events){
                 if(['armor','decoy','perfect','wall','bounce','tech','burst','super','rush','breaker','guard-break','combo-tag','snap','team-super'].includes(e.kind))accent={...e,until:state.tick+24};
@@ -721,18 +723,24 @@ export function renderGame(canvas, cache){
                     transform:{color:'#ff2a3a',life:34,scale:3.4,shake:4},
                     revert:{color:'#b45cff',life:20,scale:1.8,shake:0},
                 }[e.kind]??null;
-                if(e.kind==='hit'||e.kind==='block'||style?.shake!==undefined)
+                const weight=e.kind==='hit'&&!style?WEIGHT[e.strength]:null;
+                if(weight)shock=Math.max(shock,weight.shock*(cam.shake??1));
+                else if(e.kind==='hit'||e.kind==='block'||style?.shake!==undefined)
                     shock=Math.max(shock,Math.min(12,(style?.shake??(e.kind==='hit'?6:3))*(cam.shake??1)*(e.force??1)));
                 const duration=style?.life??(e.kind==='hit'?12:e.kind==='block'?10:14);
                 particles.push({...e,style,duration,life:duration,seed:particles.length+state.tick});
                 // Real time, so a pause or the frozen K.O. frame never leaves
                 // a fighter stuck white.
-                if(e.kind==='hit'&&e.target!=null)flash[e.target]=now+70;
+                if(e.kind==='hit'&&e.target!=null)flash[e.target]=now+(weight?.flash??70);
             }
             for(const p of particles)p.life--;
             particles=particles.filter(p=>p.life>0);shock=Math.max(0,shock-.6);tick=state.tick;
             if(particles.length>150)particles=particles.slice(-150);
             fx.update(state,events);
+        }
+        else if(state.phase==='finish'&&fighters!==state.fighters){
+            for(const p of particles)p.life-=frames*.6;
+            particles=particles.filter(p=>p.life>0);fx.settle(frames*.6);
         }
         fighters.forEach((a,i)=>{
             // The red trail holds while a combo is still landing, then drains
@@ -741,7 +749,8 @@ export function renderGame(canvas, cache){
             if(state.phase!=='finish'&&fighters[1-i].comboUntil>=state.tick)trailHold[i]=Math.max(trailHold[i],now+400);
             if(now>trailHold[i])trail[i]=Math.max(a.life,trail[i]-a.spec.life*.012*frames);
         });
-        const screenX=x=>W/2+(x-camera)*zoom+Math.round(Math.sin(state.tick*2)*shock);
+        const koShake=fx.koShake();
+        const screenX=x=>W/2+(x-camera)*zoom+Math.round(Math.sin(state.tick*2)*(state.phase==='finish'?0:shock)+koShake.x);
         const screenY=y=>floor+y*zoom;
         const fxView={W,H,state,stage,screenX,screenY,floor,zoom};
         // A painted stage (backdrop.painter) is drawn in code once and then
@@ -830,6 +839,7 @@ export function renderGame(canvas, cache){
         }
         fx.haze(c,fxView);
         fx.stageBack(c,fxView);
+        fx.koBack(c,fxView);
         for(const assist of state.assists??[]){
             const spec=project.characters.find(character=>character.id===assist.id);
             if(!spec)continue;
@@ -860,7 +870,7 @@ export function renderGame(canvas, cache){
                 // smooth them all by default for one consistent look; a fighter
                 // can still opt out with smoothSprites:false.
                 if(a.spec.smoothSprites!==false)c.imageSmoothingEnabled=true;
-                const stateName=a.reaction?.clip??a.state,age=a.reaction?.age??poseAge(a.spec,a.state,a.age);
+                const stateName=a.reaction?.clip??fx.reactionClip(side,a)??a.state,age=a.reaction?.age??poseAge(a.spec,a.state,a.age);
                 const requested=visualPose(a.spec,stateName,age,a.facing);
                 // If this pose's cels aren't available and nothing was drawn
                 // before (fresh tag-in, failed image), stand in with the idle
@@ -880,14 +890,21 @@ export function renderGame(canvas, cache){
                         c.globalAlpha=1-(1-opacity)*Math.sin(Math.PI*(a.age-from+1)/(until-from+1));
                     }
                     if(flash[side]>=now)c.filter='brightness(2.6) saturate(.35)';
-                    fx.fighter(c,fxView,ctx=>drawVisual(ctx,a.spec,stateName,age,a.facing,
-                        x+fx.shake(side,state,flash[side]>=now,zoom),y,zoom,look,fx.squash(a,view)),{x,zoom,grounded:a.y===0});
+                    fx.fighter(c,fxView,ctx=>{
+                        ctx.save();
+                        fx.recoil(ctx,side,a,x,y,zoom);
+                        if(a.turn){ctx.translate(x,y-60*zoom);ctx.rotate(a.turn);ctx.translate(-x,60*zoom-y);}
+                        drawVisual(ctx,a.spec,stateName,age,a.facing,
+                            x+fx.shake(side,state,flash[side]>=now,zoom),y,zoom,look,fx.squash(a,view));
+                        ctx.restore();
+                    },{x,zoom,grounded:a.y===0});
                     c.restore();
                 }
                 c.imageSmoothingEnabled=smoothing;
             }
             if(!a.reaction&&a.spec.techniqueArtVersion===1)drawAbility(c,a,x,y,zoom);
-            const move=a.spec.moves[a.state],trail=move?.swingTrail;
+            const swept=!a.reaction&&!a.spec.trainingRig&&fx.swing(c,a,x,y,zoom);
+            const move=a.spec.moves[a.state],trail=swept?null:move?.swingTrail;
             const trailStart=trail?.start??move?.startup;
             if(trail&&a.age>trailStart&&a.age<=move.startup+move.active){
                 const fade=1-(a.age-trailStart-1)/(move.startup+move.active-trailStart);
@@ -1043,6 +1060,7 @@ export function renderGame(canvas, cache){
         }
         c.globalAlpha=1;c.globalCompositeOperation='source-over';
         fx.front(c,fxView);
+        fx.koFront(c,fxView);
         if(stageView)animateStage(art,stageView,true);
         fx.foreground(c,fxView);
         drawLayers(stage,true);
@@ -1090,7 +1108,7 @@ export function renderGame(canvas, cache){
             c.fillStyle='#111734';c.fill();c.strokeStyle='#ffe677';c.lineWidth=4;c.stroke();c.clip();
             c.drawImage(portrait,-a.age,-36,240,240);c.restore();
         }
-        if(state.phase==='finish')drawFinish(c,state,fighters,W,H);
+        if(state.phase==='finish'&&fx.bannerReady())drawFinish(c,state,fighters,W,H);
         if(rounds){
             fighters.forEach((a,i)=>drawRoundPips(c,rounds,i,W,state.tick));
             if(rounds.intro)drawRoundCall(c,rounds,W,H);
