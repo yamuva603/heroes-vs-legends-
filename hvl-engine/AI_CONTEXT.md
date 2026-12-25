@@ -29,6 +29,7 @@ repository. `AGENTS.md` remains the binding repository instruction file.
 | Browser shell and setup UI | `index.html`, `app.mjs`, `style.css` |
 | Look of the menus and fight HUD | One palette and one pixel font, both flat: `:root` in `style.css` and the same list in `core/hud-style.mjs` (`tests/menu.test.mjs` keeps them equal and rejects any other colour). Gold is for the selected item. The font is drawn in `design/plains-pixel.pl`; run it after changing a letter |
 | Broken stone, lightning and torn banners | `core/stone.mjs`, carved in code from the same palette: life bar and meter frames in `core/render.mjs`, banners and ledges on character select in `menu.mjs`. Stone is carved once per shape and kept |
+| Big menu moments | `showpiece.mjs`: the scene beside the title bars, the VS split, the live stage preview, the results banner and `shatter()` between screens |
 | Regression coverage | `tests/` |
 
 Do not replace these files with an older handoff or standalone HTML artifact.

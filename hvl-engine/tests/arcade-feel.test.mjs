@@ -195,7 +195,7 @@ test('the title shows six mode bars down the left; Scrap Box and The Lab open th
     assert.match(plains,/\.active\{\s*width:min\(460px,44vw\)/);
     // Opening a mode swaps the bars for its choices, so only one list shows.
     assert(css.includes('.menu-bars.has-sub{display:none}'));
-    assert(menu.includes("button.append(el('b','',label),...detail);return button;"),'choices are drawn as bars');
+    assert(menu.includes("button.append(el('b','',label),...detail);button.prepend(flag());return button;"),'choices are drawn as bars');
     // One line under the bars describes the highlighted one; the bars carry only their names.
     assert(menu.includes('titleHint.textContent=sub?sub.rows[subIndex].hint'));
     assert(MENU_GROUPS.every(group=>group.hint&&!group.icon));

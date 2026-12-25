@@ -911,3 +911,53 @@ body:has(#intro:not([hidden]) .menu-title:not([hidden])) .update-note{display:gr
 .menu .menu-side .menu-preview{height:min(100%,68vh)}
 @media(max-height:500px){.menu .menu-side .menu-preview{height:min(100%,58vh)}}
 @media(max-width:620px){.menu .menu-side .menu-preview{height:min(70%,34vh)}.menu .menu-slots{gap:5px}.menu .menu-slot{width:36px;height:36px}.menu .menu-side-foot{padding-inline:4%}}
+/* The big moments, drawn in showpiece.mjs: pennant bars, the scene beside
+   them, the lightning split before a fight, the live stage and the shatter. */
+.shatter{position:fixed;inset:0;width:100vw;height:100vh;z-index:90;pointer-events:none;image-rendering:pixelated;background:none;border:0;border-radius:0}
+.menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item)::before{content:none}
+.menu .menu-flag{position:absolute;left:0;top:-6px;width:100%;height:calc(100% + 12px);z-index:-1;border:0;background:none;image-rendering:pixelated;pointer-events:none}
+.menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item){width:min(360px,36vw)}
+.menu .menu-title .menu-title-nav b{text-shadow:.1em .1em var(--ink)}
+.menu .menu-scene{grid-column:2/4;grid-row:1;justify-self:center;align-self:end;width:min(100%,calc(86vh*10/7));height:auto;margin-bottom:-2vh;border:0;background:none;image-rendering:pixelated}
+.menu-title.awaiting .menu-scene{display:none}
+.menu :is(.menu-stage-view,.menu-splash-view){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;background:var(--ink);image-rendering:pixelated;z-index:0}
+.menu .menu-stage{display:grid;grid-template-rows:auto 1fr;padding:0;gap:0;height:100vh;height:100dvh;min-height:0;overflow:hidden;animation:none}
+.menu .menu-stage .menu-head{position:relative;z-index:2;padding-top:3vh;gap:6px;pointer-events:none}
+.menu .menu-stage .menu-head .menu-prompt{font-size:15px;color:var(--gold)}
+.menu-stage-name{margin:0;font:700 clamp(24px,min(5.4vw,8vh),84px)/1 var(--font);text-transform:uppercase;text-align:center;color:var(--bone);text-shadow:.08em .08em var(--ink)}
+.menu-stage-strip{position:relative;z-index:2;align-self:end;width:100%;box-sizing:border-box;padding:18px clamp(14px,3vw,40px) 12px;display:grid;gap:10px}
+.menu .menu-stage-ledge{position:absolute;inset:0;width:100%;height:100%;z-index:-1;border:0;background:none;image-rendering:pixelated}
+.menu .menu-stage .menu-stages{grid-template-columns:repeat(6,minmax(0,1fr));width:min(1180px,100%);justify-self:center;gap:10px}
+.menu .menu-stage-card,.menu .menu-stage-card:hover{padding:4px;background:var(--ink);clip-path:none;transition:none;transform:none}
+.menu .menu-stage-card.active{background:var(--gold);transform:translateY(-8px)}
+.menu .menu-stage-card b{display:none}
+.menu .menu-stage-art{aspect-ratio:16/8}
+.menu .menu-splash{grid-template-columns:1fr 1fr;grid-template-rows:1fr auto auto;background:var(--ink);padding:0;animation:none}
+.menu .menu-splash>*{z-index:1}.menu .menu-splash>.menu-splash-view{z-index:0}
+.menu .menu-splash-side{grid-row:2;gap:6px;width:100%;box-sizing:border-box;padding:14px 4vw 10px}
+.menu .menu-splash-p1{grid-column:1;align-items:flex-start;text-align:left}.menu .menu-splash-p2{grid-column:2;align-items:flex-end;text-align:right}
+.menu .menu-splash-name{font-size:clamp(20px,3.6vw,58px);line-height:1}
+.menu .menu-splash-side small{color:var(--gold);text-shadow:.13em .13em var(--ink)}
+.menu .menu-splash-vs{position:absolute;left:50%;top:42%;margin:0;translate:-50% -50%;font-size:clamp(70px,14vw,220px);line-height:1;color:var(--gold)}
+.menu .menu-splash-stage{grid-row:3;margin:0 0 2.4vh;font-size:clamp(12px,1.4vw,19px)}
+.menu .menu-splash-load{bottom:auto;top:3vh}
+.menu .result-tower{padding:0;align-content:stretch;grid-template-rows:auto 1fr auto auto;gap:0}
+.menu .result-tower>*{position:relative;z-index:1}.menu .result-tower>.menu-splash-view{position:absolute;z-index:0}
+.menu .result-tower-head{padding-top:4vh}
+.menu .result-tower .result-row{grid-row:3;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:0}
+.menu .result-tower .result-fighter{padding:0 4vw}.menu .result-tower .result-p1{justify-items:start}.menu .result-tower .result-p2{justify-items:end}
+.menu .result-tower .result-fighter b{font-size:clamp(20px,3.6vw,58px);line-height:1;text-shadow:.1em .1em var(--ink)}
+.menu .result-tower .result-fighter small{font-size:15px;text-shadow:.13em .13em var(--ink)}
+.menu .result-tower .result-vs{position:absolute;left:50%;bottom:34vh;translate:-50% 0;font-size:clamp(70px,14vw,220px);line-height:1;color:var(--gold)}
+.menu .result-tower .menu-help{grid-row:4;margin:1vh 0 2.4vh}
+.menu .result-poses{position:relative}
+.menu .result-banner{position:absolute;left:50%;bottom:0;translate:-50% 0;height:112%;width:auto;aspect-ratio:3/4;border:0;background:none;image-rendering:pixelated}
+.menu .result-poses .result-pose{position:relative;z-index:1;padding-bottom:min(10vh,72px);box-sizing:border-box}
+@media(max-width:900px){.menu .menu-scene{display:none}.menu .menu-title .menu-title-nav :is(.menu-bar,.menu-sub-item){width:min(70vw,340px)}}
+@media(max-width:620px){.menu .menu-stage .menu-stages{grid-template-columns:repeat(3,minmax(0,1fr))}.menu .menu-splash-name,.menu .result-tower .result-fighter b{font-size:20px}}
+@media(max-height:500px){.menu .menu-stage-strip{padding:10px 14px 6px;gap:5px}.menu .menu-stage .menu-stages{width:min(560px,100%);gap:6px}.menu .menu-stage .menu-head{padding-top:8px;gap:2px}.menu .menu-stage-art{aspect-ratio:16/7}.menu-stage-strip .menu-foot{margin-top:-2px}}
+/* Lettering straight on artwork gets a full outline, so it reads over anything. */
+.menu :is(.menu-stage-name,.menu-splash-name,.menu-splash-vs,.menu-splash-stage,.menu-splash-side small),.menu .menu-stage .menu-prompt,.menu .result-tower :is(.result-stage,.result-vs,.menu-mode,.menu-help,b,small){
+  --o:max(2px,.08em);text-shadow:var(--o) 0 var(--ink),calc(var(--o)*-1) 0 var(--ink),0 var(--o) var(--ink),0 calc(var(--o)*-1) var(--ink),var(--o) var(--o) var(--ink),calc(var(--o)*-1) var(--o) var(--ink),var(--o) calc(var(--o)*-1) var(--ink),calc(var(--o)*-1) calc(var(--o)*-1) var(--ink)}
+/* Wide enough for wings and long blades; the empty sides overlap the page. */
+.menu .result-poses .result-pose{max-width:none;margin-inline:-18%;flex:none}

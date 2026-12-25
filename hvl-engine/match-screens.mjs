@@ -4,6 +4,8 @@
 
 import {mirrorTexture} from './core/mirror-palette.mjs';
 import {drawWings} from './core/feather-wings.mjs';
+import {UI} from './core/hud-style.mjs';
+import {SPLIT,drawVersus,drawWinner,shatter} from './showpiece.mjs';
 import {personaOf} from './core/cpu-mind.mjs';
 
 export function createMatchScreens({root,project,asset=url=>url}){
@@ -38,7 +40,7 @@ export function createMatchScreens({root,project,asset=url=>url}){
     const images=new Map();
     const image=src=>{let img=images.get(src);if(!img){img=new Image();img.src=asset(src);images.set(src,img);}return img.complete&&img.naturalWidth?img:null;};
     function poseCanvas(id,side=0,alternate=false){
-        const canvas=el('canvas','result-pose');canvas.width=420;canvas.height=520;
+        const canvas=el('canvas','result-pose');canvas.width=640;canvas.height=520;
         const fighter=spec(id),c=canvas.getContext('2d');
         const clip=fighter?.animations?.victory??fighter?.animations?.idle,frames=clip?.frames??[];
         const total=frames.reduce((sum,f)=>sum+(f.ticks??6),0)||1,start=performance.now();
@@ -72,6 +74,13 @@ export function createMatchScreens({root,project,asset=url=>url}){
         };
         requestAnimationFrame(draw);
         return canvas;
+    }
+    // A canvas that keeps drawing while its screen is up.
+    function moving(className,width,height,paint){
+        const canvas=el('canvas',className);canvas.width=width;canvas.height=height;canvas.setAttribute('aria-hidden','true');
+        const c=canvas.getContext('2d'),start=performance.now();
+        const draw=()=>{if(!canvas.isConnected||root.hidden)return;paint(c,Math.floor((performance.now()-start)*.06));requestAnimationFrame(draw);};
+        requestAnimationFrame(draw);return canvas;
     }
     // A short win line, picked by fighter so each one keeps the same voice.
     const WIN_LINES=['Is that all you brought?','Come back when you have trained.','The crowd came for a show. I gave them one.',
@@ -117,16 +126,18 @@ export function createMatchScreens({root,project,asset=url=>url}){
             open(screen,{choices,pick});
         },
         versus({stage,total,player,rival,cpuLevel},go){
-            const screen=el('div','menu-screen result-screen result-versus');
-            screen.append(el('span','menu-mode','BATTLE TOWER'),el('h2','result-stage','FLOOR '+stage+'/'+total));
+            const screen=el('div','menu-screen result-screen result-versus result-tower');
+            const view=moving('menu-splash-view',SPLIT.width,SPLIT.height,(c,tick)=>drawVersus(c,tick,[[spec(player)],[spec(rival)]],image));
+            const head=el('div','result-tower-head');head.append(el('span','menu-mode','BATTLE TOWER'),el('h2','result-stage','FLOOR '+stage+'/'+total));
+            screen.append(view,head);
             const row=el('div','result-row');
             const side=(id,label,className)=>{
                 const box=el('div','result-fighter '+className);
-                box.append(portrait(id),el('b','',name(id)),el('small','',label));return box;
+                box.append(el('b','',name(id)),el('small','',label));return box;
             };
             row.append(side(player,'P1','result-p1'),el('span','result-vs','VS'),side(rival,'CPU · '+levelName(cpuLevel)+' · '+personaOf(rival).title,'result-p2'));
             screen.append(row,el('p','menu-help','Enter or U to fight'));
-            open(screen,{pick:()=>go(),auto:2600});
+            open(screen,{pick:()=>{shatter(view);go();},auto:2600});
         },
         // Match over: the winner's full-body pose over a still of the fight,
         // the round score, a win line and each side's numbers.
@@ -135,6 +146,9 @@ export function createMatchScreens({root,project,asset=url=>url}){
             if(backdrop){const bg=el('div','result-bg');bg.append(backdrop);screen.append(bg);}
             const stageRow=el('div','result-layout');
             const poses=el('div','result-poses');
+            // The fight breaks apart to show the result.
+            if(backdrop)shatter(backdrop);
+            if(!draw)poses.append(moving('result-banner',150,200,(c,tick)=>drawWinner(c,tick,spec(winners[0])?.color??UI.edge)));
             const shown=draw?(names??[[],[]]).map(team=>team[0]).filter(Boolean):winners;
             shown.forEach((id,i)=>poses.append(poseCanvas(id,draw?i:0,draw?i===1&&mirror:winnerSide===1&&mirror)));
             const panel=el('div','result-panel');

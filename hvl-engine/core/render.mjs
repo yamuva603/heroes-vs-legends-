@@ -6,7 +6,7 @@ import {WEIGHT} from './hit-feel.mjs';
 import {alterImage} from './alter-form.mjs';
 import {drawWings} from './feather-wings.mjs';
 import {HUD_FONT,UI,hudText} from './hud-style.mjs';
-import {PIXEL,carve,crackLevel,drawLightning,drawShards,keptStone,placeStone} from './stone.mjs';
+import {PIXEL,carve,crackLevel,drawBolt,drawLightning,drawShards,keptStone,placeStone} from './stone.mjs';
 import {createFx} from './fx.mjs';
 import {drawTrainingRig} from './training-rig.mjs';
 import {paintedBackdrop} from './stage-painters.mjs';
@@ -531,13 +531,30 @@ function drawTimer(c,text,W){
     hudText(c,text,W/2+2,48,{size:30,align:'center',outline:null});
     c.restore();
 }
-function drawFinish(c,state,fighters,W,H){
+// A slab of stone hanging across the middle, y to y+h, for the big calls.
+function drawSlab(c,W,w,h,y,crack){
+    placeStone(c,keptStone('slab '+[w,h,crack],()=>carve(w/PIXEL,h/PIXEL,(bx,by)=>bx>by*.35+2&&bx<w/PIXEL-by*.35-2?1:0,{seed:91,seam:58,crack,wear:3})),Math.round((W-w)/2),y);
+}
+function drawFinish(c,state,fighters,W,H,tick){
+    // The call slams down once: lightning to every edge, then cracked stone.
+    const m=hudState(c,'finish'),now=hudNow();
+    if(!(now-m.last<400))m.at=now;m.last=now;
+    const t=(now-m.at)/1000,slam=clamp(t/.13,0,1),y=112;
+    c.save();c.globalAlpha=.34*slam;c.fillStyle=UI.ink;c.fillRect(0,0,W,H);c.restore();
+    if(t>.1&&t<.62)for(let i=0;i<9;i++){
+        const angle=i/9*Math.PI*2+.3;
+        drawBolt(c,W/2,y+62,W/2+Math.cos(angle)*W*.62,y+62+Math.sin(angle)*W*.62,{tick:Math.floor(now/16),seed:i+3,width:t<.3?3:2});
+    }
     c.save();
+    const jolt=t>.13&&t<.4?Math.round(Math.sin(t*95)*(1-t/.4)*5)*PIXEL:0;
+    c.translate(W/2,y+62+jolt);c.scale(2.4-1.4*slam,2.4-1.4*slam);c.translate(-W/2,-y-62);
+    drawSlab(c,W,620,124,y,3);
     const knockout=fighters.some(fighter=>fighter.life<=0);
     const headline=state.winner===null?'DRAW':knockout?'K.O.':'TIME';
-    hudText(c,headline,W/2,H/2+4,{size:80,color:UI.gold,align:'center'});
-    if(state.winner!==null)hudText(c,fighters[state.winner].spec.name.toUpperCase()+' WINS',W/2,H/2+42,{size:30,align:'center'});
+    hudText(c,headline,W/2+6,y+104,{size:120,color:UI.gold,align:'center'});
     c.restore();
+    c.save();drawShards(c,W/2-290,y+110,580,t-.13,17);drawShards(c,W/2-290,y+30,580,t-.13,23);c.restore();
+    if(state.winner!==null&&t>.3)hudText(c,fighters[state.winner].spec.name.toUpperCase()+' WINS',W/2,y+162,{size:30,align:'center'});
 }
 
 // Round-win markers in a row under the timer box (which ends at y=78),
@@ -572,7 +589,12 @@ function drawRoundCall(c,rounds,W,H){
     c.save();
     c.globalAlpha=Math.max(0,fade);
     const scale=count?2.3-1.3*grow:1.6-.6*grow;
-    c.translate(W/2,H/2+20);c.scale(scale,scale);
+    // The slab cracks with each count and bursts on the word to fight.
+    const y=108;
+    if(fight)drawShards(c,W/2-200,y+50,400,local/60,31);
+    else drawSlab(c,W,count?200:Math.max(440,text.length*44+90),104,y,count?clamp(4-Number(text),1,3):0);
+    if(fight&&local<16)for(const side of [-1,1])drawBolt(c,W/2,y+52,W/2+side*W*.55,y+52+side*70,{tick:local,seed:side+7,width:3});
+    c.translate(W/2,y+80);c.scale(scale,scale);
     hudText(c,text,0,0,{size:fight||count?80:60,color:fight||count?UI.gold:UI.bone,align:'center'});
     c.restore();
 }

@@ -127,3 +127,43 @@ export function drawBanner(c,w,h,tick,color,seed=0){
         c.drawImage(art,0,y,w,1,Math.round((c.canvas.width-w)/2)+sway,y,w,1);
     }
 }
+export const inked=(color,share)=>mix(color,UI.ink,share);
+// A pennant blowing from the left edge of the screen: pinned at the left,
+// torn at the right, waving more the further out it is. Menu bars are these.
+const PENNANT=190;
+function pennant(h,color,lit){
+    const canvas=blank(PENNANT,h);if(!canvas)return null;
+    const c=canvas.getContext('2d');
+    for(let y=0;y<h;y++){
+        const tear=PENNANT-Math.round(noise(y/3,1,8)*16+noise(y/1.3,4,2)*4+(y/h)*9);
+        const edge=y<1||y>=h-1,hem=y<3||y>=h-3;
+        c.fillStyle=edge?UI.ink:hem?(lit?UI.bone:mix(color,UI.bone,.28)):color;c.fillRect(0,y,tear,1);
+        c.fillStyle=UI.ink;c.fillRect(tear-1,y,1,1);
+    }
+    return canvas;
+}
+export function drawPennant(c,w,h,tick,color,lit=false,seed=0){
+    const tall=h-4,art=keptStone('pennant '+[tall,color,lit],()=>pennant(tall,color,lit));if(!art)return;
+    for(let x=0;x<w;x++){
+        const loose=x/w,wave=Math.sin(x*.085-tick*.075+seed)*2.2*loose;
+        c.drawImage(art,x+PENNANT-w,0,1,tall,x,2+Math.round(wave),1,tall);
+        // Folds: the cloth darkens where it turns away.
+        if(Math.cos(x*.085-tick*.075+seed)*loose>.42){c.globalAlpha=.16;c.fillStyle=UI.ink;c.fillRect(x,3+Math.round(wave),1,x+PENNANT-w<PENNANT-24?tall-2:0);c.globalAlpha=1;}
+    }
+}
+// Lightning along a line, stamped in whole blocks: violet with a pale core.
+export function drawBolt(c,x0,y0,x1,y1,{tick=0,seed=1,width=3,spread=.08,block=PIXEL}={}){
+    const length=Math.hypot(x1-x0,y1-y0);if(length<block)return;
+    const parts=Math.max(2,Math.round(length/34)),frame=Math.floor(tick/4),nx=-(y1-y0)/length,ny=(x1-x0)/length;
+    const points=Array.from({length:parts+1},(_,i)=>{
+        const off=i===0||i===parts?0:(hash(i,3,seed)-.5)*length*spread+(hash(i,frame,seed+5)-.5)*14;
+        return [x0+(x1-x0)*i/parts+nx*off,y0+(y1-y0)*i/parts+ny*off];
+    });
+    for(const [color,size] of [[UI.bolt,width*block*2],[UI.bone,width*block*.67]]){
+        c.fillStyle=color;const wide=Math.max(block,Math.round(size/block)*block);
+        for(let i=0;i<parts;i++){
+            const [ax,ay]=points[i],[bx,by]=points[i+1],steps=Math.ceil(Math.hypot(bx-ax,by-ay)/block);
+            for(let s=0;s<steps;s++)c.fillRect(Math.round((ax+(bx-ax)*s/steps-wide/2)/block)*block,Math.round((ay+(by-ay)*s/steps-wide/2)/block)*block,wide,wide);
+        }
+    }
+}
