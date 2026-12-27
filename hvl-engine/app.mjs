@@ -1,6 +1,8 @@
 import {shareMatch,stopSharing} from './spectator.mjs';
 import {recordOnline} from './leaderboard.mjs';
 import {score,say} from './core/showtime.mjs';
+import {FLOOR,blockLayers,createFightSound,eventLayers,hitLayers,swingLayers} from './core/fight-sound.mjs';
+import {strengthOf} from './core/hit-feel.mjs';
 import {createPauseMenu} from './pause.mjs';
 import {comboRecipes} from './combo-recipes.mjs';
 import {createMatch, validate, fixedClock, animationFrame,allBoxes,targetRecovery,HZ} from './core/engine.mjs';
@@ -405,6 +407,9 @@ const HIT_SOUND={light:[150,80,.07,.02,.012,3200],medium:[115,52,.11,.03,.03,210
     // Bodies meeting the floor: a slam, and feet coming down from a jump.
     slam:[70,28,.26,.055,.06,620],step:[92,46,.08,.022,.022,520]};
 let wasAirborne=[false,false];
+// The recorded sounds, loaded on the first press; until then the tones above play.
+let fightSound=null;const swung=[null,null];
+const loadSound=async path=>(await fetch(assetSource(path))).arrayBuffer();
 let hitNoise=null;
 function hitSound(strength,volume){
     if(volume<=0)return;
@@ -439,9 +444,16 @@ function sound(events){
         }
     }
     stageState.fighters.forEach((fighter,side)=>{
-        const airborne=fighter.y<0;
-        if(wasAirborne[side]&&!airborne&&fighter.state!=='knockdown'&&latestAudio?.state==='running')
-            hitSound('step',(audio.master??1)*(audio.effects??1));
+        const airborne=fighter.y<0,move=fighter.spec.moves[fighter.state],effects=(audio.master??1)*(audio.effects??1);
+        const pan=(fighter.x/stageState.stage.width-.5)*.8;
+        // An attack cuts the air just before it reaches out.
+        if(!move||fighter.age<Math.max(1,move.startup-2))swung[side]=null;
+        else if(swung[side]!==fighter.state&&latestAudio?.state==='running'){
+            swung[side]=fighter.state;
+            if(!move.noContact&&(move.damage??0)>0)fightSound?.play(swingLayers(fighter.spec,fighter.state,strengthOf(fighter.state,move)),effects,pan);
+        }
+        if(wasAirborne[side]&&!airborne&&fighter.state!=='knockdown'&&latestAudio?.state==='running'&&!fightSound?.play(FLOOR.step,effects,pan))
+            hitSound('step',effects);
         wasAirborne[side]=airborne;
     });
     for(const e of events){
@@ -452,6 +464,9 @@ function sound(events){
             continue;
         }
         if(!latestAudio||latestAudio.state!=='running')continue;
+        const attacker=stageState.fighters[1-e.target],blow=attacker?.spec.moves[attacker.state]?attacker.state:'special';
+        const layers=e.kind==='hit'?hitLayers(attacker?.spec,blow,e.strength):e.kind==='block'?blockLayers(attacker?.spec,blow,e.strength):eventLayers(e.kind);
+        if(fightSound?.play(layers,(audio.master??1)*(audio.effects??1),(e.x/stageState.stage.width-.5)*.8))continue;
         if(e.kind==='hit'&&e.strength){hitSound(e.strength,(audio.master??1)*(audio.effects??1));continue;}
         if(e.kind==='super'||e.kind==='cinema'){hitSound('super',(audio.master??1)*(audio.effects??1));continue;}
         if(['ground-impact','bounce','wall'].includes(e.kind)){hitSound('slam',(audio.master??1)*(audio.effects??1));continue;}
@@ -483,6 +498,7 @@ function countdownCue(view){
 function unlockFightAudio(){
     try{
         latestAudio??=new AudioContext();
+        fightSound??=createFightSound(latestAudio,loadSound);
         if(latestAudio.state==='suspended')void latestAudio.resume().catch(()=>{});
     }catch{/* Sound is optional. */}
 }

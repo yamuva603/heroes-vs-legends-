@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {assetReferences,resolveAsset} from './core/assets.mjs';
 import {buildAlterSpec} from './core/alter-form.mjs';
 import {CLOSE_UPS} from './core/super-cinema.mjs';
+import {clipFiles} from './core/fight-sound.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const output=process.argv[2];
 if(!output)throw Error('Usage: node pack-offline.mjs output.html');
@@ -25,6 +26,7 @@ const references=assetReferences(config);
 references.push({source:'assets/afterglow.mp3'},{source:'assets/thin-ice.mp3'});
 references.push({source:'assets/pick-your-side.mp3'});
 references.push({source:'assets/fractured-plains.png'},{source:'assets/plains-logo.png'},{source:'assets/plains-cloth.png'});
+for(const source of clipFiles())references.push({source});
 for(const id of CLOSE_UPS)references.push({source:'assets/supers/'+id+'.png'});
 for(const fighter of config.characters){
     references.push({source:'assets/portraits/'+fighter.id+'.png'});
