@@ -1,0 +1,11 @@
+{
+  "effects": [
+    "bolt.png",
+    "sky-bolt.png",
+    "veil-edge.png",
+    "ascending.png",
+    "descending.png",
+    "ghost-cross.png"
+  ],
+  "notes": "Ghost Cross uses twin-cut timing. Its alternate body art needs a finisher override. Sky Bolt is aimed down and forward. Keep energy layers separate."
+}
