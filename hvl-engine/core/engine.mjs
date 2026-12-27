@@ -6,7 +6,7 @@ import {validateAssets} from './assets.mjs';
 import {movementOptions,impact,rebound} from './impact.mjs';
 import {COMBO_TAG_COOLDOWN,RED_HEAL,SNAP_COST,SNAP_LOCK,SUPER_GLIDE,TAG_COST,TEAM_SUPER_COOLDOWN,aimOf,assistCalled,assistFor,assistSpot,bruise,carryCombo,
     connectedTag,holdForSuper,inSuper,moveAssist,noteCalls,teamSuperOf,teamSuperOn} from './team-combat.mjs';
-import {FALL,GRIP,HOP,SHOVE,comboBreaker,fluidOptions,leapOf,noteWishes,specialJump,spendSpecialJump} from './arcade-rules.mjs';
+import {FALL,GRIP,HOP,SHOVE,holdClocks,pauseOf,comboBreaker,fluidOptions,leapOf,noteWishes,specialJump,spendSpecialJump} from './arcade-rules.mjs';
 import {buildAlterSpec,updateAlterForm} from './alter-form.mjs';
 import {withMediumNormals} from './medium-normals.mjs';
 import {alignStrikes} from './strike-boxes.mjs';
@@ -675,7 +675,7 @@ export function createMatch(config,options={}) {
         emit(command.type,actor.x,actor.y,index);
         observe?.({kind:command.type,side:index});
     }
-    function move(a,b,input,index){
+    function move(a,b,input,index,foeInput){
         if(a.smokeClone?.until<=s.tick)delete a.smokeClone;
         applyRecovery(a,b,index);
         if(a.throwMotion){updateThrow(a,b,index);return;}
@@ -819,6 +819,16 @@ export function createMatch(config,options={}) {
                     if(move.cooldown){
                         a.moveReady??={};
                         a.moveReady[moveId]=s.tick+move.cooldown;
+                    }
+                    const pause=rules.arcadeImpact?pauseOf(move,selected.finisher):0;
+                    if(pause){
+                        const show=selected.finisher?FINISHERS[a.spec.id]:null;
+                        s.freeze=Math.max(s.freeze,pause);
+                        s.cinema={side:index,move:moveId,name:show?.name??move.name??moveId,color:show?.color??a.spec.color,at:s.tick,length:pause,
+                            foe:{...foeInput,press:[],release:[]}};
+                        for(const actor of s.fighters)holdClocks(actor,pause,s.tick);
+                        for(const team of s.teams??[])for(const reserve of team.reserves??[])holdClocks(reserve,pause,s.tick);
+                        if(!selected.finisher)emit('cinema',a.x,a.y-90,index);
                     }
                     if(move.movement?.lockDirection)
                         a.moveDirection=(input.right?1:0)-(input.left?1:0)||a.facing;
@@ -1057,8 +1067,10 @@ export function createMatch(config,options={}) {
         }
         // Leave chain starters on their authored timing so buffered follow-ups survive.
         // Mediums and heavies hold the contact longer, so the three strengths feel different.
-        const strength=strengthOf(a.spec.moves[a.state]===m?a.state:null,m,superHit&&(finish||b.life<=0));
-        s.freeze=Math.max(s.freeze,m.stop+(superHit&&finish?5:heavy&&(knockdown||launch)?2:0),strike?HIT_STOP[strength]:0);
+        // The last blow of anything that stopped the fight lands as a super.
+        const closing=superHit?finish:rules.arcadeImpact&&!guard&&pauseOf(m)>0&&(!m.windows||contact?.source!=='fighter'||activeWindow(m,a.age)===m.windows.length-1);
+        const strength=strengthOf(a.spec.moves[a.state]===m?a.state:null,m,closing||superHit&&b.life<=0);
+        s.freeze=Math.max(s.freeze,m.stop+(closing&&rules.arcadeImpact&&!guard?14:superHit&&finish?5:heavy&&(knockdown||launch)?2:0),strike?HIT_STOP[strength]:0);
         if(refined(a)&&contact?.hitbox&&contact.hurtbox){
             const {hitbox,hurtbox}=contact;
             emit(guard?'block':'hit',(Math.max(hitbox.x,hurtbox.x)+Math.min(hitbox.x+hitbox.w,hurtbox.x+hurtbox.w))/2,
@@ -1141,6 +1153,12 @@ export function createMatch(config,options={}) {
             options.bots?.[side]?(teamPlay&&s.teams?.[side]?.rosterIds.length>1?
                 teamSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu,cpuLevel(side),rules.arcadeImpact):
                 smartSparInput(actors[side],actors[1-side],s,side,rules.carefulCpu,rules.situationalCpuCombos,rules.livelyCpu,cpuLevel(side),rules.arcadeImpact)):input,config.input?.opposites));
+        // The cut-in buys no reaction time: until the attack comes out, the
+        // opponent keeps doing whatever they were holding when it began.
+        if(s.cinema){
+            const {side,move:id,at,length,foe}=s.cinema,a=actors[side];
+            if(s.tick<=at+length||a.state===id&&a.age<=a.spec.moves[id].startup)inputs[1-side]={...foe,press:[],release:[]};
+        }
         if(s.freeze===0)actors.forEach((actor,side)=>{
             if(refined(actor)&&!actor.stun&&!actor.spec.moves[actor.state]&&!actor.mobilityAction&&!actor.customState)
                 actor.facing=actor.x<=actors[1-side].x?1:-1;
@@ -1182,7 +1200,7 @@ export function createMatch(config,options={}) {
         actors.forEach((a,i)=>pushblock(a,actors[1-i],i));
         recovering.clear();
         for(const actor of actors)if(actor.stun===1&&actor.state==='hit')recovering.add(actor);
-        actors.forEach((a,i)=>move(a,actors[1-i],inputs[i],i));
+        actors.forEach((a,i)=>move(a,actors[1-i],inputs[i],i,inputs[1-i]));
         actors.forEach((a,i)=>applyPushblockMotion(a,actors[1-i]));
         const [l,r]=actors[0].x<=actors[1].x?actors:[actors[1],actors[0]];
         const minimum=l.spec.push+r.spec.push;

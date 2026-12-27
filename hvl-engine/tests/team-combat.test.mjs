@@ -89,9 +89,9 @@ test('assist during a super brings the partner in with theirs, pressed before or
             const game=fight([id,partner],['astrid','vera-strike'],{gap:58}),start=game.s.fighters[1].life;game.s.fighters[0].meter=100;
             game.run({press:['hp','hk']});
             if(join&&early)game.run({press:['assist']});
-            for(let i=0;i<40&&game.s.fighters[0].attackOutcome!=='hit';i++)game.run();
+            for(let i=0;i<90&&game.s.fighters[0].attackOutcome!=='hit';i++)game.run();
             if(join&&!early){game.run();game.run({press:['assist']});}
-            game.run({},{},90);
+            game.run({},{},140);
             if(join)assert(game.seen.includes('team-super'),id+' '+early);
             return start-game.s.fighters[1].life;
         };
@@ -103,14 +103,14 @@ test('assist during a super brings the partner in with theirs, pressed before or
 test('an assist pressed just before the super still joins it',()=>{
     const game=fight(['guy','overload'],['astrid','vera-strike'],{gap:58});game.s.fighters[0].meter=100;
     game.run({press:['assist']});game.run({},{},4);assert.equal(game.s.assists[0].finisher,undefined);
-    game.run({press:['hp','hk']});game.run({},{},40);assert(game.seen.includes('team-super'));
+    game.run({press:['hp','hk']});game.run({},{},90);assert(game.seen.includes('team-super'));
 });
 
 test('a partner joining with any super lands it',()=>{
     for(const id of ids){
         const lead=id==='guy'?'lion-blade':'guy',game=fight([lead,id],['astrid','vera-strike'],{gap:58});
         game.s.fighters[0].meter=100;game.run({press:['hp','hk']});game.run({press:['assist']});
-        for(let i=0;i<40&&!game.seen.includes('team-super');i++)game.run();
+        for(let i=0;i<90&&!game.seen.includes('team-super');i++)game.run();
         for(let i=0;i<60&&!game.s.assists[0]?.hit&&game.s.assists.length;i++)game.run();
         assert(game.s.assists[0]?.hit,id);
     }

@@ -22,6 +22,7 @@
 // where lamp u/v are fractions of the backdrop image above the floor line.
 
 import {UI,hudText} from './hud-style.mjs';
+import {TOTAL_SECONDS,closeUpOf,CLOSE_UPS,drawBurst,drawCutIn,drawTotal} from './super-cinema.mjs';
 import {SPRAY,SWING_WIDTH,WEIGHT,finishOf,finishPath,recoilOf,strengthOf,swingOf,zoneOf} from './hit-feel.mjs';
 // Fighters whose landings shake the floor.
 const HEAVY=new Set(['lion-blade','pulseforge-reactor']);
@@ -97,6 +98,10 @@ export function createFx(){
     let lastTick=-1;
     const history=[[],[]],previous=[{},{}],supers=[null,null],combos=[{shown:0,until:-1,pop:0},{shown:0,until:-1,pop:0}];
     let dust=[],sparks=[],flashUntil=-1;
+    // The cut-in on screen, what each side's super has taken so far, and the
+    // blow that ended the last one.
+    let cinema=null,lastBlow=null;
+    const totals=[null,null];
     // COUNTER (hit during the other side's attack startup) or PUNISH (during its
     // recovery), shown under the attacker's combo count.
     let tags=[null,null];
@@ -121,6 +126,7 @@ export function createFx(){
     function reset(){
         struck=[null,null];
         history[0]=[];history[1]=[];previous[0]={};previous[1]={};
+        cinema=lastBlow=null;totals[0]=totals[1]=null;
         supers[0]=supers[1]=null;dust=[];sparks=[];flashUntil=-1;ko=null;
         tags=[null,null];
         for(const combo of combos){combo.shown=0;combo.until=-1;combo.pop=0;}
@@ -142,6 +148,23 @@ export function createFx(){
         if(state.tick<lastTick)reset();
         lastTick=state.tick;
         note(state,events);
+        if(state.cinema&&state.cinema.at!==cinema?.at){
+            cinema={...state.cinema,id:state.fighters[state.cinema.side].spec.alterOf??state.fighters[state.cinema.side].spec.id};
+            totals[cinema.side]={damage:0,name:cinema.name,quiet:state.tick,shown:0};
+        }
+        totals.forEach((total,side)=>{
+            if(!total||total.shown)return;
+            const a=state.fighters[side];let last=false;
+            for(const e of events)if(e.kind==='hit'&&e.target===1-side){
+                total.damage+=e.damage??0;total.quiet=state.tick;
+                if(e.strength==='super'){last=true;lastBlow={at:performance.now(),x:e.x,y:e.y,color:cinema?.color??a.spec.color,seed:state.tick};}
+            }
+            if(state.freeze>0||a.state===cinema?.move&&cinema.side===side)total.quiet=state.tick;
+            // A partner or a flying shot can still be adding to it.
+            const more=state.assists?.some(assist=>assist.owner===side&&assist.finisher)||state.projectiles?.some(p=>p.owner===side);
+            if(total.damage&&(last&&!more||state.phase==='finish'||state.tick-total.quiet>8&&!more))total.shown=performance.now();
+            else if(!more&&state.tick-total.quiet>20)totals[side]=null;
+        });
         const before=[previous[0],previous[1]];
         let thump=0;
         if(state.phase==='finish'){supers[0]=supers[1]=null;}
@@ -158,9 +181,9 @@ export function createFx(){
             }
             const dashing=a.mobilityAction&&['dash','backdash'].includes(a.mobilityAction.key)&&a.y===0;
             if(dashing&&!prev.dashing)puff(a.x-a.facing*10,4,18,state.tick);
-            if(state.phase!=='finish'&&isSuper(a)&&(prev.state!==a.state||!supers[side])&&a.age<=2){
+            if(state.phase!=='finish'&&(isSuper(a)||cinema?.side===side&&cinema.move===a.state&&state.tick-cinema.at<4)&&(prev.state!==a.state||!supers[side])&&a.age<=2){
                 const move=a.spec.moves[a.state];
-                supers[side]={start:state.tick,state:a.state,name:move.name??a.state,color:a.spec.color};
+                supers[side]={start:state.tick,state:a.state,name:move.name??a.state,color:a.spec.color,cut:cinema?.side===side&&state.tick-cinema.at<4};
                 flashUntil=performance.now()+60;
             }
             if(supers[side]&&(a.state!==supers[side].state||state.tick-supers[side].start>70))supers[side]=null;
@@ -539,8 +562,10 @@ export function createFx(){
 
     // On top of the HUD: combo counters and the super name sweep.
     function hud(c,view){
-        const {W,state}=view;
+        const {W,H,state,cache}=view,now=performance.now();
         combos.forEach((combo,side)=>{
+            const total=totals[side];
+            if(total?.shown&&now-total.shown<TOTAL_SECONDS*1000&&state.phase!=='finish')return;
             if(combo.shown<2||state.tick>combo.until)return;
             const fade=Math.min(1,(combo.until-state.tick)/15),pop=Math.max(0,1-(state.tick-combo.pop)/8);
             const x=side?W-40:40,y=150;
@@ -561,7 +586,7 @@ export function createFx(){
             c.restore();
         });
         supers.forEach((s,side)=>{
-            if(!s)return;
+            if(!s||s.cut)return;
             const t=state.tick-s.start;if(t>55)return;
             const enter=Math.min(1,t/8),leave=t>42?(t-42)/13:0;
             const y=200,dir=side?-1:1,x=W/2+dir*(-W*.6*(1-enter)+W*.7*leave);
@@ -570,6 +595,7 @@ export function createFx(){
             hudText(c,s.name.toUpperCase(),x,y+2,{size:30,color:UI.gold,align:'center'});
             c.restore();
         });
+        if(cinema)drawCutIn(c,{...cinema,W,H,t:state.tick-cinema.at,image:cache?.(closeUpOf(cinema.id)),closeUp:CLOSE_UPS.includes(cinema.id)});
     }
 
     // ---- Slow-motion K.O. ------------------------------------------------
@@ -579,6 +605,19 @@ export function createFx(){
     // slammed, swept, or blown across the stage by a super) and lands, the
     // winner's move plays out, and the camera pushes in on the loser. The
     // match state itself is never touched.
+    // Over the K.O. banner too, so a super that wins still shows its total.
+    function superTotals(c,view){
+        totals.forEach((total,side)=>{
+            if(!total?.shown)return;
+            const now=performance.now(),low=view.state.phase==='finish';
+            // A winning super waits for the K.O. slab, then stays with it.
+            if(low){
+                if(view.state.tick-total.quiet>2||!bannerReady())return;
+                total.slab??=now;
+            }
+            drawTotal(c,{W:view.W,side,t:(now-(low?total.slab:total.shown))/1000-(low?.25:.12),time:low?3:undefined,damage:total.damage,name:total.name,low});
+        });
+    }
     let ko=null;
     const SLOW=.3;
     const clipLength=(spec,state)=>(spec.animations[state]?.frames??[]).reduce((sum,frame)=>sum+frame.ticks,0);
@@ -618,6 +657,10 @@ export function createFx(){
     }
     // Speed lines from the point of contact while the blow holds, behind the fighters.
     function koBack(c,view){
+        if(!ko&&lastBlow){
+            const {W,H,screenX,screenY}=view;
+            drawBurst(c,{W,H,x:screenX(lastBlow.x),y:screenY(lastBlow.y),s:(performance.now()-lastBlow.at)/1000,time:.55,color:lastBlow.color,seed:lastBlow.seed});
+        }
         if(!ko?.hit)return;
         const s=koSeconds(),{W,H,screenX,screenY}=view,big=ko.finish.kind==='super',time=big?.8:.45;
         if(s>time)return;
@@ -685,17 +728,26 @@ export function createFx(){
     }
     // Camera push-in on the loser during a K.O.
     function cameraZoom(){
-        if(!ko)return 1;
+        if(!ko){
+            // In on the attacker during the cut-in, and a punch on the last blow.
+            if(cinema&&lastTick-cinema.at<cinema.length+4)return 1.28;
+            const s=lastBlow?(performance.now()-lastBlow.at)/1000:1;
+            return s<.4?1+.24*(1-s/.4):1;
+        }
         const k=Math.min(1,(performance.now()-ko.start)/600);
         return 1+ko.finish.push*(1-(1-k)*(1-k));
     }
     function cameraFocus(camera,fighters,stageWidth,half,ease){
-        if(!ko)return camera;
+        if(!ko){
+            if(!cinema||lastTick-cinema.at>=cinema.length)return camera;
+            const at=Math.max(half,Math.min(stageWidth-half,fighters[cinema.side].x));
+            return stageWidth<=half*2?stageWidth/2:camera+(at-camera)*ease;
+        }
         const target=Math.max(half,Math.min(stageWidth-half,fighters[ko.loser].x*.8+fighters[ko.winner].x*.2));
         return stageWidth<=half*2?stageWidth/2:camera+(target-camera)*ease;
     }
 
-    return {recoil,reactionClip,swing,koShake,koBack,koFront,bannerReady,settle,struck:()=>struck.map(hit=>hit&&{...hit}),
+    return {recoil,reactionClip,swing,koShake,koBack,koFront,superTotals,bannerReady,settle,struck:()=>struck.map(hit=>hit&&{...hit}),
         update,stageBack,haze,foreground,shadow,squash,shake,afterimages,fighter,front,post,hud,displayFighters,cameraZoom,cameraFocus,
         tags:()=>tags.map(tag=>tag&&{...tag})};
 }

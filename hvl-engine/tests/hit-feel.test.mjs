@@ -146,7 +146,7 @@ test('every listed combo connects on every opponent under the arcade rules',()=>
             const done=()=>step.jump?a.y<0&&seen.slice(from).some(e=>e.kind==='action'&&e.move==='jump'):
                 step.utility?a.state===step.move:
                 seen.slice(from).filter(e=>e.outcome==='hit'&&e.move===step.move).length===(step.hits??1);
-            for(let t=0;t<54&&!done();t++)advance(step.down?{down:true}:{});
+            for(let t=0;t<54+(match.state.cinema?.length??0)&&!done();t++)advance(step.down?{down:true}:{});
             if(!done()){dropped.push(recipe.fighter+' '+recipe.name+' on '+foe+' at '+step.move);break;}
         }
     }
@@ -157,7 +157,7 @@ test('a super that wins on an early hit still gets the super finish',()=>{
     const match=createMatch(arcade,{ids:['guy','vera-strike']}),[a,b]=match.state.fighters;
     b.x=a.x+70;b.life=1;a.meter=a.spec.meter;
     match.step({press:['hp','hk']});
-    for(let i=0;i<60&&match.state.phase==='fight';i++)match.step({});
+    for(let i=0;i<110&&match.state.phase==='fight';i++)match.step({});
     assert.equal(match.state.phase,'finish');
     assert.equal(match.state.events.find(e=>e.kind==='hit').strength,'super');
 });

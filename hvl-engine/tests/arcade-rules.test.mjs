@@ -104,7 +104,7 @@ test('a combo breaker spends half a bar, throws the attacker off and loses to su
     assert(!poor.seen.includes('breaker'),'needs the meter');
     const {a,b,run,seen}=fight();a.meter=100;b.meter=100;
     run({press:['hp','hk']});
-    for(let i=0;i<40;i++)run({},b.stun?{press:['pushblock']}:{});
+    for(let i=0;i<90;i++)run({},b.stun?{press:['pushblock']}:{});
     assert(seen.includes('super')&&b.life<b.spec.life);
     assert(a.finisher===undefined||!seen.includes('breaker'));
 });

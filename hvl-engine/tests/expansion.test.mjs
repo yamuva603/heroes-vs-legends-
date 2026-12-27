@@ -20,7 +20,7 @@ test('both heavy button layouts spend a full bar and trigger one named super per
         assert.equal(a.state,FINISHERS[c.id].move,c.id);
         assert.equal(s.events.find(e=>e.kind==='super')?.name,FINISHERS[c.id].name);
         const events=[];
-        for(let i=0;i<60;i++){step();events.push(...s.events);}
+        for(let i=0;i<130;i++){step();events.push(...s.events);}
         const hits=events.filter(e=>e.kind==='hit');
         assert.equal(hits.length,a.spec.moves[FINISHERS[c.id].move].windows?.length??1,c.id);
         assert.equal(hits.at(-1).force,2);

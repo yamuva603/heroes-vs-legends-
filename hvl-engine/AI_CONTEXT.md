@@ -30,6 +30,7 @@ repository. `AGENTS.md` remains the binding repository instruction file.
 | Browser shell and setup UI | `index.html`, `app.mjs`, `style.css` |
 | Look of the menus and fight HUD | One palette and one pixel font, both flat: `:root` in `style.css` and the same list in `core/hud-style.mjs` (`tests/menu.test.mjs` keeps them equal and rejects any other colour). Gold is for the selected item. The font is drawn in `design/plains-pixel.pl`; run it after changing a letter |
 | Broken stone, lightning and torn banners | `core/stone.mjs`, carved in code from the same palette: life bar and meter frames in `core/render.mjs`, banners and ledges on character select in `menu.mjs`. Stone is carved once per shape and kept |
+| Supers | `core/super-cinema.mjs` draws the cut-in, the burst behind the last hit and the damage total. `pauseOf` in `core/arcade-rules.mjs` sets how long the fight stops; `state.cinema` says whose super it is. To use close-up art, add `assets/supers/<id>.png` (head and shoulders, facing right, transparent) and the id to `CLOSE_UPS` |
 | Big menu moments | `showpiece.mjs`: the scene beside the title bars (new fighters per mode and every `CAST` ticks, the Battle Tower campfire), the VS split, the live stage preview, the results banner and `shatter()` between screens |
 | Regression coverage | `tests/` |
 

@@ -728,7 +728,7 @@ export function renderGame(canvas, cache){
         const koShake=fx.koShake();
         const screenX=x=>W/2+(x-camera)*zoom+Math.round(Math.sin(state.tick*2)*(state.phase==='finish'?0:shock)+koShake.x);
         const screenY=y=>floor+y*zoom;
-        const fxView={W,H,state,stage,screenX,screenY,floor,zoom};
+        const fxView={W,H,state,stage,screenX,screenY,floor,zoom,cache};
         // A painted stage (backdrop.painter) is drawn in code once and then
         // framed exactly like a backdrop picture.
         const backdrop=stage.backdrop,art=backdrop?.painter?paintedBackdrop(stage):null;
@@ -1039,7 +1039,7 @@ export function renderGame(canvas, cache){
         fx.foreground(c,fxView);
         drawLayers(stage,true);
         fx.post(c,fxView);
-        if(accent&&accent.until>state.tick&&accent.until-state.tick<=24){
+        if(accent&&accent.kind!=='super'&&accent.until>state.tick&&accent.until-state.tick<=24){
             c.save();
             const word=accent.name?.toUpperCase()??({tech:'AIR RECOVERY',burst:'AIR DASH',wall:'WALL BOUNCE',perfect:'PERFECT GUARD',rush:'RUSH CANCEL',breaker:'COMBO BREAKER','guard-break':'GUARD BREAK','combo-tag':'COMBO TAG',snap:'FORCED SWITCH','team-super':'TEAM SUPER'})[accent.kind]??accent.kind.toUpperCase();
             const tx=clamp(screenX(accent.x),95,W-95),ty=clamp(screenY(accent.y)-83+accent.until-state.tick,135,H-110);
@@ -1073,7 +1073,7 @@ export function renderGame(canvas, cache){
         drawTimer(c,state.training||state.roundTime>999*HZ?'∞':String(Math.ceil(state.roundTime/HZ)),W);
         fx.hud(c,fxView);
         for(const [side,a] of fighters.entries()){
-            if(a.state!==a.spec.signature||!a.spec.signature||a.age>14)continue;
+            if(a.state!==a.spec.signature||!a.spec.signature||a.age>14||state.cinema&&state.cinema.side===side&&state.cinema.move===a.state)continue;
             const portrait=cache('assets/portraits/'+(a.spec.alterOf??a.spec.id)+'.png');
             if(!portrait)continue;
             c.save();c.globalAlpha=Math.min(1,(15-a.age)/5);
@@ -1083,6 +1083,7 @@ export function renderGame(canvas, cache){
             c.drawImage(portrait,-a.age,-36,240,240);c.restore();
         }
         if(state.phase==='finish'&&fx.bannerReady())drawFinish(c,state,fighters,W,H);
+        fx.superTotals(c,fxView);
         if(rounds){
             fighters.forEach((a,i)=>drawRoundPips(c,rounds,i,W,state.tick));
             if(rounds.intro)drawRoundCall(c,rounds,W,H);

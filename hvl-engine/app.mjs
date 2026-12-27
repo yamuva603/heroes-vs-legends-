@@ -453,6 +453,7 @@ function sound(events){
         }
         if(!latestAudio||latestAudio.state!=='running')continue;
         if(e.kind==='hit'&&e.strength){hitSound(e.strength,(audio.master??1)*(audio.effects??1));continue;}
+        if(e.kind==='super'||e.kind==='cinema'){hitSound('super',(audio.master??1)*(audio.effects??1));continue;}
         if(['ground-impact','bounce','wall'].includes(e.kind)){hitSound('slam',(audio.master??1)*(audio.effects??1));continue;}
         const ctx=latestAudio,o=ctx.createOscillator(),g=ctx.createGain(),now=ctx.currentTime;
         o.type=e.kind==='block'?'triangle':'square';

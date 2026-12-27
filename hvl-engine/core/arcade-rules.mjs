@@ -26,6 +26,18 @@ export function noteWishes(a,input,tick){
     note('pushblock',inHitstun(a));
 }
 
+// Supers that cost half the meter or more stop the fight for a cut-in.
+export const SUPER_PAUSE=42,SPECIAL_PAUSE=30;
+export const pauseOf=(move,finisher)=>finisher?SUPER_PAUSE:(move?.cost??0)>=50?SPECIAL_PAUSE:0;
+// Everything timed by the match clock waits out that pause: combos stay
+// alive, powers and cooldowns lose nothing.
+export function holdClocks(a,ticks,now){
+    if(!a)return;
+    for(const key of ['comboUntil','flowUntil','hotUntil','flightUntil','formUntil','tagInvulnerableUntil'])if(a[key]>now)a[key]+=ticks;
+    for(const timer of [a.smokeClone,a.cancels])if(timer?.until>now)timer.until+=ticks;
+    for(const ready of [a.moveReady,a.mobilityReady])for(const key in ready??{})if(ready[key]>now)ready[key]+=ticks;
+}
+
 // How many times this string has already used a cancel; it lapses with time.
 function used(a,key,tick){return a.cancels&&a.cancels.until>tick?a.cancels[key]:0;}
 function spend(a,key,tick){
