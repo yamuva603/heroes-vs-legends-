@@ -1,0 +1,10 @@
+{
+  "effects": [
+    "reactor-burst.png",
+    "flux-guard.png",
+    "pulse-arc.png",
+    "fusion-ring.png",
+    "pulse-beam.png"
+  ],
+  "notes": "Fusion Drive has alternate art on Piston Cycle timing. Beam supplied for review only where the existing renderer already draws it. Do not stack beams."
+}
