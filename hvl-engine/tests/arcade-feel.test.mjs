@@ -210,10 +210,9 @@ test('the pause menu offers Character Select in Training and Versus, not Arcade'
     assert.match(app,/select:!tutorial&&!arcade&&!netplay&&!spectate&&!!lastChoice\?\.menu&&lastChoice\.menu!=='arcade',/);
 });
 
-import {alarmAt,alarmVoices,lakePanic} from '../core/lake-lodge.mjs';
-test('Frozen Lake fire and fleeing crowd animate together, with bounded audio cues',()=>{
-    assert.deepEqual(Array.from({length:1000},(_,i)=>i).filter(alarmAt),[90,570]);
-    assert.equal(alarmVoices({state:'running'},0),undefined);
+import {lakePanic} from '../core/lake-lodge.mjs';
+test('Frozen Lake fire and fleeing crowd animate together, without screams',()=>{
+    assert(!/createOscillator/.test(read('../core/lake-lodge.mjs')));
     const frame=tick=>{
         let depth=0;
         const marks=[];

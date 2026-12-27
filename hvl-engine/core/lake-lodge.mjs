@@ -89,7 +89,6 @@ export function lakeCrowd(tick){
     return people;
 }
 
-export const alarmAt=t=>t>=90&&(t-90)%480===0;
 export function lakePanic(c,v,data){
     const t=v.state.tick,[x,y]=v.at(...data.hut),k=v.k,ky=y/data.hut[1];
     const age=(t+390)%480,panic=Math.max(0,1-age/65);
@@ -120,24 +119,4 @@ export function lakePanic(c,v,data){
         rect(c,i%3?'#ff7130':'#ffdf92',u-(72-i*3)*k,w,(126-i*6)*k,3*k);
     }
     c.restore();
-}
-
-// Short staggered vowel cries with pitch falls, formant filtering and vibrato.
-export function alarmVoices(ctx,volume){
-    if(!volume||ctx?.state!=='running')return;
-    const voices=[];
-    for(const [delay,hz,length] of [[0,380,.86],[.13,255,.76],[.27,475,1.06],[.52,325,.63]]){
-        const start=ctx.currentTime+delay,end=start+length;
-        const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
-        osc.type='sawtooth';filter.type='bandpass';filter.frequency.value=hz*2.55;filter.Q.value=2;
-        for(let i=0;i<=48;i++){
-            const f=i/48;
-            osc.frequency.linearRampToValueAtTime(hz*(.78+.54*Math.sin(Math.PI*(f**.58))+.029*Math.sin(i*.93)),start+length*f);
-        }
-        gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(volume*.055,start+.1);
-        gain.gain.exponentialRampToValueAtTime(.0001,end);
-        osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);
-        osc.start(start);osc.stop(end);voices.push(osc);
-    }
-    return ()=>voices.forEach(o=>o.stop());
 }
