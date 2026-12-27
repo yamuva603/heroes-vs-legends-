@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createMatch} from '../core/engine.mjs';
+import {smartSparInput} from '../core/smart-spar.mjs';
 import {traitReadout,absorbBarge,stride,traitContact} from '../core/fighter-traits.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
@@ -12,6 +13,46 @@ function setup(id,gap=75){
     return {game,a,b,run:n=>{for(let i=0;i<n;i++)game.step();}};
 }
 const signature={press:['signature']},special={press:['special']};
+
+test('Guy can recall once after recovery without refreshing Smoke Veil',()=>{
+    const {game,a,b,run}=setup('guy',145);
+    const origin=a.x;
+    game.step({...signature,right:true});
+    const cooldown=a.moveReady['smoke-veil'];
+    game.step(signature);run(22);
+    assert.ok(a.x>origin);
+    b.state='hp';b.age=0;
+    const input=smartSparInput(a,b,game.state,0,false,false,false,'normal',true);
+    assert.deepEqual(input.press,['signature']);
+    game.step(input);
+    assert.equal(a.x,origin);
+    assert.equal(a.smokeClone,undefined);
+    assert.equal(a.stun,5);
+    assert.equal(a.moveReady['smoke-veil'],cooldown);
+});
+
+test('Flow and Overheat modify actual strikes and expire without changing move data',()=>{
+    function hit(id,boost,defender=false){
+        const game=createMatch(project,{ids:[id,defender?'overload':'guy']});
+        const [a,b]=game.state.fighters;
+        a.x=600;b.x=665;
+        if(boost)Object.assign(defender?b:a,boost);
+        const base=a.spec.moves.mp.damage;
+        game.step({press:['mp']});
+        for(let i=0;i<20&&b.life===b.spec.life;i++)game.step();
+        assert.equal(a.spec.moves.mp.damage,base);
+        assert.ok(b.life<b.spec.life);
+        return b.spec.life-b.life;
+    }
+    const flow={flowHits:3,flowUntil:75},hot={hotUntil:180};
+    const vera=Object.assign(setup('vera-strike').a,flow);
+    assert.equal(stride(vera,10),1.06);
+    assert.equal(stride(vera,75),1);
+    assert.ok(hit('vera-strike',flow)>hit('vera-strike'));
+    assert.ok(hit('overload',hot)>hit('overload'));
+    assert.ok(hit('guy',hot,true)>hit('guy',null,true));
+    assert.equal(hit('overload',{hotUntil:1}),hit('overload'));
+});
 
 test('Smoke Veil leaves a stationary clone which eats one shot',()=>{
     const {game,a,b,run}=setup('guy',240);

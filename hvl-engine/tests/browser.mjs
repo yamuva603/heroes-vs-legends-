@@ -252,7 +252,8 @@ try{
     await js("document.getElementById('restart').click();const [a,b]=hvl.match.state.fighters;b.x=a.x+55;a.y=b.y=-100;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyG'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyG'}));");
     await when("hvl.match.state.fighters[1].throwMotion?.fromY<0");
     await js("window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));");
-    await js("document.getElementById('restart').click();const rollDummy=hvl.match.state.fighters[0];rollDummy.state='knockdown';rollDummy.stun=24;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyG'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyG'}));");
+    await js("document.getElementById('restart').click();document.getElementById('step').click();const rollDummy=hvl.match.state.fighters[0];rollDummy.state='knockdown';rollDummy.stun=24;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyG'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyG'}));");
+    await js("document.getElementById('step').click();");
     await when("hvl.match.state.fighters[0].state==='recovery-roll'");
     await js("window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));");
     await js("const practice=document.getElementById('mode');practice.value='practice';practice.dispatchEvent(new Event('change'));");
@@ -282,7 +283,7 @@ try{
         tapHVL('KeyS');tapHVL('KeyO');stepHVL();tapHVL('KeyW');stepHVL(12);
         tapHVL('KeyU');stepHVL();tapHVL('KeyH');stepHVL(20);`);
     assert.match(await js("document.getElementById('lessonProgress').textContent"),/Complete/);
-    await js("stockMode.value='training';stockMode.dispatchEvent(new Event('change'));sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));document.getElementById('step').click();hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+64;tapHVL('KeyU');stepHVL(5);tapHVL('KeyH');stepHVL(10);window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));tapHVL('KeyO');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));stepHVL(10);tapHVL('KeyY');stepHVL(17);");
+    await js("stockMode.value='training';stockMode.dispatchEvent(new Event('change'));sparSlot.value='pulseforge-reactor';sparSlot.dispatchEvent(new Event('change'));document.getElementById('step').click();hvl.match.state.fighters[1].x=hvl.match.state.fighters[0].x+64;const confirmHit=n=>{for(let i=0;i<43&&hvl.match.state.fighters[0].combo<n;i++)stepHVL();};tapHVL('KeyU');confirmHit(1);tapHVL('KeyH');confirmHit(2);window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}));tapHVL('KeyO');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD'}));confirmHit(3);tapHVL('KeyY');confirmHit(4);");
     assert.equal(await js("hvl.match.state.fighters[0].combo"),4);
     assert.equal(await js("hvl.match.state.fighters[0].comboDamage"),93); // Same route as arcade-polish.test.mjs.
     await js("document.getElementById('restart').click();document.getElementById('step').click();hvl.match.state.fighters[0].meter=80;window.signatureStart=hvl.match.state.fighters[0].x;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyA'}));tapHVL('KeyB');stepHVL();window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyA'}));stepHVL(8);");

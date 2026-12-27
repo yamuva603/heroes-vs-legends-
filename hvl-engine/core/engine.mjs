@@ -11,7 +11,7 @@ import {buildAlterSpec,updateAlterForm} from './alter-form.mjs';
 import {withMediumNormals} from './medium-normals.mjs';
 import {alignStrikes} from './strike-boxes.mjs';
 import {HIT_STOP,strengthOf} from './hit-feel.mjs';
-import {startTrait,flowCancel,stride,launchTrait,absorbBarge,traitContact,FINISHERS,readyFinisher,finishTrait} from './fighter-traits.mjs';
+import {startTrait,flowCancel,stride,strikePower,launchTrait,absorbBarge,traitContact,FINISHERS,readyFinisher,finishTrait} from './fighter-traits.mjs';
 
 export const HZ = 60;
 export const BUTTONS = ['lp','mp','hp','lk','mk','hk','special','throw','dash'];
@@ -721,6 +721,10 @@ export function createMatch(config,options={}) {
                 const candidate=a.spec.moves[moveId];
                 if(command.finisher&&readyFinisher(a,s.tick)?.move!==moveId)return false;
                 selected=command;
+                if(moveId==='smoke-veil'&&a.smokeClone?.until>s.tick){
+                    selected={...command,recall:true};
+                    return !locked&&onGround(a)&&!custom;
+                }
                 const cancel=()=>{
                     if(!current)return false;
                     if(command.finisher)return a.attackOutcome==='hit'&&/^(crouch-)?[lmh][pk]$/.test(a.state)||
@@ -782,6 +786,13 @@ export function createMatch(config,options={}) {
                 if(nextState){
                     a.state=moveId;a.age=0;a.customState=true;locked=true;
                 }else if(motion){beginMovement(a,moveId,motion,input,s.tick);locked=true;}
+                else if(selected.recall){
+                    emit('decoy',a.x,a.y-85,index);
+                    a.x=a.smokeClone.x;a.vx=0;a.facing=a.x<=b.x?1:-1;
+                    delete a.smokeClone;
+                    enter(a,'idle');a.stun=5;locked=true;
+                    emit('decoy',a.x,a.y-85,index);
+                }
                 else if(action==='jump'){
                     a.vy=-(current?.followJump??a.spec.jump);a.y=-.01;enter(a,'jump');
                     // A tap shorter than one frame is a short hop too.
@@ -959,7 +970,7 @@ export function createMatch(config,options={}) {
             if(sequence===1&&rules.variedCpuCombos&&m.level!=='throw'&&
                 (options.bots?.[1-target]||target===0&&training.enabled&&training.dummy==='smart-spar'))a.comboStyle=((a.comboStyle??-1)+1)%3;
             a.combo=sequence;a.comboUntil=s.tick+(rules.comboWindow??55);
-            const power=superHit?superHit.power:a.powerStance&&contact?.source==='fighter'&&m.level!=='throw'?1.12:1;
+            const power=superHit?superHit.power:strikePower(a,b,m,contact,s.tick);
             damage=Math.min(b.life,Math.max(1,Math.round(m.damage*power*(rules.damageMultiplier??1)*
                 Math.max(rules.minimumComboScale??.45,1-(sequence-1)*(rules.comboDecay??.12))*gutsScale(b))));
             b.life-=damage;

@@ -1,6 +1,16 @@
 // Stock roster passives. All state lives on the active fighter, never on
 // shared moves or clips. Tagging out resets temporary powers like flight.
 const VEIL=40,HEAT=3,OVERHEAT=180,MOMENTUM=3;
+export const TRAIT_TIPS={
+    guy:'Decoy · Smoke Veil leaves a copy that absorbs a shot. After recovery, tap Signature again to return to it. You are vulnerable for 5 frames.',
+    'pulseforge-reactor':'Heat · Land three melee hits to charge your next Reactor Burst for 35% more damage.',
+    'vera-strike':'Flow · Each clean hit adds 2% movement speed and 3% strike damage, up to three stacks. At full Flow, cancel a grounded hit into Petal Step. Taking a hit clears Flow.',
+    astrid:'Flight · Use Ascension and steer with the directions. Each aerial melee hit restores up to 20 frames of flight.',
+    'synth-dual-saber':'Stance · Force Saber Dash switches between Swift for movement and Power for 12% more strike damage.',
+    'arcane-katana-mage':'Corruption · Projectile hits build extra meter. Use Alter Awakening to switch to Crimson moves.',
+    overload:'Overheat · Redline Break and Meltdown boost movement by 32% for 3 seconds. Your strikes deal 12% more damage, but enemy strikes deal 15% more to you.',
+    'lion-blade':'Crest · Catch the claymore to earn a crest. Spend it to absorb one ordinary strike during Shoulder Barge startup or break guard with Siege Heel.',
+};
 // Full-meter finishers use the fighter's own strike windows and art.
 export const FINISHERS={
     guy:{move:'twin-cut',name:'Ghost Cross',color:'#a0ffdd',power:1.85},
@@ -70,10 +80,17 @@ export function flowCancel(a,id,tick){
         a.attackOutcome==='hit'&&a.state!=='petal-step'&&a.y===0;
 }
 
+const flow=(a,tick)=>a.flowUntil>tick?a.flowHits:0;
+export function strikePower(a,b,m,contact,tick){
+    if(contact?.source!=='fighter'||m.level==='throw'||m.projectile||m.effect?.kind==='beam')return 1;
+    const offense=a.powerStance||a.hotUntil>tick?1.12:1+.03*flow(a,tick);
+    return offense*(b.hotUntil>tick?1.15:1);
+}
+
 export function stride(a,tick){
     if(a.hotUntil>tick)return 1.32;
     if(a.spec.id==='synth-dual-saber'&&a.spec.abilityVersion)return a.powerStance ? .94 : 1.1;
-    return 1;
+    return 1+.02*flow(a,tick);
 }
 
 // Spend heat only at release. A charged shot keeps its own damage if the

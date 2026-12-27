@@ -1,4 +1,4 @@
-import {FINISHERS} from './core/fighter-traits.mjs';
+import {FINISHERS,TRAIT_TIPS} from './core/fighter-traits.mjs';
 // Pause menu for the full-screen fight view: Resume, Move List, Controls,
 // Fullscreen, Training settings and Quit. The builders at the top are pure
 // (no DOM) so tests can check them; createPauseMenu wires the overlay.
@@ -375,6 +375,7 @@ export function createPauseMenu({host,getContext,canOpen=()=>true,onOpen,onClose
         const legend=el('p','pause-note ml-legend','Inputs are shown facing right: → is toward the opponent, ← is away.');
         const parts=[header,legend];
         const finisher=fighter.spec.abilityVersion&&FINISHERS[fighter.spec.id];
+        if(finisher)parts.push(el('p','pause-note ml-legend',TRAIT_TIPS[fighter.spec.id]));
         if(finisher)parts.push(el('p','pause-note ml-legend',finisher.name+' · HP + HK together on the ground at 100 meter. Can cancel a connected normal. Shares the cooldown of '+(fighter.spec.moves[finisher.move]?.name??finisher.move)+'.'));
         if(finisher)parts.push(el('p','pause-note ml-legend','Air combo · MK → ↓ + HP → jump → LP → MP → HK. Press each attack as the last one hits.'));
         if(finisher){

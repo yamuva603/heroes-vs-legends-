@@ -171,6 +171,13 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     const leap=()=>{dummy.cpuOver=state.tick;return press('jump',{...toward,up:true});};
     const canCancel=action=>own.cancelRules?.some(rule=>rule.to===action&&rule.on==='hit');
     if(arcade&&!state.freeze&&!dummy.throwMotion&&!dummy.hardLanding){
+        if(guy&&dummy.smokeClone?.until>state.tick&&!own&&!dummy.stun&&!dummy.mobilityAction&&onGround(dummy)){
+            const gap=Math.abs(dummy.smokeClone.x-opponent.x);
+            const escape=threat&&opponent.age<threat.startup&&distance<95&&gap>distance+40;
+            const punish=threat&&opponent.age>=threat.startup+threat.active&&
+                opponent.age+10<threat.startup+threat.active+threat.recovery&&gap<80&&distance>110;
+            if(escape||punish)return press('signature');
+        }
         // Roll once per stun, so a missed recovery doesn't get five retries.
         if(dummy.state==='hit'&&dummy.stun===5&&!onGround(dummy)&&roll(state,side,81)<skill.punish)
             return press('jump',away);
