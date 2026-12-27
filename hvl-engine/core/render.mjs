@@ -2,6 +2,7 @@ import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {traitReadout} from './fighter-traits.mjs';
 import {GUARD_LIMIT} from './arcade-rules.mjs';
 import {drawAbility} from './ability-effects.mjs';
+import {clipOf,drawMoveArt,effectCue} from './move-art.mjs';
 import {WEIGHT} from './hit-feel.mjs';
 import {alterImage} from './alter-form.mjs';
 import {drawWings} from './feather-wings.mjs';
@@ -90,7 +91,7 @@ export function preloadFighter(spec,cache){
         clips.push(model.animations??{},model.left??{},model.right??{});
     // Projectile art too, so a first throw never shows a placeholder.
     for(const move of Object.values(spec.moves??{}))if(move.projectile?.visual)clips.push({projectile:move.projectile.visual});
-    const assets=new Set();
+    const assets=new Set(Object.values(spec.moveArt??{}).flatMap(effect=>effect.images));
     for(const collection of clips)for(const clip of Object.values(collection))for(const frame of clip.frames){
         assets.add(frame.image);
         for(const layer of frame.layers??[])assets.add(layer.image);
@@ -821,7 +822,7 @@ export function renderGame(canvas, cache){
             if(!spec)continue;
             const x=screenX(assist.x),y=screenY(assist.y);
             fx.shadow(c,{spec,y:assist.y},x,floor,zoom,stage);
-            fx.fighter(c,fxView,ctx=>drawVisual(ctx,spec,assist.state,poseAge(spec,assist.state,assist.age),assist.facing,
+            fx.fighter(c,fxView,ctx=>drawVisual(ctx,spec,clipOf(spec,assist.state,assist.finisher),poseAge(spec,assist.state,assist.age),assist.facing,
                 x,y,zoom,cache),{x,zoom,grounded:assist.y===0});
         }
         for(const [side,a] of fighters.entries()){
@@ -836,7 +837,7 @@ export function renderGame(canvas, cache){
             }
             if(a.flightUntil>state.tick&&!a.spec.wings)drawFlightWings(c,x,y,zoom,a.facing,a.spec.color,state.tick);
             if(a.formUntil>state.tick)drawAlterAura(c,x,y,zoom,a.facing,a.spec.color,state.tick,a.formUntil-state.tick);
-            if(['veil','rush','motes'].includes(visualEffect?.effect.kind))drawMoveEffect(c,a,x,y,zoom,state.tick,visualEffect);
+            if(['veil','rush','motes'].includes(visualEffect?.effect.kind)&&!effectCue(a))drawMoveEffect(c,a,x,y,zoom,state.tick,visualEffect);
             if(a.spec.trainingRig)drawTrainingRig(c,a,x,y,zoom);
             else{
                 const smoothing=c.imageSmoothingEnabled;
@@ -846,7 +847,7 @@ export function renderGame(canvas, cache){
                 // smooth them all by default for one consistent look; a fighter
                 // can still opt out with smoothSprites:false.
                 if(a.spec.smoothSprites!==false)c.imageSmoothingEnabled=true;
-                const stateName=a.reaction?.clip??fx.reactionClip(side,a)??a.state,age=a.reaction?.age??poseAge(a.spec,a.state,a.age);
+                const stateName=a.reaction?.clip??fx.reactionClip(side,a)??clipOf(a.spec,a.state,a.finisher===a.state),age=a.reaction?.age??poseAge(a.spec,a.state,a.age);
                 const requested=visualPose(a.spec,stateName,age,a.facing);
                 // If this pose's cels aren't available and nothing was drawn
                 // before (fresh tag-in, failed image), stand in with the idle
@@ -878,9 +879,10 @@ export function renderGame(canvas, cache){
                 }
                 c.imageSmoothingEnabled=smoothing;
             }
-            if(!a.reaction&&a.spec.techniqueArtVersion===1)drawAbility(c,a,x,y,zoom);
+            const painted=!a.reaction&&drawMoveArt(c,a,x,y,zoom,(alternate?side===0:isMirror(state,side,a))?mirrorCache(cache):cache);
+            if(!a.reaction&&!painted&&!a.spec.moves[a.state]?.projectile?.painted&&a.spec.techniqueArtVersion===1)drawAbility(c,a,x,y,zoom);
             const swept=!a.reaction&&!a.spec.trainingRig&&fx.swing(c,a,x,y,zoom);
-            const move=a.spec.moves[a.state],trail=swept?null:move?.swingTrail;
+            const move=a.spec.moves[a.state],trail=swept||painted?null:move?.swingTrail;
             const trailStart=trail?.start??move?.startup;
             if(trail&&a.age>trailStart&&a.age<=move.startup+move.active){
                 const fade=1-(a.age-trailStart-1)/(move.startup+move.active-trailStart);

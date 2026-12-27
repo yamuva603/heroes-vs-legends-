@@ -5,6 +5,8 @@
 // back to a retimed heavy. Mediums never launch or knock down. Lights chain on
 // hit and the medium chains into the heavy, then into whatever the heavy cancels into.
 
+import {withMoveArt} from './move-art.mjs';
+
 export const MEDIUM_BUTTONS=[['mp','lp','hp','Punch'],['mk','lk','hk','Kick']];
 const POSTURES=[['','Medium'],['crouch-','Crouching Medium'],['air-','Air Medium']];
 // Heavy-only properties a medium leaves behind.
@@ -124,8 +126,10 @@ export function addMediumNormals(character){
     return added;
 }
 
-// A copy of the project in which every character has its mediums.
-export function withMediumNormals(project){
+// A copy of the project in which every character has its mediums, wearing
+// the hand-drawn attack art where a fighter has it.
+export function withMediumNormals(project){return withMoveArt(addMediums(project));}
+function addMediums(project){
     const missing=character=>character.moves&&MEDIUM_BUTTONS.some(([button,,heavy])=>
         POSTURES.some(([prefix])=>character.moves[prefix+heavy]&&!character.moves[prefix+button]));
     if(!project?.characters?.some(missing))return project;

@@ -79,7 +79,7 @@ test('collision mirrors and crossbow creates a separate bolt at an authored offs
     const projectile=match.state.projectiles[0];
     assert(projectile.x>actor.x+70);
     assert.equal(projectile.y,actor.y+guy.moves.special.projectile.offsetY);
-    assert.equal(projectile.spec.visual.frames[0].image,'assets/guy/bolt.png');
+    assert.equal(projectile.spec.visual.frames[0].image,'assets/guy/effects/bolt.png');
 });
 
 test('Skyward Cut: 623+HP or Down-Toward+Special, invincible on the way up, knocks a jump-in down',()=>{

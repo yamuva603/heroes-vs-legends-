@@ -167,7 +167,7 @@ function alignFighter(spec){
     for(const row of rows){
         const [id,from,to,drawing]=row.split(' '),move=spec.moves?.[id],clip=spec.animations?.[id];
         if(!clip?.frames||!same(move?.box,box(from)))continue;
-        const image=animationFrame(clip,move.startup)?.frame.image??'';
+        const drawn=animationFrame(clip,move.startup)?.frame,image=(drawn?.image?.includes('/moves/')?drawn.was:null)??drawn?.image??'';
         if(!image.endsWith('/'+drawing+'.png'))continue;
         const {hitboxes,...rest}=move;
         moves[id]={...rest,box:box(to)};

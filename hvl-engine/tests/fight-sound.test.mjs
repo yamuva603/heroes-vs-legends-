@@ -20,7 +20,9 @@ test('only attacks made with a weapon ring like one',()=>{
     assert(metal(hitLayers(fighter('lion-blade'),'crouch-hp','heavy')));
     assert(metal(hitLayers(fighter('astrid'),'hp','heavy')));
     assert(!metal(hitLayers(fighter('lion-blade'),'hk','heavy')));
-    assert(!metal(hitLayers(fighter('guy'),'hp','heavy')));
+    // Guy draws his sword for a standing heavy, but his rising punch is a fist.
+    assert(metal(hitLayers(fighter('guy'),'hp','heavy')));
+    assert(!metal(hitLayers(fighter('guy'),'crouch-hp','heavy')));
     for(const spec of project.characters)for(const move of ['lk','mk','hk','crouch-hk','throw'])assert(!armed(spec,move),spec.id+' '+move);
     for(const move of Object.keys(fighter('vera-strike').moves))assert(!armed(fighter('vera-strike'),move),move);
 });

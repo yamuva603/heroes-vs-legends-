@@ -73,7 +73,9 @@ test('every posture has six different strikes on every active tick, including Cr
                 assert.equal(pose.facing,facing,label);
                 assert.equal(JSON.stringify([frame.image,frame.crop]),key,label+' tick '+age);
                 if(MEDIUMS.includes(id)){
-                    assert.equal(frame.pose,'normal-'+id,label);
+                    // Hand-drawn attacks are their own picture; the rest are cels of a sheet.
+                    if(spec.moveArt)assert.equal(frame.image,'assets/'+spec.id+'/moves/'+id+'-contact.png',label);
+                    else assert.equal(frame.pose,'normal-'+id,label);
                     assert.equal(frame.phase,'contact',label);
                     assert.equal(frame.scaleX,frame.scaleY,label);
                     assert.deepEqual(frame.anchor,spec.animations.idle.frames[0].anchor,label);

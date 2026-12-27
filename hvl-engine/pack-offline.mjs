@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {assetReferences,resolveAsset} from './core/assets.mjs';
 import {buildAlterSpec} from './core/alter-form.mjs';
 import {CLOSE_UPS} from './core/super-cinema.mjs';
+import {withMediumNormals} from './core/medium-normals.mjs';
 import {clipFiles} from './core/fight-sound.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const output=process.argv[2];
@@ -22,7 +23,10 @@ const embedded=new Map();
 const types={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml',
     '.wav':'audio/wav','.ogg':'audio/ogg','.mp3':'audio/mpeg','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf'};
 // The HUD and menu derive portraits by ID. Alter frames have a derived path too.
-const references=assetReferences(config);
+const drawn=withMediumNormals(config);
+const references=assetReferences(drawn);
+for(const fighter of drawn.characters)for(const effect of Object.values(fighter.moveArt??{}))for(const source of effect.images)references.push({source});
+references.push(...assetReferences(config));
 references.push({source:'assets/afterglow.mp3'},{source:'assets/thin-ice.mp3'});
 references.push({source:'assets/pick-your-side.mp3'});
 references.push({source:'assets/fractured-plains.png'},{source:'assets/plains-logo.png'},{source:'assets/plains-cloth.png'});

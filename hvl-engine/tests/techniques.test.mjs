@@ -182,7 +182,8 @@ test('each technique has its own four drawings and each hit window has a distinc
     const base=project.characters.find(c=>c.alterForm);
     for(const spec of [...project.characters,buildAlterSpec(base)]){
         for(const [id,move] of Object.entries(spec.moves)){
-            if(!move.technique)continue;
+            // Fighters with hand-drawn attacks are covered by move-art.test.mjs.
+            if(!move.technique||spec.moveArt)continue;
             const frames=spec.animations[id].frames;
             const keys=new Set();
             let age=0;
@@ -215,5 +216,6 @@ test('each technique has its own four drawings and each hit window has a distinc
             }
         }
     }
-    assert.equal(used.size,184);
+    const sheets=[...project.characters,base].filter(spec=>!spec.moveArt);
+    assert.equal(used.size,4*sheets.reduce((n,spec)=>n+Object.values(spec.moves).filter(move=>move.technique).length,0));
 });

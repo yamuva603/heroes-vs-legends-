@@ -1063,7 +1063,7 @@ let warming=[];
 function warmMatch({ids=[],teams=null,stageId}={}){
     warming=[];
     for(const id of new Set([...(teams?.flat()??[]),...ids])){
-        const spec=project.characters.find(character=>character.id===id);
+        const spec=withMediumNormals(project).characters.find(character=>character.id===id);
         if(spec)warming.push(...preloadFighter(spec,cache)??[]);
     }
     const stage=playableStages().find(item=>item.id===stageId);

@@ -11,7 +11,7 @@ export const clipFiles=()=>Object.entries(CLIPS).flatMap(([set,count])=>
 // Which attacks land with a weapon, and the character of each fighter's blows.
 // body: pitch of fists and feet; weapon: the set and pitch of their steel.
 const KITS={
-    guy:{body:.98,weapon:['clash',1.06],armed:/cut|slash|overhead/},
+    guy:{body:.98,weapon:['clash',1.06],armed:/cut|slash|mist-reply|^(crouch-lp|air-lp|hp|air-hp)$/},
     'pulseforge-reactor':{body:.86,weapon:['ring',.62],armed:/^(?!.*(k$|throw|stomp|sweep|vault))/,soft:.5},
     'vera-strike':{body:1.18,weapon:['clash',1.3],armed:/^$/},
     astrid:{body:1.06,weapon:['spear',1.04],armed:/^(crouch-|air-)?[mh]p$|^(?!.*(throw|[lmh][pk]$))/},
