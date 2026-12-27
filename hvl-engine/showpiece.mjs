@@ -39,23 +39,110 @@ const stoneAt=(c,key,x,y,w,h,solid,options)=>{
 
 // ---- Title ----------------------------------------------------------
 // What the highlighted mode is about, acted out beside the bars. `age` counts
-// ticks since that mode was highlighted.
-export const SCENE={width:1000,height:700};
+// ticks since these fighters arrived; after CAST ticks the next ones take over.
+export const SCENE={width:1000,height:700},CAST=480;
+// Shuffles the roster, keeping whoever was just on screen for last.
+export function castHeroes(fighters,last=[],random=Math.random){
+    const shuffled=[...fighters];
+    for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
+    const shown=last.slice(0,4),cast=[...shuffled.filter(f=>!shown.includes(f)),...shuffled.filter(f=>shown.includes(f))];
+    return Array.from({length:6},(_,i)=>cast[i%cast.length]);
+}
+// The Battle Tower: a tapering ruin in the painting's dusk colours, lit by
+// the moon on its right. Its crown has broken off and hangs above the rest.
+const TOWER_BLOCK=4,TIERS=[[0,30,13,14],[30,66,16,17],[66,108,19,21],[108,156,23,29]];
+function towerPart(crown){
+    const W=72,H=156,mid=W/2,canvas=Object.assign(document.createElement('canvas'),{width:W,height:H}),g=canvas.getContext('2d');
+    const noise=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v);};
+    const put=(color,x,y,w=1,h=1)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
+    const [dark,shade,stone,lit,rim]=['#241c3d','#3a2b4b','#584052','#86605c','#c08a6a'];
+    TIERS.forEach(([from,to,top,low],tier)=>{
+        if((tier===0)!==crown)return;
+        for(let y=from;y<to;y++){
+            const ledge=tier>0&&y-from<4,half=Math.round(top+(low-top)*(y-from)/(to-from))+(ledge?3-(y-from>2):0);
+            for(let x=-half;x<=half;x++){
+                // Jagged where the crown tore away, and worn battlements on top.
+                const bite=Math.round(4+3*Math.sin(x*.7)+4*noise(x>>1,3));
+                if(tier===0&&(y>to-1-bite||y<6&&((x+40)%9<3||y<noise(x>>2,9)*5)))continue;
+                if(tier===1&&y-from<bite*.8)continue;
+                const row=(y-from)/7|0,brick=(x+row%2*5+60)/10|0,wear=noise(brick*3+tier,row+9);
+                // Chipped edges, and the odd stone missing or weathered.
+                if(!ledge&&Math.abs(x)>half-2&&noise((x>0?1:2)+tier*5,y>>1)<.3)continue;
+                const u=x/half,course=(y-from)%7===6&&noise(x>>2,row)<.75,joint=(x+row%2*5+60)%10===0&&noise(brick,row)<.6;
+                let color=u<-.5?shade:u<.35?stone:lit;
+                if(Math.abs(u+.5)<.08&&(x+y)%2||Math.abs(u-.35)<.08&&(x+y)%2)color=u<0?stone:shade===color?stone:lit;
+                if(wear<.16)color=color===lit?stone:color===stone?shade:dark;
+                else if(wear>.88)color=color===shade?stone:lit;
+                if(course||joint)color=u>.35?stone:u<-.5?dark:shade;
+                if(ledge)color=y-from===0?rim:u>.2?lit:stone;
+                if(ledge&&y-from===3)color=dark;
+                if(x===half-1&&!ledge)color=rim;
+                if(Math.abs(x)===half)color=UI.ink;
+                put(color,mid+x,y);
+            }
+        }
+    });
+    // Narrow arched windows climbing the tower, one floor after another.
+    const windows=crown?[[0,13]]:[[-6,44],[5,54],[-9,78],[1,86],[10,95],[-12,118],[0,124],[12,131]];
+    for(const [x,y] of windows){
+        put(dark,mid+x-2,y,5,8);put(dark,mid+x-1,y-1,3);put(UI.gold,mid+x-1,y+1,3,6);put('#ffe9a8',mid+x,y+1,1,5);put(rim,mid+x-2,y+8,5);
+    }
+    if(!crown){put(dark,mid-7,140,15,16);put(dark,mid-5,137,11,3);put('#e08a34',mid-5,141,11,15);put('#e08a34',mid-3,139,7,2);}
+    return canvas;
+}
+function drawTower(c,x,floor,tick){
+    const w=72*TOWER_BLOCK,h=156*TOWER_BLOCK,left=x-w/2,top=floor-h+42,lift=-26+Math.round(Math.sin(tick*.03)*2)*3;
+    const smooth=c.imageSmoothingEnabled;c.imageSmoothingEnabled=false;
+    c.drawImage(keptStone('tower body',()=>towerPart(false)),left,top,w,h);
+    for(const [dx,seed] of [[-34,3],[26,8]])drawBolt(c,x+dx,top+lift+96,x-dx*.3,top+152,{tick,seed,width:1,spread:.3,block:TOWER_BLOCK-1});
+    c.drawImage(keptStone('tower crown',()=>towerPart(true)),left,top+lift,w,h);
+    // Loose blocks drift with it.
+    [[-74,96,3],[66,108,2],[-58,134,2],[82,70,2]].forEach(([dx,dy,size],i)=>{
+        const y=top+dy+lift*.6+Math.round(Math.sin(tick*.025+i*2)*2)*3,s=size*TOWER_BLOCK;
+        c.fillStyle='#584052';c.fillRect(x+dx,y,s,s);c.fillStyle='#c08a6a';c.fillRect(x+dx+s-TOWER_BLOCK,y,TOWER_BLOCK,s);
+    });
+    c.imageSmoothingEnabled=smooth;
+}
+// Blocky flames over crossed logs, with sparks drifting up.
+function campfire(c,x,y,tick){
+    const P=5,t=Math.floor(tick/4),put=(color,bx,by,w,h=1)=>{c.fillStyle=color;c.fillRect(x+bx*P,y+by*P,w*P,h*P);};
+    for(const [color,half,tall] of [['#c8321a',9,25],['#ff8a24',7,19],['#ffc94a',5,12],['#fff1b0',2,6]])for(let i=-half;i<=half;i++){
+        const lick=.62+.24*Math.sin(t*.9+i*1.7+tall)+.2*Math.sin(t*.53-i*.9),h=Math.round(tall*(1-(i/(half+1))**2)*lick);
+        if(h>0)put(color,i,-3-h,1,h);
+    }
+    for(let i=0;i<13;i++){
+        const u=((tick+i*31)%110)/110;c.globalAlpha=1-u;
+        put(i%3?'#ff9a2e':'#ffe08a',Math.round(Math.sin(i*5+u*5)*(4+u*9)),Math.round(-12-u*62),1);
+    }
+    c.globalAlpha=1;
+    for(let i=-11;i<=11;i++){const d=Math.round(i*.16);put(UI.ink,i,-4+d,1,4);put('#7a4a34',i,-3+d,1,2);put(UI.ink,i,-4-d,1,4);put(i%4?'#8f5a3c':'#5c3528',i,-3-d,1,2);}
+    for(const [bx,w] of [[-14,5],[-8,4],[-3,5],[3,4],[8,6]]){put(UI.ink,bx,-3,w,4);put(UI.rockDark,bx+1,-2,w-2,2);put(UI.rockLit,bx+1,-2,w-2,1);}
+}
 export function drawScene(c,scene,{tick,age,heroes,image}){
-    const {width:W,height:H}=SCENE,ground=H-84,enter=ease(age/16);
+    const {width:W,height:H}=SCENE,ground=H-84,enter=Math.min(ease(age/16),ease((CAST-age)/12));
     c.clearRect(0,0,W,H);
     const [one,two]=heroes,slide=(side,far=260)=>(side?1:-1)*(1-enter)*far;
     const show=(fighter,x,side,more={})=>drawFigure(c,fighter,x+slide(side),ground+6+(more.lift??0),{tick,side,zoom:2.25,image,...more});
     if(scene.id==='arcade'){
-        // The tower itself, its floors lit, rises behind the challenger.
-        const x=560,w=330,h=600,rise=(1-enter)*120,win=(bx,by)=>by>34&&(by-34)%42>12&&(by-34)%42<30&&(Math.abs(bx-34)<6||Math.abs(bx-76)<6);
-        c.fillStyle=UI.gold;c.fillRect(x+60,ground-h+110+rise,210,h-140);
-        stoneAt(c,'tower',x,ground-h+rise,w,h,(bx,by)=>{
-            const inset=by<30?0:6+(200-by)*.02;
-            if(by<8&&Math.floor(bx/14)%2)return 0;
-            return bx<inset||bx>109-inset?0:win(bx,by)?0:1;
-        },{seed:51,seam:26,crack:1});
-        show(one,300,0);
+        // Four challengers rest at a campfire under the tower.
+        const glow=.9+.07*Math.sin(tick*.21)+.05*Math.sin(tick*.37);
+        drawTower(c,500,ground,tick);
+        // The near pair crouch by the flames, the far pair stand watch. Wings
+        // go to the back, where they hide nobody.
+        const camp=heroes.slice(0,4).sort((a,b)=>!!a?.wings-!!b?.wings);
+        for(const i of [2,3,0,1]){
+            const fighter=camp[i],near=i<2,side=i%2,from=near?200:362;
+            c.globalAlpha=enter;
+            drawFigure(c,fighter,500+(side?1:-1)*from,ground+(near?14:0),{tick:near?clipLength(fighter,'crouch')-1:tick,clip:near?'crouch':'idle',side,zoom:1.95,image});
+        }
+        c.globalAlpha=1;
+        // Firelight falls on stone and fighters alike, fading into the night.
+        c.globalCompositeOperation='source-atop';
+        const dark=c.createRadialGradient(500,ground-60,150,500,ground-60,560);
+        dark.addColorStop(0,'rgba(20,17,43,0)');dark.addColorStop(1,'rgba(20,17,43,.62)');c.fillStyle=dark;c.fillRect(0,0,W,H);
+        const warm=c.createRadialGradient(500,ground-50,20,500,ground-50,430*glow);
+        warm.addColorStop(0,'rgba(255,138,36,.6)');warm.addColorStop(.5,'rgba(255,110,30,.22)');warm.addColorStop(1,'rgba(255,90,20,0)');c.fillStyle=warm;c.fillRect(0,0,W,H);
+        c.globalCompositeOperation='source-over';
     }else if(scene.id==='versus'){
         const n=scene.size??1;
         for(let i=n-1;i>0;i--)for(const side of [0,1]){
@@ -81,6 +168,7 @@ export function drawScene(c,scene,{tick,age,heroes,image}){
         c.globalAlpha=1;
     }
     stoneAt(c,'title ledge',20,ground,960,84,(bx,by)=>bx>by*.6&&bx<319-by*.6,{seed:41,dark:.8,crack:1});
+    if(scene.id==='arcade')campfire(c,500,ground+12,tick);
 }
 
 // ---- Before a fight ---------------------------------------------------

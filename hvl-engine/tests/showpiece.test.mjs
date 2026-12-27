@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {clipLength,drawFigure} from '../showpiece.mjs';
+import {castHeroes,clipLength,drawFigure} from '../showpiece.mjs';
 import {MENU_GROUPS,STAGE_COLUMNS} from '../menu.mjs';
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
@@ -30,4 +30,16 @@ test('the shatter never takes input, always clears itself and respects reduced m
     const code=read('showpiece.mjs');
     assert.match(code,/prefers-reduced-motion: reduce/);
     assert.match(code,/setTimeout\(finish,SHATTER_MS\+300\)/);
+});
+
+test('the title brings on different fighters each time',()=>{
+    const roster=[...'abcdefgh'];let last=castHeroes(roster),seen=new Set(last.slice(0,2));
+    for(let i=0;i<40;i++){
+        const next=castHeroes(roster,last);
+        assert.equal(new Set(next).size,6);
+        for(const name of next.slice(0,4))assert(!last.slice(0,4).includes(name),'nobody stays on');
+        next.slice(0,2).forEach(name=>seen.add(name));last=next;
+    }
+    assert.equal(seen.size,8,'everyone gets a turn');
+    assert.equal(castHeroes(['a']).length,6);
 });

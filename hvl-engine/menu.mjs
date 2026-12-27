@@ -5,7 +5,7 @@ import {personaOf} from './core/cpu-mind.mjs';
 import {PAINTING,createPlainsWind} from './plains-wind.mjs';
 import {paintedThumbnail} from './core/stage-painters.mjs';
 import {carve,drawBanner,drawPennant,keptStone} from './core/stone.mjs';
-import {SCENE,SPLIT,clipLength,drawFigure,drawLedge,drawScene,drawStage,drawVersus,shatter} from './showpiece.mjs';
+import {CAST,SCENE,SPLIT,castHeroes,clipLength,drawFigure,drawLedge,drawScene,drawStage,drawVersus,shatter} from './showpiece.mjs';
 import {UI} from './core/hud-style.mjs';
 import {createButtonSetup} from './button-setup.mjs';
 import {createSideSelect,defaultRoute} from './side-select.mjs';
@@ -261,13 +261,17 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         if(!sub)return;
         sfx('back');sub=null;paintTitle();titleButtons[titleIndex].focus({preventScroll:true});
     }
-    // Beside the bars, two random fighters act out the highlighted mode.
+    // Beside the bars, random fighters act out the highlighted mode. Every
+    // mode, and every few seconds on one, brings different ones.
     let heroes=[],sceneKey='',sceneAt=0;
     const scene=el('canvas','menu-scene');scene.width=SCENE.width;scene.height=SCENE.height;scene.setAttribute('aria-hidden','true');
     function drawTitle(tick){
         const id=MENU_GROUPS[titleIndex].id,size=sub?.group.id==='versus'?subIndex+1:1;
         const team=id==='versus'&&size<4?size:1,key=id+team;
-        if(key!==sceneKey){sceneKey=key;sceneAt=tick;}
+        if(key!==sceneKey||tick-sceneAt>=CAST){
+            if(sceneKey)heroes=castHeroes(fighters,heroes);
+            sceneKey=key;sceneAt=tick;
+        }
         if(!scene.offsetParent)return;
         drawScene(scene.getContext('2d'),{id,size:team,left:[heroes[0],...heroes.slice(2,4)],right:[heroes[1],...heroes.slice(4,6)]},{tick,age:tick-sceneAt,heroes,image});
     }
@@ -286,9 +290,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         return true;
     }
     function rollHeroes(){
-        const pool=[...fighters];
-        heroes=Array.from({length:6},()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0]??fighters[0]);
-        sceneKey='';
+        heroes=castHeroes(fighters,heroes);sceneKey='';
     }
 
     // ---- Character select ---------------------------------------------
