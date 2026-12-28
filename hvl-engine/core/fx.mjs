@@ -244,6 +244,21 @@ export function createFx(){
         const {W,H,state,stage,screenX,floor,zoom}=view,far=view.horizon??floor;
         const amb=stage.ambience;
         if(amb&&stage.backdrop){
+            // A pool on the walking surface shares the light that colours
+            // the nearby fighter. Draw it beneath contact shadows and marks.
+            for(const [at,color,reach] of groundOf(stage).lights){
+                const x=screenX(at),width=reach*zoom;
+                if(x+width<0||x-width>W)continue;
+                const source=localLight(stage,at,state.tick);
+                if(!source)continue;
+                c.save();
+                c.beginPath();c.rect(0,far,W,H-far);c.clip();
+                c.translate(x,floor);c.scale(width,Math.max(1,(floor-far)*1.7));
+                const pool=c.createRadialGradient(0,0,0,0,0,1);
+                pool.addColorStop(0,color);pool.addColorStop(1,color+'00');
+                c.globalAlpha=source.alpha*.64;c.globalCompositeOperation='screen';
+                c.fillStyle=pool;c.fillRect(-1,-1,2,2);c.restore();
+            }
             const bleed=stage.backdrop.bleed??0,span=stage.width+bleed*2;
             c.save();c.globalCompositeOperation='lighter';
             amb.lamps?.forEach(([u,v,width=.12],i)=>{
@@ -307,9 +322,9 @@ export function createFx(){
     // Broad ambient shadow. The boot contacts below follow the actual pose.
     function shadow(c,a,x,floor,zoom,stage=null){
         const height=Math.max(0,-a.y),fade=Math.max(.25,1-height/220);
-        const w=a.spec.push*zoom*(1.4+1.3*fade);
+        const w=a.spec.push*zoom*(1.65+1.45*fade);
         const tone=hexRgb(lighting(stage??{}).shadow);
-        c.save();c.translate(x,floor+2);c.scale(1,.14);
+        c.save();c.translate(x,floor+1);c.scale(1,.105);
         const g=c.createRadialGradient(0,0,0,0,0,w);
         g.addColorStop(0,`rgba(${tone},${.39*fade})`);
         g.addColorStop(.7,`rgba(${tone},${.23*fade})`);
@@ -325,7 +340,7 @@ export function createFx(){
         g.drawImage(body.canvas,0,floor-10*zoom,W,11*zoom,0,0,W,8);
         g.globalCompositeOperation='source-in';g.fillStyle=tone;g.fillRect(0,0,W,8);
         c.save();c.filter='none';c.translate(0,floor-1);c.scale(1,-1);
-        for(const [dx,opacity] of [[-3,.14],[3,.14],[0,.45]]){
+        for(const [dx,opacity] of [[-4,.16],[4,.16],[0,.68]]){
             c.globalAlpha=opacity;
             c.drawImage(strip.canvas,dx*zoom,-5*zoom,W,5*zoom);
         }
@@ -336,7 +351,7 @@ export function createFx(){
     // scaled up, so its edge is soft and it costs little. A jumper's shadow
     // stays under them, to show where they will land.
     function castShadow(c,body,W,H,floor,zoom,light,{lean,length},up=0){
-        const P=3,w=Math.ceil(W/P),h=Math.ceil(H/P),cast=layer('cast',w,h),g=cast.ctx;
+        const P=2,w=Math.ceil(W/P),h=Math.ceil(H/P),cast=layer('cast',w,h),g=cast.ctx;
         // Only the strip of floor in front of the feet: nothing falls on the
         // scenery behind them.
         const top=Math.max(0,Math.floor((floor-6*zoom)/P)),rows=h-top;
@@ -344,11 +359,12 @@ export function createFx(){
         g.save();g.setTransform(1,0,0,1,0,0);g.beginPath();g.rect(0,top,w,rows);g.clip();
         g.globalCompositeOperation='source-over';g.clearRect(0,top,w,rows);
         g.imageSmoothingEnabled=true;
-        g.setTransform(1/P,0,-lean/P,-length/P,(floor-up*.85)*lean/P,(floor*(1+length)-up*length*.95-7*zoom)/P);
+        g.setTransform(1/P,0,-lean/P,-length/P,(floor-up*.85)*lean/P,(floor*(1+length)-up*length*.95)/P);
         g.drawImage(body.canvas,0,0);
         g.setTransform(1/P,0,0,1/P,0,0);g.globalCompositeOperation='source-in';
         const tone=hexRgb(light.shadow),fade=g.createLinearGradient(0,floor,0,floor+240*length*zoom);
-        fade.addColorStop(0,`rgba(${tone},.62)`);fade.addColorStop(1,`rgba(${tone},.12)`);
+        const strength=.48/(1+up/(150*zoom));
+        fade.addColorStop(0,`rgba(${tone},${strength})`);fade.addColorStop(1,`rgba(${tone},0)`);
         g.fillStyle=fade;g.fillRect(0,0,W,H);g.restore();
         c.save();c.filter='none';c.imageSmoothingEnabled=true;c.drawImage(cast.canvas,0,top,w,rows,0,top*P,w*P,rows*P);c.restore();
     }
@@ -450,7 +466,7 @@ export function createFx(){
         body.ctx.imageSmoothingEnabled=c.imageSmoothingEnabled;
         draw(body.ctx);
         const local=at?.at===undefined?null:localLight(stage,at.at,view.state.tick);
-        if(at)castShadow(c,body,W,H,floor,at.zoom,light,shadowFall(light,local),(at.up??0)*at.zoom);
+        if(at?.at!==undefined)castShadow(c,body,W,H,floor,at.zoom,light,shadowFall(light,local),(at.up??0)*at.zoom);
         if(light.reflection>0){
             const mirror=layer('mirror',W,H),depth=70,top=Math.max(0,Math.ceil(floor)),rows=Math.max(1,Math.min(H,top+depth)-top);
             mirror.ctx.save();mirror.ctx.beginPath();mirror.ctx.rect(0,top,W,rows);mirror.ctx.clip();
@@ -462,7 +478,7 @@ export function createFx(){
             fade.addColorStop(0,'rgba(0,0,0,1)');fade.addColorStop(1,'rgba(0,0,0,0)');
             mirror.ctx.fillStyle=fade;mirror.ctx.fillRect(0,0,W,H);
             mirror.ctx.restore();
-            c.save();c.filter='none';c.globalAlpha=light.reflection;c.drawImage(mirror.canvas,0,top,W,rows,0,top,W,rows);c.restore();
+            c.save();c.filter='none';c.globalAlpha=light.reflection*.72;c.drawImage(mirror.canvas,0,top,W,rows,0,top,W,rows);c.restore();
         }
         if(at?.grounded)contactShadow(c,body,W,floor,at.zoom,light.shadow);
         // Rim: silhouette pixels whose neighbour toward the light is empty.
@@ -474,9 +490,15 @@ export function createFx(){
         rim.ctx.globalCompositeOperation='source-in';rim.ctx.fillStyle=light.rim;rim.ctx.fillRect(0,0,W,H);
         rim.ctx.globalCompositeOperation='destination-out';rim.ctx.drawImage(body.canvas,Math.round(-lx/len*width),Math.round(-ly/len*width));
         // Ambient tint over the cel only.
-        body.ctx.globalCompositeOperation='source-atop';body.ctx.globalAlpha=light.tintAlpha;
+        body.ctx.globalCompositeOperation='source-atop';body.ctx.globalAlpha=light.tintAlpha*.85;
         body.ctx.fillStyle=light.tint;body.ctx.fillRect(0,0,W,H);body.ctx.globalAlpha=1;
-        c.drawImage(body.canvas,0,0);
+        // Keep the floor colour in the lower folds and contact area.
+        if(at?.grounded){
+            const shade=body.ctx.createLinearGradient(0,floor-55*zoom,0,floor);
+            const rgb=hexRgb(light.shadow);
+            shade.addColorStop(0,`rgba(${rgb},0)`);shade.addColorStop(1,`rgba(${rgb},.31)`);
+            body.ctx.fillStyle=shade;body.ctx.fillRect(0,floor-55*zoom,W,56*zoom);
+        }
         // Key light from the sun, moon or lamps, and bounce light off the
         // floor, added onto the body only.
         if(at&&(light.keyAlpha>0||light.bounceAlpha>0||local)){
@@ -495,22 +517,26 @@ export function createFx(){
             }
             if(local){
                 // The fire, lamp or sign they are standing near.
-                const s=local.side,ramp=g.createLinearGradient(at.x+s*80*zoom,0,at.x-s*70*zoom,0);
-                if(Math.abs(s)>.15){ramp.addColorStop(0,local.color);ramp.addColorStop(1,local.color+'00');}
-                g.globalAlpha=local.alpha*(Math.abs(s)>.15?1:.5);g.fillStyle=Math.abs(s)>.15?ramp:local.color;g.fillRect(0,0,W,H);
+                const cx=at.x+local.side*94*zoom,cy=floor-(166+(at.up??0))*zoom;
+                const ramp=g.createRadialGradient(cx,cy,0,cx,cy,164*zoom);
+                ramp.addColorStop(0,local.color);ramp.addColorStop(1,local.color+'00');
+                g.globalAlpha=local.alpha;g.fillStyle=ramp;g.fillRect(0,0,W,H);
             }
-            g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.drawImage(body.canvas,0,0);
-            c.save();c.filter='none';c.globalCompositeOperation='lighter';c.drawImage(glow.canvas,0,0);c.restore();
+            // Light only the existing paint. Additive blending bleaches ink lines.
+            g.globalAlpha=1;
+            body.ctx.globalAlpha=.65;body.ctx.drawImage(glow.canvas,0,0);body.ctx.globalAlpha=1;
         }
-        c.save();c.filter='none';c.globalAlpha*=light.rimAlpha;c.drawImage(rim.canvas,0,0);c.restore();
+        c.drawImage(body.canvas,0,0);
+        c.save();c.filter='none';c.globalAlpha*=light.rimAlpha*.42;c.drawImage(rim.canvas,0,0);c.restore();
     }
 
     // Atmospheric haze over the far backdrop, thickest toward the horizon, so
     // the busy painted scenery falls back and the fighters stand out.
     function haze(c,view){
         const {W,H,stage}=view,floor=view.horizon??view.floor,light=lighting(stage);
-        if(!(light.hazeAlpha>0)||!light.haze)return;
-        const tone=hexRgb(light.haze),a=light.hazeAlpha;
+        if(!stage.backdrop&&!(light.hazeAlpha>0))return;
+        const tone=hexRgb(light.haze??light.tint);
+        const a=stage.id==='tokyo-station' ? .30 : Math.min(.32,(light.hazeAlpha??0)+.055);
         const g=c.createLinearGradient(0,0,0,floor+50);
         g.addColorStop(0,`rgba(${tone},${(a*.3).toFixed(3)})`);
         g.addColorStop(.72,`rgba(${tone},${a.toFixed(3)})`);
