@@ -1,0 +1,58 @@
+// Only pass read-only presentation copies to the stock renderer.
+export function preview(render,cache,data){
+    const variants=new WeakMap(),loaded=new Set();
+    const lookup=spec=>data[spec.id+(spec.alterOf?'/alter':'')];
+    function display(spec){
+        if(variants.has(spec))return variants.get(spec);
+        const pack=lookup(spec);
+        if(!pack)return spec;
+        if(!loaded.has(pack)){
+            const keys=new Set();
+            for(const clip of [...Object.values(pack.clips),...Object.values(pack.shots),{frames:pack.end}]){
+                for(const f of clip.frames){
+                    keys.add(f.image);
+                    f.layers?.forEach(l=>keys.add(l.image));
+                }
+            }
+            for(const image of keys)cache(image);
+            loaded.add(pack);
+        }
+        const moves={...spec.moves};
+        for(const k of Object.keys(moves))if(pack.clips[k])moves[k]={...moves[k],technique:true,effect:undefined,swingTrail:undefined};
+        const wings=spec.wings&&{...spec.wings,mounts:{...spec.wings.mounts,...pack.mounts}};
+        const variant={...spec,moves,wings,animations:{...spec.animations,...pack.clips},moveArt:{},techniqueArtVersion:0,smoothSprites:false};
+        variants.set(spec,variant);
+        return variant;
+    }
+    let previous=[],ends=[],last=-1;
+    return (state,debug,project,events=state.events??[],...rest)=>{
+        const fighters=state.fighters.map(a=>({...a,spec:display(a.spec)}));
+        const shots=[];
+        const projectiles=state.projectiles.map(p=>{
+            const pack=lookup(state.fighters[p.owner].spec),visual=pack?.shots[p.moveId];
+            if(!visual||p.burning)return p;
+            const {owner,x,y,facing,age}=p;
+            shots.push({owner,x,y,facing,age,pack});
+            return {...p,spec:{...p.spec,visual,pursuit:true}};
+        });
+        if(state.tick<last||state.tick>last+10){previous=[];ends=[]}
+        if(state.tick!==last){
+            if(!state.freeze)ends=ends.filter(e=>++e.age<8);
+            for(const shot of previous){
+                if(shots.some(s=>s.owner===shot.owner&&s.age>=shot.age&&Math.abs(s.x-shot.x)<110))continue;
+                const contact=events.find(e=>(e.kind==='hit'||e.kind==='block')&&e.target!==shot.owner&&
+                    Math.abs(e.y-shot.y)<55&&Math.abs(e.x-shot.x)<145);
+                if(contact)ends.push({...shot,x:contact.x,y:contact.y,age:0});
+            }
+            for(const e of events){
+                if(!['hit','block'].includes(e.kind))continue;
+                const owner=1-e.target,a=state.fighters[owner],pack=a&&lookup(a.spec);
+                if(pack?.shots[a.state]&&Math.abs(a.age-a.spec.moves[a.state].startup)<=1&&
+                    !ends.some(p=>!p.age&&p.owner===owner))ends.push({owner,x:e.x,y:e.y,facing:a.facing,age:0,pack});
+            }
+            previous=shots;last=state.tick;
+        }
+        for(const {pack,age,...e} of ends)projectiles.push({...e,age,spec:{visual:{frames:[{...pack.end[age],ticks:1}]}}});
+        return render({...state,fighters,projectiles},debug,project,events,...rest);
+    };
+}
