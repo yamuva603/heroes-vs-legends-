@@ -284,6 +284,7 @@ function load(){
             savedTokyo.backdrop=structuredClone(tokyo.backdrop);
             savedTokyo.audience=structuredClone(tokyo.audience);
         }
+        if(savedTokyo?.audience?.image===tokyo?.audience?.image&&savedTokyo?.audience)savedTokyo.audience.species??=tokyo.audience.species;
         // New ruleset keys (such as the damage system) reach projects saved
         // before they existed; rules the player already set are kept.
         saved.rules={...structuredClone(defaults.rules??{}),...(saved.rules??{})};

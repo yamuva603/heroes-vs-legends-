@@ -5,6 +5,8 @@ import {audiencePose} from '../core/render.mjs';
 import {lakeCrowd} from '../core/lake-lodge.mjs';
 import {createMatch,validate} from '../core/engine.mjs';
 import {assetReferences} from '../core/assets.mjs';
+import {CELL_H,CELL_W,CELS,HIDES} from '../core/crocodile-crowd.mjs';
+import {AUDIENCE_LOOKS} from '../core/audience-looks.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const stage=[project.stage,...project.stages].find(s=>s.id==='tokyo-station');
@@ -50,4 +52,20 @@ test('the audience is portable and presentation-only',()=>{
     const {stage:artA,...stateA}=a.state;
     const {stage:artB,...stateB}=b.state;
     assert.deepEqual(stateA,stateB);
+});
+
+test('Tokyo commuters are crocodiles and the arena crowd stays human',()=>{
+    assert.equal(stage.audience.species,'crocodile');
+    assert.equal([project.stage,...project.stages].find(s=>s.id==='underground-arena').audience.species,undefined);
+    // Every cel of the sheet has a head, inside its own cell.
+    const rows=new Set(Object.values(stage.audience.clips).flat().map(frame=>frame.crop[1]/CELL_H));
+    assert.equal(CELS.length,rows.size);
+    for(const cels of CELS){
+        assert.equal(cels.length,4);
+        for(const cel of cels){
+            assert(cel.neck[0]+46<=CELL_W,'the snout fits its cell');
+            assert(cel.open>=0&&cel.open<=1);
+        }
+    }
+    assert.equal(new Set(HIDES.map(String)).size,AUDIENCE_LOOKS.length,'one hide per outfit');
 });

@@ -12,7 +12,7 @@ import {createFx} from './fx.mjs';
 import {drawTrainingRig} from './training-rig.mjs';
 import {paintedBackdrop} from './stage-painters.mjs';
 
-import {audienceSheet,personLook} from './audience-looks.mjs';
+import {speciesSheet,personLook} from './audience-looks.mjs';
 import {guestFrame} from './lake-guests.mjs';
 import {lakeCrowd} from './lake-lodge.mjs';
 import {introCall} from './match-flow.mjs';
@@ -791,7 +791,7 @@ export function renderGame(canvas, cache){
                 audience.people.forEach((person,index)=>{
                     const pose=audiencePose(person,stage,state.tick,cheer);
                     const frame=audience.clips[person.clip][pose.frame];
-                    const sheet=audienceSheet(peopleImage,personLook(person,index));
+                    const sheet=speciesSheet(peopleImage,personLook(person,index),audience.species);
                     sprite(c,{...frame,image:audience.image},screenX(pose.x),feetY+pose.bob,
                         person.facing,person.scale*zoom,()=>sheet);
                 });
