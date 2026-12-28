@@ -1,0 +1,25 @@
+<style>
+#game.fight-view:not([hidden]){background:#090d19;inset:0 0 108px}
+#game.fight-view .arena{width:min(100vw,calc((100dvh - 108px)*16/9))}
+#game.fight-view #arena{display:block;width:100%;height:auto;image-rendering:pixelated}
+body:has(#game[hidden]) #looks{display:none}
+#looks{position:fixed;bottom:0;left:0;right:0;height:108px;z-index:12;background:#101829;border-top:1px solid #394665;color:#e8eefa;font:14px system-ui;display:grid;align-content:center;justify-items:center;gap:9px}
+#looks div{display:flex;gap:6px;align-items:center}
+#looks button{background:#19253e;border:1px solid #42516e;color:#e4ebfa;padding:8px 12px;font:600 14px system-ui;box-shadow:none;cursor:pointer;border-radius:5px;letter-spacing:0;text-transform:none;min-height:0;line-height:1.2}
+#looks button[aria-pressed=true]{background:#86ecff;color:#0d2030;border-color:#c0fcff}
+#looks button:hover,#looks button:focus-visible{border-color:#8ef3ff}
+#looks span{color:#a3b7d9;font:12px system-ui}
+#looks #freeze{margin-left:16px}
+#looks kbd{font:700 12px monospace;margin-right:6px}
+#looks small{display:block;font:11px system-ui;opacity:.8}
+@media(max-width:650px){#looks button{font-size:12px;padding:6px 5px}#looks div{gap:3px}#looks #freeze{margin-left:3px}#looks span{font-size:10px;text-align:center}#looks kbd{display:none}}
+</style>
+<section id="looks" aria-label="Graphics comparison">
+<div>
+<button data-look="0" aria-pressed="true"><kbd>1</kbd>Current<small>960 × 540</small></button>
+<button data-look="1" aria-pressed="false"><kbd>2</kbd>Retro<small>480 × 270</small></button>
+<button data-look="2" aria-pressed="false"><kbd>3</kbd>Arcade<small>960 × 540</small></button>
+<button id="freeze">Freeze</button><button id="forwardFrame">Step</button><button id="resetLook">Restart</button>
+</div>
+<span>Tokyo Station　·　A/D move　 W jump　 S crouch　 U/I/O punches　 H/J/K kicks　 Y special　 B transform</span>
+</section>

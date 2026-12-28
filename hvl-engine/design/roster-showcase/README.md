@@ -16,3 +16,13 @@ The 304 clips cover all eight fighters, counting both of B's forms and alternate
 - paint.mjs reproduces the new eight-frame effect atlases. Each effects/atlas.json maps a name to cell width, height and anchor x and y, in four columns. Pulseforge has his own atlas format. The physical projectiles use opaque drawing in the preview. For permanent integration use a separate rendering flag for opacity. Keep pursuit exclusive to Lion Blade in gameplay.
 - preview.mjs only replaces the display copies in the offline build. For permanent integration use actual projectile hit and block events for the last few dissipating frames. The preview infers them from adjacent render snapshots and can miss a skipped frame. B's lingering ground fire stays with the existing renderer. Avoid layering static effects over the new animated ones.
 - No move length, reach, hit timing or mechanics changes requested. Check the catches on Claymore Toss and Sky Hunt, shoulder placement on Astrid's extreme poses and transitions between shared drawings in live play.
+
+## Graphics comparison
+
+From hvl-engine, pass the standalone roster preview to
+`node design/roster-showcase/compare.mjs Fractured-Plains.html Graphics.html`.
+Open Graphics.html in a desktop browser. Training starts with B and Guy at Tokyo Station.
+Freeze a move and use 1 (current), 2 (480 × 270 retro) or 3 (960 × 540 arcade)
+to compare a single frame. Step advances one tick. The two alternate modes
+grade the stage and fighters together before drawing the HUD. Both use CPU
+pixel processing for review and may run more slowly on some machines.
