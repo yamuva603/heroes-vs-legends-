@@ -1,0 +1,65 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulseforge • Move lab</title>
+<style>
+*{box-sizing:border-box}body{background:#090e18;color:#eef6ff;font:16px system-ui;margin:5vh auto;padding:0 3%;max-width:1150px}
+header,footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap}h1{margin:0 auto 0 0;font:italic 900 30px system-ui;letter-spacing:-1px}
+b{color:#74f7ff}canvas{display:block;width:100%;image-rendering:pixelated;border:1px solid #324362;margin:20px 0 0}
+button,select{color:inherit;background:#17233b;border:1px solid #394c69;border-radius:6px;font:600 15px system-ui;padding:10px;cursor:pointer}
+button:hover,select:hover{border-color:#74f7ff}input{accent-color:#63edf7}#seek{width:100%;margin:15px 0}output{font:16px monospace;margin-left:auto}p{color:#9db1cc;font-size:14px}
+</style>
+<header><h1>PULSEFORGE <b>/ MOVE LAB</b></h1><select id="moves" aria-label="Move"></select><button id="flip">Flip facing</button></header>
+<canvas id="stage" width="640" height="282"></canvas>
+<input id="seek" aria-label="Frame" type="range" min="0" value="0">
+<footer><button id="prev">−1</button><button id="play">Pause</button><button id="next">+1</button><button id="reset">Replay</button>
+<select id="rate" aria-label="Speed"><option value=".25">¼ speed</option><option value=".5" selected>½ speed</option><option value="1">Full speed</option></select>
+<label><input type="checkbox" id="fx" checked> Energy</label><output id="info"></output></footer>
+<p>Drag the timeline to inspect a pose. Reactor Burst shows an illustrative interception after 21 flight ticks. Play the game to test collisions, movement and reach.</p>
+<script type="module">
+const {art,clips,timing,meta,names}=/*__ART__*/null;
+const $=id=>document.getElementById(id),c=$('stage').getContext('2d'),moves=$('moves'),seek=$('seek'),images={};
+for(const key in clips)moves.add(new Option(names[key]+'  ·  '+key,key));
+moves.value='special';
+await Promise.all(Object.entries(art).map(([k,url])=>{const i=images[k]=new Image;i.src=url;return i.decode()}));
+let tick=0,playing=true,left=false,last=0,id,s,a,frames;
+function change(){
+ id=moves.value;frames=clips[id].frames;
+ [,s,a]=timing.find(t=>t.startsWith(id+' ')).split(' ').map(Number);
+ seek.max=Math.max(frames.length,id==='special'?s+29:0)-1;tick=0;
+}
+function draw(f,x,y){
+ const [ax,ay]=f.anchor,im=images[f.image];
+ if(f.crop)c.drawImage(im,...f.crop,x-ax,y-ay,...f.crop.slice(2));
+ else c.drawImage(im,x-ax,y-ay);
+}
+function shot(key,n,x){
+ const {width:w,height:h,anchor}=meta.atlases[key];
+ draw({image:'design/incoming/pulseforge-reactor/effects/'+key+'.png',anchor,crop:[n%4*w,Math.floor(n/4)*h,w,h]},x,121);
+}
+function paint(now){
+ if(playing)tick=(tick+Math.min(80,now-last)*.06*Number($('rate').value))%(+seek.max+1);
+ last=now;
+ const i=Math.floor(tick),f=frames[Math.min(i,frames.length-1)],k=i-s;
+ seek.value=i;
+ c.fillStyle='#182539';c.fillRect(0,0,640,282);c.fillStyle='#203149';
+ for(let x=0;x<640;x+=32)c.fillRect(x,0,1,282);
+ for(let y=12;y<282;y+=32)c.fillRect(0,y,640,1);
+ c.fillStyle='#64809b';c.fillRect(0,236,640,1);
+ c.save();if(left){c.translate(640,0);c.scale(-1,1)}
+ draw(f,155,236);
+ if($('fx').checked){
+ for(const layer of f.layers||[])draw(layer,155,236);
+ if(id==='special'&&k>=0){if(k<21)shot('flight',k%8,250+k*10);else if(k<29)shot('collapse',k-21,460)}
+ }
+ c.restore();
+ $('info').value=(k<0?'Wind-up':k<a?'Active':i<frames.length?'Recovery':'Flight review')+'  '+(i+1)+' / '+(+seek.max+1);
+ requestAnimationFrame(paint);
+}
+function run(on){playing=on;$('play').textContent=on?'Pause':'Play'}
+moves.onchange=()=>{change();run(true)};
+$('flip').onclick=()=>left=!left;
+$('play').onclick=()=>run(!playing);
+$('reset').onclick=()=>{tick=0;run(true)};
+seek.oninput=()=>{run(false);tick=+seek.value};
+for(const [key,delta] of [['prev',-1],['next',1]])$(key).onclick=()=>{run(false);tick=(Math.floor(tick)+delta+Number(seek.max)+1)%(Number(seek.max)+1)};
+change();requestAnimationFrame(paint);
+</script>

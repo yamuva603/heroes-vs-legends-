@@ -4,7 +4,301 @@
     "flux-guard.png",
     "pulse-arc.png",
     "fusion-ring.png",
-    "pulse-beam.png"
+    "pulse-beam.png",
+    "turbine.png",
+    "slipstream.png",
+    "flight.png",
+    "collapse.png",
+    "iris.png",
+    "inductor.png",
+    "rail.png",
+    "exhaust.png",
+    "aegis.png",
+    "lift.png",
+    "vent.png",
+    "press.png"
   ],
-  "notes": "Fusion Drive has alternate art on Piston Cycle timing. Beam supplied for review only where the existing renderer already draws it. Do not stack beams."
+  "notes": "The extended directory holds exposures past the four-frame intake limit per phase. Fusion Drive uses Piston Cycle timing. The flight sheet combines turbine and slipstream for a single projectile texture.",
+  "drawings": {
+    "lp": [
+      3,
+      2,
+      2
+    ],
+    "mp": [
+      3,
+      2,
+      2
+    ],
+    "hp": [
+      4,
+      2,
+      3
+    ],
+    "lk": [
+      3,
+      2,
+      2
+    ],
+    "mk": [
+      3,
+      2,
+      2
+    ],
+    "hk": [
+      4,
+      2,
+      3
+    ],
+    "crouch-lp": [
+      3,
+      2,
+      2
+    ],
+    "crouch-mp": [
+      3,
+      2,
+      2
+    ],
+    "crouch-hp": [
+      3,
+      3,
+      3
+    ],
+    "crouch-lk": [
+      3,
+      2,
+      2
+    ],
+    "crouch-mk": [
+      3,
+      2,
+      2
+    ],
+    "crouch-hk": [
+      4,
+      3,
+      3
+    ],
+    "air-lp": [
+      3,
+      2,
+      2
+    ],
+    "air-mp": [
+      3,
+      2,
+      2
+    ],
+    "air-hp": [
+      4,
+      3,
+      3
+    ],
+    "air-lk": [
+      3,
+      2,
+      2
+    ],
+    "air-mk": [
+      3,
+      2,
+      2
+    ],
+    "air-hk": [
+      4,
+      3,
+      3
+    ],
+    "throw": [
+      4,
+      2,
+      2
+    ],
+    "reverse-throw": [
+      3,
+      2,
+      3
+    ],
+    "air-throw": [
+      3,
+      2,
+      3
+    ],
+    "reverse-air-throw": [
+      3,
+      3,
+      3
+    ],
+    "flux-guard": [
+      4,
+      3,
+      4
+    ],
+    "jet-hammer": [
+      4,
+      3,
+      3
+    ],
+    "special": [
+      4,
+      1,
+      5
+    ],
+    "pulse-beam": [
+      4,
+      3,
+      4
+    ],
+    "piston-rush": [
+      4,
+      3,
+      3
+    ],
+    "reactor-charge": [
+      4,
+      4,
+      4
+    ],
+    "pulse-blast": [
+      4,
+      3,
+      3
+    ],
+    "reactor-stomp": [
+      4,
+      3,
+      3
+    ],
+    "vent-sweep": [
+      4,
+      3,
+      4
+    ],
+    "piston-cycle": [
+      3,
+      3,
+      4
+    ],
+    "core-launch": [
+      4,
+      4,
+      3
+    ],
+    "fusion-drive": [
+      4,
+      6,
+      6
+    ]
+  },
+  "atlases": {
+    "turbine": {
+      "width": 40,
+      "height": 30,
+      "count": 8,
+      "anchor": [
+        17,
+        15
+      ]
+    },
+    "slipstream": {
+      "width": 60,
+      "height": 30,
+      "count": 8,
+      "anchor": [
+        54,
+        15
+      ]
+    },
+    "flight": {
+      "width": 80,
+      "height": 30,
+      "count": 8,
+      "anchor": [
+        55,
+        15
+      ]
+    },
+    "collapse": {
+      "width": 80,
+      "height": 80,
+      "count": 8,
+      "anchor": [
+        40,
+        40
+      ]
+    },
+    "iris": {
+      "width": 70,
+      "height": 70,
+      "count": 10,
+      "anchor": [
+        35,
+        35
+      ]
+    },
+    "inductor": {
+      "width": 74,
+      "height": 74,
+      "count": 8,
+      "anchor": [
+        37,
+        37
+      ]
+    },
+    "rail": {
+      "width": 330,
+      "height": 64,
+      "count": 12,
+      "anchor": [
+        5,
+        32
+      ]
+    },
+    "exhaust": {
+      "width": 92,
+      "height": 40,
+      "count": 8,
+      "anchor": [
+        87,
+        20
+      ]
+    },
+    "aegis": {
+      "width": 84,
+      "height": 156,
+      "count": 10,
+      "anchor": [
+        12,
+        78
+      ]
+    },
+    "lift": {
+      "width": 102,
+      "height": 188,
+      "count": 8,
+      "anchor": [
+        52,
+        94
+      ]
+    },
+    "vent": {
+      "width": 164,
+      "height": 48,
+      "count": 8,
+      "anchor": [
+        8,
+        24
+      ]
+    },
+    "press": {
+      "width": 88,
+      "height": 90,
+      "count": 8,
+      "anchor": [
+        44,
+        45
+      ]
+    }
+  }
 }
