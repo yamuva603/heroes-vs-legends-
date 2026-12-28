@@ -1306,11 +1306,11 @@ export const TITLE_SCENE={id:'tidal-utopia',name:'Tidal Utopia',width:1560,backd
 // given a little grain, cut down to a limited palette per channel with an
 // ordered (Bayer) dither for banded shading, and scaled back up without
 // smoothing. Transparent overlays get hard pixel edges.
-export const PIXEL_SIZE=4,PALETTE_LEVELS=14;
+export const PIXEL_SIZE=3,PALETTE_LEVELS=22;
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 // Dark stages can ask for finer shading and less grain (painter.finish), so
 // their night tones band smoothly instead of breaking into a dot pattern.
-function pixelate(src,size=PIXEL_SIZE,levels=PALETTE_LEVELS,crispAlpha=false,grainAmount=9){
+function pixelate(src,size=PIXEL_SIZE,levels=PALETTE_LEVELS,crispAlpha=false,grainAmount=4){
     const w=Math.ceil(src.width/size),h=Math.ceil(src.height/size);
     const small=document.createElement('canvas');small.width=w;small.height=h;
     const sx=small.getContext('2d',{willReadFrequently:true});
@@ -1339,7 +1339,7 @@ export function paintedBackdrop(stage){
         const data=painter.paint(canvas.getContext('2d'),W,H,F)??{};
         let overlay=null;
         if(painter.overlay){overlay=document.createElement('canvas');overlay.width=W;overlay.height=H;painter.overlay(overlay.getContext('2d'),W,H,F);}
-        const levels=painter.finish?.levels??PALETTE_LEVELS,grain=painter.finish?.grain??9;
+        const levels=painter.finish?.levels??PALETTE_LEVELS,grain=painter.finish?.grain??4;
         painted.set(key,{canvas:pixelate(canvas,PIXEL_SIZE,levels,false,grain),overlay:overlay&&pixelate(overlay,PIXEL_SIZE,levels,true,grain),data,painter});
     }
     return painted.get(key);

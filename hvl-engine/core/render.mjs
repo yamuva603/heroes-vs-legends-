@@ -16,6 +16,7 @@ import {speciesSheet,personLook} from './audience-looks.mjs';
 import {guestFrame} from './lake-guests.mjs';
 import {lakeCrowd} from './lake-lodge.mjs';
 import {introCall} from './match-flow.mjs';
+import {STAND_IN} from './grounding.mjs';
 import {isMirror,mirrorCache} from './mirror-palette.mjs';
 import {signatureClip} from './showtime.mjs';
 import {drawAccent} from './costume.mjs';
@@ -729,7 +730,10 @@ export function renderGame(canvas, cache){
         const koShake=fx.koShake();
         const screenX=x=>W/2+(x-camera)*zoom+Math.round(Math.sin(state.tick*2)*(state.phase==='finish'?0:shock)+koShake.x);
         const screenY=y=>floor+y*zoom;
-        const fxView={W,H,state,stage,screenX,screenY,floor,zoom,cache};
+        // The scenery meets the floor a step behind the fighters, so they stand
+        // on the ground rather than along its far edge.
+        const horizon=stage.backdrop?floor-STAND_IN*zoom:floor;
+        const fxView={W,H,state,stage,screenX,screenY,floor,horizon,zoom,cache};
         // A painted stage (backdrop.painter) is drawn in code once and then
         // framed exactly like a backdrop picture.
         const backdrop=stage.backdrop,art=backdrop?.painter?paintedBackdrop(stage):null;
@@ -765,7 +769,7 @@ export function renderGame(canvas, cache){
             const left=Math.round(screenX(-bleed)),span=Math.ceil(width);
             const sourceWidth=backdropImage.naturalWidth??backdropImage.width,sourceHeight=backdropImage.naturalHeight??backdropImage.height;
             const sourceFloor=Math.round(sourceHeight*backdrop.floor);
-            const floorLine=Math.round(floor);
+            const floorLine=Math.round(horizon);
             c.fillStyle=palette[0];
             c.fillRect(0,0,W,H);
             c.drawImage(backdropImage,0,0,sourceWidth,sourceFloor,left,0,span,floorLine);
@@ -777,7 +781,7 @@ export function renderGame(canvas, cache){
                 const overlay=ctx=>{if(!art.overlay)return;
                     ctx.drawImage(art.overlay,0,0,sourceWidth,sourceFloor,left,0,span,floorLine);
                     ctx.drawImage(art.overlay,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,H-floorLine);};
-                stageView={...fxView,k:kx,at,overlay};
+                stageView={...fxView,floor:horizon,k:kx,at,overlay};
                 // A painter's behind() layer sits under the audience (a far crowd).
                 if(art.painter.behind)animateStage(art,stageView,'behind');
             }
@@ -817,13 +821,14 @@ export function renderGame(canvas, cache){
         fx.haze(c,fxView);
         fx.stageBack(c,fxView);
         fx.koBack(c,fxView);
+        fx.marks(c,fxView);
         for(const assist of state.assists??[]){
             const spec=project.characters.find(character=>character.id===assist.id);
             if(!spec)continue;
             const x=screenX(assist.x),y=screenY(assist.y);
             fx.shadow(c,{spec,y:assist.y},x,floor,zoom,stage);
             fx.fighter(c,fxView,ctx=>drawVisual(ctx,spec,clipOf(spec,assist.state,assist.finisher),poseAge(spec,assist.state,assist.age),assist.facing,
-                x,y,zoom,cache),{x,zoom,grounded:assist.y===0});
+                x,y,zoom,cache),{x,zoom,grounded:assist.y===0,at:assist.x,up:-assist.y});
         }
         for(const [side,a] of fighters.entries()){
             const visualEffect=timedMoveEffect(a);
@@ -874,7 +879,7 @@ export function renderGame(canvas, cache){
                         drawVisual(ctx,a.spec,stateName,age,a.facing,
                             x+fx.shake(side,state,flash[side]>=now,zoom),y,zoom,look,fx.squash(a,view));
                         ctx.restore();
-                    },{x,zoom,grounded:a.y===0});
+                    },{x,zoom,grounded:a.y===0,at:a.x,up:Math.max(0,-a.y)});
                     c.restore();
                 }
                 c.imageSmoothingEnabled=smoothing;

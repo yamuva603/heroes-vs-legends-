@@ -24,6 +24,7 @@
 import {UI,hudText} from './hud-style.mjs';
 import {TOTAL_SECONDS,closeUpOf,CLOSE_UPS,drawBurst,drawCutIn,drawTotal} from './super-cinema.mjs';
 import {SPRAY,SWING_WIDTH,WEIGHT,finishOf,finishPath,recoilOf,strengthOf,swingOf,zoneOf} from './hit-feel.mjs';
+import {createMarks,groundOf,localLight,shadowFall} from './grounding.mjs';
 // Fighters whose landings shake the floor.
 const HEAVY=new Set(['lion-blade','pulseforge-reactor']);
 
@@ -110,7 +111,7 @@ export function createFx(){
         if(!m||!(m.damage>0)||m.startup===undefined)return null;
         return a.age<m.startup?'startup':a.age>=m.startup+(m.active??0)?'recovery':'active';
     };
-    const landed=new WeakMap();
+    const landed=new WeakMap(),marks=createMarks();
     // The last blow each side took: how hard, where, and pushed which way.
     let struck=[null,null];
     function note(state,events){
@@ -128,7 +129,7 @@ export function createFx(){
         history[0]=[];history[1]=[];previous[0]={};previous[1]={};
         cinema=lastBlow=null;totals[0]=totals[1]=null;
         supers[0]=supers[1]=null;dust=[];sparks=[];flashUntil=-1;ko=null;
-        tags=[null,null];
+        tags=[null,null];marks.clear();
         for(const combo of combos){combo.shown=0;combo.until=-1;combo.pop=0;}
     }
     const isSuper=a=>{
@@ -178,8 +179,22 @@ export function createFx(){
                 landed.set(a,{tick:state.tick,force:force*(heavy?1.25:1)});
                 puff(a.x,Math.round(6+6*force+(heavy?4:0)),30+22*force,state.tick);
                 thump=Math.max(thump,heavy?2.6*force:force>.8?1:0);
+                const ground=groundOf(state.stage);
+                if(ground.step==='ripple')marks.add('ripple',a.x,20,state.tick);
+                if(heavy&&force>.6)marks.add(ground.mark,a.x,30,state.tick);
+            }
+            // A beaten body dropping out of the air cracks what it lands on.
+            else if(prev.airborne&&a.y>=0){
+                const ground=groundOf(state.stage);
+                puff(a.x,8,44,state.tick);marks.add(ground.mark,a.x,34,state.tick);
+                if(ground.step==='ripple')marks.add('ripple',a.x,30,state.tick);
             }
             const dashing=a.mobilityAction&&['dash','backdash'].includes(a.mobilityAction.key)&&a.y===0;
+            // Running feet raise the ground they run on.
+            const step=groundOf(state.stage).step;
+            if(step&&a.y===0&&!a.stun&&/^(walk|back-walk|dash|run)/.test(a.state)&&state.tick%(dashing?6:16)===side*3){
+                if(step==='ripple')marks.add('ripple',a.x+a.facing*14,16,state.tick);else puff(a.x-a.facing*8,dashing?3:1,14,state.tick);
+            }
             if(dashing&&!prev.dashing)puff(a.x-a.facing*10,4,18,state.tick);
             if(state.phase!=='finish'&&(isSuper(a)||cinema?.side===side&&cinema.move===a.state&&state.tick-cinema.at<4)&&(prev.state!==a.state||!supers[side])&&a.age<=2){
                 const move=a.spec.moves[a.state];
@@ -195,7 +210,7 @@ export function createFx(){
             previous[side]={state:a.state,dashing,airborne:a.y<0,vy:a.vy,phase:attackPhase(a)};
         });
         for(const e of events){
-            if(e.kind==='ground-impact'||e.kind==='bounce'){puff(e.x,14,64,state.tick);thump=Math.max(thump,5.5);}
+            if(e.kind==='ground-impact'||e.kind==='bounce'){puff(e.x,14,64,state.tick);thump=Math.max(thump,5.5);marks.add(groundOf(state.stage).mark,e.x,46,state.tick);}
             if(e.kind!=='hit')continue;
             const caught=before[e.target??0]?.phase;
             if(caught==='startup'||caught==='recovery')tags[1-(e.target??0)]={text:caught==='startup'?'COUNTER':'PUNISH',start:state.tick};
@@ -226,13 +241,13 @@ export function createFx(){
 
     // Behind the fighters: lamp glow, background petals and the super dimmer.
     function stageBack(c,view){
-        const {W,H,state,stage,screenX,floor,zoom}=view;
+        const {W,H,state,stage,screenX,floor,zoom}=view,far=view.horizon??floor;
         const amb=stage.ambience;
         if(amb&&stage.backdrop){
             const bleed=stage.backdrop.bleed??0,span=stage.width+bleed*2;
             c.save();c.globalCompositeOperation='lighter';
             amb.lamps?.forEach(([u,v,width=.12],i)=>{
-                const x=screenX(-bleed+u*span),y=v*floor,w=width*span*zoom;
+                const x=screenX(-bleed+u*span),y=v*far,w=width*span*zoom;
                 const flicker=i===2&&hash(Math.floor(state.tick/5))<.06?.35:1;
                 const glow=c.createRadialGradient(x,y,2,x,y,w*.75);
                 glow.addColorStop(0,'rgba(220,245,255,.34)');glow.addColorStop(.35,'rgba(150,210,255,.12)');glow.addColorStop(1,'rgba(150,210,255,0)');
@@ -315,6 +330,27 @@ export function createFx(){
             c.drawImage(strip.canvas,dx*zoom,-5*zoom,W,5*zoom);
         }
         c.restore();
+    }
+
+    // The whole body laid on the floor, away from the light. Drawn small and
+    // scaled up, so its edge is soft and it costs little. A jumper's shadow
+    // stays under them, to show where they will land.
+    function castShadow(c,body,W,H,floor,zoom,light,{lean,length},up=0){
+        const P=3,w=Math.ceil(W/P),h=Math.ceil(H/P),cast=layer('cast',w,h),g=cast.ctx;
+        // Only the strip of floor in front of the feet: nothing falls on the
+        // scenery behind them.
+        const top=Math.max(0,Math.floor((floor-6*zoom)/P)),rows=h-top;
+        if(rows<=0)return;
+        g.save();g.setTransform(1,0,0,1,0,0);g.beginPath();g.rect(0,top,w,rows);g.clip();
+        g.globalCompositeOperation='source-over';g.clearRect(0,top,w,rows);
+        g.imageSmoothingEnabled=true;
+        g.setTransform(1/P,0,-lean/P,-length/P,(floor-up*.85)*lean/P,(floor*(1+length)-up*length*.95-7*zoom)/P);
+        g.drawImage(body.canvas,0,0);
+        g.setTransform(1/P,0,0,1/P,0,0);g.globalCompositeOperation='source-in';
+        const tone=hexRgb(light.shadow),fade=g.createLinearGradient(0,floor,0,floor+240*length*zoom);
+        fade.addColorStop(0,`rgba(${tone},.62)`);fade.addColorStop(1,`rgba(${tone},.12)`);
+        g.fillStyle=fade;g.fillRect(0,0,W,H);g.restore();
+        c.save();c.filter='none';c.imageSmoothingEnabled=true;c.drawImage(cast.canvas,0,top,w,rows,0,top*P,w*P,rows*P);c.restore();
     }
 
     // Landing squash and take-off stretch, scaled about the feet, and a
@@ -413,17 +449,20 @@ export function createFx(){
         body.ctx.globalCompositeOperation='source-over';body.ctx.clearRect(0,0,W,H);
         body.ctx.imageSmoothingEnabled=c.imageSmoothingEnabled;
         draw(body.ctx);
+        const local=at?.at===undefined?null:localLight(stage,at.at,view.state.tick);
+        if(at)castShadow(c,body,W,H,floor,at.zoom,light,shadowFall(light,local),(at.up??0)*at.zoom);
         if(light.reflection>0){
-            const mirror=layer('mirror',W,H),depth=70;
-            mirror.ctx.globalCompositeOperation='source-over';mirror.ctx.clearRect(0,0,W,H);
+            const mirror=layer('mirror',W,H),depth=70,top=Math.max(0,Math.ceil(floor)),rows=Math.max(1,Math.min(H,top+depth)-top);
+            mirror.ctx.save();mirror.ctx.beginPath();mirror.ctx.rect(0,top,W,rows);mirror.ctx.clip();
+            mirror.ctx.globalCompositeOperation='source-over';mirror.ctx.clearRect(0,top,W,rows);
             mirror.ctx.save();mirror.ctx.translate(0,floor*1.55);mirror.ctx.scale(1,-.55);
             mirror.ctx.drawImage(body.canvas,0,0);mirror.ctx.restore();
             mirror.ctx.globalCompositeOperation='destination-in';
             const fade=mirror.ctx.createLinearGradient(0,floor,0,floor+depth);
             fade.addColorStop(0,'rgba(0,0,0,1)');fade.addColorStop(1,'rgba(0,0,0,0)');
             mirror.ctx.fillStyle=fade;mirror.ctx.fillRect(0,0,W,H);
-            mirror.ctx.globalCompositeOperation='destination-out';mirror.ctx.fillStyle='#000';mirror.ctx.fillRect(0,0,W,Math.ceil(floor));
-            c.save();c.filter='none';c.globalAlpha=light.reflection;c.drawImage(mirror.canvas,0,0);c.restore();
+            mirror.ctx.restore();
+            c.save();c.filter='none';c.globalAlpha=light.reflection;c.drawImage(mirror.canvas,0,top,W,rows,0,top,W,rows);c.restore();
         }
         if(at?.grounded)contactShadow(c,body,W,floor,at.zoom,light.shadow);
         // Rim: silhouette pixels whose neighbour toward the light is empty.
@@ -440,7 +479,7 @@ export function createFx(){
         c.drawImage(body.canvas,0,0);
         // Key light from the sun, moon or lamps, and bounce light off the
         // floor, added onto the body only.
-        if(at&&(light.keyAlpha>0||light.bounceAlpha>0)){
+        if(at&&(light.keyAlpha>0||light.bounceAlpha>0||local)){
             const glow=layer('glow',W,H),g=glow.ctx;
             g.globalCompositeOperation='source-over';g.clearRect(0,0,W,H);
             if(light.keyAlpha>0){
@@ -454,6 +493,12 @@ export function createFx(){
                 up.addColorStop(0,light.bounce);up.addColorStop(1,light.bounce+'00');
                 g.globalAlpha=light.bounceAlpha;g.fillStyle=up;g.fillRect(0,0,W,H);
             }
+            if(local){
+                // The fire, lamp or sign they are standing near.
+                const s=local.side,ramp=g.createLinearGradient(at.x+s*80*zoom,0,at.x-s*70*zoom,0);
+                if(Math.abs(s)>.15){ramp.addColorStop(0,local.color);ramp.addColorStop(1,local.color+'00');}
+                g.globalAlpha=local.alpha*(Math.abs(s)>.15?1:.5);g.fillStyle=Math.abs(s)>.15?ramp:local.color;g.fillRect(0,0,W,H);
+            }
             g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.drawImage(body.canvas,0,0);
             c.save();c.filter='none';c.globalCompositeOperation='lighter';c.drawImage(glow.canvas,0,0);c.restore();
         }
@@ -463,7 +508,7 @@ export function createFx(){
     // Atmospheric haze over the far backdrop, thickest toward the horizon, so
     // the busy painted scenery falls back and the fighters stand out.
     function haze(c,view){
-        const {W,H,stage,floor}=view,light=lighting(stage);
+        const {W,H,stage}=view,floor=view.horizon??view.floor,light=lighting(stage);
         if(!(light.hazeAlpha>0)||!light.haze)return;
         const tone=hexRgb(light.haze),a=light.hazeAlpha;
         const g=c.createLinearGradient(0,0,0,floor+50);
@@ -536,7 +581,7 @@ export function createFx(){
         c.save();
         for(const p of dust){
             const t=p.age/p.life,r=p.size*(1+t*1.4)*zoom;
-            c.globalAlpha=.38*(1-t);c.fillStyle='#d9d2c4';
+            c.globalAlpha=.38*(1-t);c.fillStyle=groundOf(stage).dust;
             c.beginPath();c.ellipse(screenX(p.x),screenY(p.y),r,r*.6,0,0,Math.PI*2);c.fill();
         }
         c.globalCompositeOperation='lighter';
@@ -748,6 +793,7 @@ export function createFx(){
     }
 
     return {recoil,reactionClip,swing,koShake,koBack,koFront,superTotals,bannerReady,settle,struck:()=>struck.map(hit=>hit&&{...hit}),
+        marks:(c,view)=>marks.draw(c,view),
         update,stageBack,haze,foreground,shadow,squash,shake,afterimages,fighter,front,post,hud,displayFighters,cameraZoom,cameraFocus,
         tags:()=>tags.map(tag=>tag&&{...tag})};
 }
