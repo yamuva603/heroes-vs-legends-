@@ -103,6 +103,43 @@ function drawTower(c,x,floor,tick){
     });
     c.imageSmoothingEnabled=smooth;
 }
+// Fighters whose stance art has empty hands. Add an id here when more do.
+export const EMPTY_HANDED=['vera-strike','pulseforge-reactor'];
+// The Online pair: two empty-handed fighters, trading sides as the cast turns
+// over. A roster without two of them uses whoever is on.
+export function orbPair(fighters,heroes){
+    const pair=fighters.filter(f=>EMPTY_HANDED.includes(f.id)).slice(0,2);
+    if(pair.length<2)return heroes.slice(0,2);
+    return fighters.indexOf(heroes[0])%2?pair.reverse():pair;
+}
+// A blocky ball of light in a fighter's colour, with sparks circling it.
+function drawOrb(c,x,y,color,tick,seed=0){
+    const P=4,R=11,spark=front=>{
+        for(let i=0;i<3;i++){
+            const a=tick*.035+seed+i*Math.PI*2/3;
+            if(Math.sin(a)>0!==front)continue;
+            const sx=Math.round(Math.cos(a)*(R+6)),sy=Math.round(Math.sin(a)*5+Math.cos(a)*(i-1)*4);
+            c.fillStyle=front?UI.bone:color;c.fillRect(x+sx*P,y+sy*P,P*2,P*2);
+        }
+    };
+    x=Math.round(x/P)*P;y=Math.round(y/P)*P;
+    const halo=c.createRadialGradient(x,y,R*P*.6,x,y,R*P*2.7);
+    halo.addColorStop(0,color+'88');halo.addColorStop(1,color+'00');
+    c.fillStyle=halo;c.fillRect(x-R*P*3,y-R*P*3,R*P*6,R*P*6);
+    spark(false);
+    const deep=inked(color,.62),dim=inked(color,.32);
+    for(let by=-R;by<=R;by++)for(let bx=-R;bx<=R;bx++){
+        const d=Math.hypot(bx,by);if(d>R+.3)continue;
+        // Lit from above, with slow swirls of light turning inside.
+        const lit=(-bx*.5-by)/R,swirl=Math.sin(d*.75-tick*.06+Math.atan2(by,bx)*2+seed);
+        let tone=lit*.55+swirl*.5+(1-d/R)*.45;
+        if((bx+by)&1)tone+=.12;
+        c.fillStyle=d>R-.7?deep:tone>.8?UI.bone:tone>.15?color:tone>-.35?dim:deep;
+        c.fillRect(x+bx*P,y+by*P,P,P);
+    }
+    c.fillStyle='#ffffff';c.fillRect(x-5*P,y-7*P,4*P,P*2);c.fillRect(x-7*P,y-5*P,P*2,P*2);
+    spark(true);
+}
 // Blocky flames over crossed logs, with sparks drifting up.
 function campfire(c,x,y,tick){
     const P=5,t=Math.floor(tick/4),put=(color,bx,by,w,h=1)=>{c.fillStyle=color;c.fillRect(x+bx*P,y+by*P,w*P,h*P);};
@@ -151,8 +188,20 @@ export function drawScene(c,scene,{tick,age,heroes,image}){
         }
         show(one,n>1?360:310,0);show(two,n>1?640:690,1);
     }else if(scene.id==='online'){
-        show(one,250,0);show(two,750,1);
-        drawBolt(c,530,0,480,ground+10,{tick,seed:4,width:3,block:BLOCK});
+        // Two far-off players, each standing over an orb that reaches the other.
+        const pair=scene.pair??[one,two];
+        pair.forEach((fighter,side)=>show(fighter,side?790:210,side));
+        const spots=pair.map((_,side)=>[(side?632:368)+slide(side),ground-250+Math.round(Math.sin(tick*.04+side*2)*2)*4]);
+        c.globalCompositeOperation='source-atop';
+        pair.forEach((fighter,side)=>{
+            const [x,y]=spots[side],light=c.createRadialGradient(x,y,20,x,y,230);
+            light.addColorStop(0,(fighter?.color??UI.bolt)+'99');light.addColorStop(1,(fighter?.color??UI.bolt)+'00');
+            c.fillStyle=light;c.fillRect(0,0,W,H);
+        });
+        c.globalCompositeOperation='source-over';
+        c.globalAlpha=enter;
+        pair.forEach((fighter,side)=>drawOrb(c,...spots[side],fighter?.color??UI.bolt,tick,side*2));
+        c.globalAlpha=1;
     }else if(scene.id==='training'){
         // Blow after blow against a stone post.
         const moves=['lp','lk','hp','hk'],gap=26,lengths=moves.map(name=>clipLength(one,name)+gap),total=lengths.reduce((a,b)=>a+b,0)||1;

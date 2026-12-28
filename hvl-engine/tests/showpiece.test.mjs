@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {castHeroes,clipLength,drawFigure} from '../showpiece.mjs';
+import {EMPTY_HANDED,castHeroes,clipLength,drawFigure,orbPair} from '../showpiece.mjs';
 import {MENU_GROUPS,STAGE_COLUMNS} from '../menu.mjs';
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
@@ -42,4 +42,18 @@ test('the title brings on different fighters each time',()=>{
     }
     assert.equal(seen.size,8,'everyone gets a turn');
     assert.equal(castHeroes(['a']).length,6);
+});
+
+test('the Online scene shows two empty-handed fighters and no lightning',()=>{
+    const roster=JSON.parse(read('project.json')).characters??[],known=new Set((roster.length?roster:EMPTY_HANDED.map(id=>({id}))).map(f=>f.id));
+    for(const id of EMPTY_HANDED)assert(known.has(id),id);
+    const list=['guy',...EMPTY_HANDED,'astrid'].map(id=>({id})),sides=new Set();
+    for(const hero of list){
+        const pair=orbPair(list,[hero,list[0]]);
+        assert.deepEqual(pair.map(f=>f.id).sort(),[...EMPTY_HANDED].sort());sides.add(pair[0].id);
+    }
+    assert.equal(sides.size,2,'they trade sides');
+    const few=[{id:'x'},{id:'y'}];assert.deepEqual(orbPair(few,few),few);
+    const code=read('showpiece.mjs'),online=code.slice(code.indexOf("scene.id==='online'"),code.indexOf("scene.id==='training'"));
+    assert(!online.includes('drawBolt'));assert(online.includes('drawOrb'));
 });

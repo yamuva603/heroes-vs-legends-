@@ -5,7 +5,7 @@ import {personaOf} from './core/cpu-mind.mjs';
 import {PAINTING,createPlainsWind} from './plains-wind.mjs';
 import {paintedThumbnail} from './core/stage-painters.mjs';
 import {carve,drawBanner,drawPennant,keptStone} from './core/stone.mjs';
-import {CAST,SCENE,SPLIT,castHeroes,clipLength,drawFigure,drawLedge,drawScene,drawStage,drawVersus,shatter} from './showpiece.mjs';
+import {CAST,SCENE,SPLIT,castHeroes,clipLength,orbPair,drawFigure,drawLedge,drawScene,drawStage,drawVersus,shatter} from './showpiece.mjs';
 import {UI} from './core/hud-style.mjs';
 import {createButtonSetup} from './button-setup.mjs';
 import {createSideSelect,defaultRoute} from './side-select.mjs';
@@ -273,7 +273,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             sceneKey=key;sceneAt=tick;
         }
         if(!scene.offsetParent)return;
-        drawScene(scene.getContext('2d'),{id,size:team,left:[heroes[0],...heroes.slice(2,4)],right:[heroes[1],...heroes.slice(4,6)]},{tick,age:tick-sceneAt,heroes,image});
+        drawScene(scene.getContext('2d'),{id,size:team,pair:orbPair(fighters,heroes),left:[heroes[0],...heroes.slice(2,4)],right:[heroes[1],...heroes.slice(4,6)]},{tick,age:tick-sceneAt,heroes,image});
     }
     const middle=el('div','menu-title-middle');
     const titleNav=el('div','menu-title-nav');titleNav.append(tiles,...[...subs.values()].map(entry=>entry.panel));
