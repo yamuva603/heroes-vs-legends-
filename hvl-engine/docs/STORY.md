@@ -20,17 +20,23 @@ Eventually the fighters catch on, team up and take on the appointed leaders.
 ## One world each
 
 Every fighter comes from a different universe or time. No two share one for now.
+Character backstories are on hold.
 
-| Fighter | World (draft) | Map | Reason to fight (draft) |
-| --- | --- | --- | --- |
-| Guy | A mountain village in an age of swords | Frozen Lake | The burning lodge was his. He is hunting whoever lit it. |
-| Vera Strike | A neon city, a few years from now | Night City Rooftop | She works out the truth first and nobody believes her. |
-| B | Present-day Tokyo | Tokyo Station | Each fight there makes his crimson form harder to control. |
-| Lion Blade | A golden kingdom, long ago | Ancient Ruins at Sunset | To him it still stands. The map is its future. |
-| Astrid | A city on the sea, outside of time | Tidal Utopia | She guarded the old Nexus and trusted the Regent. |
-| Ronin-7 | The far future | Underground Arena | He has fought there so long he has forgotten his own world. |
-| Pulseforge | A city kept alive by one great reactor | None yet | The Nexus is draining the reactor and the city with it. |
-| Overload | A world whose reactor already blew | None yet | The Regent promised to bring it back. |
+| Fighter | World (draft) | Map |
+| --- | --- | --- |
+| Guy | A mountain village in an age of swords | Frozen Lake |
+| Vera Strike | A neon city, a few years from now | Night City Rooftop |
+| B | Present-day Tokyo | Tokyo Station |
+| Lion Blade | A golden kingdom, long ago | Ancient Ruins at Sunset |
+| Astrid | A city on the sea, outside of time | Tidal Utopia |
+| Ronin-7 | The far future | Underground Arena |
+| Pulseforge | A city kept alive by one great reactor | None yet |
+| Overload | A world whose reactor already blew | None yet |
+
+## The maps so far
+
+- Tokyo Station: the commuters are crocodiles.
+- Frozen Lake: the lodge burns and the villagers panic. Keep this one.
 
 ## Later, not now
 

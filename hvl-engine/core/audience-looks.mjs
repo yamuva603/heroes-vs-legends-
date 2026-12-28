@@ -17,6 +17,8 @@ export const AUDIENCE_LOOKS=[
     {suit:[205,.5,1.15],coat:[8,.65,.9],jacket:[95,.4,1],tie:[0,.04,.5],skin:.62},
 ];
 
+import {crocodileSheet} from './crocodile-crowd.mjs';
+
 export function toHsl(r,g,b){
     r/=255;g/=255;b/=255;
     const max=Math.max(r,g,b),min=Math.min(r,g,b),l=(max+min)/2;
@@ -75,6 +77,17 @@ export function audienceSheet(image,lookIndex,rowHeight=160){
         }
         c.putImageData(data,0,0);byLook.set(lookIndex,canvas);
     }
+    return byLook.get(lookIndex);
+}
+
+// The same crowd as another species, in the same outfits.
+const crocodiles=new WeakMap();
+export function speciesSheet(image,lookIndex,species){
+    const sheet=audienceSheet(image,lookIndex);
+    if(species!=='crocodile'||!image||typeof document==='undefined')return sheet;
+    let byLook=crocodiles.get(image);if(!byLook){byLook=new Map();crocodiles.set(image,byLook);}
+    if(!byLook.has(lookIndex))byLook.set(lookIndex,crocodileSheet(sheet,image,lookIndex,
+        (r,g,b,row)=>{const [h,s,l]=toHsl(r,g,b);return pixelPart(h,s,l,row)==='skin';}));
     return byLook.get(lookIndex);
 }
 

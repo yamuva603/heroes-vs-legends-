@@ -49,7 +49,7 @@ test('audience outfits recolour clothes and keep outlines and shading',()=>{
         assert(new Set(looks).size>=5,stage.id+' crowd has variety');
         assert(looks.slice(1).filter((look,i)=>look===looks[i]).length<looks.length/4,stage.id+' neighbours differ');
     }
-    assert.match(render,/const sheet=audienceSheet\(peopleImage,personLook\(person,index\)\);/);
+    assert.match(render,/const sheet=speciesSheet\(peopleImage,personLook\(person,index\),audience\.species\);/);
 });
 
 test('painted maps carry their moving details',()=>{
