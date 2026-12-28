@@ -136,11 +136,11 @@ export function createFx(){
         const move=a.spec.moves[a.state];
         return !!move&&(a.state===a.spec.signature||move.transform||move.alterOnly);
     };
-    const puff=(x,count,spread,tick,lift=0)=>{
+    const puff=(x,count,spread,tick,lift=0,side=0)=>{
         for(let i=0;i<count;i++){
             const r=hash(tick*31+i*7+Math.round(x));
-            dust.push({x:x+(r-.5)*spread,y:-2-lift,vx:(r-.5)*2.6+(i%2?1.2:-1.2),vy:-.4-hash(i+tick)*.9,
-                size:5+hash(i*13+tick)*6,life:22+(i%3)*5,age:0});
+            dust.push({x:x+(r-.5)*spread,y:-2-lift,vx:side?side*(.8+r*1.6):(r-.5)*2.6+(i%2?1.2:-1.2),vy:-.4-hash(i+tick)*.9,
+                size:(5+hash(i*13+tick)*6)*(side ? .66 : 1),life:(side?13:22)+(i%3)*5,age:0});
         }
     };
 
@@ -177,10 +177,14 @@ export function createFx(){
             if(prev.airborne&&a.y>=0&&(!a.stun||a.state==='land')){
                 const force=Math.min(1,Math.max(.45,(prev.vy??0)/16)),heavy=HEAVY.has(a.spec.id);
                 landed.set(a,{tick:state.tick,force:force*(heavy?1.25:1)});
-                puff(a.x,Math.round(6+6*force+(heavy?4:0)),30+22*force,state.tick);
                 thump=Math.max(thump,heavy?2.6*force:force>.8?1:0);
                 const ground=groundOf(state.stage);
-                if(ground.step==='ripple')marks.add('ripple',a.x,20,state.tick);
+                const count=ground.step==='puff'?Math.round(2+3*force+(heavy?1:0)):heavy?1:0;
+                for(const side of [-1,1]){
+                    const heel=a.x+side*a.spec.push*1.48;
+                    if(ground.step==='ripple')marks.add('ripple',heel,13,state.tick);
+                    else if(count)puff(heel,count,14,state.tick,0,side);
+                }
                 if(heavy&&force>.6)marks.add(ground.mark,a.x,30,state.tick);
             }
             // A beaten body dropping out of the air cracks what it lands on.
@@ -339,10 +343,12 @@ export function createFx(){
         g.globalCompositeOperation='source-over';g.clearRect(0,0,W,8);
         g.drawImage(body.canvas,0,floor-10*zoom,W,11*zoom,0,0,W,8);
         g.globalCompositeOperation='source-in';g.fillStyle=tone;g.fillRect(0,0,W,8);
-        c.save();c.filter='none';c.translate(0,floor-1);c.scale(1,-1);
-        for(const [dx,opacity] of [[-4,.16],[4,.16],[0,.68]]){
+        // Overlap the sole by a few pixels. A one-pixel gap reads as floating
+        // when a cel ends just above the ground or the camera zooms.
+        c.save();c.filter='none';c.translate(0,Math.round(floor));
+        for(const [dx,opacity] of [[-6,.10],[6,.10],[-3,.23],[3,.23],[0,.72]]){
             c.globalAlpha=opacity;
-            c.drawImage(strip.canvas,dx*zoom,-5*zoom,W,5*zoom);
+            c.drawImage(strip.canvas,Math.round(dx*zoom),-3*zoom,W,6*zoom);
         }
         c.restore();
     }
@@ -374,9 +380,13 @@ export function createFx(){
     function squash(a,view){
         let sx=1,sy=1;
         const landing=landed.get(a),since=lastTick-(landing?.tick??-99);
-        if(since>=0&&since<8&&a.y>=0){const k=(8-since)/8*landing.force;sx=1+.12*k;sy=1-.16*k;}
-        else if(a.y<0&&a.vy<0&&a.state==='jump'&&a.age<6){const k=(6-a.age)/6;sx=1-.06*k;sy=1+.08*k;}
-        else if(a.state==='idle'&&a.y>=0&&!a.reaction){const breath=Math.sin(lastTick*.075+(a.facing>0?0:1.7));sx=1-.006*breath;sy=1+.012*breath;}
+        if(since>=0&&since<10&&a.y>=0&&!a.stun&&!a.spec.moves[a.state]){
+            // Ease through compression and release without widening the stance.
+            const t=since<2?since/2:(10-since)/8;
+            sy=1-.055*landing.force*t*t*(3-2*t);
+        }
+        else if(a.y<0&&a.vy<0&&a.state==='jump'&&a.age<6){sy=1+.025*(6-a.age)/6;}
+        else if(a.state==='idle'&&a.y>=0&&!a.reaction){const breath=Math.sin(lastTick*.075+(a.facing>0?0:1.7));sy=1+.012*breath;}
         if(sx===1&&sy===1)return view;
         return {...view,scale:[view.scale[0]*sx,view.scale[1]*sy]};
     }
@@ -623,6 +633,39 @@ export function createFx(){
     // After the foreground, before the HUD: vignette and super/heavy flashes.
     function post(c,view){
         const {W,H,state}=view;
+        // Let the same light cross foreground and background. Draw this before
+        // the HUD so that an energy shot can light a sleeve or the floor.
+        if(view.stage?.backdrop){
+            const {stage,floor,screenX,screenY,zoom}=view;
+            c.save();c.globalCompositeOperation='screen';
+            for(const [at,color,reach,strength] of groundOf(stage).lights){
+                const x=screenX(at),radius=reach*zoom;
+                if(x+radius<0||x-radius>W)continue;
+                const y=floor-125*zoom;
+                const pool=c.createRadialGradient(x,y,0,x,y,radius);
+                pool.addColorStop(0,color);pool.addColorStop(1,color+'00');
+                c.globalAlpha=strength*.20;c.fillStyle=pool;
+                c.fillRect(x-radius,y-radius,2*radius,2*radius);
+            }
+            for(const p of state.projectiles??[]){
+                const owner=state.fighters[p.owner]?.spec;
+                if(!owner||['guy','lion-blade'].includes(owner.id)||p.burning)continue;
+                const color=p.spec.color??owner.color;
+                if(!/^#[0-9a-f]{6}$/i.test(color))continue;
+                const x=screenX(p.x),y=screenY(p.y),radius=92*zoom;
+                if(x+radius<0||x-radius>W)continue;
+                const glow=c.createRadialGradient(x,y,0,x,y,radius);
+                glow.addColorStop(0,color);glow.addColorStop(.45,color+'66');glow.addColorStop(1,color+'00');
+                c.globalAlpha=.36;c.fillStyle=glow;c.fillRect(x-radius,y-radius,2*radius,2*radius);
+                const near=1-Math.abs(floor-y)/(180*zoom);
+                if(near<=0)continue;
+                c.save();c.translate(x,floor);c.scale(radius,.14*radius);
+                const spill=c.createRadialGradient(0,0,0,0,0,1);
+                spill.addColorStop(0,color);spill.addColorStop(1,color+'00');
+                c.globalAlpha=near*.45;c.fillStyle=spill;c.fillRect(-1,-1,2,2);c.restore();
+            }
+            c.restore();
+        }
         const vignette=c.createRadialGradient(W/2,H*.46,H*.35,W/2,H*.5,W*.62);
         vignette.addColorStop(0,'rgba(0,0,0,0)');vignette.addColorStop(1,'rgba(2,4,12,.42)');
         c.save();c.fillStyle=vignette;c.fillRect(0,0,W,H);

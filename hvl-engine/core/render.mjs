@@ -75,7 +75,13 @@ export function visualPose(spec,state,age,facing){
     const time=Math.floor(age*(clip?.speed??1));
     const duration=clip?.reverse?clip.frames.reduce((sum,frame)=>sum+frame.ticks,0):0;
     const poseAge=clip?.reverse?duration-1-(clip.loop?time%duration:Math.min(time,duration-1)):time;
-    return {sample:animationFrame(clip,poseAge),facing:directed?1:facing,
+    const sample=animationFrame(clip,poseAge);
+    // The narrow alternate guard moves both of Guy's heels during idle.
+    // Hold the wide stance while the breathing pass moves his chest.
+    if(state==='idle'&&sample?.frame.image==='assets/guy/detail-idle-b.png'&&
+        clip.frames[0]?.image==='assets/guy/detail-ready.png')
+        sample.frame={...sample.frame,image:clip.frames[0].image};
+    return {sample,facing:directed?1:facing,
         scale:[spec.scale*(model?.scaleX??1),spec.scale*(model?.scaleY??1)],offset:model?.offset??[0,0]};
 }
 

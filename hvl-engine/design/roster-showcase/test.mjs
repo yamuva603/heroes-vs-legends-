@@ -7,8 +7,30 @@ import {withPulseTuning} from '../../pulse-tuning.mjs';
 import {createMatch} from '../../core/engine.mjs';
 import {buildAlterSpec} from '../../core/alter-form.mjs';
 import {FINISHERS} from '../../core/fighter-traits.mjs';
+import {visualPose} from '../../core/render.mjs';
+import {createFx} from '../../core/fx.mjs';
 const project=withPulseTuning(JSON.parse(readFileSync('project.json')));
 const {data,art}=compile();
+test('idle guard keeps the same boots through the entire loop',()=>{
+    const spec=project.characters.find(c=>c.id==='guy');
+    const length=spec.animations.idle.frames.reduce((n,f)=>n+f.ticks,0);
+    for(let tick=0;tick<length;tick++)
+        assert.equal(visualPose(spec,'idle',tick,1).sample.frame.image,'assets/guy/detail-ready.png');
+});
+test('a landing settles over several frames without shifting the stance',()=>{
+    const {state}=createMatch(project,{ids:['guy','astrid']});
+    const fx=createFx(),view={scale:[1,1]},a=state.fighters[0];
+    const draw=preview(s=>{fx.update(s,[]);return fx.squash(s.fighters[0],view).scale},()=>{},data);
+    Object.assign(a,{state:'jump',y:-15,vy:14});
+    draw(state);
+    Object.assign(a,{state:'land',y:0,vy:0});
+    state.tick++;draw(state);
+    state.tick+=2;
+    const [width,height]=draw(state);
+    assert.equal(width,1);assert(height<1&&height>.92);
+    state.tick+=8;
+    assert.deepEqual(draw(state),[1,1]);
+});
 for(const [key,pack] of Object.entries(data)){
     const [id,alter]=key.split('/');
     const make=()=>createMatch(project,{ids:[id,id==='guy'?'astrid':'guy']});

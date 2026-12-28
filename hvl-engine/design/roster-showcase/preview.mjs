@@ -24,9 +24,20 @@ export function preview(render,cache,data){
         variants.set(spec,variant);
         return variant;
     }
+    // Keep the display actor stable for landing, recoil and last-ready pose
+    // caches. Clear expired gameplay flags when refreshing the view.
+    const actors=new WeakMap();
+    function actor(a){
+        let copy=actors.get(a);
+        if(!copy){copy={};actors.set(a,copy)}
+        for(const key of Object.keys(copy))if(!Object.hasOwn(a,key))delete copy[key];
+        Object.assign(copy,a);
+        copy.spec=display(a.spec);
+        return copy;
+    }
     let previous=[],ends=[],last=-1;
     return (state,debug,project,events=state.events??[],...rest)=>{
-        const fighters=state.fighters.map(a=>({...a,spec:display(a.spec)}));
+        const fighters=state.fighters.map(actor);
         const shots=[];
         const projectiles=state.projectiles.map(p=>{
             const pack=lookup(state.fighters[p.owner].spec),visual=pack?.shots[p.moveId];
