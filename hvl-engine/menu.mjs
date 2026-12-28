@@ -27,7 +27,7 @@ export const MENU_MODES=[
     {id:'survival',label:'Survival',hint:'Carry your health into the next fight',mode:'versus',solo:true},
     {id:'tournament',label:'Tournament',hint:'Eight fighters · single elimination',mode:'versus',solo:true},
     {id:'boss',label:'Crown duel',hint:'Take down a Nightmare boss',mode:'versus',solo:true},
-    {id:'challenge',label:'Combo trials',hint:'Complete your fighter’s routes',mode:'training',solo:true},
+    {id:'challenge',label:'Combo Training',hint:'Complete your fighter’s routes',mode:'training',solo:true},
     {id:'online',label:'Online Versus',hint:'Fight a friend on another computer'},
     {id:'training',label:'Training',header:'The Lab',hint:'One fighter against a dummy',mode:'training'},
     {id:'team-training',label:'Team Training',header:'The Lab · Team',hint:'Practice tags and assists',mode:'team-training',team:true},
@@ -46,7 +46,7 @@ export const MENU_GROUPS=[
     {id:'arcade',label:'Battle Tower',hint:'Climb it floor by floor',modes:['arcade','survival','tournament','boss']},
     {id:'versus',label:'Scrap Box',hint:'Fight a friend or the CPU',modes:['versus','team','trio'],opponent:true},
     {id:'online',label:'Online',hint:'Fight a friend on another computer',modes:['online']},
-    {id:'training',label:'The Lab',hint:'Learn, practice and watch replays',modes:['tutorial','help','training','team-training','challenge','replay']},
+    {id:'training',label:'The Lab',hint:'Learn, practice and watch replays',modes:['training','team-training','challenge','tutorial','help','replay']},
     {id:'options',label:'Options',hint:'Sound, CPU and display',modes:['options']},
     {id:'studio',label:'Studio',hint:'Edit the game',modes:['studio']},
 ];
