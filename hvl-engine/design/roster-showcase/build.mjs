@@ -1,4 +1,5 @@
 import {compile} from './compile.mjs';
+import {useNativeArt} from '../native-art/apply.mjs';
 import {readFileSync,writeFileSync,mkdtempSync,unlinkSync,rmdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
@@ -7,7 +8,9 @@ import assert from 'node:assert/strict';
 const read=p=>readFileSync(p,'utf8'),dir='design/roster-showcase/';
 const out=process.argv[2];
 assert(out?.endsWith('.html'),'Pass an output HTML path');
-const {data,art}=compile();
+const bodies=process.argv.includes('--native-art');
+const {data,art}=compile({bodies});
+if(bodies)useNativeArt({data,art});
 // Shared drawings across move phases should only be embedded once.
 const files=new Map(),aliases=new Map();
 for(const [file,url] of Object.entries(art)){

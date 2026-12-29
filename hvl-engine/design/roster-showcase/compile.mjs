@@ -18,7 +18,7 @@ const effects={
     rush:'advancing-cut violet-rush shoulder-barge wingspear dawn-lance twin-thrust saber-throw palm-break ember-rush gatebreaker brand arcane-lance force-dash'
 };
 const root='design/incoming/';
-export function compile(){
+export function compile({bodies=false}={}){
     const data={},art={};
     function add(image){if(!art[image])art[image]='data:image/png;base64,'+readFileSync(image).toString('base64')}
     for(const c of project.characters){
@@ -97,6 +97,10 @@ export function compile(){
                     pack.clips[slot]={frames,loop:false};
                     pack.info[slot]={name,s,a,r,custom,shot:p&&[p.offsetX,p.offsetY,p.speed,p.vy||0,p.life]};
                 }
+            }
+            if(bodies){
+                const base=Object.fromEntries(Object.entries(spec.animations).filter(([state])=>!spec.moves[state]));
+                pack.clips={...base,...pack.clips};
             }
             console.log(key,Object.keys(pack.clips).length,'complete sequences');
         }
