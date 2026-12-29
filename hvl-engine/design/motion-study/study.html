@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fractured Plains · B motion study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0c15;color:#f5f1ff;font:15px system-ui}main{width:min(1050px,96vw);margin:3vh auto}
+header,nav,footer,.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,footer{justify-content:space-between}h1{font-size:24px;letter-spacing:-.6px;margin:5px 0 14px}
+small,output{font:12px monospace;letter-spacing:1px;color:#c3aedb}button,select{border:1px solid #453d60;color:inherit;font:inherit;padding:8px 12px;border-radius:6px;background:#201d32;cursor:pointer}
+button[aria-pressed=true]{background:#d5baff;color:#19142b}canvas{display:block;width:100%;background:#181829;image-rendering:pixelated}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-top:14px;background:#383148;border:1px solid #383148}
+section{background:#161523;padding-top:9px;text-align:center}section b{font-size:13px}input{accent-color:#ca9bfd}input[type=range]{width:100%;margin:14px 0}label{margin-left:auto}
+p{color:#c9c2da;line-height:1.45;margin:10px 0}footer{margin-top:14px;border-top:1px solid #383148;padding-top:12px}a{color:#a0f2e3}
+</style><main>
+<header><div><small>FRACTURED PLAINS / B</small><h1>Weight &amp; movement</h1></div><nav>
+<button data-mode="walk" aria-pressed="true">Footwork</button><button data-mode="lp">Palm strike</button><button data-mode="jump">Jump</button></nav></header>
+<div class="grid"><section><b>Current drawings</b><canvas width="338" height="240"></canvas></section><section><b>Joint guide</b><canvas width="338" height="240"></canvas></section></div>
+<input aria-label="Frame" type="range" min="0" value="0" id="scrub">
+<div class="controls"><button id="play">Pause</button><button id="prev" aria-label="Previous frame">−1</button><button id="next" aria-label="Next frame">+1</button>
+<select id="speed" aria-label="Playback speed"><option value=".25">¼ speed</option><option selected value=".5">½ speed</option><option value="1">Full speed</option></select>
+<output></output><label><input id="rig" type="checkbox" checked> Joints</label></div>
+<footer><small id="phase"></small><a id="save" download="B-poses.json">Save pose data</a></footer>
+<p id="hint"></p></main><script>/*study*/</script></html>
