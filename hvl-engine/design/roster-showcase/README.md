@@ -22,7 +22,8 @@ The 304 clips cover all eight fighters, counting both of B's forms and alternate
 From hvl-engine, pass the standalone roster preview to
 `node design/roster-showcase/compare.mjs Fractured-Plains.html Graphics.html`.
 Open Graphics.html in a desktop browser. Training starts with B and Guy at Tokyo Station.
-Freeze a move and use 1 (current), 2 (480 × 270 retro) or 3 (960 × 540 arcade)
-to compare a single frame. Step advances one tick. The two alternate modes
-grade the stage and fighters together before drawing the HUD. Both use CPU
+Freeze a move and use 1 (current), 2 (480 × 270 retro), 3 (960 × 540 arcade)
+or 4 (640 × 360 Retro+) to compare a single frame. Step advances one tick.
+Retro+ uses the fighter silhouettes and grounded contact strips to subdue the
+scenery and deepen foot shadows. All alternate modes preserve the HUD and use CPU
 pixel processing for review and may run more slowly on some machines.

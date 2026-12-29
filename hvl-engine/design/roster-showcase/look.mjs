@@ -9,6 +9,47 @@ function surface(w,h,read=false){
     return canvas.getContext('2d',{willReadFrequently:read});
 }
 const clamp=x=>Math.min(255,Math.max(0,x));
+let plus,mask,record=false;
+export function beginMask({W,H,state}){
+    record=(held||style===3)&&(!held||state.tick!==frozenTick);
+    if(!record)return;
+    if(!plus){
+        plus=surface(640,360,true);
+        mask=surface(640,360,true);
+    }
+    mask.setTransform(640/W,0,0,360/H,0,0);
+    mask.clearRect(0,0,W,H);
+}
+export function maskBody(body){
+    if(!record)return;
+    mask.save();
+    mask.filter='brightness(0)';
+    mask.drawImage(body,0,0);
+    mask.restore();
+}
+export function maskFeet(strip,floor,z){
+    if(!record)return;
+    // Encode boot contact in the red channel, preserving the body alpha.
+    mask.save();
+    mask.globalCompositeOperation='destination-over';
+    mask.filter='brightness(0) invert(1)';
+    for(const dx of [-4,0,4])mask.drawImage(strip,dx*z,Math.round(floor)-2*z,strip.width,7*z);
+    mask.restore();
+}
+function gradePlus(p,m){
+    const step=255/21;
+    for(let i=0;i<p.length;i+=4){
+        const a=m[i+3]/255,foot=m[i]*a/255;
+        const fighter=a-foot;
+        const v=(54*p[i]+183*p[i+1]+19*p[i+2])/256;
+        const shade=Math.max(0,1-v/120),sun=Math.max(0,(v-120)/135);
+        const value=((v-100)*(.93+.18*fighter)+100-5*(1-fighter))*(1-.34*foot);
+        const sat=.82+.32*fighter;
+        p[i]=Math.round(clamp(value+(p[i]-v)*sat+shade*7+sun*8)/step)*step;
+        p[i+1]=Math.round(clamp(value+(p[i+1]-v)*sat+shade*8+sun*3)/step)*step;
+        p[i+2]=Math.round(clamp(value+(p[i+2]-v)*sat+shade*19-sun*6)/step)*step;
+    }
+}
 export function grade(pixels,retro){
     // Shared night blues in deep shade and amber highlights. The arcade
     // pass keeps smaller steps so cloth folds and facial details survive.
@@ -33,14 +74,15 @@ export function finishScene(c,{W,H,state}){
         source.drawImage(c.canvas,0,0);rendered=-1;frozenTick=state.tick;
     }
     if(rendered!==style){
-        output=style===0?source:style===1?small:full;
+        output=style===0?source:style===1?small:style===3?plus:full;
         if(style!==0){
             const {width,height}=output.canvas;
             // Average each 2x2 block once before reducing the palette.
             output.imageSmoothingEnabled=true;
             output.drawImage(source.canvas,0,0,width,height);
             const bitmap=output.getImageData(0,0,width,height);
-            grade(bitmap.data,style===1);
+            if(style===3)gradePlus(bitmap.data,mask.getImageData(0,0,width,height).data);
+            else grade(bitmap.data,style===1);
             output.putImageData(bitmap,0,0);
         }
         rendered=style;

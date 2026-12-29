@@ -15,7 +15,13 @@ const read=file=>fs.readFileSync(new URL(file,import.meta.url),'utf8');
 const stock=decode('review/stock'),hook='fx.post(c,fxView);';
 assert.equal(stock.split(hook).length,2,'Missing scene/HUD boundary');
 imports['review/look']=encode(read('look.mjs'));
-imports['review/stock']=encode("import {finishScene} from 'review/look';\n"+stock.replace(hook,hook+'finishScene(c,fxView);'));
+const stage='fx.marks(c,fxView);',fx=decode('hvl/core/fx.mjs');
+const body='draw(body.ctx);',feet="g.fillStyle=tone;g.fillRect(0,0,W,8);";
+for(const [src,key] of [[stock,stage],[fx,body],[fx,feet]])assert.equal(src.split(key).length,2,key);
+imports['review/stock']=encode("import {finishScene,beginMask} from 'review/look';\n"+stock
+    .replace(stage,stage+'beginMask(fxView);').replace(hook,hook+'finishScene(c,fxView);'));
+imports['hvl/core/fx.mjs']=encode("import {maskBody,maskFeet} from 'review/look';\n"+fx
+    .replace(body,body+'maskBody(body.canvas);').replace(feet,feet+'maskFeet(strip.canvas,floor,zoom);'));
 imports['hvl/app.mjs']=encode(decode('hvl/app.mjs')+'\n'+read('controls.txt'));
 const panel=read('panel.html');
 fs.writeFileSync(out,html.slice(0,start).replace('<title>Fractured Plains · HVL</title>','<title>Fractured Plains · Graphics Lab</title>')+

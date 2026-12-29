@@ -13,12 +13,14 @@ body:has(#game[hidden]) #looks{display:none}
 #looks kbd{font:700 12px monospace;margin-right:6px}
 #looks small{display:block;font:11px system-ui;opacity:.8}
 @media(max-width:650px){#looks button{font-size:12px;padding:6px 5px}#looks div{gap:3px}#looks #freeze{margin-left:3px}#looks span{font-size:10px;text-align:center}#looks kbd{display:none}}
+@media(max-width:480px){#looks div{flex-wrap:wrap;justify-content:center;max-width:280px}#looks span{display:none}}
 </style>
 <section id="looks" aria-label="Graphics comparison">
 <div>
 <button data-look="0" aria-pressed="true"><kbd>1</kbd>Current<small>960 × 540</small></button>
 <button data-look="1" aria-pressed="false"><kbd>2</kbd>Retro<small>480 × 270</small></button>
 <button data-look="2" aria-pressed="false"><kbd>3</kbd>Arcade<small>960 × 540</small></button>
+<button data-look="3" aria-pressed="false"><kbd>4</kbd>Retro+<small>640 × 360</small></button>
 <button id="freeze">Freeze</button><button id="forwardFrame">Step</button><button id="resetLook">Restart</button>
 </div>
 <span>Tokyo Station　·　A/D move　 W jump　 S crouch　 U/I/O punches　 H/J/K kicks　 Y special　 B transform</span>
