@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Body shapes</title><body style="font:14px system-ui;background:#14112b;color:#f7eedd">
+<p id="out">Reading every drawing…</p><a id="save" download="body-shapes.mjs" style="color:#f4b942" hidden>Save body-shapes.mjs, then put it in core/</a>
+<script type="module">
+import {readShapes} from './body-shapes-read.mjs';
+const out=document.getElementById('out'),save=document.getElementById('save');
+const project=await(await fetch('../project.json')).json();
+const {count,missing,text}=await readShapes(project,(n,all)=>{out.textContent=`Reading drawing ${n} of ${all}`;});
+window.shapesText=text;
+out.textContent=`Read ${count} drawings.`+(missing.length?' Not found: '+missing.join(', '):'');
+save.href=URL.createObjectURL(new Blob([text],{type:'text/javascript'}));save.hidden=false;document.title='done';
+</script>

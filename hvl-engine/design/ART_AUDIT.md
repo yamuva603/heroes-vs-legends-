@@ -71,3 +71,11 @@ The `native-art` sheets are not used by the game yet. They put every drawing at
 one source pixel per stage pixel, which should settle the mixed scales in the
 first table. They come from the same drawings, so missing weapons and changes
 of body shape still need new art.
+
+## After changing fighter art
+
+Open `design/body-shapes.html` on the local server, save the file it offers and
+put it in `core/`. It holds the outline of every drawing, which the body motion
+(`core/body-motion.mjs`) uses for feet, reach and lean. A drawing it does not
+know is still shown, just without that motion, and `tests/body-motion.test.mjs`
+lists it.

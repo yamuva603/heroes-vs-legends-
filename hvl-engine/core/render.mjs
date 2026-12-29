@@ -18,6 +18,7 @@ import {lakeCrowd} from './lake-lodge.mjs';
 import {introCall} from './match-flow.mjs';
 import {STAND_IN} from './grounding.mjs';
 import {createLook} from './retro-look.mjs';
+import {createBodyMotion} from './body-motion.mjs';
 import {isMirror,mirrorCache} from './mirror-palette.mjs';
 import {signatureClip} from './showtime.mjs';
 import {drawAccent} from './costume.mjs';
@@ -624,7 +625,7 @@ export function renderGame(canvas, cache){
     const c=canvas.getContext('2d');
     const W=canvas.width,H=canvas.height;
     const previousReady=new WeakMap();
-    const fx=createFx(),look=createLook();
+    const fx=createFx(),look=createLook(),motion=createBodyMotion();
     let accent=null;
     let camera,zoom=1,tick=-1,shock=0,particles=[],cheer,stageId,lastFrame;
     // HUD state: the red "damage trail" behind each life bar and the tick
@@ -869,7 +870,7 @@ export function renderGame(canvas, cache){
                 // pixel. Filter it all the same way, so every fighter lands on
                 // the same density and none of them sparkle as the camera zooms.
                 c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
-                const stateName=a.reaction?.clip??fx.reactionClip(side,a)??clipOf(a.spec,a.state,a.finisher===a.state),age=a.reaction?.age??poseAge(a.spec,a.state,a.age);
+                const stateName=a.reaction?.clip??fx.reactionClip(side,a)??clipOf(a.spec,a.state,a.finisher===a.state),age=a.reaction?.age??motion.follow(side,a,state,poseAge(a.spec,a.state,a.age));
                 const requested=visualPose(a.spec,stateName,age,a.facing);
                 // If this pose's cels aren't available and nothing was drawn
                 // before (fresh tag-in, failed image), stand in with the idle
@@ -883,6 +884,10 @@ export function renderGame(canvas, cache){
                         const ghost=visualPose(a.spec,r.state,ghostAge,r.facing);
                         if(readyVisual(ghost,null,look)===ghost)drawVisual(ctx,a.spec,r.state,ghostAge,r.facing,screenX(r.x),screenY(r.y),zoom,look,ghost);
                     });
+                    // Weight and follow-through between the drawn poses.
+                    const bend=motion.solve(side,a,fighters[1-side],state,view),shown=fx.squash(a,view);
+                    const pose=bend?{...shown,scale:[shown.scale[0],shown.scale[1]*bend.tall]}:shown;
+                    const standY=y-(bend?.lift??0)*zoom,standX=x+fx.shake(side,state,flash[side]>=now,zoom);
                     c.save();
                     if(visualEffect?.effect.kind==='veil'){
                         const {from,until,opacity=.55}=visualEffect.effect;
@@ -893,8 +898,8 @@ export function renderGame(canvas, cache){
                         ctx.save();
                         fx.recoil(ctx,side,a,x,y,zoom);
                         if(a.turn){ctx.translate(x,y-60*zoom);ctx.rotate(a.turn);ctx.translate(-x,60*zoom-y);}
-                        drawVisual(ctx,a.spec,stateName,age,a.facing,
-                            x+fx.shake(side,state,flash[side]>=now,zoom),y,zoom,look,fx.squash(a,view));
+                        motion.paint(ctx,{W,H,x:standX,y:standY,zoom,facing:a.facing,tall:-a.spec.hurt.y},bend,to=>
+                            drawVisual(to,a.spec,stateName,age,a.facing,standX,standY,zoom,look,pose));
                         ctx.restore();
                     },{x,zoom,grounded:a.y===0,at:a.x,up:Math.max(0,-a.y)});
                     c.restore();
