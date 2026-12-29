@@ -9,32 +9,45 @@ function surface(w,h,read=false){
     return canvas.getContext('2d',{willReadFrequently:read});
 }
 const clamp=x=>Math.min(255,Math.max(0,x));
-let plus,mask,record=false;
+let plus,mask,nativeMask;
+const recording=[];
 export function beginMask({W,H,state}){
-    record=(held||style===3)&&(!held||state.tick!==frozenTick);
-    if(!record)return;
+    recording.length=0;
+    if((!held&&style<3)||(held&&state.tick===frozenTick))return;
     if(!plus){
         plus=surface(640,360,true);
         mask=surface(640,360,true);
     }
-    mask.setTransform(640/W,0,0,360/H,0,0);
-    mask.clearRect(0,0,W,H);
+    // Capture both grids when freezing so switching modes never has to
+    // reconstruct the native silhouette from the smaller Retro+ mask.
+    if(held||style===3)recording.push(mask);
+    if(held||style===4){
+        if(!nativeMask||nativeMask.canvas.width!==W||nativeMask.canvas.height!==H)
+            nativeMask=surface(W,H,true);
+        recording.push(nativeMask);
+    }
+    for(const layer of recording){
+        layer.setTransform(layer.canvas.width/W,0,0,layer.canvas.height/H,0,0);
+        layer.clearRect(0,0,W,H);
+    }
 }
 export function maskBody(body){
-    if(!record)return;
-    mask.save();
-    mask.filter='brightness(0)';
-    mask.drawImage(body,0,0);
-    mask.restore();
+    for(const layer of recording){
+        layer.save();
+        layer.filter='brightness(0)';
+        layer.drawImage(body,0,0);
+        layer.restore();
+    }
 }
 export function maskFeet(strip,floor,z){
-    if(!record)return;
     // Encode boot contact in the red channel, preserving the body alpha.
-    mask.save();
-    mask.globalCompositeOperation='destination-over';
-    mask.filter='brightness(0) invert(1)';
-    for(const dx of [-4,0,4])mask.drawImage(strip,dx*z,Math.round(floor)-2*z,strip.width,7*z);
-    mask.restore();
+    for(const layer of recording){
+        layer.save();
+        layer.globalCompositeOperation='destination-over';
+        layer.filter='brightness(0) invert(1)';
+        for(const dx of [-4,0,4])layer.drawImage(strip,dx*z,Math.round(floor)-2*z,strip.width,7*z);
+        layer.restore();
+    }
 }
 function gradePlus(p,m){
     const step=255/21;
@@ -81,7 +94,7 @@ export function finishScene(c,{W,H,state}){
             output.imageSmoothingEnabled=true;
             output.drawImage(source.canvas,0,0,width,height);
             const bitmap=output.getImageData(0,0,width,height);
-            if(style===3)gradePlus(bitmap.data,mask.getImageData(0,0,width,height).data);
+            if(style>=3)gradePlus(bitmap.data,(style===4?nativeMask:mask).getImageData(0,0,width,height).data);
             else grade(bitmap.data,style===1);
             output.putImageData(bitmap,0,0);
         }

@@ -4,6 +4,7 @@ import {selectLook,holdScene} from 'review/look';
     const choose=i=>{
         buttons.forEach((button,n)=>button.setAttribute('aria-pressed',String(i===n)));
         selectLook(i);
+        $('arena').classList.toggle('stable-grid',i===4);
     };
     function syncFreeze(on){
         holdScene(on);
@@ -27,7 +28,7 @@ import {selectLook,holdScene} from 'review/look';
     $('resetLook').onclick=()=>{startComparison();$('resetLook').blur()};
     window.addEventListener('keydown',e=>{
         if($('game').hidden||pauseMenu.isOpen||e.ctrlKey||e.metaKey||e.altKey)return;
-        if(/^Digit[1234]$/.test(e.code)){e.stopImmediatePropagation();e.preventDefault();choose(Number(e.code[5])-1)}
+        if(/^Digit[12345]$/.test(e.code)){e.stopImmediatePropagation();e.preventDefault();choose(Number(e.code[5])-1)}
     },true);
     const begin=()=>{
         if($('boot')||!$('p1').options.length){requestAnimationFrame(begin);return}

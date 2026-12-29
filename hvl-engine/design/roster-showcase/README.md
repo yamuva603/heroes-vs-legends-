@@ -23,7 +23,9 @@ From hvl-engine, pass the standalone roster preview to
 `node design/roster-showcase/compare.mjs Fractured-Plains.html Graphics.html`.
 Open Graphics.html in a desktop browser. Training starts with B and Guy at Tokyo Station.
 Freeze a move and use 1 (current), 2 (480 × 270 retro), 3 (960 × 540 arcade)
-or 4 (640 × 360 Retro+) to compare a single frame. Step advances one tick.
+4 (640 × 360 Retro+) or 5 (960 × 540 Retro+ Stable) to compare a single frame.
+Step advances one tick. Stable keeps the scene and masks at native resolution
+and lets the browser filter the final fit to the window to reduce shimmer.
 Retro+ uses the fighter silhouettes and grounded contact strips to subdue the
 scenery and deepen foot shadows. All alternate modes preserve the HUD and use CPU
 pixel processing for review and may run more slowly on some machines.
