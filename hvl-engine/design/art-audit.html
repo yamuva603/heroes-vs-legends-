@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Fighter art audit</title><body style="font:14px system-ui;background:#14112b;color:#f7eedd"><pre id="out">Measuring…</pre>
+<script type="module">
+import {audit} from './art-audit.mjs';
+const only=new URLSearchParams(location.search).get('only')?.split(',');
+const median=v=>{const s=v.filter(Number.isFinite).sort((a,b)=>a-b);return s[s.length>>1]??0;};
+const data=window.audited=await audit(only),lines=[];
+for(const {id,rows} of data){
+    const idle=rows.filter(r=>r.clip==='idle'),tall=median(idle.map(r=>r.foot-r.top)),crisp=median(rows.map(r=>r.crisp)),dens=[...new Set(rows.map(r=>r.density?.toFixed(2)))];
+    lines.push(`\n${id}: idle ${tall.toFixed(0)}px tall, feet at ${median(idle.map(r=>r.foot)).toFixed(1)}, crispness ${crisp.toFixed(1)}, source pixels per stage pixel ${dens.sort().join(' ')}`);
+    const flag=(r,why)=>lines.push(`  ${r.clip} #${r.index}  ${r.image}  ${why}`);
+    const seen=new Set();
+    for(const r of rows){
+        if(r.missing){flag(r,'MISSING');continue;}
+        if(seen.has(r.image+r.density))continue;seen.add(r.image+r.density);
+        if(!r.air&&r.foot<-5)flag(r,'floats '+(-r.foot).toFixed(1)+'px above the ground');
+        if(!r.air&&r.foot>7)flag(r,'sinks '+r.foot.toFixed(1)+'px below the ground');
+        if(r.crisp<crisp*.62||r.crisp>crisp*1.6)flag(r,'crispness '+r.crisp.toFixed(1)+' against '+crisp.toFixed(1));
+    }
+}
+document.getElementById('out').textContent=lines.join('\n');document.title='done';
+</script>

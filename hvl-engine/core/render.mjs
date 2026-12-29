@@ -17,6 +17,7 @@ import {guestFrame} from './lake-guests.mjs';
 import {lakeCrowd} from './lake-lodge.mjs';
 import {introCall} from './match-flow.mjs';
 import {STAND_IN} from './grounding.mjs';
+import {createLook} from './retro-look.mjs';
 import {isMirror,mirrorCache} from './mirror-palette.mjs';
 import {signatureClip} from './showtime.mjs';
 import {drawAccent} from './costume.mjs';
@@ -124,7 +125,7 @@ export function drawVisual(ctx,spec,state,age,facing,x,y,zoom,cache,view=visualP
         ctx.save();
         ctx.translate(x+dx*facing*zoom,y+dy*zoom);
         ctx.scale(view.facing*view.scale[0]*zoom,view.scale[1]*zoom);
-        ctx.imageSmoothingEnabled=spec.smoothSprites!==false;
+        ctx.imageSmoothingEnabled=true;
         drawWings(ctx,spec.wings,frame,age,cache);
         ctx.restore();
     }
@@ -138,8 +139,8 @@ export function drawVisual(ctx,spec,state,age,facing,x,y,zoom,cache,view=visualP
         drawAccent(ctx,spec,state,age,frame,cache!==undefined&&cache.mirror===true);
         ctx.restore();
     }
-    sprite(ctx,frame,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites!==false);
-    for(const layer of frame?.layers??[])sprite(ctx,layer,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,spec.smoothSprites!==false);
+    sprite(ctx,frame,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,true);
+    for(const layer of frame?.layers??[])sprite(ctx,layer,x+dx*facing*zoom,y+dy*zoom,view.facing,scale,cache,spec.color,true);
 }
 
 export function fightCameraCenter(stageWidth,half,pad,left,right,previous,smoothing){
@@ -623,7 +624,7 @@ export function renderGame(canvas, cache){
     const c=canvas.getContext('2d');
     const W=canvas.width,H=canvas.height;
     const previousReady=new WeakMap();
-    const fx=createFx();
+    const fx=createFx(),look=createLook();
     let accent=null;
     let camera,zoom=1,tick=-1,shock=0,particles=[],cheer,stageId,lastFrame;
     // HUD state: the red "damage trail" behind each life bar and the tick
@@ -635,14 +636,15 @@ export function renderGame(canvas, cache){
     // canvas first, so the moving layer lands on top of it.
     let stagePixels;
     function animateStage(art,view,front){
-        const P=3,w=Math.ceil(W/P),h=Math.ceil(H/P);
+        // Its grid moves with the scenery, so lights do not crawl as it pans.
+        const P=3,w=Math.ceil(W/P)+1,h=Math.ceil(H/P),shift=((Math.round(view.at(0,0)[0])%P)+P)%P-P;
         if(!stagePixels||stagePixels.width!==w||stagePixels.height!==h)
             stagePixels=Object.assign(document.createElement('canvas'),{width:w,height:h});
         const p=stagePixels.getContext('2d');
-        p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,w,h);p.setTransform(1/P,0,0,1/P,0,0);
+        p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,w,h);p.setTransform(1/P,0,0,1/P,-shift/P,0);
         const draw=front==='behind'?(...args)=>art.painter.behind(...args):art.painter.animate;
         p.save();draw?.(p,{...view,overlay:()=>view.overlay(c)},front===true,art.data);p.restore();
-        c.save();c.imageSmoothingEnabled=false;c.setTransform(1,0,0,1,0,0);c.drawImage(stagePixels,0,0,w*P,h*P);c.restore();
+        c.save();c.imageSmoothingEnabled=false;c.setTransform(1,0,0,1,0,0);c.drawImage(stagePixels,shift,0,w*P,h*P);c.restore();
     }
     function drawLayers(stage,foreground){
         for(const layer of stage.layers??[]){
@@ -682,6 +684,7 @@ export function renderGame(canvas, cache){
         const frames=lastFrame===undefined?1:clamp((now-lastFrame)*HZ/1000,0,4);lastFrame=now;
         const ease=rate=>1-Math.pow(1-rate,frames);
         zoom+= (targetZoom-zoom)*ease(cam.zoomSmoothing??.14);
+        if(Math.abs(targetZoom-zoom)<.0005)zoom=targetZoom;
         const half=W/(2*zoom);
         const left=Math.min(fighters[0].x,fighters[1].x),right=Math.max(fighters[0].x,fighters[1].x);
         camera=fightCameraCenter(stage.width,half,cam.edgePadding??0,left,right,camera,ease(cam.smoothing??.14));
@@ -734,12 +737,15 @@ export function renderGame(canvas, cache){
             if(now>trailHold[i])trail[i]=Math.max(a.life,trail[i]-a.spec.life*.012*frames);
         });
         const koShake=fx.koShake();
-        const screenX=x=>W/2+(x-camera)*zoom+Math.round(Math.sin(state.tick*2)*(state.phase==='finish'?0:shock)+koShake.x);
+        // Scenery and fighters share one whole-pixel origin while the zoom
+        // rests, so they pan together instead of rounding apart.
+        const origin=W/2-camera*zoom,steady=zoom===targetZoom?Math.round(origin):origin;
+        const screenX=x=>steady+x*zoom+Math.round(Math.sin(state.tick*2)*(state.phase==='finish'?0:shock)+koShake.x);
         const screenY=y=>floor+y*zoom;
         // The scenery meets the floor a step behind the fighters, so they stand
         // on the ground rather than along its far edge.
         const horizon=stage.backdrop?floor-STAND_IN*zoom:floor;
-        const fxView={W,H,state,stage,screenX,screenY,floor,horizon,zoom,cache};
+        const fxView={W,H,state,stage,screenX,screenY,floor,horizon,zoom,cache,look};
         // A painted stage (backdrop.painter) is drawn in code once and then
         // framed exactly like a backdrop picture.
         const backdrop=stage.backdrop,art=backdrop?.painter?paintedBackdrop(stage):null;
@@ -776,17 +782,21 @@ export function renderGame(canvas, cache){
             const sourceWidth=backdropImage.naturalWidth??backdropImage.width,sourceHeight=backdropImage.naturalHeight??backdropImage.height;
             const sourceFloor=Math.round(sourceHeight*backdrop.floor);
             const floorLine=Math.round(horizon);
-            c.fillStyle=palette[0];
-            c.fillRect(0,0,W,H);
+            // At a fractional zoom, blocky scaling doubles some rows of pixels
+            // and drops others as the camera moves. Smoothing keeps them even.
+            c.imageSmoothingEnabled=true;c.imageSmoothingQuality='low';
             c.drawImage(backdropImage,0,0,sourceWidth,sourceFloor,left,0,span,floorLine);
             c.drawImage(backdropImage,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,H-floorLine);
+            c.imageSmoothingEnabled=false;
             if(art){
                 // Painted stages move: at() turns backdrop pixels into screen pixels.
                 const kx=span/sourceWidth,ky=floorLine/sourceFloor,kf=(H-floorLine)/(sourceHeight-sourceFloor);
                 const at=(x,y)=>[left+x*kx,y<=sourceFloor?y*ky:floorLine+(y-sourceFloor)*kf];
                 const overlay=ctx=>{if(!art.overlay)return;
+                    const smooth=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=true;
                     ctx.drawImage(art.overlay,0,0,sourceWidth,sourceFloor,left,0,span,floorLine);
-                    ctx.drawImage(art.overlay,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,H-floorLine);};
+                    ctx.drawImage(art.overlay,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,H-floorLine);
+                    ctx.imageSmoothingEnabled=smooth;};
                 stageView={...fxView,floor:horizon,k:kx,at,overlay};
                 // A painter's behind() layer sits under the audience (a far crowd).
                 if(art.painter.behind)animateStage(art,stageView,'behind');
@@ -828,6 +838,7 @@ export function renderGame(canvas, cache){
         fx.stageBack(c,fxView);
         fx.koBack(c,fxView);
         fx.marks(c,fxView);
+        look.begin(c,fxView);
         for(const assist of state.assists??[]){
             const spec=project.characters.find(character=>character.id===assist.id);
             if(!spec)continue;
@@ -854,10 +865,10 @@ export function renderGame(canvas, cache){
                 const smoothing=c.imageSmoothingEnabled;
                 // Same fighter on both sides: Player 2 wears the alternate colours.
                 const look=(alternate?side===0:isMirror(state,side,a))?mirrorCache(cache):cache;
-                // Every fighter's painted cels are drawn at fractional zoom, so
-                // smooth them all by default for one consistent look; a fighter
-                // can still opt out with smoothSprites:false.
-                if(a.spec.smoothSprites!==false)c.imageSmoothingEnabled=true;
+                // Art arrives at anything from 1 to 5 source pixels per stage
+                // pixel. Filter it all the same way, so every fighter lands on
+                // the same density and none of them sparkle as the camera zooms.
+                c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
                 const stateName=a.reaction?.clip??fx.reactionClip(side,a)??clipOf(a.spec,a.state,a.finisher===a.state),age=a.reaction?.age??poseAge(a.spec,a.state,a.age);
                 const requested=visualPose(a.spec,stateName,age,a.facing);
                 // If this pose's cels aren't available and nothing was drawn
@@ -1052,6 +1063,7 @@ export function renderGame(canvas, cache){
         fx.foreground(c,fxView);
         drawLayers(stage,true);
         fx.post(c,fxView);
+        look.finish(c);
         if(accent&&accent.kind!=='super'&&accent.until>state.tick&&accent.until-state.tick<=24){
             c.save();
             const word=accent.name?.toUpperCase()??({tech:'AIR RECOVERY',burst:'AIR DASH',wall:'WALL BOUNCE',perfect:'PERFECT GUARD',rush:'RUSH CANCEL',breaker:'COMBO BREAKER','guard-break':'GUARD BREAK','combo-tag':'COMBO TAG',snap:'FORCED SWITCH','team-super':'TEAM SUPER'})[accent.kind]??accent.kind.toUpperCase();

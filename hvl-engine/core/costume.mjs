@@ -56,6 +56,23 @@ function streamer(ctx,x,y,len,drop,w,phase,p,power){
     }
 }
 
+// A pair of streamers is hundreds of small rectangles. Each shape is painted
+// once, at one pixel per stage pixel, and reused while it is on screen.
+const PAD=70,STEPS=29,kept=new Map();
+function streamers(ctx,x,y,pair,key){
+    const reach=Math.ceil(Math.max(...pair.map(([,,length])=>length)))+8,tall=PAD*2+100;
+    if(typeof document==='undefined'||!ctx.drawImage){for(const one of pair)streamer(ctx,x+one[0],y+one[1],...one.slice(2));return;}
+    let art=kept.get(key);
+    if(!art){
+        art=Object.assign(document.createElement('canvas'),{width:reach+6,height:tall});
+        const c=art.getContext('2d');
+        for(const one of pair)streamer(c,reach+one[0],PAD+one[1],...one.slice(2));
+        if(kept.size>=400)kept.delete(kept.keys().next().value);
+        kept.set(key,art);
+    }
+    ctx.drawImage(art,x-reach,y-PAD);
+}
+
 // Per-exposure silhouettes. The peak starts on the actual contact pose.
 const impulse={
     'smoke-veil':[.1,.36,1,.97,.86,.70,.55,.35,.15,0],
@@ -75,12 +92,13 @@ export function drawAccent(ctx,spec,state,age,frame,alternate=false){
     if(!root)return;
     const [x,y]=root,[length,width,drop,cloth,glow]=config;
     const i=frame.exposure,power=impulse[state]?.[i]??0;
-    const phase=i===undefined?Math.floor(age/4)*.43:i*.87;
+    // The resting sway loops, so its shapes come round again.
+    const phase=i===undefined?Math.floor(age/4)%STEPS*4*Math.PI/STEPS:i*.87;
     const colors=palette(cloth,alternate);
     const wake=id==='vera-strike'?power*1.1:power;
-    streamer(ctx,x,y,length*(1+.44*wake),drop*(1-wake)-wake*12,width,phase,colors,power);
-    streamer(ctx,x,y+3,length*(.82+.39*wake),drop*(1-wake)-wake*17+5,
-        Math.max(2,width*.55),phase+2.3,colors,power);
+    streamers(ctx,x,y,[[0,0,length*(1+.44*wake),drop*(1-wake)-wake*12,width,phase,colors,power],
+        [0,3,length*(.82+.39*wake),drop*(1-wake)-wake*17+5,Math.max(2,width*.55),phase+2.3,colors,power]],
+        [id,alternate,wake,phase,cloth].join());
     if(power<=0)return;
     const [rim,ink,shine]=palette(glow,alternate);
     // Place all energy behind the silhouette so hands and weapon contacts

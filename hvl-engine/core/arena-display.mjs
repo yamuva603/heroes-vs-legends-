@@ -28,7 +28,9 @@ export function presentArena(draw,arena,doc=globalThis.document){
         const ratio=globalThis.devicePixelRatio||1;
         const width=Math.round(cssWidth*ratio),height=Math.round(width*arena.height/arena.width);
         if(view.width!==width||view.height!==height){view.width=width;view.height=height;}
-        const whole=Math.floor(width/arena.width);
+        // Round up: shrinking a little keeps the HUD lettering sharper than
+        // enlarging a little.
+        const whole=width<arena.width?0:Math.ceil(width/arena.width);
         if(whole>=1&&width!==whole*arena.width){
             const sw=arena.width*whole,sh=arena.height*whole;
             if(step.width!==sw||step.height!==sh){step.width=sw;step.height=sh;}

@@ -338,17 +338,18 @@ export function createFx(){
 
     // Project the bottom of the already posed silhouette onto the ground.
     // One small reusable strip handles wide stances, steps and knockdowns.
-    function contactShadow(c,body,W,floor,zoom,tone){
+    function contactShadow(c,body,W,floor,zoom,tone,look,box){
         const strip=layer('contact',W,8),g=strip.ctx;
         g.globalCompositeOperation='source-over';g.clearRect(0,0,W,8);
-        g.drawImage(body.canvas,0,floor-10*zoom,W,11*zoom,0,0,W,8);
+        g.drawImage(body.canvas,box.x,floor-10*zoom,box.w,11*zoom,box.x,0,box.w,8);
         g.globalCompositeOperation='source-in';g.fillStyle=tone;g.fillRect(0,0,W,8);
+        look?.feet(strip.canvas,zoom);
         // Overlap the sole by a few pixels. A one-pixel gap reads as floating
         // when a cel ends just above the ground or the camera zooms.
         c.save();c.filter='none';c.translate(0,Math.round(floor));
         for(const [dx,opacity] of [[-6,.10],[6,.10],[-3,.23],[3,.23],[0,.72]]){
             c.globalAlpha=opacity;
-            c.drawImage(strip.canvas,Math.round(dx*zoom),-3*zoom,W,6*zoom);
+            c.drawImage(strip.canvas,box.x,0,box.w,8,box.x+Math.round(dx*zoom),-3*zoom,box.w,6*zoom);
         }
         c.restore();
     }
@@ -356,7 +357,7 @@ export function createFx(){
     // The whole body laid on the floor, away from the light. Drawn small and
     // scaled up, so its edge is soft and it costs little. A jumper's shadow
     // stays under them, to show where they will land.
-    function castShadow(c,body,W,H,floor,zoom,light,{lean,length},up=0){
+    function castShadow(c,body,W,H,floor,zoom,light,{lean,length},up,box){
         const P=2,w=Math.ceil(W/P),h=Math.ceil(H/P),cast=layer('cast',w,h),g=cast.ctx;
         // Only the strip of floor in front of the feet: nothing falls on the
         // scenery behind them.
@@ -366,7 +367,7 @@ export function createFx(){
         g.globalCompositeOperation='source-over';g.clearRect(0,top,w,rows);
         g.imageSmoothingEnabled=true;
         g.setTransform(1/P,0,-lean/P,-length/P,(floor-up*.85)*lean/P,(floor*(1+length)-up*length*.95)/P);
-        g.drawImage(body.canvas,0,0);
+        copy(g,body.canvas,box);
         g.setTransform(1/P,0,0,1/P,0,0);g.globalCompositeOperation='source-in';
         const tone=hexRgb(light.shadow),fade=g.createLinearGradient(0,floor,0,floor+240*length*zoom);
         const strength=.48/(1+up/(150*zoom));
@@ -458,31 +459,44 @@ export function createFx(){
         for(const [back,alpha] of steps){
             const record=ago(back);if(!record||now.tick-record.tick>back+3)continue;
             ghost.ctx.globalCompositeOperation='source-over';ghost.ctx.clearRect(0,0,W,H);
-            ghost.ctx.imageSmoothingEnabled=c.imageSmoothingEnabled;
+            ghost.ctx.imageSmoothingEnabled=c.imageSmoothingEnabled;ghost.ctx.imageSmoothingQuality=c.imageSmoothingQuality;
             drawPose(ghost.ctx,record);
             ghost.ctx.globalCompositeOperation='source-in';ghost.ctx.fillStyle=a.spec.color;ghost.ctx.fillRect(0,0,W,H);
             c.save();c.globalAlpha=alpha;c.globalCompositeOperation='lighter';c.drawImage(ghost.canvas,0,0);c.restore();
         }
     }
 
+    // The part of the screen a fighter can cover. Painting only that much of
+    // each layer is what keeps the lighting affordable. Whole pixels, so
+    // nothing is resampled on the way.
+    function reach(W,H,floor,at){
+        if(!at)return {x:0,y:0,w:W,h:H};
+        const z=at.zoom,foot=floor-(at.up??0)*z,x=Math.max(0,Math.floor(at.x-330*z)),y=Math.max(0,Math.floor(foot-350*z));
+        return {x,y,w:Math.max(1,Math.min(W,Math.ceil(at.x+330*z))-x),h:Math.max(1,Math.min(H,Math.ceil(foot+110*z))-y)};
+    }
+    const copy=(c,canvas,{x,y,w,h},dx=0,dy=0)=>c.drawImage(canvas,x,y,w,h,x+dx,y+dy,w,h);
     // Draws a fighter through the lighting pass. `draw(ctx)` paints the
     // fighter's cel into the given context at its screen position; `at` is
     // where the fighter stands on screen ({x,zoom}), so the stage's key light
     // can fall across the body from the side its sun or moon is on.
     function fighter(c,view,draw,at=null){
         const {W,H,stage,floor}=view,light=lighting(stage);
-        const body=layer('body',W,H),rim=layer('rim',W,H);
-        body.ctx.globalCompositeOperation='source-over';body.ctx.clearRect(0,0,W,H);
+        const body=layer('body',W,H),rim=layer('rim',W,H),box=reach(W,H,floor,at&&at.at===undefined?null:at);
+        const fill=ctx=>ctx.fillRect(box.x,box.y,box.w,box.h),clear=ctx=>ctx.clearRect(box.x,box.y,box.w,box.h);
+        body.ctx.save();body.ctx.beginPath();body.ctx.rect(box.x,box.y,box.w,box.h);body.ctx.clip();
+        body.ctx.globalCompositeOperation='source-over';clear(body.ctx);
         body.ctx.imageSmoothingEnabled=c.imageSmoothingEnabled;
+        body.ctx.imageSmoothingQuality=c.imageSmoothingQuality;
         draw(body.ctx);
+        view.look?.body(body.canvas,box,c.globalAlpha);
         const local=at?.at===undefined?null:localLight(stage,at.at,view.state.tick);
-        if(at?.at!==undefined)castShadow(c,body,W,H,floor,at.zoom,light,shadowFall(light,local),(at.up??0)*at.zoom);
+        if(at?.at!==undefined)castShadow(c,body,W,H,floor,at.zoom,light,shadowFall(light,local),(at.up??0)*at.zoom,box);
         if(light.reflection>0){
             const mirror=layer('mirror',W,H),depth=70,top=Math.max(0,Math.ceil(floor)),rows=Math.max(1,Math.min(H,top+depth)-top);
             mirror.ctx.save();mirror.ctx.beginPath();mirror.ctx.rect(0,top,W,rows);mirror.ctx.clip();
             mirror.ctx.globalCompositeOperation='source-over';mirror.ctx.clearRect(0,top,W,rows);
             mirror.ctx.save();mirror.ctx.translate(0,floor*1.55);mirror.ctx.scale(1,-.55);
-            mirror.ctx.drawImage(body.canvas,0,0);mirror.ctx.restore();
+            copy(mirror.ctx,body.canvas,box);mirror.ctx.restore();
             mirror.ctx.globalCompositeOperation='destination-in';
             const fade=mirror.ctx.createLinearGradient(0,floor,0,floor+depth);
             fade.addColorStop(0,'rgba(0,0,0,1)');fade.addColorStop(1,'rgba(0,0,0,0)');
@@ -490,18 +504,18 @@ export function createFx(){
             mirror.ctx.restore();
             c.save();c.filter='none';c.globalAlpha=light.reflection*.72;c.drawImage(mirror.canvas,0,top,W,rows,0,top,W,rows);c.restore();
         }
-        if(at?.grounded)contactShadow(c,body,W,floor,at.zoom,light.shadow);
+        if(at?.grounded)contactShadow(c,body,W,floor,at.zoom,light.shadow,view.look,box);
         // Rim: silhouette pixels whose neighbour toward the light is empty.
         // rimFrom points from the fighter toward the light; rimWidth is in
         // stage pixels, so the rim keeps its size as the camera zooms.
         const zoom=at?.zoom??view.zoom??1,[lx,ly]=light.rimFrom,len=Math.hypot(lx,ly)||1,width=Math.max(1,light.rimWidth*zoom);
-        rim.ctx.globalCompositeOperation='source-over';rim.ctx.clearRect(0,0,W,H);
-        rim.ctx.drawImage(body.canvas,0,0);
-        rim.ctx.globalCompositeOperation='source-in';rim.ctx.fillStyle=light.rim;rim.ctx.fillRect(0,0,W,H);
-        rim.ctx.globalCompositeOperation='destination-out';rim.ctx.drawImage(body.canvas,Math.round(-lx/len*width),Math.round(-ly/len*width));
+        rim.ctx.globalCompositeOperation='source-over';clear(rim.ctx);
+        copy(rim.ctx,body.canvas,box);
+        rim.ctx.globalCompositeOperation='source-in';rim.ctx.fillStyle=light.rim;fill(rim.ctx);
+        rim.ctx.globalCompositeOperation='destination-out';copy(rim.ctx,body.canvas,box,Math.round(-lx/len*width),Math.round(-ly/len*width));
         // Ambient tint over the cel only.
         body.ctx.globalCompositeOperation='source-atop';body.ctx.globalAlpha=light.tintAlpha*.85;
-        body.ctx.fillStyle=light.tint;body.ctx.fillRect(0,0,W,H);body.ctx.globalAlpha=1;
+        body.ctx.fillStyle=light.tint;fill(body.ctx);body.ctx.globalAlpha=1;
         // Keep the floor colour in the lower folds and contact area.
         if(at?.grounded){
             const shade=body.ctx.createLinearGradient(0,floor-55*zoom,0,floor);
@@ -513,31 +527,32 @@ export function createFx(){
         // floor, added onto the body only.
         if(at&&(light.keyAlpha>0||light.bounceAlpha>0||local)){
             const glow=layer('glow',W,H),g=glow.ctx;
-            g.globalCompositeOperation='source-over';g.clearRect(0,0,W,H);
+            g.globalCompositeOperation='source-over';clear(g);
             if(light.keyAlpha>0){
                 const side=light.keySide,reach=90*zoom;
                 const ramp=side?g.createLinearGradient(at.x+side*reach,0,at.x-side*reach*.6,0):g.createLinearGradient(0,floor-230*zoom,0,floor-40*zoom);
                 ramp.addColorStop(0,light.key);ramp.addColorStop(1,light.key+'00');
-                g.globalAlpha=light.keyAlpha;g.fillStyle=ramp;g.fillRect(0,0,W,H);
+                g.globalAlpha=light.keyAlpha;g.fillStyle=ramp;fill(g);
             }
             if(light.bounceAlpha>0){
                 const up=g.createLinearGradient(0,floor,0,floor-110*zoom);
                 up.addColorStop(0,light.bounce);up.addColorStop(1,light.bounce+'00');
-                g.globalAlpha=light.bounceAlpha;g.fillStyle=up;g.fillRect(0,0,W,H);
+                g.globalAlpha=light.bounceAlpha;g.fillStyle=up;fill(g);
             }
             if(local){
                 // The fire, lamp or sign they are standing near.
                 const cx=at.x+local.side*94*zoom,cy=floor-(166+(at.up??0))*zoom;
                 const ramp=g.createRadialGradient(cx,cy,0,cx,cy,164*zoom);
                 ramp.addColorStop(0,local.color);ramp.addColorStop(1,local.color+'00');
-                g.globalAlpha=local.alpha;g.fillStyle=ramp;g.fillRect(0,0,W,H);
+                g.globalAlpha=local.alpha;g.fillStyle=ramp;fill(g);
             }
             // Light only the existing paint. Additive blending bleaches ink lines.
             g.globalAlpha=1;
-            body.ctx.globalAlpha=.65;body.ctx.drawImage(glow.canvas,0,0);body.ctx.globalAlpha=1;
+            body.ctx.globalAlpha=.65;copy(body.ctx,glow.canvas,box);body.ctx.globalAlpha=1;
         }
-        c.drawImage(body.canvas,0,0);
-        c.save();c.filter='none';c.globalAlpha*=light.rimAlpha*.42;c.drawImage(rim.canvas,0,0);c.restore();
+        body.ctx.restore();
+        copy(c,body.canvas,box);
+        c.save();c.filter='none';c.globalAlpha*=light.rimAlpha*.42;copy(c,rim.canvas,box);c.restore();
     }
 
     // Atmospheric haze over the far backdrop, thickest toward the horizon, so

@@ -21,7 +21,7 @@ export function drawFigure(c,fighter,x,y,{tick=0,side=0,zoom=1,clip='idle',image
     if(!img&&clip!=='idle'){current=pick('idle',tick);img=current&&image(current.image);}
     if(!img)return;
     const scale=(fighter.scale??1)*zoom,[ax,ay]=current.anchor??[img.width/2,img.height];
-    c.save();c.imageSmoothingEnabled=!!fighter.smoothSprites;
+    c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
     if(shade)c.filter='brightness('+(1-shade)+')';
     c.translate(x,y);if(side)c.scale(-1,1);
     const [sx,sy,w,h]=current.crop??[0,0,img.width,img.height],[ox,oy]=current.offset??[0,0];

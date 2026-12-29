@@ -29,7 +29,8 @@ test('Valkyrie wings attach to every stance, attack and reaction, including both
             fillRect(...coords){assert.ok(coords.every(Number.isFinite));},
             drawImage(image){calls.push(image)}};
         drawVisual(ctx,spec,'idle',0,facing,100,200,1,url=>url);
-        assert.deepEqual(calls,[spec.wings.image,spec.wings.image,spec.animations.idle.frames[0].image]);
+        // The trailing cloth is a painted canvas; the drawings are named files.
+        assert.deepEqual(calls.filter(image=>typeof image==='string'),[spec.wings.image,spec.wings.image,spec.animations.idle.frames[0].image]);
         assert.equal(Math.sign(scales[0]),facing);
     }
 });
