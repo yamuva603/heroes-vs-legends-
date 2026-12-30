@@ -16,7 +16,12 @@ export function resolveAsset(project,reference,embedded={}){
     const id=reference.startsWith(refPrefix)?reference.slice(refPrefix.length):null;
     const asset=id===null?null:Object.hasOwn(project.assets??{},id)?project.assets[id]:null;
     const source=id===null?reference:asset?.source;
-    return source&&(Object.hasOwn(embedded,source)?embedded[source]:source);
+    if(!source||!Object.hasOwn(embedded,source))return source;
+    const value=embedded[source];
+    if(typeof value!=='string'||!value.startsWith('embedded:'))return value;
+    // The offline packer always points directly at the first copy.
+    const key=value.slice(9);
+    return Object.hasOwn(embedded,key)&&embedded[key]?.startsWith('data:')?embedded[key]:null;
 }
 
 export function validateAssets(project){

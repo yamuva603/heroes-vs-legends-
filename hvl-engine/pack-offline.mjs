@@ -6,19 +6,12 @@ import {buildAlterSpec} from './core/alter-form.mjs';
 import {CLOSE_UPS} from './core/super-cinema.mjs';
 import {withMediumNormals} from './core/medium-normals.mjs';
 import {clipFiles} from './core/fight-sound.mjs';
+import {stockRoster} from './core/stock-roster.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const output=process.argv[2];
 if(!output)throw Error('Usage: node pack-offline.mjs output.html');
 const read=name=>fs.readFile(path.join(root,name),'utf8');
-const retiredCharacterIds=new Set(['pulseforge','velastrike','volt']);
-const rawConfig=JSON.parse(await read('project.json'));
-const config={...rawConfig,
-    characters:rawConfig.characters.filter(character=>!retiredCharacterIds.has(character.id)),
-    teamMode:rawConfig.teamMode?{
-        ...rawConfig.teamMode,
-        rosters:rawConfig.teamMode.rosters.map(team=>team.filter(id=>!retiredCharacterIds.has(id))),
-    }:rawConfig.teamMode,
-};
+const config=stockRoster(JSON.parse(await read('project.json')));
 const embedded=new Map();
 const types={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml',
     '.wav':'audio/wav','.ogg':'audio/ogg','.mp3':'audio/mpeg','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf'};
@@ -43,6 +36,14 @@ for(const source of new Set(references.map(ref=>resolveAsset(config,ref.source))
         throw Error('Provide a supported local asset file: '+source);
     const mime=types[path.extname(file).toLowerCase()];
     embedded.set(source,'data:'+mime+';base64,'+(await fs.readFile(file)).toString('base64'));
+}
+// Keep per-state filenames and source sheets. Share identical Ronin bytes
+// only inside his folder, never across fighters or between B's forms.
+const ronin=new Map();
+for(const [key,value] of embedded){
+    if(!key.startsWith('assets/synth-dual-saber/'))continue;
+    if(ronin.has(value))embedded.set(key,'embedded:'+ronin.get(value));
+    else ronin.set(value,key);
 }
 const standalone=JSON.stringify({config,art:Object.fromEntries(embedded)}).replaceAll('<','\\u003c');
 // Walk local ES module imports, keeping module scope and exports intact.
