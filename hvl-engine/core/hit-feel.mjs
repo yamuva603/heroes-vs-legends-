@@ -52,6 +52,12 @@ export function recoilOf(hit,actor){
     if(left<=0)return null;
     const k=left*left*(guarding?.4:1),lean=weight.lean*k;
     const pose={lean:0,dx:0,sx:1,sy:1,dir:hit.dir};
+    // Drawn hit poses already show the bend. Retain a short, horizontal
+    // kick on impact without rotating the soles or scaling the silhouette.
+    if(actor.spec?.reactionCels){
+        pose.dx=Math.round(lean*(guarding?9:16));
+        return pose;
+    }
     switch(guarding?'guard':hit.zone){
     case 'guard':pose.lean=lean*.6;pose.dx=lean*22;break;
     case 'head':pose.lean=lean;pose.dx=lean*10;break;

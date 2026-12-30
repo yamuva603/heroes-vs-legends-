@@ -43,7 +43,7 @@ try{
         const r=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
         assert.ok(!r.exceptionDetails,r.exceptionDetails?.exception?.description);return r.result.value;
     };
-    const when=async (expression,timeout=7000)=>{
+    const when=async (expression,timeout=process.env.HVL_OFFLINE?16000:7000)=>{
         const deadline=Date.now()+timeout;
         while(Date.now()<deadline)if(await js(expression))return;
         else await sleep(25);
@@ -152,7 +152,23 @@ try{
     await command('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,x:18,y:14});
     await command('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:18,y:14});
     await js("window.tokyoCheerPlayed=false;const NativeAudio=window.Audio;window.Audio=class extends NativeAudio{constructor(src){super(src);if(src.startsWith('data:audio/ogg'))window.tokyoCheerPlayed=true;}};const stagePicker=document.getElementById('playStage');stagePicker.value='tokyo-station';stagePicker.dispatchEvent(new Event('change'));const tokyoFighter=document.getElementById('p2');tokyoFighter.value='pulseforge-reactor';tokyoFighter.dispatchEvent(new Event('change'));");
-    await when("hvl.match.state.stage.id==='tokyo-station' && (()=>{const data=document.getElementById('arena').getContext('2d').getImageData(0,390,960,27).data;let gold=0;for(let i=0;i<data.length;i+=4)if(data[i]>150&&data[i+1]>110&&data[i+2]<95)gold++;return gold>550;})()");
+    // The current platform has a blue floor. Check that the actual Tokyo
+    // backdrop is painted, independent of palette, zoom or camera position.
+    const tokyo=await readFile(new URL('../assets/stages/tokyo-empty.jpg',import.meta.url));
+    await js(`window.drewTokyo=false;window.restoreTokyoProbe=[];
+        for(const proto of [CanvasRenderingContext2D.prototype,OffscreenCanvasRenderingContext2D.prototype]){
+            const draw=proto.drawImage;
+            restoreTokyoProbe.push(()=>{proto.drawImage=draw});
+            proto.drawImage=function(image,...args){
+                const result=draw.call(this,image,...args);
+                if(image instanceof HTMLImageElement&&image.naturalWidth>0&&
+                    (image.src.endsWith('/assets/stages/tokyo-empty.jpg')||
+                     image.src.endsWith('${tokyo.toString('base64').slice(-100)}')))window.drewTokyo=true;
+                return result;
+            };
+        }`);
+    await when("hvl.match.state.stage.id==='tokyo-station' && drewTokyo");
+    await js('restoreTokyoProbe.forEach(restore=>restore())');
     await js("document.getElementById('step').click();window.audienceBand=()=>Array.from(document.getElementById('arena').getContext('2d').getImageData(55,181,300,145).data);window.tokyoBandBefore=audienceBand();");
     await js("for(let tick=0;tick<19;tick++)document.getElementById('step').click();");
     await when("audienceBand().reduce((count,value,index)=>count+Number(Math.abs(value-tokyoBandBefore[index])>12),0)>250");

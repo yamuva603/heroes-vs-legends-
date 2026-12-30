@@ -4,7 +4,7 @@ import {compile} from '../roster-showcase/compile.mjs';
 import {prepare} from './art.mjs';
 import {settings,sheet} from './sheet.mjs';
 import {read} from '../native-art/read.mjs';
-import {steadyFx,steadyMotion} from './filters.mjs';
+import {createFx} from '../../core/live-fx.mjs';
 import {preview} from '../roster-showcase/preview.mjs';
 import {visualPose} from '../../core/render.mjs';
 
@@ -62,15 +62,10 @@ test('all nine forms retain their durations, effects and dependencies',()=>{
         }
     }
 });
-test('idle stays rigid while landing and attacks keep their motion',()=>{
-    const motion=steadyMotion({solve:()=>true}),fx=steadyFx({squash:()=>true});
-    const actor={spec:{steadyGuard:true},state:'idle',y:0};
-    assert.equal(motion.solve(0,actor),null);
-    assert.equal(fx.squash(actor,false),false);
-    for(const state of ['land','dash','mp','jump']){
-        actor.state=state;
-        assert(motion.solve(0,actor)&&fx.squash(actor,false));
-    }
+test('the live effects layer preserves the registered review guard',()=>{
+    const actor={spec:{steadyGuard:true,reactionCels:{}},state:'idle',y:0};
+    const view={scale:[1,1]};
+    assert.equal(createFx().squash(actor,view),view);
 });
 test('80 isolated cells with grounded soles and registered wings',()=>{
     for(const id in settings){

@@ -255,6 +255,12 @@ export function createBodyMotion(){
         const tick=state.tick,frame=view.sample.frame,move=a.spec.moves[a.state];
         const thrown=THROWN.test(a.state)||!!a.reaction||!!a.turn,grounded=a.y>=0;
         const key=frame.image+'|'+(frame.crop??'')+'|'+a.state;
+        if(a.spec.reactionCels&&(thrown||a.state==='idle')){
+            m.shown=m.carry=m.plant=m.key=null;
+            m.reach={body:0,arm:0,y:0};
+            m.shape=shape;
+            return null;
+        }
         const pose={...REST},walking=STRIDING.has(a.state)&&grounded;
 
         // Inertialization: when the drawing changes, start from where the old

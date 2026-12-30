@@ -2,10 +2,54 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createMatch, validate, fixedClock, animationFrame, boxAt} from '../core/engine.mjs';
+import {stockRoster,upgradeStockArt} from '../core/stock-roster.mjs';
+import {resolveAsset as offlineAsset} from '../core/assets.mjs';
+import {recoilOf as hitPose} from '../core/hit-feel.mjs';
+import {createFx as liveFx} from '../core/live-fx.mjs';
 const config=JSON.parse(await readFile(new URL('../project.json',import.meta.url)));
 const make=(options)=>createMatch(structuredClone(config),options);
 const steps=(g,count,a={},b={})=>{for(let n=0;n<count;n++)g.step(a,b);};
 const close=g=>{g.state.fighters[0].x=600;g.state.fighters[1].x=656;};
+
+test('old built-in art is refreshed without replacing imported frames or gameplay',()=>{
+    const saved=structuredClone(config),[guy,pulse]=saved.characters;
+    guy.animations.hit.frames[0].image=pulse.animations.hit.frames[0].image;
+    guy.visualModels={stale:{}};guy.visualModel='stale';guy.life+=12;
+    pulse.animations.idle.frames[0].image='asset:my-drawing';
+    saved.characters.push({id:'volt'});
+    saved.teamMode.rosters[0].push('volt');
+    const clean=upgradeStockArt(saved,config);
+    assert.equal(clean.characters[0].visualModels,undefined);
+    assert.deepEqual(clean.characters[0].animations.hit,config.characters[0].animations.hit);
+    assert.equal(clean.characters[0].life,guy.life);
+    assert.deepEqual(clean.characters[1],pulse);
+    assert.equal(clean.characters.length,8);
+    assert.ok(!clean.teamMode.rosters.flat().includes('volt'));
+    assert.equal(saved.characters.length,9);
+    assert.deepEqual(stockRoster(clean),clean);
+    assert.deepEqual(upgradeStockArt(clean,config),clean);
+});
+
+test('offline duplicate image names resolve directly and missing references fail closed',()=>{
+    const files={walk:'data:image/png;base64,AA==',back:'embedded:walk',missing:'embedded:none'};
+    assert.equal(offlineAsset({},'back',files),files.walk);
+    assert.equal(offlineAsset({},'missing',files),null);
+});
+
+test('every live fighter holds its guard and keeps its proportions on impact',()=>{
+    const fx=liveFx();
+    for(const spec of config.characters){
+        const actor={spec,state:'idle',age:1,y:0,stun:12};
+        const view={scale:[spec.scale,spec.scale],sample:{frame:spec.animations.idle.frames.at(-1)}};
+        assert.equal(fx.squash(actor,view).sample.frame,spec.animations.idle.frames[0]);
+        actor.state='hit';
+        for(const zone of ['head','body','low','slam','launch']){
+            const pose=hitPose({zone,strength:'heavy',dir:1},actor);
+            assert.deepEqual([pose.lean,pose.sx,pose.sy],[0,1,1]);
+            assert.equal(fx.squash(actor,view),view);
+        }
+    }
+});
 
 test('fixed simulation clock is invariant across render cadence',()=>{
     for(const fps of [30,60,144]){let ticks=0;const tick=fixedClock(()=>ticks++);for(let i=0;i<fps;i++)tick(1/fps);assert.equal(ticks,60);}

@@ -48,7 +48,7 @@ if(fighter){
     const ids=fighter==='ensemble'?['vera-strike','astrid']:fighter==='pulseforge'?['pulseforge-reactor','guy']:fighter==='guy'?['guy','arcane-katana-mage']:['arcane-katana-mage','guy'];
     append('hvl/app.mjs',read(dir+'start.txt').replace('/*players*/',JSON.stringify(ids)));
 }
-if(fighter==='ensemble')isolate(map.imports,mod,read('design/ensemble/filters.mjs'));
+if(fighter==='ensemble')isolate(map.imports,mod);
 map.imports['review/stock']=map.imports['hvl/core/render.mjs'];
 map.imports['review/preview']=mod(read(dir+'preview.mjs'));
 map.imports['hvl/core/render.mjs']=mod(`

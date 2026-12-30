@@ -1,14 +1,5 @@
 // Wrap only the offline build. Production modules and Studio saves stay intact.
-export function isolate(imports,mod,filters){
-    imports['review/filters']=mod(filters);
-    for(const [name,create,wrap] of [['fx','createFx','steadyFx'],['body-motion','createBodyMotion','steadyMotion']]){
-        const key='hvl/core/'+name+'.mjs';
-        imports['review/'+name]=imports[key];
-        imports[key]=mod(`export * from 'review/${name}';
-            import {${create} as make} from 'review/${name}';
-            import {${wrap}} from 'review/filters';
-            export const ${create}=(...args)=>${wrap}(make(...args));`);
-    }
+export function isolate(imports,mod){
     // The standalone trial uses bundled project data and its own temporary
     // project saves. Other keys, including player controls, remain available.
     const app=Buffer.from(imports['hvl/app.mjs'].split(',')[1],'base64').toString();

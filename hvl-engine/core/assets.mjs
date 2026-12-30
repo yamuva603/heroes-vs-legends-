@@ -1,5 +1,7 @@
 const assetFields=new Set(['image','src','portrait','selectionArt','fontAsset']);
 const refPrefix='asset:';
+// Filled only by pack-offline for files sharing one embedded payload.
+const packagedSources=new Map();
 
 export function assetReferences(value,path=[],refs=[]){
     if(!value||typeof value!=='object')return refs;
@@ -64,7 +66,8 @@ export async function portablePackage(project,type,value,read){
     const data=structuredClone(value),assets=Object.create(null),seen=new Map();
     if(type==='project')delete data.assets;
     for(const ref of assetReferences(data)){
-        const source=resolveAsset(project,ref.source);
+        const original=resolveAsset(project,ref.source);
+        const source=packagedSources.get(original)??original;
         if(!source)throw Error('Missing '+ref.source+' at '+ref.path);
         if(!seen.has(source)){
             const id='embedded-'+(seen.size+1);

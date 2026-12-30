@@ -39,32 +39,41 @@ for(const source of new Set(references.map(ref=>resolveAsset(config,ref.source))
 }
 // Keep per-state filenames and source sheets. Share identical Ronin bytes
 // only inside his folder, never across fighters or between B's forms.
-const ronin=new Map();
+const ronin=new Map(),aliases=[];
 for(const [key,value] of embedded){
     if(!key.startsWith('assets/synth-dual-saber/'))continue;
-    if(ronin.has(value))embedded.set(key,'embedded:'+ronin.get(value));
+    if(ronin.has(value)){
+        const original=ronin.get(value);
+        embedded.set(key,'embedded:'+original);
+        aliases.push([key,original]);
+    }
     else ronin.set(value,key);
 }
 const standalone=JSON.stringify({config,art:Object.fromEntries(embedded)}).replaceAll('<','\\u003c');
 // Walk local ES module imports, keeping module scope and exports intact.
 // Bare identifiers let the import map resolve dependencies inside data URLs.
+const page=await read('index.html');
+const scoped=page.match(/<script type="importmap" id="game-modules">([\s\S]*?)<\/script>/);
+const {scopes}=JSON.parse(scoped[1]);
 const imports={},pending=new Set(['app.mjs']);
 for(const name of pending){
     const code=(await read(name)).replace(
         /^(\s*(?:import|export)\b[^'"]*?)(['"])(\.\.?\/[^'"]+\.mjs)\2/gm,
         (_,prefix,quote,relative)=>{
-            const ref=path.posix.join(path.posix.dirname(name),relative);
+            const target=path.posix.join(path.posix.dirname(name),relative);
+            const ref=scopes['./'+name]?.['./'+target]?.slice(2)??target;
             if(ref.startsWith('../')||ref.includes('\\'))throw Error('Module outside game: '+ref);
             pending.add(ref);
             return prefix+quote+'hvl/'+ref+quote;
         });
-    imports['hvl/'+name]='data:text/javascript;base64,'+Buffer.from(code).toString('base64');
+    const setup=name==='core/assets.mjs'?'\nfor(const [from,to] of '+JSON.stringify(aliases)+')packagedSources.set(from,to);':'';
+    imports['hvl/'+name]='data:text/javascript;base64,'+Buffer.from(code+setup).toString('base64');
 }
 // Fonts and pictures named in the stylesheet travel inside it.
 const urls=/url\((assets\/[^)]+)\)/g,rawCss=await read('style.css');
 const cssFiles=new Map(await Promise.all([...new Set([...rawCss.matchAll(urls)].map(match=>match[1]))].map(async source=>
     [source,'data:'+types[path.extname(source)]+';base64,'+(await fs.readFile(path.join(root,source))).toString('base64')])));
-const htmlSource=await read('index.html'),css=rawCss.replace(urls,(_,source)=>'url('+cssFiles.get(source)+')');
+const htmlSource=page.replace(scoped[0],''),css=rawCss.replace(urls,(_,source)=>'url('+cssFiles.get(source)+')');
 const styleTag='<link rel="stylesheet" href="./style.css">',entry='<script type="module" src="./app.mjs"></script>';
 if(!htmlSource.includes(styleTag)||!htmlSource.includes(entry))throw Error('Check the HTML stylesheet and app entry point');
 const html=htmlSource.replace(styleTag,()=>'<style>'+css+'</style>').replace(entry,()=>[
