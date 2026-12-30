@@ -1,0 +1,16 @@
+<style>
+#game.fight-view:not([hidden]){inset:0 0 82px}
+#game.fight-view .arena{width:min(100vw,calc((100dvh - 82px)*16/9))}
+body:has(#game[hidden]) #b-test{display:none}
+#b-test{position:fixed;bottom:0;left:0;right:0;height:82px;z-index:10;background:#100f1d;color:#faf5ff;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:6px 10px;border-top:1px solid #5b4774;font:14px system-ui}
+#b-test b{letter-spacing:2px;font-size:11px;color:#d4afff}
+#b-test button{min-height:0;text-transform:none;letter-spacing:0;font:600 13px system-ui;border-radius:5px;padding:6px 10px;box-shadow:none;background:#242039;color:white;border:1px solid #64507c}
+#b-test button[aria-pressed=true]{background:#d2afff;color:#171029}
+#b-test span{width:100%;text-align:center;font-size:12px;color:#ddd7ee}
+@media(max-width:620px){#b-test b{display:none}#b-test span{font-size:10px}}
+</style>
+<section id="b-test" aria-label="B playtest">
+<b>B　 /　 PLAYTEST</b><button id="b-original" aria-pressed="true">Art · New</button>
+<button id="b-cpu" aria-pressed="false">CPU · Off</button><button id="b-restart">Restart</button>
+<span>A D　Move　 ·　 W　Jump　 ·　 S　Crouch　 ·　 U I O　Punch　 ·　 H J K　Kick　 ·　 Y　Special　 ·　 B　Transform</span>
+</section>

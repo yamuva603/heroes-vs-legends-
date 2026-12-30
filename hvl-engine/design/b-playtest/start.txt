@@ -1,0 +1,28 @@
+{
+    const original=$('b-original'),cpu=$('b-cpu');
+    function startB(){
+        $('meter').checked=true;
+        $('health').checked=true;
+        $('dummy').value='idle';
+        startFromMenu({mode:'training',menu:'training',ids:['arcane-katana-mage','guy'],
+            teams:null,cpu:cpu.getAttribute('aria-pressed')==='true',stageId:'tokyo-station'});
+    }
+    original.onclick=()=>{
+        const stock=document.body.toggleAttribute('data-original-b');
+        original.textContent=stock?'Art · Original':'Art · New';
+        original.setAttribute('aria-pressed',String(!stock));
+        original.blur();
+    };
+    cpu.onclick=()=>{
+        const active=cpu.getAttribute('aria-pressed')!=='true';
+        cpu.setAttribute('aria-pressed',String(active));
+        cpu.textContent=active?'CPU · On':'CPU · Off';
+        cpu.blur();startB();
+    };
+    $('b-restart').onclick=()=>{$('b-restart').blur();startB()};
+    const startWhenReady=()=>{
+        if($('boot')||!$('p1').options.length){requestAnimationFrame(startWhenReady);return}
+        startB();
+    };
+    requestAnimationFrame(startWhenReady);
+}

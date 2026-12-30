@@ -8,9 +8,12 @@ import assert from 'node:assert/strict';
 const read=p=>readFileSync(p,'utf8'),dir='design/roster-showcase/';
 const out=process.argv[2];
 assert(out?.endsWith('.html'),'Pass an output HTML path');
-const bodies=process.argv.includes('--native-art');
+const bTest=process.argv.includes('--b-playtest');
+const bodies=bTest||process.argv.includes('--native-art');
 const {data,art}=compile({bodies});
-if(bodies)useNativeArt({data,art});
+let outlines;
+if(bTest)outlines=(await import('../b-playtest/art.mjs')).prepare({data,art});
+else if(bodies)useNativeArt({data,art});
 // Shared drawings across move phases should only be embedded once.
 const files=new Map(),aliases=new Map();
 for(const [file,url] of Object.entries(art)){
@@ -32,6 +35,14 @@ unlinkSync(file);rmdirSync(temp);
 const tag='<script type="importmap">',start=html.indexOf(tag)+tag.length,end=html.indexOf('</script>',start);
 const map=JSON.parse(html.slice(start,end));
 const mod=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+if(bTest){
+    function append(key,code){
+        const source=Buffer.from(map.imports[key].split(',')[1],'base64').toString();
+        map.imports[key]=mod(source+'\n'+code);
+    }
+    append('hvl/core/body-shapes.mjs','Object.assign(SHAPES,'+JSON.stringify(outlines)+');');
+    append('hvl/app.mjs',read('design/b-playtest/start.txt'));
+}
 map.imports['review/stock']=map.imports['hvl/core/render.mjs'];
 map.imports['review/preview']=mod(read(dir+'preview.mjs'));
 map.imports['hvl/core/render.mjs']=mod(`
@@ -39,10 +50,14 @@ export * from 'review/stock';
 import {renderGame as stock} from 'review/stock';
 import {preview} from 'review/preview';
 const data=JSON.parse(document.getElementById('review-clips').textContent);
-export function renderGame(canvas,cache){return preview(stock(canvas,cache),cache,data);}
+export function renderGame(canvas,cache){
+    const base=stock(canvas,cache),show=preview(base,cache,data);
+    ${bTest?"return (...args)=>(document.body.hasAttribute('data-original-b')?base:show)(...args);":"return show;"}
+}
 `);
 const marker='"art":{',at=html.indexOf(marker,html.indexOf('id="hvl-data"'))+marker.length;
 assert(at>=marker.length&&at<start);
 const clips='<script type="application/json" id="review-clips">'+JSON.stringify(data).replaceAll('<','\\u003c')+'</script>';
-writeFileSync(out,html.slice(0,at)+JSON.stringify(art).slice(1,-1)+','+html.slice(at,start-tag.length)+clips+tag+JSON.stringify(map)+html.slice(end));
+const panel=bTest?read('design/b-playtest/panel.html'):'';
+writeFileSync(out,html.slice(0,at)+JSON.stringify(art).slice(1,-1)+','+html.slice(at,start-tag.length)+clips+panel+tag+JSON.stringify(map)+html.slice(end));
 console.log('Wrote',out);
