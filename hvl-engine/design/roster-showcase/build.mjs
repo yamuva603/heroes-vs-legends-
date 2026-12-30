@@ -1,4 +1,5 @@
 import {compile} from './compile.mjs';
+import {isolate} from '../ensemble/pack.mjs';
 import {useNativeArt} from '../native-art/apply.mjs';
 import {readFileSync,writeFileSync,mkdtempSync,unlinkSync,rmdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -17,6 +18,7 @@ else if(bodies)useNativeArt({data,art});
 // Shared drawings across move phases should only be embedded once.
 const files=new Map(),aliases=new Map();
 for(const [file,url] of Object.entries(art)){
+    if(fighter==='ensemble')continue;
     if(!files.has(url))files.set(url,file);
     else{aliases.set(file,files.get(url));delete art[file]}
 }
@@ -28,6 +30,8 @@ for(const pack of Object.values(data)){
 }
 const review=read(dir+'review.html').replace('/*__WINGS__*/',()=>read('core/feather-wings.mjs')).replace('/*__ART__*/null',()=>JSON.stringify({data,art}));
 writeFileSync(out.slice(0,-5)+'-Moves.html',review);
+// The full game already embeds the wing sheet. The standalone viewer needs its own copy.
+for(const pack of Object.values(data))if(pack.wings)delete art[pack.wings.image];
 const temp=mkdtempSync(path.join(tmpdir(),'moves-')),file=path.join(temp,'game.html');
 execFileSync(process.execPath,['pack-offline.mjs',file],{stdio:'inherit'});
 const html=read(file);
@@ -44,6 +48,7 @@ if(fighter){
     const ids=fighter==='ensemble'?['vera-strike','astrid']:fighter==='pulseforge'?['pulseforge-reactor','guy']:fighter==='guy'?['guy','arcane-katana-mage']:['arcane-katana-mage','guy'];
     append('hvl/app.mjs',read(dir+'start.txt').replace('/*players*/',JSON.stringify(ids)));
 }
+if(fighter==='ensemble')isolate(map.imports,mod,read('design/ensemble/filters.mjs'));
 map.imports['review/stock']=map.imports['hvl/core/render.mjs'];
 map.imports['review/preview']=mod(read(dir+'preview.mjs'));
 map.imports['hvl/core/render.mjs']=mod(`
@@ -53,7 +58,7 @@ import {preview} from 'review/preview';
 const data=JSON.parse(document.getElementById('review-clips').textContent);
 export function renderGame(canvas,cache){
     const base=stock(canvas,cache),show=preview(base,cache,data);
-    ${fighter?"return (...args)=>(document.body.hasAttribute('data-original-art')?base:show)(...args);":"return show;"}
+    ${fighter&&fighter!=='ensemble'?"return (...args)=>(document.body.hasAttribute('data-original-art')?base:show)(...args);":"return show;"}
 }
 `);
 const marker='"art":{',at=html.indexOf(marker,html.indexOf('id="hvl-data"'))+marker.length;
@@ -62,6 +67,7 @@ const clips='<script type="application/json" id="review-clips">'+JSON.stringify(
 const picker=fighter==='ensemble'?read('design/ensemble/picker.html'):'';
 const panel=fighter?read(dir+'fighter-panel.html').replaceAll('{FIGHTER}',fighter==='ensemble'?'Roster':fighter.toUpperCase())
     .replace('<!--picker-->',picker)
+    .replace(/<button id="trial-original".*?<\/button>/,picker?'':'$&')
     .replace('{COMMANDS}',fighter==='ensemble'?'Shift　Dash　 ·　 U I O　Punch　 ·　 H J K　Kick　 ·　 Y　Special':fighter==='pulseforge'?
         'Shift　Dash　 ·　 Forward + O　Piston Rush　 ·　 Air S + K　Stomp　 ·　 Air Y　Jet Hammer　 ·　 B　Beam':fighter==='guy'?
         'U I　Punch　 ·　 H J K　Kick　 ·　 O　Overhead　 ·　 Forward / Back + O　Sword　 ·　 Y　Bolt　 ·　 O + K　Super':

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 
 export function outlines({data,art}){
     const used=new Set(),textures=new Map(),shapes={};
-    for(const {clips,shots,end} of Object.values(data)){
+    for(const {clips,shots,end,wings} of Object.values(data)){
+        if(wings)used.add(wings.image);
         for(const clip of [...Object.values(clips),...Object.values(shots),{frames:end}]){
             for(const f of clip.frames){
                 used.add(f.image);

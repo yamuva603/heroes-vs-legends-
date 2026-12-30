@@ -4,6 +4,7 @@ import {prepare as pulseforge} from '../pulseforge-playtest/art.mjs';
 import {outlines} from '../roster-showcase/outlines.mjs';
 import {useNativeArt} from '../native-art/apply.mjs';
 import {settings,sheet} from './sheet.mjs';
+import {steady} from './idle.mjs';
 import assert from 'node:assert/strict';
 
 export function prepare(build){
@@ -45,6 +46,10 @@ export function prepare(build){
             const n=i<s?(i<s*.4?1:12):i<s+a?14:i<s+a+r*.6?15:i<s+a+r*.85?2:0;
             seq[i]={...seq[i],...frames[n]};
         }
+    }
+    for(const [id,pack] of Object.entries(build.data)){
+        steady(id,pack,build.art);
+        pack.isolated=true;
     }
     return outlines(build);
 }

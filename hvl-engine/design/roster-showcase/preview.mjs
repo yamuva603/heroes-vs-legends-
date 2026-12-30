@@ -1,13 +1,15 @@
 // Only pass read-only presentation copies to the stock renderer.
 export function preview(render,cache,data){
-    const variants=new WeakMap(),loaded=new Set();
+    const variants=new WeakMap(),loaded=new Set(),isolated=Object.values(data).some(p=>p.isolated);
     const lookup=spec=>data[spec.id+(spec.alterOf?'/alter':'')];
     function display(spec){
         if(variants.has(spec))return variants.get(spec);
         const pack=lookup(spec);
+        if(!pack&&isolated)throw Error('Unregistered roster form '+spec.id);
         if(!pack)return spec;
         if(!loaded.has(pack)){
             const keys=new Set();
+            if(pack.wings)keys.add(pack.wings.image);
             for(const clip of [...Object.values(pack.clips),...Object.values(pack.shots),{frames:pack.end}]){
                 for(const f of clip.frames){
                     keys.add(f.image);
@@ -21,6 +23,10 @@ export function preview(render,cache,data){
         for(const k of Object.keys(moves))if(pack.clips[k])moves[k]={...moves[k],technique:true,effect:undefined,swingTrail:undefined};
         const wings=spec.wings&&{...spec.wings,mounts:{...spec.wings.mounts,...pack.mounts}};
         const variant={...spec,moves,wings,animations:{...spec.animations,...pack.clips},moveArt:{},techniqueArtVersion:0,smoothSprites:false};
+        if(isolated)Object.assign(variant,{
+            animations:pack.clips,visualModel:null,visualModels:{},states:{},steadyGuard:true,
+            wings:pack.wings&&{...pack.wings,mounts:pack.mounts}
+        });
         variants.set(spec,variant);
         return variant;
     }
@@ -29,10 +35,11 @@ export function preview(render,cache,data){
     const actors=new WeakMap();
     function actor(a){
         let copy=actors.get(a);
-        if(!copy){copy={};actors.set(a,copy)}
+        const spec=display(a.spec);
+        if(!copy||copy.spec!==spec){copy={};actors.set(a,copy)}
         for(const key of Object.keys(copy))if(!Object.hasOwn(a,key))delete copy[key];
         Object.assign(copy,a);
-        copy.spec=display(a.spec);
+        copy.spec=spec;
         return copy;
     }
     let previous=[],ends=[],last=-1;

@@ -16,7 +16,7 @@
         startFromMenu({mode:'training',menu:'training',ids:player?[player.value,opponent.value]:ids,
             teams:null,cpu:cpu.getAttribute('aria-pressed')==='true',stageId:'tokyo-station'});
     }
-    original.onclick=()=>{
+    if(original)original.onclick=()=>{
         const stock=document.body.toggleAttribute('data-original-art');
         original.textContent=stock?'Art · Original':'Art · New';
         original.setAttribute('aria-pressed',String(!stock));
