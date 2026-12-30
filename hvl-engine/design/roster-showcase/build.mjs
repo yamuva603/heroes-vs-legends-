@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const read=p=>readFileSync(p,'utf8'),dir='design/roster-showcase/';
 const out=process.argv[2];
 assert(out?.endsWith('.html'),'Pass an output HTML path');
-const fighter=['b','guy'].find(id=>process.argv.includes('--'+id+'-playtest'));
+const fighter=['b','guy','pulseforge'].find(id=>process.argv.includes('--'+id+'-playtest'));
 const bodies=!!fighter||process.argv.includes('--native-art');
 const {data,art}=compile({bodies});
 let outlines;
@@ -41,7 +41,7 @@ if(fighter){
         map.imports[key]=mod(source+'\n'+code);
     }
     append('hvl/core/body-shapes.mjs','Object.assign(SHAPES,'+JSON.stringify(outlines)+');');
-    const ids=fighter==='guy'?['guy','arcane-katana-mage']:['arcane-katana-mage','guy'];
+    const ids=fighter==='pulseforge'?['pulseforge-reactor','guy']:fighter==='guy'?['guy','arcane-katana-mage']:['arcane-katana-mage','guy'];
     append('hvl/app.mjs',read(dir+'start.txt').replace('/*players*/',JSON.stringify(ids)));
 }
 map.imports['review/stock']=map.imports['hvl/core/render.mjs'];
@@ -60,7 +60,8 @@ const marker='"art":{',at=html.indexOf(marker,html.indexOf('id="hvl-data"'))+mar
 assert(at>=marker.length&&at<start);
 const clips='<script type="application/json" id="review-clips">'+JSON.stringify(data).replaceAll('<','\\u003c')+'</script>';
 const panel=fighter?read(dir+'fighter-panel.html').replaceAll('{FIGHTER}',fighter.toUpperCase())
-    .replace('{COMMANDS}',fighter==='guy'?
+    .replace('{COMMANDS}',fighter==='pulseforge'?
+        'Shift　Dash　 ·　 Forward + O　Piston Rush　 ·　 Air S + K　Stomp　 ·　 Air Y　Jet Hammer　 ·　 B　Beam':fighter==='guy'?
         'U I　Punch　 ·　 H J K　Kick　 ·　 O　Overhead　 ·　 Forward / Back + O　Sword　 ·　 Y　Bolt　 ·　 O + K　Super':
         'U I O　Punch　 ·　 H J K　Kick　 ·　 Y　Special　 ·　 B　Transform'):'';
 writeFileSync(out,html.slice(0,at)+JSON.stringify(art).slice(1,-1)+','+html.slice(at,start-tag.length)+clips+panel+tag+JSON.stringify(map)+html.slice(end));
