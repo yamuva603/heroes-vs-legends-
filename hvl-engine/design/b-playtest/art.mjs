@@ -1,6 +1,6 @@
 import {read} from '../native-art/read.mjs';
 import {png} from '../overload/pixels.mjs';
-import {readShape,shapeKey,packShape} from '../../core/body-motion.mjs';
+import {outlines} from '../roster-showcase/outlines.mjs';
 import {useNativeArt} from '../native-art/apply.mjs';
 import assert from 'node:assert/strict';
 import {secondary} from './secondary.mjs';
@@ -62,10 +62,10 @@ function sheet(red){
 }
 
 export function prepare(build){
-    const {data,art}=build,shapes={};
+    const {data,art}=build;
     for(const key in data)if(key!==id&&key!==id+'/alter')delete data[key];
     useNativeArt(build);
-    const used=new Set(),textures=new Map();
+
     for(const [key,pack] of Object.entries(data)){
         const {frames,url,tails}=sheet(key.endsWith('/alter'));
         art[frames[0].image]=url;
@@ -106,26 +106,6 @@ export function prepare(build){
                 });
             });
         }
-        for(const clip of [...Object.values(clips),...Object.values(pack.shots),{frames:pack.end}]){
-            for(const f of clip.frames){
-                used.add(f.image);
-                for(const layer of f.layers??[])used.add(layer.image);
-            }
-        }
-        for(const clip of Object.values(clips))for(const f of clip.frames){
-            const hash=shapeKey(f,{scale:[1,1],offset:[0,0]});
-            if(shapes[hash])continue;
-            if(!textures.has(f.image))textures.set(f.image,readTexture(art[f.image]));
-            const im=textures.get(f.image),[u,v,w,h]=f.crop;
-            const left=f.offset[0]-f.anchor[0],top=f.offset[1]-f.anchor[1];
-            const shape=readShape((x,y)=>{
-                const i=x-left,j=-y-top-1;
-                return i>=0&&i<w&&j>=0&&j<h&&im.b[4*((v+j)*im.w+u+i)+3]>110;
-            });
-            assert(shape,f.image);shapes[hash]=packShape(shape);
-        }
     }
-    for(const name in art)if(!used.has(name))delete art[name];
-    return shapes;
+    return outlines(build);
 }
-function readTexture(url){return read(Buffer.from(url.split(',')[1],'base64'))}
