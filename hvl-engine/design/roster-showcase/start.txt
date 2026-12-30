@@ -1,10 +1,19 @@
 {
     const original=$('trial-original'),cpu=$('trial-cpu');
+    const player=$('trial-player'),opponent=$('trial-rival'),ids=/*players*/;
+    if(player){
+        for(const [id,pack] of Object.entries(JSON.parse($('review-clips').textContent))){
+            if(id.includes('/'))continue;
+            for(const select of [player,opponent])select.add(new Option(pack.name,id));
+        }
+        [player.value,opponent.value]=ids;
+        for(const select of [player,opponent])select.onchange=()=>{select.blur();startFighter()};
+    }
     function startFighter(){
         $('meter').checked=true;
         $('health').checked=true;
         $('dummy').value='idle';
-        startFromMenu({mode:'training',menu:'training',ids:/*players*/,
+        startFromMenu({mode:'training',menu:'training',ids:player?[player.value,opponent.value]:ids,
             teams:null,cpu:cpu.getAttribute('aria-pressed')==='true',stageId:'tokyo-station'});
     }
     original.onclick=()=>{

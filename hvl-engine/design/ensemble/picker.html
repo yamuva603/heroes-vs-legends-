@@ -1,0 +1,14 @@
+<style>
+#trial-test select{background:#242039;color:white;border:1px solid #75618f;border-radius:5px;padding:5px;font:600 13px system-ui;max-width:145px}
+#trial-test label{display:flex;align-items:center;gap:5px;font-size:12px}
+@media(max-width:870px){#trial-test b{display:none}}
+@media(max-width:670px){
+    #trial-test{height:118px;gap:5px}
+    #trial-test label{font-size:11px}
+    #trial-test select{max-width:110px}
+    #game.fight-view:not([hidden]){inset:0 0 118px}
+    #game.fight-view .arena{width:min(100vw,calc((100dvh - 118px)*16/9))}
+}
+</style>
+<label>Player <select id="trial-player"></select></label>
+<label>Rival <select id="trial-rival"></select></label>

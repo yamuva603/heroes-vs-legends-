@@ -8,11 +8,11 @@ import assert from 'node:assert/strict';
 const read=p=>readFileSync(p,'utf8'),dir='design/roster-showcase/';
 const out=process.argv[2];
 assert(out?.endsWith('.html'),'Pass an output HTML path');
-const fighter=['b','guy','pulseforge'].find(id=>process.argv.includes('--'+id+'-playtest'));
+const fighter=['b','guy','pulseforge','ensemble'].find(id=>process.argv.includes('--'+id+'-playtest'));
 const bodies=!!fighter||process.argv.includes('--native-art');
 const {data,art}=compile({bodies});
 let outlines;
-if(fighter)outlines=(await import('../'+fighter+'-playtest/art.mjs')).prepare({data,art});
+if(fighter)outlines=(await import(fighter==='ensemble'?'../ensemble/art.mjs':'../'+fighter+'-playtest/art.mjs')).prepare({data,art});
 else if(bodies)useNativeArt({data,art});
 // Shared drawings across move phases should only be embedded once.
 const files=new Map(),aliases=new Map();
@@ -41,7 +41,7 @@ if(fighter){
         map.imports[key]=mod(source+'\n'+code);
     }
     append('hvl/core/body-shapes.mjs','Object.assign(SHAPES,'+JSON.stringify(outlines)+');');
-    const ids=fighter==='pulseforge'?['pulseforge-reactor','guy']:fighter==='guy'?['guy','arcane-katana-mage']:['arcane-katana-mage','guy'];
+    const ids=fighter==='ensemble'?['vera-strike','astrid']:fighter==='pulseforge'?['pulseforge-reactor','guy']:fighter==='guy'?['guy','arcane-katana-mage']:['arcane-katana-mage','guy'];
     append('hvl/app.mjs',read(dir+'start.txt').replace('/*players*/',JSON.stringify(ids)));
 }
 map.imports['review/stock']=map.imports['hvl/core/render.mjs'];
@@ -59,8 +59,10 @@ export function renderGame(canvas,cache){
 const marker='"art":{',at=html.indexOf(marker,html.indexOf('id="hvl-data"'))+marker.length;
 assert(at>=marker.length&&at<start);
 const clips='<script type="application/json" id="review-clips">'+JSON.stringify(data).replaceAll('<','\\u003c')+'</script>';
-const panel=fighter?read(dir+'fighter-panel.html').replaceAll('{FIGHTER}',fighter.toUpperCase())
-    .replace('{COMMANDS}',fighter==='pulseforge'?
+const picker=fighter==='ensemble'?read('design/ensemble/picker.html'):'';
+const panel=fighter?read(dir+'fighter-panel.html').replaceAll('{FIGHTER}',fighter==='ensemble'?'Roster':fighter.toUpperCase())
+    .replace('<!--picker-->',picker)
+    .replace('{COMMANDS}',fighter==='ensemble'?'Shift　Dash　 ·　 U I O　Punch　 ·　 H J K　Kick　 ·　 Y　Special':fighter==='pulseforge'?
         'Shift　Dash　 ·　 Forward + O　Piston Rush　 ·　 Air S + K　Stomp　 ·　 Air Y　Jet Hammer　 ·　 B　Beam':fighter==='guy'?
         'U I　Punch　 ·　 H J K　Kick　 ·　 O　Overhead　 ·　 Forward / Back + O　Sword　 ·　 Y　Bolt　 ·　 O + K　Super':
         'U I O　Punch　 ·　 H J K　Kick　 ·　 Y　Special　 ·　 B　Transform'):'';
