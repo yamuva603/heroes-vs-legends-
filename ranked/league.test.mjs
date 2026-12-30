@@ -20,11 +20,14 @@ function setup(file=':memory:'){
 test('A simulated match rates once even with lost replies, forged scores and restarts',()=>{
     const dir=mkdtempSync(join(tmpdir(),'hvl-league-')),file=join(dir,'league.db');
     const {l,a,b,advance}=setup(file);
+    let opened=l;
     try{
         assert.throws(()=>a({action:'tick',from:10,frames:[idle]}));
         assert.throws(()=>a({action:'tick',from:0,frames:[{...idle,press:['autowin']}]}));
         let end;
-        for(let i=0;i<300&&!end;i++){
+        // The round clock pauses during hit-stop. Allow the full sequence
+        // of heavy strikes to finish before checking the persisted score.
+        for(let i=0;i<600&&!end;i++){
             const input=i<65?{...idle,right:true}:i%14===0?{...idle,press:['hp']}:idle;
             const data={action:'tick',from:i,frames:[input],ack:i};
             a(data);a(data);
@@ -37,11 +40,15 @@ test('A simulated match rates once even with lost replies, forged scores and res
         assert.equal(a({action:'poll'}).profile.wins,1);
         assert.equal(b({action:'poll'}).profile.losses,1);
         l.close();
+        opened=null;
         const reopened=createLeague(project,file);
+        opened=reopened;
         const {top}=reopened.request({action:'board'});
         assert.deepEqual(top.map(p=>p.rating),[1016,984]);
-        reopened.close();
-    }finally{rmSync(dir,{recursive:true,force:true});}
+    }finally{
+        opened?.close();
+        rmSync(dir,{recursive:true,force:true,maxRetries:4,retryDelay:100});
+    }
 });
 test('Queue cancellation, session ownership and stalled player forfeit',()=>{
     const {l,a,b,advance}=setup();
