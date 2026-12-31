@@ -10,6 +10,7 @@
 import {strengthOf} from './hit-feel.mjs';
 import {attackTransfer} from './attack-motion.mjs';
 import {SHAPES} from './body-shapes.mjs';
+import {FALL} from './arcade-rules.mjs';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
@@ -199,6 +200,96 @@ export function shiftAt(pose,u){
     return pose.head;
 }
 
+// ---- In the air -----------------------------------------------------------
+
+// How each body carries itself through a jump. `roll` is whole turns on an
+// ordinary jump forward or back and on a super jump; `lean` is the tilt, in
+// radians, of bodies whose cape, coat or wings look wrong upside down.
+// `middle` is the height it turns about. `cels` picks the drawings: a number
+// is a drawing of the jump clip, a name is another clip.
+export const AIR={
+    // Somersaults: compact bodies with nothing long behind them.
+    guy:{roll:[1,2],middle:82,cels:{top:'block-air'}},
+    'vera-strike':{roll:[1,2],middle:74,cels:{top:'block-air'}},
+    'synth-dual-saber':{roll:[1,2],middle:78,cels:{top:'block-air'}},
+    // Tucked heavy hop: tips into the rise, rolls once on a super jump.
+    'pulseforge-reactor':{roll:[0,1],lean:[.34,.3],middle:80,cels:{top:'block-air'}},
+    // Leans, for a coat, a cape, a long blade.
+    overload:{roll:[0,1],lean:[.42,.3],middle:82},
+    'arcane-katana-mage':{roll:[0,0],lean:[.4,.62],middle:86,cels:{top:1}},
+    'lion-blade':{roll:[0,0],lean:[.32,.5],middle:88,cels:{top:'block-air'}},
+    // Glide: her wings do the turning.
+    astrid:{roll:[0,0],lean:[.24,.4],middle:84},
+};
+const PLAIN={roll:[0,0],lean:[.28,.42],middle:80};
+export const airStyle=spec=>AIR[spec.alterOf??spec.id]??PLAIN;
+
+// Where a jump is along its arc, read from height and speed alone so that a
+// rewind, a pause or a skipped tick cannot upset it. `s` runs from -1 leaving
+// the ground through 0 at the top to 1 landing; `leap` is the take-off speed.
+export function arcOf(a){
+    const g=a.spec.gravity??.85,down=g*FALL,vy=a.vy??0,h=Math.max(0,-a.y);
+    const top=h+(vy<0?vy*(vy-g)/(2*g):Math.max(0,vy*(vy-down)/(2*down)));
+    const speed=pull=>(Math.sqrt(pull*pull+8*pull*top)-pull)/2,leap=Math.max(.1,speed(g));
+    const s=vy<0?-Math.min(1,-vy/leap):Math.min(1,vy/Math.max(.1,speed(down)));
+    // Entered from the ground, not out of an attack half way.
+    const flown=vy<0?(leap+vy)/g:leap/g+vy/down;
+    return {s,top,leap,whole:(a.age??0)>=flown-4,super:!!a.soaring||leap>(a.spec.jump??14)*1.35};
+}
+// The gathered part of the arc: rolls begin and end inside it.
+const GATHER=[-.62,.5];
+export const phaseOf=s=>s<-.8?'push':s<GATHER[0]?'rise':s<GATHER[1]?'top':'fall';
+
+// The drawing for this moment of a jump: {clip,age,phase}, or null when the
+// fighter is not simply in the air.
+export function airCel(a,tick){
+    if(a.state!=='jump'||a.reaction||!(a.y<0))return null;
+    const clips=a.spec.animations,frames=clips?.jump?.frames;
+    if(!frames)return null;
+    const flying=a.flightUntil>tick,phase=flying?'top':phaseOf(arcOf(a).s);
+    // Clips repeat a drawing to hold it. Count the different ones.
+    const cels=[];let at=0;
+    for(const f of frames){
+        const last=cels.at(-1),key=f.image+'|'+(f.crop??'');
+        if(last?.key===key)last.ticks+=f.ticks;else cels.push({key,at,ticks:f.ticks});
+        at+=f.ticks;
+    }
+    const last=cels.length-1,pick=airStyle(a.spec).cels?.[phase]??(phase==='top'?Math.min(1,last):phase==='fall'?(last>1?last:0):0);
+    if(typeof pick==='string'&&!flying&&clips[pick])return {clip:pick,age:0,phase};
+    const cel=cels[typeof pick==='number'?Math.min(pick,last):Math.min(1,last)],age=Math.max(0,a.age??0);
+    // Wings beat with the age, so it runs up and down inside one drawing.
+    const span=Math.max(1,cel.ticks-1),swing=age%(2*span);
+    return {clip:'jump',phase,age:cel===cels[last]&&flying?cel.at+age:cel.at+Math.min(swing,2*span-swing)};
+}
+
+// How far round a roll is (0 to 1) at `s`. Quick in the middle, soft at both ends.
+export function rollAt(s){
+    const t=clamp((s-GATHER[0])/(GATHER[1]-GATHER[0]),0,1);
+    return t*.55+smooth(t)*.45;
+}
+// A leaning body tips into the rise and lays back to reach for the ground.
+export function leanAt(s){
+    if(s<-.55)return smooth((s+1)/.45);
+    if(s<.45)return 1-1.45*smooth((s+.55)/1);
+    return .45*(smooth((s-.45)/.5)-1);
+}
+// Long at push-off, gathered at the top, long again reaching down.
+export function stretchAt(s,size){
+    if(s<-.5)return 1+.13*size*smooth((-.5-s)/.3);
+    if(s<.35)return 1-.035*size*Math.sin((s+.5)/.85*Math.PI);
+    return 1+.05*size*smooth((s-.35)/.3)*(1-smooth((s-.8)/.2)*.5);
+}
+// Landing: down at once, up slowly. Zero after `LANDING` ticks.
+export const LANDING=11;
+const landingAt=since=>since<0||since>=LANDING?0:since<1?.7:since<3?1:1-smooth((since-2)/(LANDING-2));
+export const landingSize=height=>clamp((height-25)/370,0,1)*.15+(height>25?.05:0);
+const SOFT=new Set(['idle','land','walk','back-walk','crouch']);
+
+// How each drawn fighter was turned and stretched on its last ticks, so that
+// an afterimage can repeat it.
+const postures=new WeakMap();
+export const postureAt=(a,tick)=>postures.get(a)?.findLast(m=>m.tick<=tick)??null;
+
 // ---- Per-fighter memory ---------------------------------------------------
 
 const REST={foot:0,hip:0,shoulder:0,head:0};
@@ -207,7 +298,7 @@ const fresh=(a,tick)=>({id:a.spec.id,tick,gait:0,state:a.state,facing:a.facing,x
     key:null,shape:null,shown:null,carry:null,carryAt:0,carryFor:0,plant:null});
 
 export function createBodyMotion(){
-    const sides=[];let canvas=null,ctx=null;
+    const sides=[],flights=[];let canvas=null,ctx=null,whole=null,wctx=null;
 
     // Springs and phases move once per simulation tick, so they hold still
     // through hit-stop and a pause.
@@ -244,7 +335,7 @@ export function createBodyMotion(){
         }
         if(a.facing!==m.facing){m.facing=a.facing;m.carry=null;m.shown=null;m.plant=null;m.lean=m.leanV=m.head=m.headV=0;}
         if(ticks>0){advance(m,a,ticks);m.tick=state.tick;}
-        return STRIDING.has(a.state)?Math.floor(m.gait):age;
+        return STRIDING.has(a.state)?Math.floor(m.gait):airCel(a,state.tick)?.age??age;
     }
 
     // Works out the bend for the drawing about to be shown.
@@ -404,6 +495,14 @@ export function createBodyMotion(){
             if(b<=a)return;
             c.drawImage(canvas,a,top,b-a,rows,pivot+(a-pivot)*scale+shift,top,(b-a)*scale,rows);
         };
+        // Turned or stretched, the strips would show their seams. Put the
+        // body together upright first, then place it in one piece.
+        const placed=c,t=c.getTransform?.();
+        if(t&&(t.b||t.c||t.a!==1||t.d!==1)){
+            if(!whole){whole=document.createElement('canvas');wctx=whole.getContext('2d');}
+            if(whole.width!==W||whole.height!==H){whole.width=W;whole.height=H;}
+            wctx.clearRect(x0-40,y0,x1-x0+80,y1-y0);c=wctx;c.imageSmoothingEnabled=placed.imageSmoothingEnabled;
+        }
         const quality=c.imageSmoothingQuality;c.imageSmoothingQuality='low';
         let from=y0,now=rowOf(y0);
         for(let row=y0+2;row<y1+2;row+=2){
@@ -430,9 +529,77 @@ export function createBodyMotion(){
             from=row;now=next;
         }
         c.imageSmoothingQuality=quality;
+        if(c!==placed){
+            const l=Math.max(0,x0-40),r=Math.min(W,x1+40);
+            placed.drawImage(whole,l,y0,r-l,y1-y0,l,y0,r-l,y1-y0);
+        }
     }
+    // What the body is doing off its feet, remembered for the last ticks so
+    // that a rewind picks up exactly where it was.
+    const KEEP=40;
+    function flight(side,a,state){
+        const kept=flights[side]??=[],tick=state.tick;
+        while(kept.length&&kept.at(-1).tick>tick)kept.pop();
+        let m=kept.at(-1);
+        const still=!!m&&m.id===a.spec.id&&(state.freeze>0||m.tick===tick);
+        // A new body, or one not seen for a while, starts already settled.
+        const fresh=!m||m.id!==a.spec.id||tick-m.tick>30;
+        if(fresh){kept.length=0;m={id:a.spec.id,tick,lean:0,sx:1,sy:1,dir:0,roll:0,peak:0,up:false,landed:-99,size:0};}
+        else if(m.tick===tick)return m;
+        else m={...m,tick,landed:m.landed+(still?tick-m.tick:0)};
+        const ticks=fresh?99:still?0:tick-kept.at(-1).tick;
+        kept.push(m);if(kept.length>KEEP)kept.shift();
+        const up=a.y<0;
+        if(up)m.peak=Math.max(m.up?m.peak:0,-a.y);
+        else if(m.up){m.landed=tick;m.size=landingSize(m.peak);}
+        m.up=up;
+        let lean=0,sx=1,sy=1;
+        const loose=!a.reaction&&!a.turn&&state.phase!=='finish'&&!a.spec.trainingRig&&!a.throwMotion;
+        const dash=a.mobilityAction?.key,dashing=loose&&(a.state==='dash'||a.state==='backdash')&&!(a.stun>0&&!dash);
+        const jumping=loose&&up&&a.state==='jump'&&!(a.stun>0),soft=loose&&!up&&SOFT.has(a.state);
+        // Blows, guards and falls are drawn exactly as they were made.
+        if(!jumping&&!dashing&&!soft){m.dir=m.roll=m.lean=0;m.sx=m.sy=1;return m;}
+        if(still)return m;
+        if(jumping){
+            const style=airStyle(a.spec),arc=arcOf(a),flying=a.flightUntil>tick,run=a.vx/(a.spec.speed||5);
+            const way=Math.abs(run)>.35?Math.sign(run)*a.facing:0;
+            if(flying){m.dir=0;m.roll=0;lean=clamp(run*a.facing,-1,1)*.16;}
+            else{
+                // Which way it goes over is settled as the feet leave the ground.
+                if(!m.dir&&arc.s<GATHER[0]&&arc.whole&&arc.leap>(a.spec.jump??14)*.8){
+                    m.dir=way||(arc.super?1:0);m.world=m.dir*a.facing;
+                    m.roll=m.dir?style.roll[arc.super?1:0]:0;
+                }else if(m.dir&&arc.super&&arc.s<GATHER[0])m.roll=style.roll[1];
+                const tilt=style.lean?.[arc.super?1:0]??.16;
+                lean=(m.dir?m.dir:way*.6)*tilt*leanAt(arc.s)*(m.roll?.35:1);
+                const size=clamp(arc.leap/(a.spec.jump??14),.5,1.7);
+                sy=arc.whole?stretchAt(arc.s,size):1;sx=1-(sy-1)*.6;
+            }
+        }else{m.dir=0;m.roll=0;}
+        if(dashing){
+            const t=Math.max(0,1-(a.age??0)/9),back=a.state==='backdash'||dash==='backdash';
+            lean=(back?-.1:.1)*t;sx=1+.1*t;sy=1-.05*t;
+        }else if(soft){
+            const k=m.size*landingAt(tick-m.landed);
+            sy=1-k;sx=1+k*.55;
+        }
+        const near=(v,to,step)=>v+clamp(to-v,-step*ticks,step*ticks);
+        m.lean=near(m.lean,lean,.09);
+        // A landing hits at once; everything else eases.
+        const quick=!up&&tick-m.landed<2?.2:.045;
+        m.sx=near(m.sx,sx,quick);m.sy=near(m.sy,sy,quick);
+        return m;
+    }
+
     // The airborne body: turn in radians (positive tips forward), stretch, and
     // the height it turns about. See docs/ARCADE_MOTION.md.
-    function air(){return {turn:0,sx:1,sy:1,pivot:80};}
+    function air(side,a,state){
+        const m=flight(side,a,state);
+        postures.set(a,flights[side]);
+        // The roll follows the arc itself, so it always ends upright.
+        const over=m.roll?m.world*a.facing*m.roll*rollAt(arcOf(a).s):0;
+        m.turn=m.lean+(over-Math.trunc(over))*Math.PI*2;m.pivot=m.up?airStyle(a.spec).middle:0;
+        return {turn:m.turn,sx:m.sx,sy:m.sy,pivot:m.pivot};
+    }
     return {follow,solve,paint,air};
 }

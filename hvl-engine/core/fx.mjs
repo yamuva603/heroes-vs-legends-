@@ -4,8 +4,8 @@
 //   - fighter lighting: a rim light and ambient tint from the stage, so the
 //     cels sit in the scene instead of looking pasted on
 //   - floor reflections on glossy stages
-//   - soft ground shadows that shrink while airborne
-//   - landing squash and take-off stretch
+//   - one dark contact shadow under the feet that shrinks with height
+//   - a crouch on landing (squash and stretch are in core/body-motion.mjs)
 //   - defender shake during hit-stop, and a recoil that follows the blow
 //   - light, medium and heavy hits told apart by burst, shake and flash
 //   - a sweep behind every punch, kick and blade (core/hit-feel.mjs)
@@ -24,7 +24,8 @@
 import {UI,hudText} from './hud-style.mjs';
 import {TOTAL_SECONDS,closeUpOf,CLOSE_UPS,drawBurst,drawCutIn,drawTotal} from './super-cinema.mjs';
 import {SPRAY,SWING_WIDTH,WEIGHT,finishOf,finishPath,recoilOf,strengthOf,swingOf,zoneOf} from './hit-feel.mjs';
-import {createMarks,groundOf,localLight,shadowFall} from './grounding.mjs';
+import {contactOf,createMarks,groundOf,localLight,shadowFall} from './grounding.mjs';
+import {airCel,arcOf,landingSize,postureAt} from './body-motion.mjs';
 // Fighters whose landings shake the floor.
 const HEAVY=new Set(['lion-blade','pulseforge-reactor']);
 
@@ -136,6 +137,13 @@ export function createFx(){
         const move=a.spec.moves[a.state];
         return !!move&&(a.state===a.spec.signature||move.transform||move.alterOnly);
     };
+    // A super jump blows the ground outwards as it leaves and as it lands.
+    const blast=(x,tick,size)=>{
+        for(const side of [-1,1])for(let i=0;i<6;i++){
+            const r=hash(tick*13+i*5+(side>0?3:0));
+            dust.push({x:x+side*(26+i*7),y:-2-r*4,vx:side*(2.6+r*4)*size,vy:-.2-r*1.1,size:(4+r*6)*size,life:18+(i%3)*5,age:0,alpha:.6});
+        }
+    };
     const puff=(x,count,spread,tick,lift=0,side=0)=>{
         for(let i=0;i<count;i++){
             const r=hash(tick*31+i*7+Math.round(x));
@@ -171,12 +179,20 @@ export function createFx(){
         if(state.phase==='finish'){supers[0]=supers[1]=null;}
         state.fighters.forEach((a,side)=>{
             const prev=previous[side];
-            history[side].push({tick:state.tick,x:a.x,y:a.y,state:a.reaction?.clip??a.state,age:a.reaction?.age??a.age,facing:a.facing});
+            const cel=airCel(a,state.tick);
+            history[side].push({tick:state.tick,x:a.x,y:a.y,state:a.reaction?.clip??cel?.clip??a.state,age:a.reaction?.age??cel?.age??a.age,facing:a.facing});
+            const peak=a.y<0?Math.max(prev.airborne?prev.peak??0:0,-a.y):0,fell=prev.peak??0;
+            const leaping=a.y<0&&a.state==='jump'&&!a.reaction&&a.vy<0&&arcOf(a).super;
+            if(leaping&&!prev.airborne){
+                blast(a.x,state.tick,1);
+                if(groundOf(state.stage).step==='ripple')marks.add('ripple',a.x,30,state.tick);
+            }
             while(history[side].length>1&&state.tick-history[side][0].tick>14)history[side].shift();
             // A longer drop lands harder; the armoured fighters rattle the floor.
             if(prev.airborne&&a.y>=0&&(!a.stun||a.state==='land')){
                 const force=Math.min(1,Math.max(.45,(prev.vy??0)/16)),heavy=HEAVY.has(a.spec.id);
-                landed.set(a,{tick:state.tick,force:force*(heavy?1.25:1)});
+                landed.set(a,{tick:state.tick,size:landingSize(fell)});
+                if(fell>230){blast(a.x,state.tick,1.15);thump=Math.max(thump,2.4);}
                 thump=Math.max(thump,heavy?2.6*force:force>.8?1:0);
                 const ground=groundOf(state.stage);
                 const count=ground.step==='puff'?Math.round(2+3*force+(heavy?1:0)):heavy?1:0;
@@ -211,7 +227,7 @@ export function createFx(){
                 if(a.combo!==combo.shown){combo.shown=a.combo;combo.pop=state.tick;}
                 combo.damage=a.comboDamage;combo.until=a.comboUntil+45;
             }
-            previous[side]={state:a.state,dashing,airborne:a.y<0,vy:a.vy,phase:attackPhase(a)};
+            previous[side]={state:a.state,dashing,airborne:a.y<0,peak,leaping,vy:a.vy,phase:attackPhase(a)};
         });
         for(const e of events){
             if(e.kind==='ground-impact'||e.kind==='bounce'){puff(e.x,14,64,state.tick);thump=Math.max(thump,5.5);marks.add(groundOf(state.stage).mark,e.x,46,state.tick);}
@@ -266,7 +282,7 @@ export function createFx(){
             const bleed=stage.backdrop.bleed??0,span=stage.width+bleed*2;
             c.save();c.globalCompositeOperation='lighter';
             amb.lamps?.forEach(([u,v,width=.12],i)=>{
-                const x=screenX(-bleed+u*span),y=v*far,w=width*span*zoom;
+                const x=screenX(-bleed+u*span),y=far-(1-v)*H*(stage.backdrop.floor??.84)*zoom,w=width*span*zoom;
                 const flicker=i===2&&hash(Math.floor(state.tick/5))<.06?.35:1;
                 const glow=c.createRadialGradient(x,y,2,x,y,w*.75);
                 glow.addColorStop(0,'rgba(220,245,255,.34)');glow.addColorStop(.35,'rgba(150,210,255,.12)');glow.addColorStop(1,'rgba(150,210,255,0)');
@@ -306,14 +322,16 @@ export function createFx(){
     }
 
     function drawPetals(c,view,front){
-        const {W,state,floor}=view;
+        // They fall through the whole height of the place, floor or no floor.
+        const {W,H,state,stage}=view,floor=stage.ground??view.floor,drop=view.floor-floor;
         c.save();
         for(let i=front;i<22;i+=2){
             const speed=.55+hash(i*5)*.6,period=Math.round((W+200)/speed);
             const t=(state.tick+Math.floor(hash(i*11)*period))%period;
             const x=-60+t*speed+Math.sin(t*.03+i)*24;
-            const y=hash(i*7)*floor*.8+20+t*.18+Math.sin(t*.05+i*2)*10;
-            if(y>floor+40)continue;
+            const fall=hash(i*7)*floor*.8+20+t*.18+Math.sin(t*.05+i*2)*10;
+            if(fall>floor+40)continue;
+            const y=fall+drop>H+20?(fall+drop)%(H+20):fall+drop;
             const spin=t*.08+i,size=(front?4:3)*(.8+hash(i*3)*.5);
             c.save();c.translate(x,y);c.rotate(spin);c.scale(1,Math.abs(Math.cos(spin*.7))*.8+.2);
             c.globalAlpha=front?.85:.55;c.fillStyle=i%3?'#ffc4dc':'#ffe3ee';
@@ -323,17 +341,21 @@ export function createFx(){
         c.restore();
     }
 
-    // Broad ambient shadow. The boot contacts below follow the actual pose.
+    // One dark, crisp shape on the floor. It says where the feet are, and
+    // where they will come down.
     function shadow(c,a,x,floor,zoom,stage=null){
-        const height=Math.max(0,-a.y),fade=Math.max(.25,1-height/220);
-        const w=a.spec.push*zoom*(1.65+1.45*fade);
-        const tone=hexRgb(lighting(stage??{}).shadow);
-        c.save();c.translate(x,floor+1);c.scale(1,.105);
-        const g=c.createRadialGradient(0,0,0,0,0,w);
-        g.addColorStop(0,`rgba(${tone},${.39*fade})`);
-        g.addColorStop(.7,`rgba(${tone},${.23*fade})`);
-        g.addColorStop(1,`rgba(${tone},0)`);
-        c.fillStyle=g;c.fillRect(-w,-w,2*w,2*w);c.restore();
+        const {wide,deep,alpha}=contactOf(a);
+        if(floor-deep*zoom>c.canvas.height)return;
+        const tone=hexRgb(lighting(stage??{}).shadow).split(',').map(v=>Math.round(v*.5)).join(',');
+        c.save();c.translate(Math.round(x),Math.round(floor)+2);
+        const ground=groundOf(stage),oval=(grow,colour)=>{
+            c.fillStyle=colour;c.beginPath();c.ellipse(0,0,(wide+grow)*zoom,(deep+grow*.55)*zoom,0,0,Math.PI*2);c.fill();
+        };
+        // On a dark floor a thin edge of the floor's own light picks it out.
+        if(ground.lip){c.globalAlpha=ground.lip;oval(4,ground.edge);c.globalAlpha=1;}
+        else oval(4,`rgba(${tone},${alpha*.35})`);
+        oval(0,`rgba(${tone},${ground.lip?.88:alpha})`);
+        c.restore();
     }
 
     // Project the bottom of the already posed silhouette onto the ground.
@@ -347,7 +369,7 @@ export function createFx(){
         // Overlap the sole by a few pixels. A one-pixel gap reads as floating
         // when a cel ends just above the ground or the camera zooms.
         c.save();c.filter='none';c.translate(0,Math.round(floor));
-        for(const [dx,opacity] of [[-6,.10],[6,.10],[-3,.23],[3,.23],[0,.72]]){
+        for(const [dx,opacity] of [[-2,.2],[2,.2],[0,.72]]){
             c.globalAlpha=opacity;
             c.drawImage(strip.canvas,box.x,0,box.w,8,box.x+Math.round(dx*zoom),-3*zoom,box.w,6*zoom);
         }
@@ -362,7 +384,7 @@ export function createFx(){
         // Only the strip of floor in front of the feet: nothing falls on the
         // scenery behind them.
         const top=Math.max(0,Math.floor((floor-6*zoom)/P)),rows=h-top;
-        if(rows<=0)return;
+        if(rows<=0||up>=110*zoom)return;
         g.save();g.setTransform(1,0,0,1,0,0);g.beginPath();g.rect(0,top,w,rows);g.clip();
         g.globalCompositeOperation='source-over';g.clearRect(0,top,w,rows);
         g.imageSmoothingEnabled=true;
@@ -370,24 +392,17 @@ export function createFx(){
         copy(g,body.canvas,box);
         g.setTransform(1/P,0,0,1/P,0,0);g.globalCompositeOperation='source-in';
         const tone=hexRgb(light.shadow),fade=g.createLinearGradient(0,floor,0,floor+240*length*zoom);
-        const strength=.48/(1+up/(150*zoom));
+        // A quiet second to the contact shadow, gone once they are well up.
+        const strength=.26*Math.max(0,1-up/(110*zoom));
         fade.addColorStop(0,`rgba(${tone},${strength})`);fade.addColorStop(1,`rgba(${tone},0)`);
         g.fillStyle=fade;g.fillRect(0,0,W,H);g.restore();
         c.save();c.filter='none';c.imageSmoothingEnabled=true;c.drawImage(cast.canvas,0,top,w,rows,0,top*P,w*P,rows*P);c.restore();
     }
 
-    // Landing squash and take-off stretch, scaled about the feet, and a
-    // slight breathing sway while standing still.
+    // A slight breathing sway while standing still.
     function squash(a,view){
         let sx=1,sy=1;
-        const landing=landed.get(a),since=lastTick-(landing?.tick??-99);
-        if(since>=0&&since<10&&a.y>=0&&!a.stun&&!a.spec.moves[a.state]){
-            // Ease through compression and release without widening the stance.
-            const t=since<2?since/2:(10-since)/8;
-            sy=1-.055*landing.force*t*t*(3-2*t);
-        }
-        else if(a.y<0&&a.vy<0&&a.state==='jump'&&a.age<6){sy=1+.025*(6-a.age)/6;}
-        else if(a.state==='idle'&&a.y>=0&&!a.reaction){const breath=Math.sin(lastTick*.075+(a.facing>0?0:1.7));sy=1+.012*breath;}
+        if(a.state==='idle'&&a.y>=0&&!a.reaction){const breath=Math.sin(lastTick*.075+(a.facing>0?0:1.7));sy=1+.012*breath;}
         if(sx===1&&sy===1)return view;
         return {...view,scale:[view.scale[0]*sx,view.scale[1]*sy]};
     }
@@ -407,8 +422,15 @@ export function createFx(){
         ctx.translate(x+pose.dx*pose.dir*zoom,pivot);ctx.rotate(pose.lean*pose.dir);
         ctx.scale(pose.sx,pose.sy);ctx.translate(-x,-pivot);
     }
-    // A hard blow to the body, or from above, doubles a standing fighter over.
+    // The clip to draw instead of the one named after the state: the gathered
+    // top of a jump, the crouch a landing settles into, or a hard blow to the
+    // body (or from above) that doubles a standing fighter over.
     function reactionClip(side,a){
+        const cel=airCel(a,lastTick);
+        if(cel)return cel.clip==='jump'?null:cel.clip;
+        const landing=landed.get(a);
+        if(landing&&a.state==='idle'&&a.y>=0&&!a.reaction&&!a.stun&&a.spec.animations.land&&
+            lastTick>=landing.tick&&lastTick-landing.tick<Math.round(landing.size*32))return 'land';
         const hit=struck[side],clip=a.spec.reactionCels?.lowHit;
         if(!hit||hit.guarded||a.state!=='hit'||a.reaction||!(a.stun>0)||a.y<0||!clip||!a.spec.animations[clip])return null;
         const hard=hit.strength==='heavy'||hit.strength==='super';
@@ -442,6 +464,20 @@ export function createFx(){
         return true;
     }
 
+    // Three broad strokes under a body that has just thrown itself upwards.
+    function streaks(c,a,view){
+        const {screenX,screenY,zoom}=view,power=Math.min(1,(-a.vy/(a.spec.jump??14)-.5)/.8),room=Math.max(0,-a.y);
+        if(power<=0||room<20)return;
+        c.save();c.globalCompositeOperation='lighter';c.fillStyle=a.spec.color;c.translate(screenX(a.x),screenY(a.y));c.scale(zoom,zoom);
+        // They lie along the path it took.
+        c.transform(1,0,(a.vx??0)/Math.min(-1,a.vy),1,0,0);
+        [[-19,.72,3.5],[3,1,6],[23,.6,3]].forEach(([x,far,wide])=>{
+            const length=Math.min(room,190*power*far);
+            c.globalAlpha=.5*power;c.beginPath();c.moveTo(x-wide,-34);c.lineTo(x+wide,-34);c.lineTo(x,length);c.closePath();c.fill();
+        });
+        c.restore();
+    }
+
     // Tinted afterimages trailing fast movement, and a short smear behind
     // heavy attacks as they swing.
     function afterimages(c,side,a,view,drawPose){
@@ -453,14 +489,22 @@ export function createFx(){
         const swinging=!!move&&(move.damage??0)>=80&&a.age>=move.startup-2&&a.age<=move.startup+(move.active??0)+1;
         const base=ago(3);
         const fast=base&&now.tick-base.tick<=6&&Math.abs(now.x-base.x)/(now.tick-base.tick)>=5;
-        if(!fast&&!swinging)return;
+        const rising=!!previous[side].leaping&&a.vy<-(a.spec.jump??14)*.55;
+        // A jump leaves images only on the rise of a super jump or a leap out
+        // of a dash. Anywhere else they would hide the roll.
+        const over=a.state==='jump'&&a.y<0&&!rising&&(arcOf(a).super||Math.abs(a.vx)<(a.spec.speed??5)*1.15);
+        if(rising)streaks(c,a,view);
+        if(over||!fast&&!swinging&&!rising)return;
         const {W,H}=view,ghost=layer('ghost',W,H);
-        const steps=fast?[[9,.18],[6,.26],[3,.34]]:[[4,.2],[2,.3]];
+        const steps=rising?[[6,.28],[3,.42]]:fast?[[9,.18],[6,.26],[3,.34]]:[[4,.2],[2,.3]];
         for(const [back,alpha] of steps){
             const record=ago(back);if(!record||now.tick-record.tick>back+3)continue;
             ghost.ctx.globalCompositeOperation='source-over';ghost.ctx.clearRect(0,0,W,H);
             ghost.ctx.imageSmoothingEnabled=c.imageSmoothingEnabled;ghost.ctx.imageSmoothingQuality=c.imageSmoothingQuality;
-            drawPose(ghost.ctx,record);
+            const was=postureAt(a,record.tick),gx=view.screenX(record.x),gy=view.screenY(record.y)-(was?.pivot??0)*view.zoom;
+            ghost.ctx.save();
+            if(was?.turn){ghost.ctx.translate(gx,gy);ghost.ctx.rotate(was.turn*record.facing);ghost.ctx.scale(was.sx,was.sy);ghost.ctx.translate(-gx,-gy);}
+            drawPose(ghost.ctx,record);ghost.ctx.restore();
             ghost.ctx.globalCompositeOperation='source-in';ghost.ctx.fillStyle=a.spec.color;ghost.ctx.fillRect(0,0,W,H);
             c.save();c.globalAlpha=alpha;c.globalCompositeOperation='lighter';c.drawImage(ghost.canvas,0,0);c.restore();
         }
@@ -491,7 +535,7 @@ export function createFx(){
         view.look?.body(body.canvas,box,c.globalAlpha);
         const local=at?.at===undefined?null:localLight(stage,at.at,view.state.tick);
         if(at?.at!==undefined)castShadow(c,body,W,H,floor,at.zoom,light,shadowFall(light,local),(at.up??0)*at.zoom,box);
-        if(light.reflection>0){
+        if(light.reflection>0&&floor<H){
             const mirror=layer('mirror',W,H),depth=70,top=Math.max(0,Math.ceil(floor)),rows=Math.max(1,Math.min(H,top+depth)-top);
             mirror.ctx.save();mirror.ctx.beginPath();mirror.ctx.rect(0,top,W,rows);mirror.ctx.clip();
             mirror.ctx.globalCompositeOperation='source-over';mirror.ctx.clearRect(0,top,W,rows);
@@ -504,7 +548,7 @@ export function createFx(){
             mirror.ctx.restore();
             c.save();c.filter='none';c.globalAlpha=light.reflection*.72;c.drawImage(mirror.canvas,0,top,W,rows,0,top,W,rows);c.restore();
         }
-        if(at?.grounded)contactShadow(c,body,W,floor,at.zoom,light.shadow,view.look,box);
+        if(at?.grounded&&floor<H+8)contactShadow(c,body,W,floor,at.zoom,light.shadow,view.look,box);
         // Rim: silhouette pixels whose neighbour toward the light is empty.
         // rimFrom points from the fighter toward the light; rimWidth is in
         // stage pixels, so the rim keeps its size as the camera zooms.
@@ -562,10 +606,11 @@ export function createFx(){
         if(!stage.backdrop&&!(light.hazeAlpha>0))return;
         const tone=hexRgb(light.haze??light.tint);
         const a=stage.id==='tokyo-station' ? .30 : Math.min(.32,(light.hazeAlpha??0)+.055);
-        const g=c.createLinearGradient(0,0,0,floor+50);
+        // Tied to the horizon, so it sinks out of view with the floor.
+        const drop=view.floor-(stage.ground??view.floor),g=c.createLinearGradient(0,drop,0,floor+50),share=(floor-drop)/(floor-drop+50);
         g.addColorStop(0,`rgba(${tone},${(a*.3).toFixed(3)})`);
         g.addColorStop(.72,`rgba(${tone},${a.toFixed(3)})`);
-        g.addColorStop(floor/(floor+50),`rgba(${tone},${(a*.75).toFixed(3)})`);
+        g.addColorStop(share,`rgba(${tone},${(a*.75).toFixed(3)})`);
         g.addColorStop(1,`rgba(${tone},0)`);
         c.save();c.fillStyle=g;c.fillRect(0,0,W,Math.min(H,floor+50));c.restore();
     }
@@ -578,15 +623,17 @@ export function createFx(){
     function foreground(c,view){
         const {W,H,state,stage,screenX,zoom}=view,amb=stage.ambience;
         if(!amb?.foreground&&!amb?.motes)return;
+        const sunk=(view.floor-(stage.ground??view.floor))*FG_PARALLAX,low=H+Math.max(0,sunk);
         const w=Math.ceil(W/FG_SCALE),h=Math.ceil(H/FG_SCALE),fg=layer('fg',w,h),g=fg.ctx;
         g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);g.setTransform(1/FG_SCALE,0,0,1/FG_SCALE,0,0);
         const t=state.tick,kind=amb.foreground,dark=amb.fgColor??'#10141f',edge=amb.fgEdge??'#3a4660';
-        if(kind){
+        // The front row drops away as the camera climbs.
+        if(kind&&sunk<240){
             const spacing=amb.fgSpacing??560,bleed=stage.backdrop?.bleed??0;
             for(let wx=-bleed-120,i=0;wx<stage.width+bleed+240;wx+=spacing,i++){
                 const x=W/2+(screenX(wx+hash(i*13)*spacing*.4)-W/2)*FG_PARALLAX,s=zoom*(amb.fgScale??1)*(1+hash(i*7)*.3);
                 if(x<-260*s||x>W+260*s)continue;
-                g.save();g.translate(x,H);g.scale(s*(i%2?-1:1),s);
+                g.save();g.translate(x,low);g.scale(s*(i%2?-1:1),s);
                 FG_SHAPES[kind]?.(g,dark,edge,i,t);
                 g.restore();
             }
@@ -632,7 +679,7 @@ export function createFx(){
         c.save();
         for(const p of dust){
             const t=p.age/p.life,r=p.size*(1+t*1.4)*zoom;
-            c.globalAlpha=.38*(1-t);c.fillStyle=groundOf(stage).dust;
+            c.globalAlpha=(p.alpha??.38)*(1-t);c.fillStyle=groundOf(stage).dust;
             c.beginPath();c.ellipse(screenX(p.x),screenY(p.y),r,r*.6,0,0,Math.PI*2);c.fill();
         }
         c.globalCompositeOperation='lighter';
@@ -851,8 +898,10 @@ export function createFx(){
             }
             // The winner's last move plays out, then they settle into idle.
             const length=clipLength(a.spec,ko.winnerState),age=ko.winnerAge+Math.floor(t);
-            if(a.spec.moves[ko.winnerState]&&age<length)return {...a,reaction:null,state:ko.winnerState,age};
-            return {...a,reaction:null,state:'idle',age:Math.floor(t)};
+            // A blow landed in mid-air would leave them hanging up there.
+            const y=Math.min(0,a.y+.7*Math.max(0,t)**2);
+            if(a.spec.moves[ko.winnerState]&&age<length)return {...a,reaction:null,y,state:ko.winnerState,age};
+            return {...a,reaction:null,y,state:'idle',age:Math.floor(t)};
         });
     }
     // Camera push-in on the loser during a K.O.

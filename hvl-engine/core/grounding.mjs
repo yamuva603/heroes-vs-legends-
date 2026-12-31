@@ -9,7 +9,8 @@
 export const STAND_IN=34;
 
 // Per stage. `dust` colours kicked-up ground, `mark` is what a hard landing
-// leaves, `step` what running feet raise, and `lights` are the local lights:
+// leaves, `step` what running feet raise, `lip` how strongly a shadow is edged
+// with light where the floor is nearly as dark as it is, and `lights` are the local lights:
 // [stage x, colour, reach, strength, flicker].
 const PLAIN={dust:'#d9d2c4',mark:null,lights:[]};
 export const GROUNDS={
@@ -17,9 +18,9 @@ export const GROUNDS={
         lights:[85,330,554,1006,1230,1475].map(x=>[x,'#ff9a42',198,.32,.3])},
     'tokyo-station':{dust:'#c3cbe0',mark:null,
         lights:[[182,'#bfe4ff',190,.2,0],[591,'#bfe4ff',190,.2,0],[967,'#bfe4ff',190,.2,.1],[1441,'#bfe4ff',190,.2,0]]},
-    'night-rooftop':{dust:'#93a0d8',mark:'crack',step:'ripple',ink:'#07040f',edge:'#7d6aa8',
+    'night-rooftop':{dust:'#93a0d8',mark:'crack',lip:.34,step:'ripple',ink:'#07040f',edge:'#7d6aa8',
         lights:[[330,'#40e0ff',230,.24,.1],[760,'#ffd24a',200,.16,0],[1180,'#ff4f9a',260,.26,.1]]},
-    'underground-arena':{dust:'#b59c84',mark:'crack',ink:'#050303',edge:'#8a6a55',
+    'underground-arena':{dust:'#b59c84',mark:'crack',lip:.36,ink:'#050303',edge:'#8a6a55',
         lights:[[330,'#ffdca0',240,.22,0],[1230,'#ffdca0',240,.22,0]]},
     'sunset-ruins':{dust:'#d9a578',mark:'crack',step:'puff',ink:'#24111d',edge:'#e0a070',
         lights:[[1042,'#ff9a3c',240,.36,.5],[1402,'#ff9a3c',240,.36,.5]]},
@@ -52,6 +53,16 @@ export function shadowFall(light,local=null){
     return {lean:-side*.42-(local?local.side*local.alpha*.7:0),length:side?.34:.24};
 }
 
+// The one dark shape under a body: half its width and depth in stage pixels
+// and how dark it is. It shrinks with height, and a body lying down casts a
+// longer one.
+export function contactOf(a){
+    const height=Math.max(0,-a.y),near=1/(1+height/170);
+    const lying=height<4&&/^(knockdown|rise|reaction-(fall|launch))/.test(a.reaction?.clip??a.state);
+    const wide=(a.spec.push??25)*(lying?2.9:1.95)*(.3+.7*near);
+    return {wide,deep:wide*.165,alpha:.46+.3*near};
+}
+
 // Marks the ground keeps for the rest of the round.
 export function createMarks(){
     let marks=[];
@@ -68,6 +79,7 @@ export function createMarks(){
         },
         draw(c,view){
             const {state,stage,screenX,floor,zoom}=view,ground=groundOf(stage);
+            if(floor>view.H+40)return;
             marks=marks.filter(m=>m.kind!=='ripple'||state.tick-m.tick<34);
             for(const m of marks){
                 const age=state.tick-m.tick,x=screenX(m.x);
