@@ -33,7 +33,7 @@ writeFileSync(out.slice(0,-5)+'-Moves.html',review);
 // The full game already embeds the wing sheet. The standalone viewer needs its own copy.
 for(const pack of Object.values(data))if(pack.wings)delete art[pack.wings.image];
 const temp=mkdtempSync(path.join(tmpdir(),'moves-')),file=path.join(temp,'game.html');
-execFileSync(process.execPath,['pack-offline.mjs',file],{stdio:'inherit'});
+execFileSync(process.execPath,['pack-offline.mjs',file,'--studio-art'],{stdio:'inherit'});
 const html=read(file);
 unlinkSync(file);rmdirSync(temp);
 const tag='<script type="importmap">',start=html.indexOf(tag)+tag.length,end=html.indexOf('</script>',start);
@@ -50,7 +50,7 @@ if(fighter){
 }
 if(fighter==='ensemble')isolate(map.imports,mod);
 map.imports['review/stock']=map.imports['hvl/core/render.mjs'];
-map.imports['review/preview']=mod(read(dir+'preview.mjs'));
+map.imports['review/preview']=mod(read('core/roster-view.mjs'));
 map.imports['hvl/core/render.mjs']=mod(`
 export * from 'review/stock';
 import {renderGame as stock} from 'review/stock';

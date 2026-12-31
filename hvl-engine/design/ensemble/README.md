@@ -1,4 +1,8 @@
-# Roster playtest
+# Main roster and playtest
+
+The game loads the published artwork through `core/live-render.mjs`. After a drawing or timing change, run `node design/ensemble/publish.mjs` from hvl-engine. Commit the updated `assets/roster/` files and `core/roster-data.mjs` together. Run `node --test tests/roster-art.test.mjs` to check frame timing, outlines, preload lists and assists. The normal offline build includes the published set.
+
+## Review build
 
 Run from hvl-engine with Node.
 

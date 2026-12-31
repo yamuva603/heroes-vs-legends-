@@ -18,6 +18,11 @@ const types={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp'
 // The HUD and menu derive portraits by ID. Alter frames have a derived path too.
 const drawn=withMediumNormals(config);
 const references=assetReferences(drawn);
+const studioArt=process.argv.includes('--studio-art');
+if(!studioArt){
+    const {roster}=await import('./core/roster-data.mjs');
+    for(const pack of Object.values(roster))for(const source of pack.images)references.push({source});
+}
 for(const fighter of drawn.characters)for(const effect of Object.values(fighter.moveArt??{}))for(const source of effect.images)references.push({source});
 references.push(...assetReferences(config));
 references.push({source:'assets/afterglow.mp3'},{source:'assets/thin-ice.mp3'});
@@ -55,6 +60,7 @@ const standalone=JSON.stringify({config,art:Object.fromEntries(embedded)}).repla
 const page=await read('index.html');
 const scoped=page.match(/<script type="importmap" id="game-modules">([\s\S]*?)<\/script>/);
 const {scopes}=JSON.parse(scoped[1]);
+if(studioArt)delete scopes['./app.mjs']['./core/render.mjs'];
 const imports={},pending=new Set(['app.mjs']);
 for(const name of pending){
     const code=(await read(name)).replace(
