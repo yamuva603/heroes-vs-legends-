@@ -498,7 +498,7 @@ export function createFx(){
         const {W,H}=view,ghost=layer('ghost',W,H);
         const steps=rising?[[6,.28],[3,.42]]:fast?[[9,.18],[6,.26],[3,.34]]:[[4,.2],[2,.3]];
         for(const [back,alpha] of steps){
-            const record=ago(back);if(!record||now.tick-record.tick>back+3)continue;
+            const record=ago(back);if(!record||now.tick-record.tick>back+3||rising&&record.y>=0)continue;
             ghost.ctx.globalCompositeOperation='source-over';ghost.ctx.clearRect(0,0,W,H);
             ghost.ctx.imageSmoothingEnabled=c.imageSmoothingEnabled;ghost.ctx.imageSmoothingQuality=c.imageSmoothingQuality;
             const was=postureAt(a,record.tick),gx=view.screenX(record.x),gy=view.screenY(record.y)-(was?.pivot??0)*view.zoom;
@@ -901,6 +901,7 @@ export function createFx(){
             // A blow landed in mid-air would leave them hanging up there.
             const y=Math.min(0,a.y+.7*Math.max(0,t)**2);
             if(a.spec.moves[ko.winnerState]&&age<length)return {...a,reaction:null,y,state:ko.winnerState,age};
+            if(y<0)return {...a,reaction:null,y,vy:1.4*Math.max(0,t),state:'jump',age:Math.floor(t)};
             return {...a,reaction:null,y,state:'idle',age:Math.floor(t)};
         });
     }
