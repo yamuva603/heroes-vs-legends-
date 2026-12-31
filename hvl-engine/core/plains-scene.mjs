@@ -7,7 +7,13 @@
 // the scene instead of enlarging a picture. The plaza is a real floor in
 // perspective: every row of it slides at the speed of its own distance.
 //
+// Over the painting the plains go on in pieces: land torn loose with its ruins
+// still standing, and the broken seal that holds the planet's core. A super
+// jump carries the camera up among them.
+//
 // Drawing only. It reads the match state and never changes it.
+import {ROOF} from './stage-heights.mjs';
+import {hash as roll,mist,outlined,random,underside} from './heights-wild.mjs';
 
 export const PLAINS_ART='assets/fractured-plains.png';
 // Screen pixels per stage pixel when two fighters stand face to face.
@@ -84,6 +90,10 @@ function paintSky(image){
     mirrored(c,out,at+156,0,300,H,0,0);
     for(const [x,turn] of [[1816,true],[1980,false],[2144,true]]){
         if(turn)mirrored(c,out,1652,0,164,H,x,0);else c.drawImage(out,1652,0,164,H,x,0,164,H);
+    }
+    // Those copies bring the small moon along. There is only one.
+    for(const x of [1980,2144]){
+        mirrored(c,image,1596,50,66,102,x-66,50);c.drawImage(image,1596,50,66,102,x,50,66,102);
     }
     return {canvas:out,anchor:[at+1010,556],scale:.57,near:.05};
 }
@@ -217,9 +227,162 @@ const THINGS=[
     ['column',1210,.735,1.25,0],['column',1330,.735,.7,1],['banner',1560,.76,.62,0],['column',1690,.735,1.6,1]];
 const FRONT=[['rock',10,1.5,1.05,0],['rock',1550,1.5,1.05,1]];
 
+// ------------------------------------------------------------ the heights
+// Art up here is drawn at a third of its size and blown up, so that it has the
+// painting's own 3-pixel blocks, and is held to a short list of its colours.
+const hex=color=>[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
+function blocks(w,h,colors,draw){
+    const small=canvasOf(w/3,h/3),s=pen(small),list=colors.map(hex),known=new Map();
+    s.scale(1/3,1/3);draw(s,small);
+    const image=s.getImageData(0,0,small.width,small.height),d=image.data;
+    for(let i=0;i<d.length;i+=4){
+        if(d[i+3]<128){d[i+3]=0;continue;}
+        const key=(d[i]>>2)<<12|(d[i+1]>>2)<<6|d[i+2]>>2;
+        let best=known.get(key);
+        if(!best){
+            let near=1e9;
+            for(const q of list){const gap=(q[0]-d[i])**2+(q[1]-d[i+1])**2+(q[2]-d[i+2])**2;if(gap<near){near=gap;best=q;}}
+            known.set(key,best);
+        }
+        d[i]=best[0];d[i+1]=best[1];d[i+2]=best[2];d[i+3]=255;
+    }
+    s.setTransform(1,0,0,1,0,0);s.putImageData(image,0,0);
+    const out=canvasOf(w,h),c=pen(out);c.imageSmoothingEnabled=false;c.drawImage(small,0,0,small.width*3,small.height*3);
+    return out;
+}
+// A finished piece, moved to where drawing it every frame is cheapest.
+function still(canvas){const out=canvasOf(canvas.width,canvas.height);out.getContext('2d').drawImage(canvas,0,0);return out;}
+// How far the open sky goes on above the painting, in its own pixels: the
+// whole of ROOF at the closest zoom, and some to spare.
+const OPEN=Math.ceil((ROOF*REST_ZOOM+190)/.57/3)*3;
+const NIGHT=['#0a0f26','#0d132d','#101634','#151c3d','#1b2044','#232757','#2f2f6c'];
+function paintOpen(){
+    const {canvas}=built.sky,W=canvas.width,top=canvas.getContext('2d').getImageData(0,1,W,1).data;
+    const small=canvasOf(W/3,OPEN/3),w=small.width,h=small.height,s=pen(small),image=s.createImageData(w,h),d=image.data,night=NIGHT.map(hex);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        // Violet dust in one broad band, leaning over the planet.
+        const lean=(x-400)*.34+(h-y)-150,band=Math.exp(-lean*lean/5200),n=mist(x/34,y/15)*.62+mist(x/11+7,y/6)*.38;
+        const glow=Math.max(0,1-Math.hypot((x-400)/210,(h-y+60)/130)),rest=Math.min(1,(h-y)/34),tone=1.38+(band*Math.max(0,n-.3)*7+(((x+y*2)%4)-1.5)*.11)*rest+glow*2;
+        const q=night[clamp(Math.floor(tone),0,5)],o=(y*w+x)*4;d[o]=q[0];d[o+1]=q[1];d[o+2]=q[2];d[o+3]=255;
+    }
+    // The last rows take the painting's own colours, block by block.
+    for(let y=h-9;y<h;y++)for(let x=0;x<w;x++){
+        const i=x*12,o=(y*w+x)*4;
+        if(top[i]<30&&hash(x,y)<(y-h+10)/10){d[o]=top[i];d[o+1]=top[i+1];d[o+2]=top[i+2];}
+    }
+    s.putImageData(image,0,0);
+    const rnd=random(88);
+    for(let i=0;i<210;i++){
+        const x=Math.floor(rnd()*w),y=Math.floor(rnd()*h);s.fillStyle=['#8f8fd0','#c9b8f0','#ffffff','#5d5fa8'][i%4];s.fillRect(x,y,1,1);
+        if(i%26===0){s.fillStyle='#8a7fd8';s.fillRect(x-2,y,5,1);s.fillRect(x,y-2,1,5);s.fillStyle='#ffffff';s.fillRect(x-1,y,3,1);s.fillRect(x,y-1,1,3);}
+    }
+    // The planet's crown, which the painting cuts off by a few pixels.
+    s.fillStyle='#ece0f2';s.fillRect(430,h-1,36,1);s.fillStyle='#f7f0fa';s.fillRect(437,h-2,23,1);
+    const out=canvasOf(W,OPEN),c=pen(out);c.imageSmoothingEnabled=false;c.drawImage(small,0,0,W,OPEN);
+    return {canvas:out,near:.05,scale:.57,anchor:[built.sky.anchor[0],OPEN+built.sky.anchor[1]]};
+}
+function paintFold(){
+    const {canvas}=built.sky,W=canvas.width,c=pen(built.open.canvas);
+    // Clouds that run off the top fold over and thin out, lower than they came.
+    const deep=186,tall=108,from=canvas.getContext('2d').getImageData(0,0,W,deep),f=from.data,up=c.getImageData(0,OPEN-tall,W,tall),u=up.data;
+    for(let by=0;by<tall;by+=3)for(let bx=0;bx<W;bx+=3){
+        if(bx>1000&&bx<1700||mist(bx/42,by/20+5)*.75+mist(bx/13,by/9)*.25<by/tall*1.05-.12)continue;
+        const i=((Math.floor(by/tall*deep/3)*3+1)*W+bx+1)*4;
+        if(f[i]<96||!(f[i-12]>95)&&!(f[i+12]>95))continue;   // a lone block is a star
+        for(let y=0;y<3;y++)for(let x=0;x<3;x++){const o=((tall-3-by+y)*W+bx+x)*4;u[o]=f[i];u[o+1]=f[i+1];u[o+2]=f[i+2];}
+    }
+    c.putImageData(up,0,OPEN-tall);
+    // From here on it is only looked at.
+    built.open.canvas=still(c.canvas);
+}
+// Torn land, with the sun low on its right.
+const EARTH=['#c56f62','#7a4560','#43274a','#24152c'];
+const LAND=[...EARTH,'#fdb889','#fc9c73','#c56f62','#7a4560','#6a4568','#36203c'];
+function torn(w,h,x0,x1,y,deep,shards,seed,top){
+    const rock=blocks(w,h,LAND,c=>{
+        underside(c,random(seed),x0,x1,y,deep,EARTH,1,shards);
+        // A lip of sand hangs over the break.
+        const r=random(seed+1);c.fillStyle='#fc9c73';c.beginPath();c.moveTo(x0-6,y-6);c.lineTo(x1+6,y-6);
+        for(let x=x1+6;x>x0-6;x-=12)c.lineTo(x,y+4+r()*13);
+        c.closePath();c.fill();
+        c.fillStyle='#c56f62';for(let x=x0;x<x1-20;x+=26+r()*30)c.fillRect(x,y+3+r()*3,16+r()*14,3);
+    }),all=canvasOf(w,h),c=pen(all);
+    c.imageSmoothingEnabled=false;c.drawImage(rock,0,0);top(c);
+    return still(outlined(all,'#1a1030',3));
+}
+function paintArcade(){
+    const land=built.near.canvas;
+    // The arcade, still standing on the dune it was built on.
+    return torn(570,480,42,528,232,190,7,23,c=>{
+        c.save();c.beginPath();
+        for(const p of [[36,0],[540,0],[534,232],[500,241],[420,236],[330,244],[200,237],[110,243],[48,233]])c.lineTo(...p);
+        c.closePath();c.clip();c.drawImage(land,1180,0,440,225,30,16,440,225);
+        // More dune, and a fallen drum, where the pillar's far side was.
+        c.drawImage(land,1210,150,110,74,440,166,110,74);
+        c.restore();
+        // The arches were painted against dunes. Now there is only sky in them.
+        for(const [x,y,w,h] of [[342,100,68,86],[424,88,48,80]]){
+            const image=c.getImageData(x,y,w,h),d=image.data;
+            for(let i=0;i<d.length;i+=4)if(d[i]>196&&d[i+1]>112)d[i+3]=0;
+            c.putImageData(image,x,y);
+        }
+    });
+}
+function paintWatch(){
+    const {near,column}=built,land=near.canvas;
+    return torn(330,480,30,300,252,170,4,34,c=>{
+        c.drawImage(column,0,0,92,215,52,46,92,215);
+        c.save();c.translate(262,0);c.scale(-1,1);c.drawImage(column,0,120,92,95,0,162,92,95);c.restore();
+        c.drawImage(land,820,170,250,60,36,204,250,54);
+    });
+}
+function paintCrumbs(){
+    // Loose rocks, each a few flat faces; they turn as they drift.
+    return [[150,120,3],[108,96,8],[84,66,15]].map(([w,h,seed])=>still(outlined(blocks(w,h,LAND,c=>{
+        const r=random(seed),n=9,edge=Array.from({length:n},(_,i)=>{const a=i/n*TAU-.3+r()*.4,q=.74+r()*.24;return [w/2+Math.cos(a)*w*.48*q,h/2+Math.sin(a)*h*.48*q];});
+        const face=(color,...points)=>{c.fillStyle=color;c.beginPath();for(const p of points)c.lineTo(...p);c.closePath();c.fill();};
+        // A dark block, its top in the sun, one side half lit, and a crack.
+        const a=[w*.36,h*.44],b=[w*.66,h*.38],d=[w*.55,h*.68];
+        face('#43274a',...edge);face('#7a4560',edge[0],edge[1],edge[2],d,b);face('#c56f62',b,edge[7],edge[8],edge[0]);
+        face('#fc9c73',edge[5],edge[6],edge[7],b,a);face('#fdb889',edge[6],edge[7],[w*.6,h*.3]);face('#9c5a66',a,b,d);
+        c.strokeStyle='#24152c';c.lineWidth=3;c.beginPath();c.moveTo(...a);c.lineTo(w*.45,h*.6);c.lineTo(w*.38,h*.8);c.stroke();
+    }),'#1a1030',3)));
+}
+// The seal: a ring of carved stone broken in six, a finer one inside it, and
+// the violet heart that both were made to hold.
+const SEAL=480;
+function paintSeal(){
+    const ring=(inner,outer,gaps,seed,color)=>{
+        const n=SEAL/3,small=canvasOf(n,n),s=pen(small),image=s.createImageData(n,n),d=image.data,tone=color.map(hex);
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+            const dx=(x+.5)*3-SEAL/2,dy=(y+.5)*3-SEAL/2,a=(Math.atan2(dy,dx)/TAU+1)%1,part=Math.floor(a*gaps),u=a*gaps-part;
+            // Each piece has slipped a little out of true.
+            const r=Math.hypot(dx,dy)-(roll(part,seed)-.4)*13,wear=(mist(x/3+seed,y/3)-.5)*9,arc=Math.min(u,1-u)/gaps*TAU*r;
+            if(r<inner+Math.max(0,wear)||r>outer-Math.max(0,-wear)||arc<9+roll(part,seed+4)*12+wear*1.5)continue;
+            const v=(r-inner)/(outer-inner),mark=(a*gaps*3)%1,notch=arc>24&&(Math.abs(v-.56)<.07&&mark>.14&&mark<.86||Math.abs(mark-.5)<.05&&v>.3&&v<.8);
+            const q=tone[v<.1?0:notch?1:v>.86?5:arc<24?2:(mist(x/2.2,y/2.2+seed)>.6?3:4)-(v<.26?1:0)],o=(y*n+x)*4;
+            d[o]=q[0];d[o+1]=q[1];d[o+2]=q[2];d[o+3]=255;
+        }
+        s.putImageData(image,0,0);
+        const out=canvasOf(SEAL,SEAL),c=pen(out);c.imageSmoothingEnabled=false;c.drawImage(small,0,0,SEAL,SEAL);
+        return still(outlined(out,'#160d2c',3));
+    };
+    const heart=still(outlined(blocks(180,270,['#ffffff','#d9ccff','#a98cff','#7a5cff','#4a35b8','#2a1f78'],c=>{
+        const shard=(x,y,w,h,lean)=>{
+            const t=[x+lean,y-h/2],b=[x-lean,y+h/2],l=[x-w/2,y-h*.12],r=[x+w/2,y-h*.06],m=[x+w*.08,y+h*.02];
+            for(const [color,...p] of [['#7a5cff',t,l,m],['#d9ccff',t,m,r],['#4a35b8',l,b,m],['#a98cff',m,b,r]]){c.fillStyle=color;c.beginPath();for(const q of p)c.lineTo(...q);c.closePath();c.fill();}
+            c.fillStyle='#ffffff';c.beginPath();c.moveTo(...t);c.lineTo(m[0]+w*.1,m[1]-h*.1);c.lineTo(m[0]+w*.22,m[1]-h*.16);c.closePath();c.fill();
+        };
+        shard(46,158,44,128,-12);shard(136,148,42,112,14);shard(90,135,78,250,0);
+    }),'#1c1050',3));
+    return {outer:ring(172,222,6,2,['#b38cff','#a98cff','#36203c','#4d2c4c','#6a3f5c','#fc9c73']),
+        inner:ring(116,136,4,9,['#d9ccff','#a98cff','#36203c','#4d2c4c','#6a3f5c','#e58a68']),heart};
+}
+
 let built=null;
 const PARTS=[['sky',paintSky],['core',paintCore],['far',paintFar],['near',paintNear],['banner',paintBanner],['rock',paintRock],['column',paintColumn],
-    ['plaza',openPlaza],...Array.from({length:ROWS/BAND},(_,i)=>[null,()=>paintPlaza(built.plaza,i*BAND)])];
+    ['plaza',openPlaza],...Array.from({length:ROWS/BAND},(_,i)=>[null,()=>paintPlaza(built.plaza,i*BAND)]),
+    ['open',paintOpen],[null,paintFold],['arcade',paintArcade],['watch',paintWatch],['crumbs',paintCrumbs],['seal',paintSeal]];
 // One short step of the painting work, so a menu can do it between frames.
 // True while there is more to do.
 export function preparePlains(image){
@@ -255,7 +418,11 @@ const PLAINS={
             c.drawImage(layer.canvas,x,y,layer.canvas.width*k,layer.canvas.height*k);
             return {x,y,k};
         };
-        const sky=plane(art.sky),low=sky.y+(art.sky.canvas.height-9)*sky.k;
+        // Nothing below the screen is drawn: up high the floor is long gone.
+        const sky=horizon-art.sky.anchor[1]*art.sky.scale<H+40?plane(art.sky):null;
+        heights(c,view,art,horizon,offset,pulse,plane);
+        if(!sky){c.restore();return;}
+        const low=sky.y+(art.sky.canvas.height-9)*sky.k;
         // Carry the last of the sky down behind the dips in the far dunes.
         c.drawImage(art.sky.canvas,0,art.sky.canvas.height-9,art.sky.canvas.width,3,sky.x,low,art.sky.canvas.width*sky.k,60);
         c.save();c.globalCompositeOperation='lighter';c.globalAlpha=pulse;
@@ -263,6 +430,7 @@ const PLAINS={
         const cx=sky.x+(144+1245)*sky.k,cy=sky.y+230*sky.k,g=c.createRadialGradient(cx,cy,0,cx,cy,250*sky.k);
         g.addColorStop(0,'#7a5cff');g.addColorStop(1,'#7a5cff00');c.globalAlpha=pulse*.3;c.fillStyle=g;c.fillRect(0,0,W,H);
         c.restore();
+        if(horizon-120>H){c.restore();return;}
         plane(art.far);
         air(c,W,horizon-70,horizon+26,'#b47aa8',.34);
         const row=near=>horizon+(floor-horizon)*near;
@@ -299,6 +467,69 @@ export function sceneThumbnail(stage,cache,width=320){
     return small.toDataURL('image/png');
 }
 
+// What hangs over the plains: [kind, screen x from the middle, height over the
+// horizon, nearness, size, flip], as seen at the resting zoom.
+const ALOFT=[['watch',-640,520,.3,.62,0],['watch',610,560,.26,.66,1],['arcade',-318,452,.36,.74,0],['arcade',900,430,.36,.6,1],
+    ['arcade',250,742,.17,.4,1],['watch',-250,716,.2,.44,0],['watch',-900,690,.17,.4,0]];
+const HEART=[196,520,.12];
+export const sealAt=tick=>({outer:tick*.0021,inner:-tick*.0052,lift:Math.sin(tick*.017)*7});
+function heights(c,view,art,horizon,offset,pulse,plane){
+    const {W,H,zoom,state}=view,t=state.tick,open=horizon-art.sky.anchor[1]*art.sky.scale;
+    // At rest all of this is over the top of the screen.
+    if(open<-60)return;
+    if(open>-3){
+        const {y}=plane(art.open);
+        if(y>0){c.fillStyle=NIGHT[1];c.fillRect(0,0,W,Math.ceil(y)+1);}
+    }
+    const spot=(x,high,near,bob=0)=>{const {scale,slide}=planeAt(near,zoom,offset);return [W/2+slide+x*scale,horizon-high*scale+bob,scale];};
+    const put=(image,[x,y,k],size,{turn=0,flip=1,ax=.5,ay=.5,alpha=1}={})=>{
+        const s=size*k,reach=Math.hypot(image.width,image.height)*s;
+        if(x<-reach||x>W+reach||y<-reach||y>H+reach)return;
+        c.save();c.globalAlpha=alpha;c.translate(x,y);if(turn)c.rotate(turn);c.scale(s*flip,s);c.drawImage(image,-image.width*ax,-image.height*ay);c.restore();
+    };
+    const {outer,inner,lift}=sealAt(t),heart=spot(HEART[0],HEART[1],HEART[2],lift),[hx,hy,hk]=heart;
+    // Rocks ride a wide belt round the seal, half of them behind it.
+    const belt=front=>{
+        for(let i=0;i<11;i++){
+            const a=i*TAU/11+hash(i,2)*.4+t*.0016,deep=Math.sin(a);
+            if(deep>0!==front)continue;
+            const size=(.34+hash(i,6)*.42)*(1+deep*.3);
+            put(art.crumbs[i%3],[hx+Math.cos(a)*(330+hash(i,5)*60)*hk,hy+(deep*66+Math.cos(a)*46+Math.sin(t*.013+i)*5)*hk,hk],size,{turn:t*.004*(i%2?1:-1)*(1+hash(i))+i,alpha:front?1:.8});
+        }
+    };
+    belt(false);
+    if(hy>-260&&hy<H+260){
+        c.save();c.globalCompositeOperation='lighter';
+        const g=c.createRadialGradient(hx,hy,0,hx,hy,250*hk);g.addColorStop(0,'#7a5cff');g.addColorStop(.45,'#4a35b866');g.addColorStop(1,'#2a1f7800');
+        c.globalAlpha=.5+pulse*.5;c.fillStyle=g;c.fillRect(hx-250*hk,hy-250*hk,500*hk,500*hk);c.restore();
+        put(art.seal.outer,heart,.66,{turn:outer});put(art.seal.inner,heart,.66,{turn:inner});put(art.seal.heart,heart,.62);
+        c.save();c.globalCompositeOperation='lighter';put(art.seal.heart,heart,.62,{alpha:pulse*.7});c.restore();
+        // Sparks between the heart and its ring, now here, now there.
+        for(let i=0;i<3;i++){
+            const beat=Math.floor(t/5)+i*17,a=roll(Math.floor(t/20)+i*7,3)*TAU;
+            if(roll(beat,i)<.45)continue;
+            bolt(c,[hx+Math.cos(a)*30*hk,hy+Math.sin(a)*52*hk],[hx+Math.cos(a)*122*hk,hy+Math.sin(a)*122*hk],beat,8*hk,1.6);
+        }
+    }
+    const isles=ALOFT.map(([kind,x,high,near,size,flip],i)=>({kind,size,flip,at:spot(x,high,near,Math.sin(t*.011+i*2.1)*5)}));
+    // When the core surges it reaches for the land that was torn from it.
+    const beat=t%560;
+    if(beat<46&&beat%9<6)isles.forEach(({at:[x,y,k]},i)=>{if(x>-60&&x<W+60)bolt(c,[hx,hy],[x+(x<hx?70:-70)*k,y-30*k],Math.floor(t/3)+i*31,26*hk,2.6);});
+    for(const {kind,size,flip,at} of isles){
+        const image=art[kind],turned=flip?-1:1,tall=kind==='arcade'?232:252;
+        put(image,at,size,{flip:turned,ay:tall/image.height});
+        if(kind==='watch'&&at[0]>-200&&at[0]<W+200){c.save();c.translate(at[0]+turned*(222-165)*size*at[2],at[1]-26*size*at[2]);flag(c,art.banner,size*at[2]*.62,size*900,t,0);c.restore();}
+    }
+    belt(true);
+}
+// A crooked line of light, white inside violet.
+function bolt(c,[x0,y0],[x1,y1],seed,wild,width){
+    const n=9,points=Array.from({length:n+1},(_,i)=>{const u=i/n,s=Math.sin(u*Math.PI)*wild*2;return [x0+(x1-x0)*u+(roll(seed,i)-.5)*s,y0+(y1-y0)*u+(roll(seed,i+40)-.5)*s];});
+    c.save();c.lineJoin='miter';
+    for(const [color,w] of [['#7a5cff',width*2.6],['#b9a4ff',width*1.5],['#ffffff',width*.7]]){c.strokeStyle=color;c.lineWidth=w;c.beginPath();for(const p of points)c.lineTo(...p);c.stroke();}
+    c.restore();
+}
+
 // Thicker air with distance, in the colour of the light there.
 function air(c,W,top,bottom,color,alpha){
     const g=c.createLinearGradient(0,top,0,bottom);
@@ -308,6 +539,7 @@ function air(c,W,top,bottom,color,alpha){
 
 function paintFloor(c,{W,H,floor,zoom,camera,stage},plaza,horizon,pulse,shock){
     const {rows,w,step}=plaza,span=floor-horizon,offset=camera-stage.width/2;
+    if(horizon+span*PLAZA[0]>=H)return;
     const first=Math.max(0,Math.floor(horizon+span*PLAZA[0])),[from,to]=PLAZA,part=REST_ZOOM/(zoom*step);
     const strip=(canvas,y)=>{
         const near=(y+.5-horizon)/span,row=clamp(Math.floor((near-from)/(to-from)*rows),0,rows-1);
@@ -323,7 +555,7 @@ function paintFloor(c,{W,H,floor,zoom,camera,stage},plaza,horizon,pulse,shock){
 function stand(c,view,art,[kind,x,near,size,flip],horizon,offset,shock){
     const {W,H,floor,zoom,stage,state}=view,k=zoom*near*size;
     const sx=W/2+(x-stage.width/2-offset)*zoom*near,sy=horizon+(floor-horizon)*near;
-    if(sx<-420*size-260||sx>W+420*size+260)return;
+    if(sx<-420*size-260||sx>W+420*size+260||kind!=='rock'&&sy-(kind==='banner'?470:230)*k>H)return;
     c.save();c.translate(sx,sy);c.scale(flip?-1:1,1);
     if(kind==='rock'){
         // Out of the sun and close to the lens: dark, so the eye passes it.
@@ -351,13 +583,13 @@ function flag(c,{cloth,pole,foot,w,h},k,x,tick,shock){
 }
 // Sand running low over the stones, ahead of the wind.
 function sand(c,view,horizon,offset,[from,to],count,alpha){
-    const {W,floor,zoom,state,stage}=view;
+    const {W,H,floor,zoom,state,stage}=view;
     c.save();c.fillStyle='#ffc890';
     for(let i=0;i<count;i++){
         const near=from+(to-from)*hash(i,3),speed=1.6+hash(i,5)*1.7,range=2100;
         const x=stage.width+260-(hash(i,8)*range+state.tick*speed)%range,y=horizon+(floor-horizon)*near;
         const sx=W/2+(x-stage.width/2-offset)*zoom*near,long=(70+hash(i,9)*110)*zoom*near;
-        if(sx>W||sx+long<0)continue;
+        if(sx>W||sx+long<0||y>H+20)continue;
         for(let s=0;s<9;s++){
             const u=s/9,lift=Math.sin(u*6+state.tick*.05+i)*3*near;
             c.globalAlpha=alpha*Math.sin(u*Math.PI)*(.6+.4*hash(i,s));

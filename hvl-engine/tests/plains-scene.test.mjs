@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createMatch} from '../core/engine.mjs';
-import {DEPTH,EYE,PLAINS_ART,PLAZA,REST_ZOOM,SCENES,depthOf,gustAt,horizonOf,planeAt,runeAt,sceneOf,surge} from '../core/plains-scene.mjs';
+import {DEPTH,EYE,PLAINS_ART,PLAZA,REST_ZOOM,SCENES,depthOf,gustAt,horizonOf,planeAt,preparePlains,runeAt,sceneOf,sealAt,surge} from '../core/plains-scene.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url)));
 const stage=project.stages.find(item=>item.id==='fractured-plains');
@@ -47,4 +47,29 @@ test('the wind and the broken planet follow the match clock',()=>{
     assert.equal(surge(300),surge(300));
     assert(surge(560)>surge(300),'it surges now and then');
     assert(gustAt(500,40,1)>gustAt(500,40)+1,'a heavy blow shakes the banners');
+});
+
+test('a super jump finds torn land and the broken seal over the plains',async()=>{
+    assert.deepEqual(sealAt(900),sealAt(900));
+    assert(sealAt(901).outer>sealAt(900).outer&&sealAt(901).inner<sealAt(900).inner,'the two rings turn against each other');
+    if(typeof document==='undefined')return;
+    const image=new Image();image.src=new URL('../'+PLAINS_ART,import.meta.url).href;await image.decode();
+    let steps=0;while(preparePlains(image))assert(++steps<60,'the painting work ends');
+    const scene=SCENES['fractured-plains'],W=960,H=540;
+    const shot=(floor,tick=300,pan=0)=>{
+        const canvas=Object.assign(document.createElement('canvas'),{width:W,height:H}),c=canvas.getContext('2d',{willReadFrequently:true});
+        const view={W,H,stage,floor,zoom:1.34,camera:stage.width/2+pan,state:{tick,fighters:[],events:[]},cache:()=>image};
+        scene.back(c,view);scene.front(c,view);
+        assert.equal(c.globalAlpha,1);assert.equal(c.globalCompositeOperation,'source-over');
+        return c.getImageData(0,0,W,H).data;
+    };
+    for(const floor of [440,700,1000,1080])for(const pan of [-400,0,400]){
+        const d=shot(floor,300,pan),lights=[];
+        for(let i=3;i<d.length;i+=4)if(d[i]!==255)assert.fail(`a hole at floor ${floor}, row ${Math.floor((i>>2)/W)}`);
+        for(let y=110;y<440;y+=5)for(let x=0;x<W;x+=5){const i=(y*W+x)*4;lights.push(d[i]+d[i+1]+d[i+2]);}
+        lights.sort((a,b)=>a-b);
+        assert(lights[Math.floor(lights.length*.96)]-lights[Math.floor(lights.length*.1)]>150,`something to see at floor ${floor}, ${pan}`);
+    }
+    assert.deepEqual(shot(900,300),shot(900,300));
+    const a=shot(900,300),b=shot(900,360);assert(a.some((v,i)=>v!==b[i]),'it moves');
 });
