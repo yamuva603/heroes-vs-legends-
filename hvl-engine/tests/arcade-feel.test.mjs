@@ -2,7 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {AUDIENCE_LOOKS,recolorPixel,pixelPart,toHsl,toRgb,personLook} from '../core/audience-looks.mjs';
-import {STAGE_PAINTERS,restoreStageLighting} from '../core/stage-painters.mjs';
+import {STAGE_PAINTERS,restoreStageLighting,lakeDepth} from '../core/stage-painters.mjs';
+
+test('Frozen Lake keeps the moon distant and banks close at every zoom and pan direction',()=>{
+    for(const k of [.75,1,1.25])for(const pan of [-320,0,320]){
+        const view={W:960,k,at:x=>[480+(x-908-pan)*k,0]};
+        const {sky,peaks,bank}=lakeDepth(view,1816);
+        for(const [offset,rate] of [[sky,.12],[peaks,.42],[bank,1.38]])
+            assert(Math.abs((pan-offset)-pan*rate)<=.5);
+    }
+});
 import {withPulseTuning,tunePulseforge} from '../pulse-tuning.mjs';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');

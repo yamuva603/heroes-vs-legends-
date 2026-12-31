@@ -988,9 +988,37 @@ export function drawPetals(c,W,H,now,scale=1,count=70){
 // little shrine, and the lake itself as the floor — clear ice with cracks,
 // snow drifts and the moon's reflection. Snow falls in front and behind,
 // the aurora ripples, and the ice glints.
+// Camera travel in backdrop coordinates. The centre of the play area is
+// also the centre of the image, including the camera bleed on either end.
+export function lakeDepth(view,width){
+    const pan=(view.W/2-view.at(width/2,0)[0])/view.k;
+    return {sky:Math.round(pan*.88),peaks:Math.round(pan*.58),bank:Math.round(-pan*.38)};
+}
+
+function lakeLayers(data,sky,peaks){
+    const {W,F,overlay}=data,ctx=overlay.getContext('2d');
+    if(data.skyX===sky&&data.peakX===peaks)return;
+    data.skyX=sky;data.peakX=peaks;
+    ctx.drawImage(data.sky,sky,0);
+    // Extend the outermost strip of sky into the camera bleed.
+    if(sky)ctx.drawImage(data.sky,sky>0?0:W-1,0,1,F,sky>0?0:W+sky,0,Math.abs(sky),F);
+    ctx.drawImage(data.peaks,peaks,0);
+    ctx.drawImage(data.shore,0,0);
+    ctx.fillStyle='rgba(255,255,255,.35)';
+    for(let i=0;i<14;i++){
+        const w=(40-i*2)*(1+(i%3)*.2);
+        ctx.fillRect(data.moon[0]+sky-w/2,F-6+i*7,w,3);
+    }
+}
+
 const frozen={
     paint(c,W,H,F){
         const rnd=random(31);
+        const takeLayer=()=>{
+            const layer=pixelate(c.canvas);
+            c.clearRect(0,0,W,H);
+            return layer;
+        };
         c.fillStyle=gradient(c,0,0,0,F,[[0,'#06122e'],[.45,'#123a6e'],[.8,'#3f74ad'],[1,'#a9c9ea']]);
         c.fillRect(0,0,W,H);
         for(let i=0;i<240;i++){const s=rnd()<.12?2:1;c.globalAlpha=.35+rnd()*.65;c.fillStyle='#ffffff';c.fillRect(rnd()*W,rnd()*F*.55,s,s);}
@@ -1000,6 +1028,7 @@ const frozen={
         c.fillStyle='#f4f8ff';c.beginPath();c.arc(moon[0],moon[1],54,0,Math.PI*2);c.fill();
         c.fillStyle='rgba(170,195,230,.45)';
         for(const [dx,dy,r] of [[-16,-10,11],[14,8,8],[-4,20,6],[20,-18,5]]){c.beginPath();c.arc(moon[0]+dx,moon[1]+dy,r,0,Math.PI*2);c.fill();}
+        const sky=takeLayer();
         // Split the ridges into broken faces. Use a separate seed so painting
         // more snow never moves the trees, the pier or the animated lights.
         function shape(color,pts){
@@ -1029,6 +1058,10 @@ const frozen={
         };
         range(F-120,9,'#3d628f','#dde9f7',4);
         range(F-60,7,'#24466f','#c9daef',9);
+        // Blue air between the mountains and the tree line.
+        c.fillStyle=gradient(c,0,F-225,0,F-74,[[0,'#94c8ff00'],[1,'#95c5ee75']]);
+        c.fillRect(0,F-225,W,225);
+        const peaks=takeLayer();
         // Far shore: snowy pines and a timber lodge.
         const branch=random(83);
         const pine=(x,base,h,dark,snow)=>{
@@ -1060,9 +1093,7 @@ const frozen={
             c.fillStyle=fire?'#ff985e42':i%3?'#22497524':'#ecf8ff59';
             c.fillRect(x,F-14+depth*88,2+branch()*(fire?38:22),1);
         }
-        // The moon in the ice, and the far shore's reflection.
-        c.fillStyle='rgba(255,255,255,.35)';
-        for(let i=0;i<14;i++){const y=F-6+i*7,w=(40-i*2)*(1+(i%3)*.2);c.fillRect(moon[0]-w/2,y,w,3);}
+        // The moon's reflection travels with the sky in lakeLayers.
         c.fillStyle='rgba(20,48,79,.18)';c.fillRect(0,F-14,W,10);
         // Cracks in the ice.
         c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1.5;
@@ -1088,7 +1119,14 @@ const frozen={
         c.fillStyle='#6f7f99';c.fillRect(lantern[0]-12,lantern[1]-70,24,24);
         c.fillStyle='#ffe1a8';c.fillRect(lantern[0]-6,lantern[1]-64,12,12);
         c.fillStyle='#eef4fb';c.beginPath();c.moveTo(lantern[0]-26,lantern[1]-70);c.quadraticCurveTo(lantern[0],lantern[1]-92,lantern[0]+26,lantern[1]-70);c.closePath();c.fill();
-        return {W,F,moon,hut,lantern};
+        const data={W,F,moon,hut,lantern,sky,peaks,shore:takeLayer(),overlay:c.canvas};
+        lakeLayers(data,0,0);
+        return data;
+    },
+    behind(c,v,front,data){
+        const {sky,peaks}=lakeDepth(v,data.W);
+        lakeLayers(data,sky,peaks);
+        v.overlay(c);
     },
     animate(c,v,front,data){
         const t=v.state.tick,k=v.k;
@@ -1119,6 +1157,30 @@ const frozen={
             // Distant snow, small and slow.
             drawSnow(c,v.W,v.H??c.canvas.height,t,1*k,70,.35,3);
             return;
+        }
+        // Wind drives loose snow along the ice, across the boot line.
+        for(let i=0;i<12;i++){
+            const phase=(t/240+hash(81+i))%1;
+            const [x,y]=v.at(hash(22+i)*data.W+phase*235-117,data.F+19+hash(i*7)*30);
+            const w=(70+hash(i)*95)*k;
+            c.save();c.translate(x,y);c.scale(1,.084);
+            glow(c,0,0,w,'rgba(204,231,255,.24)',Math.sin(phase*Math.PI));c.restore();
+        }
+        // Low snowbanks and reed heads pass the camera faster than the ice.
+        const {bank}=lakeDepth(v,data.W);
+        for(let i=0;i<10;i++){
+            const [x]=v.at(i*243-166+bank+hash(i+71)*86,0);
+            if(x< -170||x>v.W+170)continue;
+            const base=v.H-6,h=16+hash(i+13)*19;
+            c.fillStyle='#152b4a';c.beginPath();c.ellipse(x,base+8,110*k,h,0,Math.PI,Math.PI*2);c.fill();
+            c.fillStyle='#6384ae';c.beginPath();c.ellipse(x-9,base+2,80*k,h*.86,0,Math.PI,Math.PI*2);c.fill();
+            for(let j=0;j<3+hash(i+44)*7;j++){
+                const n=i*17+j,dx=hash(n)*48-24;
+                const top=base-h-12-hash(n+14)*26;
+                c.strokeStyle='#172b44';c.lineWidth=3;c.beginPath();c.moveTo(x+dx,base);
+                c.quadraticCurveTo(x+dx,top+10,x+dx*1.5+6,top);c.stroke();
+                if(j%3===0){c.fillStyle='#233751';c.fillRect(x+dx*1.5+3,top-8,6,12);}
+            }
         }
         // Near snow drifts across in front of the fighters.
         drawSnow(c,v.W,v.H??c.canvas.height,t,2.2*k,46,.8,11);
@@ -1371,7 +1433,13 @@ export function paintedBackdrop(stage){
         let overlay=null;
         if(painter.overlay){overlay=document.createElement('canvas');overlay.width=W;overlay.height=H;painter.overlay(overlay.getContext('2d'),W,H,F);}
         const levels=painter.finish?.levels??PALETTE_LEVELS,grain=painter.finish?.grain??4;
-        painted.set(key,{canvas:pixelate(canvas,PIXEL_SIZE,levels,false,grain),overlay:overlay&&pixelate(overlay,PIXEL_SIZE,levels,true,grain),data,painter});
+        // Keep a fixed centre view for menus and a moving full-resolution
+        // overlay for the fight. Its layers were already palette reduced.
+        if(data.overlay){
+            const still=document.createElement('canvas');still.width=W;still.height=H;
+            still.getContext('2d').drawImage(canvas,0,0);
+            painted.set(key,{canvas:still,overlay:data.overlay,data,painter});
+        }else painted.set(key,{canvas:pixelate(canvas,PIXEL_SIZE,levels,false,grain),overlay:overlay&&pixelate(overlay,PIXEL_SIZE,levels,true,grain),data,painter});
     }
     return painted.get(key);
 }
@@ -1379,6 +1447,6 @@ export function paintedBackdrop(stage){
 export function paintedThumbnail(stage,width=320){
     const art=paintedBackdrop(stage);if(!art)return null;
     const t=document.createElement('canvas');t.width=width;t.height=Math.round(width*art.canvas.height/art.canvas.width);
-    const x=t.getContext('2d');x.drawImage(art.canvas,0,0,t.width,t.height);if(art.overlay)x.drawImage(art.overlay,0,0,t.width,t.height);
+    const x=t.getContext('2d');x.drawImage(art.canvas,0,0,t.width,t.height);if(art.overlay&&!art.data.overlay)x.drawImage(art.overlay,0,0,t.width,t.height);
     return t.toDataURL('image/png');
 }

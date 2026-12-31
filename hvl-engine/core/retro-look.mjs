@@ -72,10 +72,24 @@ export function createLook(doc=globalThis.document){
     return {
         get ready(){return ready;},
         // Once the scenery is down and before the fighters.
-        begin(c,{W:w,H:h,floor,stage}){
+        begin(c,{W:w,H:h,floor,stage,horizon,screenX,zoom}){
             light=stage?.ambience;
             open(w,h);
             if(!doc)return;
+            // Cold air across the far bank. The spectators are already drawn
+            // here, but no fighter or assist has been composited yet.
+            if(stage?.backdrop?.painter==='frozen-lake'&&screenX){
+                c.save();c.setTransform(1,0,0,1,0,0);
+                const fog=c.createLinearGradient(0,horizon-218*zoom,0,horizon+4);
+                fog.addColorStop(0,'#537bab00');fog.addColorStop(.45,'#587dae30');
+                fog.addColorStop(.83,'#84a9d155');fog.addColorStop(1,'#ceeaff00');
+                c.fillStyle=fog;c.fillRect(0,0,w,h);
+                const bleed=stage.backdrop.bleed??0;
+                const fire=screenX((stage.width+2*bleed)*.41-bleed);
+                const glow=c.createRadialGradient(fire,horizon-56,0,fire,horizon-56,245*zoom);
+                glow.addColorStop(0,'#ff864443');glow.addColorStop(1,'#ff924000');
+                c.fillStyle=glow;c.fillRect(0,0,w,h);c.restore();
+            }
             if(ready){m.setTransform(1,0,0,1,0,0);m.globalAlpha=1;m.clearRect(0,0,w,h+FEET);floorRow=Math.round(floor)-4;return;}
         },
         // A posed fighter, and the strip of their soles at ground level.
