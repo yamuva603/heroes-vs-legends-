@@ -9,6 +9,8 @@
 //   animate(c,view)       every frame, for things that move by themselves.
 //                         view.at(x,y) turns picture pixels into screen pixels;
 //                         y is negative up here.
+//   front(c,view)         optional, right after the picture: for tall things
+//                         whose feet stand down over its empty sky.
 import {CITY_HEIGHTS} from './heights-city.mjs';
 import {WILD_HEIGHTS} from './heights-wild.mjs';
 
@@ -26,6 +28,20 @@ function roofOf(stage,picture,w,h){
     }
     return known;
 }
+// Gets the heights ready while the round is being called, a step a frame, so
+// the first super jump never waits for them.
+const warming=new WeakMap();
+export function warmHeights(stage,picture){
+    const entry=heightsOf(stage),step=warming.get(picture)??0;
+    if(!entry||step>4||typeof document==='undefined')return;
+    warming.set(picture,step+1);
+    const w=picture.naturalWidth??picture.width,h=picture.naturalHeight??picture.height;
+    if(!step){roofOf(stage,picture,w,h);return;}
+    const W=960,H=540,k=(stage.width+2*(stage.backdrop?.bleed??0))*1.3/w,left=-(step-1)*(w*k-W)/3;
+    const c=Object.assign(document.createElement('canvas'),{width:W,height:H}).getContext('2d');
+    const view={stage,state:{tick:0,fighters:[],events:[]},W,H,k,w,h,at:(x,y)=>[left+x*k,416+y*H*1.3/h]};
+    entry.animate?.(c,view);entry.front?.(c,view);
+}
 // Draws the heights over a stage picture laid at `left`,`top`, `span` wide on
 // screen, at `ky` screen pixels a picture row. False when the stage has none.
 export function drawHeights(c,view,picture,{left,top,span,ky}){
@@ -36,4 +52,12 @@ export function drawHeights(c,view,picture,{left,top,span,ky}){
     c.drawImage(roof,left,top-roof.height*ky,span,roof.height*ky+1);
     entry.animate?.(c,{...view,k:span/w,w,h,at:(x,y)=>[left+x*span/w,top+y*ky]});
     return true;
+}
+// Heights that stand down over the picture itself. Called at every lift, so
+// nothing pops in on the way up.
+export function drawHeightsFront(c,view,picture,{left,top,span,ky}){
+    const entry=heightsOf(view.stage);
+    if(!entry?.front||typeof document==='undefined')return;
+    const w=picture.naturalWidth??picture.width,h=picture.naturalHeight??picture.height;
+    entry.front(c,{...view,k:span/w,w,h,at:(x,y)=>[left+x*span/w,top+y*ky]});
 }

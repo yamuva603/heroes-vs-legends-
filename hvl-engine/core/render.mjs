@@ -1,6 +1,6 @@
 import {FIGHTER_TALL,framePicture,liftCap,lostEdge,moveLift,steadyLift,steadyZoom,LIFT_RATE} from './steady-camera.mjs';
 import {sceneOf} from './plains-scene.mjs';
-import {ROOF,drawHeights} from './stage-heights.mjs';
+import {ROOF,drawHeights,drawHeightsFront,warmHeights} from './stage-heights.mjs';
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {traitReadout} from './fighter-traits.mjs';
 import {GUARD_LIMIT} from './arcade-rules.mjs';
@@ -835,6 +835,8 @@ export function renderGame(canvas, cache){
             };
             const rowOf=share=>top+share*sourceHeight*ky;
             lay(c,backdropImage);
+            drawHeightsFront(c,fxView,backdropImage,{left,top,span,ky});
+            warmHeights(stage,backdropImage);
             c.imageSmoothingEnabled=false;
             if(art){
                 // Painted stages move: at() turns backdrop pixels into screen pixels.
