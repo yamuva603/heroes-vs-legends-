@@ -12,6 +12,18 @@ const output=process.argv[2];
 if(!output)throw Error('Usage: node pack-offline.mjs output.html');
 const read=name=>fs.readFile(path.join(root,name),'utf8');
 const config=stockRoster(JSON.parse(await read('project.json')));
+// Playtest a new arena in isolation, without changing the shipped roster
+// of maps or the user's default training stage.
+const preview=process.argv.find(arg=>arg.startsWith('--stage-preview='));
+if(preview){
+    const stage=JSON.parse(await read(preview.slice('--stage-preview='.length)));
+    const {STAGE_PAINTERS}=await import('./core/stage-painters.mjs');
+    if(!stage.id||!Object.hasOwn(STAGE_PAINTERS,stage.backdrop?.painter))
+        throw Error('Expected a stage with a registered painter');
+    config.stage=stage;
+    config.stages=[];
+    config.defaultTrainingStage=stage.id;
+}
 const embedded=new Map();
 const types={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml',
     '.wav':'audio/wav','.ogg':'audio/ogg','.mp3':'audio/mpeg','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf'};

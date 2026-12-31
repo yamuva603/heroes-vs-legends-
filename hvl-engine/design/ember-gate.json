@@ -1,0 +1,52 @@
+{
+  "id": "ember-gate",
+  "name": "Ember Gate",
+  "width": 1560,
+  "ground": 428,
+  "spawn": [
+    726,
+    834
+  ],
+  "palette": [
+    "#11243c",
+    "#b77373",
+    "#412434",
+    "#1c1b31"
+  ],
+  "backdrop": {
+    "bleed": 128,
+    "floor": 0.84,
+    "painter": "ember-gate"
+  },
+  "camera": {
+    "edgePadding": 100,
+    "maxZoom": 1.2,
+    "minZoom": 0.7,
+    "neutralDistance": 560,
+    "shake": 0.29,
+    "smoothing": 0.23,
+    "verticalLimit": 70,
+    "verticalTracking": 0.32,
+    "zoomSmoothing": 0.18
+  },
+  "ambience": {
+    "bounce": "#ff9d58",
+    "bounceAlpha": 0.095,
+    "haze": "#56385b",
+    "hazeAlpha": 0.11,
+    "key": "#b3daff",
+    "keyAlpha": 0.16,
+    "keySide": -1,
+    "reflection": 0.15,
+    "rim": "#ffe5ae",
+    "rimAlpha": 0.6,
+    "rimFrom": [
+      -1,
+      -1
+    ],
+    "rimWidth": 1,
+    "shadow": "#120e22",
+    "tint": "#2e193a",
+    "tintAlpha": 0.14
+  }
+}

@@ -14,6 +14,7 @@
 // usual zoom.
 export const PAINTED_HEIGHT=600;
 import {paintLodge,lakePanic} from './lake-lodge.mjs';
+import {emberGate} from './ember-gate.mjs';
 
 // Older Studio saves have the painter but no lighting. Only fill missing
 // lighting settings on the original backdrop, preserving custom maps.
@@ -1392,7 +1393,7 @@ function splash(c,x,y,k,amount){
     for(let i=0;i<7;i++){const a=Math.PI*(.15+.7*i/6),r=(6+16*(1-amount))*k;c.fillRect(x+Math.cos(a)*r,y-Math.sin(a)*r*1.4,2.5*k,2.5*k);}
 }
 
-export const STAGE_PAINTERS={'night-rooftop':rooftop,'underground-arena':arena,'sunset-ruins':ruins,'cherry-blossom':cherry,'frozen-lake':frozen,'tidal-utopia':utopia};
+export const STAGE_PAINTERS={'night-rooftop':rooftop,'underground-arena':arena,'sunset-ruins':ruins,'cherry-blossom':cherry,'frozen-lake':frozen,'tidal-utopia':utopia,'ember-gate':emberGate};
 // The title screen's own scene, painted like a stage but not in the stage list.
 // The scene behind the title and every menu screen.
 export const TITLE_SCENE={id:'tidal-utopia',name:'Tidal Utopia',width:1560,backdrop:{painter:'tidal-utopia',floor:.84,bleed:128}};
