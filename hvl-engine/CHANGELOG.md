@@ -1,5 +1,10 @@
 # Changelog
 
+## Hit recovery and pacing
+
+- A fighter who was just hit can guard, move and jump right away but not attack: 9 ticks after a light, 13 after a medium, 18 after a heavy or super, 8 after getting up. Hitstun and combos are unchanged. A full-bar super still works.
+- CPUs cover up after being hit, and the lower levels step back while you recover.
+
 ## CPU playtest and technique timing
 
 - Synced the new techniques' opening poses, impact frames and afterimages with the combat tick. Preserved the existing hitboxes and frame data.
