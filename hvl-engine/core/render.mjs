@@ -1,5 +1,6 @@
 import {framePicture,steadyLift,steadyZoom} from './steady-camera.mjs';
 import {sceneOf} from './plains-scene.mjs';
+import {drawHeights} from './stage-heights.mjs';
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {traitReadout} from './fighter-traits.mjs';
 import {GUARD_LIMIT} from './arcade-rules.mjs';
@@ -795,8 +796,8 @@ export function renderGame(canvas, cache){
             c.imageSmoothingEnabled=true;c.imageSmoothingQuality='low';
             const {top,ky,kf}=framePicture({height:sourceHeight,floor:sourceFloor,line:floorLine,zoom,screen:H});
             const lay=(ctx,source)=>{
-                // Carry the top of the sky on up when the picture sits lower.
-                if(top>0)ctx.drawImage(source,0,0,sourceWidth,1,left,0,span,Math.ceil(top)+1);
+                // Above the picture: the stage's own heights, or its sky carried on up.
+                if(top>0&&(ctx!==c||source!==backdropImage||!drawHeights(c,fxView,source,{left,top,span,ky})))ctx.drawImage(source,0,0,sourceWidth,1,left,0,span,Math.ceil(top)+1);
                 ctx.drawImage(source,0,0,sourceWidth,sourceFloor,left,top,span,floorLine-top);
                 ctx.drawImage(source,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,(sourceHeight-sourceFloor)*kf);
             };
@@ -899,6 +900,7 @@ export function renderGame(canvas, cache){
                     });
                     // Weight and follow-through between the drawn poses.
                     const bend=motion.solve(side,a,fighters[1-side],state,view),shown=fx.squash(a,view);
+                    const air=motion.air(side,a,state);
                     const pose=bend?{...shown,scale:[shown.scale[0],shown.scale[1]*bend.tall]}:shown;
                     const standY=y-(bend?.lift??0)*zoom,standX=x+fx.shake(side,state,flash[side]>=now,zoom);
                     c.save();
@@ -910,6 +912,8 @@ export function renderGame(canvas, cache){
                     fx.fighter(c,fxView,ctx=>{
                         ctx.save();
                         fx.recoil(ctx,side,a,x,y,zoom);
+                        // Rolls and stretches of the airborne body, about its middle.
+                        if(!a.turn&&(air.turn||air.sx!==1||air.sy!==1)){ctx.translate(x,y-air.pivot*zoom);ctx.rotate(air.turn*a.facing);ctx.scale(air.sx,air.sy);ctx.translate(-x,air.pivot*zoom-y);}
                         if(a.turn){ctx.translate(x,y-60*zoom);ctx.rotate(a.turn);ctx.translate(-x,60*zoom-y);}
                         motion.paint(ctx,{W,H,x:standX,y:standY,zoom,facing:a.facing,tall:-a.spec.hurt.y},bend,to=>
                             drawVisual(to,a.spec,stateName,age,a.facing,standX,standY,zoom,look,pose));

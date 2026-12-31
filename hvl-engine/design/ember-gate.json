@@ -20,7 +20,7 @@
   },
   "camera": {
     "edgePadding": 100,
-    "maxZoom": 1.16,
+    "maxZoom": 1.3,
     "minZoom": 0.7,
     "neutralDistance": 560,
     "shake": 0.29,

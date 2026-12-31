@@ -431,5 +431,8 @@ export function createBodyMotion(){
         }
         c.imageSmoothingQuality=quality;
     }
-    return {follow,solve,paint};
+    // The airborne body: turn in radians (positive tips forward), stretch, and
+    // the height it turns about. See docs/ARCADE_MOTION.md.
+    function air(){return {turn:0,sx:1,sy:1,pivot:80};}
+    return {follow,solve,paint,air};
 }
