@@ -4,6 +4,7 @@ import {comboRecipes} from '../combo-recipes.mjs';
 import {THINK,attackWeights,guardsLow,habit,heightChance,moodOf,pickWeighted,planWeight,wakeWeights,watch,worthOf,actKind,tryIdea} from './cpu-mind.mjs';
 import {FALL} from './arcade-rules.mjs';
 import {isShaken,breathOf,easeOf} from './pacing.mjs';
+import {beginRoute,observeRoute,routeBonus} from './route-memory.mjs';
 
 // Route-following CPU combos. When a CPU's opening hit lands, it picks one of
 // the verified combo recipes that continues from that move and follows it
@@ -58,12 +59,17 @@ function assessRoute(actor,target,state,recipe,at,level,rules){
         const gap=Math.abs(actor.x-target.x);
         const corner=Math.min(actor.x,state.stage.width-actor.x)<145;
         if(gap>105)bonus-=3;
-        else if(hits.at(-1).move==='force-dash')bonus+=corner?5:gap<=80?2:0;
+        else if(hits.at(-1).move==='force-dash'){
+            bonus+=corner?5:gap<=80?2:0;
+            // A close switch into Power also sets up the next strike.
+            if(!actor.powerStance)bonus+=3;
+        }
     }
     return bonus;
 }
 export function chooseCpuRoute(actor,target,state,level='normal',rules={}){
-    if(!onGround(actor)||!onGround(target))return null;
+    if(!onGround(target)||!onGround(actor)&&!(rules.arcadeImpact&&actor.state.startsWith('air-')))return null;
+    const mind=rules.arcadeImpact&&level!=='easy'?state.minds?.[state.fighters.indexOf(actor)]:null;
     const distance=Math.abs(actor.x-target.x),recent=actor.cpuRoutes??[];
     let best=null;
     for(const recipe of comboRecipes){
@@ -76,30 +82,35 @@ export function chooseCpuRoute(actor,target,state,level='normal',rules={}){
         const bonus=assessRoute(actor,target,state,recipe,at,level,rules);
         if(bonus===null)continue;
         const used=recent.lastIndexOf(recipe.name);
-        let score=10+(recipe.steps.length-at)*cpuProfile(level).routeLength;
+        // A follow jump isn't an extra strike. Counting it as one crowds
+        // out grounded strings even when both lead to the same hit count.
+        const attacks=recipe.steps.slice(at).filter(step=>!step.jump&&!step.utility);
+        let score=10+attacks.length*cpuProfile(level).routeLength;
         // A short route that finishes on a signature special can ask for a nudge so
         // longer routes do not always crowd it out.
-        score+=(recipe.cpuBias??0)+bonus;
+        score+=(recipe.cpuBias??0)+bonus+routeBonus(mind,actor,target,recipe,at,level);
         if(used>=0)score-=8-(recent.length-1-used)*1.5;
         if(target.life<=160&&recipe.steps.at(-1).move!=='jump')score+=2;
         if(recipe.meter&&actor.meter>=80)score+=2;
         score+=((state.tick*7+nameHash(recipe.name))%9)/3;
-        if(!best||score>best.score)best={name:recipe.name,at,score};
+        if(!best||score>best.score)best={name:recipe.name,recipe,at,score};
     }
     if(!best)return null;
     actor.cpuRoutes=[...recent,best.name].slice(-ROUTE_MEMORY);
+    if(mind)beginRoute(mind,actor,target,best.recipe,best.at,state.tick);
     return {name:best.name,at:best.at};
 }
 
 function routeInput(dummy,press,toward,away,state){
     const recipe=comboRecipes.find(r=>r.fighter===dummy.spec.id&&r.name===dummy.cpuRoute.name);
     if(!recipe){delete dummy.cpuRoute;return null;}
-    // Advance past steps already performed (the jump step leaves no move state).
+    // A follow-jump can be visible for a tick or already have led into an air move.
     const reached=recipe.steps.findIndex((step,i)=>i>dummy.cpuRoute.at&&i<=dummy.cpuRoute.at+2&&step.move===dummy.state);
     if(reached>=0)dummy.cpuRoute.at=reached;
     if(recipe.steps[dummy.cpuRoute.at].move!==dummy.state){delete dummy.cpuRoute;return null;}
     const next=recipe.steps[dummy.cpuRoute.at+1];
     if(!next){delete dummy.cpuRoute;return null;}
+    if(next.wait&&dummy.age<next.wait)return {};
     const move=dummy.spec.moves[next.move];
     if(!next.jump&&(!move||(dummy.moveReady?.[next.move]??0)>state.tick||dummy.meter<(move.cost??0))){
         delete dummy.cpuRoute;
@@ -141,6 +152,7 @@ export function chooseCpuCombo(actor,target,move,state){
 // CPU fighters send player inputs through the same command and collision system.
 export function smartSparInput(dummy,opponent,state,side=1,careful=false,situational=false,lively=false,level='normal',arcade=false){
     const mind=arcade?watch(state,side,dummy,opponent):null;
+    if(mind)observeRoute(mind,dummy,opponent,state,side);
     const skill=mind?{...cpuProfile(level),...THINK[level]??THINK.normal}:cpuProfile(level);
     const persona=mind&&moodOf(dummy,state.tick);
     const distance=Math.abs(dummy.x-opponent.x);
@@ -242,6 +254,17 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
             if(extra!==null)dummy.cpuEase=end+extra;
         }
         if(dummy.cpuEase>state.tick&&!threat)return distance<150?away:{};
+    }
+    // Follow the verified first air button and delayed flight cancels. They
+    // don't have an attackOutcome of their own, unlike a normal hit confirm.
+    if(arcade&&dummy.cpuRoute){
+        if(state.tick>dummy.comboUntil||dummy.attackOutcome==='block'||!opponent.stun){
+            delete dummy.cpuRoute;
+        }else if((dummy.state==='jump'||dummy.state==='ascension')&&!dummy.pending.length){
+            if(skill.maxCombo&&dummy.combo>=skill.maxCombo)return {};
+            const follow=routeInput(dummy,press,toward,away,state);
+            if(follow)return follow;
+        }
     }
     if(own){
         // Guy: slash out of Smoke Veil when it ends next to the opponent.

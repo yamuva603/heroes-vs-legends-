@@ -2,6 +2,33 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createMatch} from '../core/engine.mjs';
+import {teamSparInput} from '../core/team-ai.mjs';
+
+test('CPU partners pick up a live combo tag on entry',()=>{
+    for(const id of ids){
+        const game=fight(['guy',id],['vera-strike','astrid']);
+        game.s.fighters[0].meter=30;connect(game);
+        game.run({press:['tag']});
+        for(let i=0;i<36&&game.s.fighters[0].combo<2;i++){
+            const [a,b]=game.s.fighters;
+            game.run(teamSparInput(a,b,game.s,0,true,true,true,'hard',true));
+        }
+        assert(game.seen.includes('combo-tag'),id);
+        assert(game.s.fighters[0].combo>=2,id);
+    }
+});
+
+test('CPU aims assists up close and chases pushback in either direction',()=>{
+    for(const facing of [1,-1])for(const gap of [70,140]){
+        const {s}=fight(['guy','astrid'],['vera-strike','overload']);
+        const [a,b]=s.fighters;
+        Object.assign(a,{state:'lp',age:a.spec.moves.lp.startup+1,attackOutcome:'hit',facing,combo:2,meter:0});
+        Object.assign(b,{x:a.x+gap*facing,state:'hit',age:1,stun:18});
+        const input=teamSparInput(a,b,s,0,true,true,true,'hard',true);
+        assert(input.press.includes('assist'));
+        assert.deepEqual(input.aim,gap<100?{down:true}:facing===1?{right:true}:{left:true});
+    }
+});
 import {mergeInputs} from '../core/party.mjs';
 import {EMPTY_INPUT,createLockstep} from '../core/lockstep.mjs';
 import {previewFight} from '../core/prediction.mjs';

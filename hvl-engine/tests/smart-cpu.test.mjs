@@ -2,6 +2,35 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createMatch} from '../core/engine.mjs';
+import {beginRoute,observeRoute,routeBonus} from '../core/route-memory.mjs';
+import {smartSparInput} from '../core/smart-spar.mjs';
+
+test('combo results teach the CPU only for that matchup and only after hit stop',()=>{
+    const {state}=createMatch(arcade,{ids:['guy','astrid']});
+    const [a,b]=state.fighters,m=mind({});
+    const recipe={name:'Test chain',steps:[{move:'lp'},{move:'mp'}]};
+    const score=(level='nightmare')=>routeBonus(m,a,b,recipe,0,level);
+    a.combo=1;a.comboUntil=65;beginRoute(m,a,b,recipe,0,0);
+    a.state='mp';a.combo=2;state.tick=2;state.freeze=1;
+    observeRoute(m,a,b,state,0);assert.equal(score(),0);
+    state.freeze=0;observeRoute(m,a,b,state,0);
+    assert(score()>0);assert.equal(score('easy'),0);
+    assert.equal(routeBonus(m,b,a,recipe,0,'nightmare'),0);
+    beginRoute(m,a,b,recipe,0,2);state.tick++;a.stun=10;
+    observeRoute(m,a,b,state,0);assert(score()<0);
+});
+
+test('Wing Volley follows the jump with LK and waits to fire after Ascension',()=>{
+    const {state}=createMatch(arcade,{ids:['astrid','guy']});
+    const [a,b]=state.fighters;
+    Object.assign(a,{state:'jump',y:-20,vy:-8,age:1,combo:1,comboUntil:60,meter:100,cpuRoute:{name:'Wing Volley',at:0}});
+    Object.assign(b,{state:'hit',stun:20,y:-30});
+    const input=()=>smartSparInput(a,b,state,0,true,true,true,'nightmare',true);
+    assert.deepEqual(input().press,['lk']);
+    a.state='ascension';a.age=4;a.cpuRoute.at=2;
+    assert.deepEqual(input(),{});
+    a.age=9;assert.deepEqual(input().press,['special']);
+});
 import {createMatchFlow,createMatchReplay} from '../core/match-flow.mjs';
 import {PERSONAS,THINK,attackWeights,carryMinds,cpuNote,habit,heightChance,personaOf,planWeight,watch} from '../core/cpu-mind.mjs';
 

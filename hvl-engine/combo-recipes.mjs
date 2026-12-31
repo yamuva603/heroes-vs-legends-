@@ -439,31 +439,37 @@ techniqueRoutes('guy',[
     ['Twin Edge','lp lk','twin-cut','mp','6',2],
     ['Trip Wire','lp lk','heel-snare','special','2'],
     ['Vault Finish','lp hk','reed-vault','mk','6',2],
+    ['Reed Kick Vault','lk mk','reed-vault','mk','6',2],
 ]);
 techniqueRoutes('pulseforge-reactor',[
     ['Pressure Cycle','lp lk','piston-cycle','mp','6',3],
     ['Heat Release','lp hp','vent-sweep','special','2'],
     ['Reactor Relay','lp mp hp','piston-cycle','mp','6',3],
+    ['Quick Charge Beam','lp mp','pulse-beam','signature','',3],
 ]);
 techniqueRoutes('vera-strike',[
     ['Orchid Bloom','lp lk','orchid-chain','mk','6',3],
     ['Ribbon Trip','lp hp','ribbon-slide','special','2'],
     ['Violet Switch','lp mp hp','petal-step','mp','6'],
+    ['Orchid Kick Flurry','lk mk','orchid-chain','mk','6',3],
 ]);
 techniqueRoutes('astrid',[
     ['First Light','lp lk','dawn-lance','mp','6',2],
     ['Setting Sun','lp hp','horizon-sweep','special','2'],
     ['Horizon Relay','lp mp hp','dawn-lance','mp','6',2],
+    ['Low Horizon','lp mp','horizon-sweep','special','2'],
 ]);
 techniqueRoutes('synth-dual-saber',[
     ['Sever the Wire','lp lk','wire-cut','mk','6',2],
     ['Servo Pop','lp lk','servo-riser','mp','4'],
     ['Steel Cascade','lp mp hp','wire-cut','mk','6',2],
+    ['Stance Switch','lp mp','force-dash','special','2'],
 ]);
 techniqueRoutes('arcane-katana-mage',[
     ['Open Palm','lp lk','palm-break','mp','6',2],
     ['Lotus Sweep','lp hp','lotus-trip','mk','6',2],
     ['Rising Moon','lp','moon-rise','mp','4'],
+    ['Fourfold Palm','lp mp','violet-flurry','special','6',4],
 ]);
 techniqueRoutes('overload',[
     ['Ignition','lp lk','ember-rush','hp','6',2],
@@ -471,6 +477,7 @@ techniqueRoutes('overload',[
     ['Hot Steel','lp mp hp','brand','mp','6'],
     ['Redline Finish','lp hp','redline','signature','',3,50],
     ['Furnace Switch','lp hp','split-flare','special','6'],
+    ['Flash Ignition','lp mp','split-flare','special','6'],
 ]);
 // At sword range the opening gauntlet whiffs and the second swing connects.
 // From close up the very same inputs give an extra body blow.
@@ -486,6 +493,7 @@ techniqueRoutes('lion-blade',[
     ['Cut the Knees','lp lk','iron-reap','mk','6'],
     ['Royal Check','lp','crown-break','mk','4'],
     ['Boot to Barge','lk hk','shoulder-barge','special','4'],
+    ['Driving Shoulder','lk mk','shoulder-barge','special','4'],
 ]);
 
 // Launchers and air enders are played through the same buffered inputs as local play.
@@ -505,4 +513,28 @@ for(const [fighter,name,launcher,button,direction,ender,down,hits] of [
         ground(launcher,button,keys,{direction,down:crouch,hits:launcher==='core-launch'?2:1}),jump,
         air('air-lp','lp','LP'),air(ender,'special',(down?'Down+':'')+'SP',{down,hits}),
     ]});
+}
+
+// A longer alternative to each short launcher. Keep the launcher and finisher
+// inputs identical so the move list, training recorder and CPU agree on them.
+const extensions=[
+    ['guy','Bolt from Above','Crossbow Ladder',null,['mp']],
+    ['pulseforge-reactor','Jet Assist','Rising Piston','lp',['hp']],
+    ['vera-strike','Split Sky','Violet Staircase',null,['mp','hp']],
+    ['astrid','Halo Drop','Falling Star',null,['lk']],
+    ['synth-dual-saber','Rotor Ascent','Rotor Barrage',null,['mp','hp']],
+    ['arcane-katana-mage','Moon Seal','Moonlit Descent','lp',['hp']],
+    ['overload','Burning Sky','Flash Ascent',null,['mp']],
+    ['lion-blade','Iron Avalanche','Low Anvil','crouch-lk',[]],
+];
+for(const [fighter,short,name,opener,followups] of extensions){
+    const source=comboRecipes.find(route=>route.fighter===fighter&&route.name===short);
+    const [launch,leap,jab,finish]=source.steps;
+    const steps=[];
+    if(opener==='crouch-lk')steps.push(ground(opener,'lk','Down+LK',{down:true}));
+    if(opener==='lp')steps.push(ground(opener,'lp','LP'));
+    steps.push(launch,leap,jab);
+    for(const button of followups)steps.push(air('air-'+button,button,button.toUpperCase()));
+    steps.push(finish);
+    comboRecipes.push({fighter,name,gap:68,technique:true,steps});
 }

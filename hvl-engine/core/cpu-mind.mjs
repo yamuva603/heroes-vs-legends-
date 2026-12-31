@@ -20,10 +20,10 @@ export const THINK={
 const PLAIN={title:'All-rounder',aggro:.5,zone:.3};
 export const PERSONAS={
     guy:{title:'Trickster',aggro:.5,zone:.25,bait:1.8,hop:1.8,overhead:1.6,throw:1.3,space:1.2},
-    'pulseforge-reactor':{title:'Gunner',aggro:.34,zone:.8,space:1.5,hold:1.2,'jump-in':.5,hop:.4,throw:.8},
+    'pulseforge-reactor':{title:'Power Brawler',aggro:.58,zone:.36,pressure:1.35,heavy:1.45,'jump-in':.5,hop:.4,throw:1.15},
     'vera-strike':{title:'Rushdown',aggro:.78,zone:.08,'dash-in':1.7,pressure:1.4,hold:.6,space:.5,hop:1.4,rush:1.8},
     astrid:{title:'Skirmisher',aggro:.46,zone:.6,'jump-in':1.35,poke:1.4,space:1.1,hop:1.2,throw:.8},
-    'synth-dual-saber':{title:'Duelist',aggro:.42,zone:.35,bait:2.2,poke:1.5,hold:1.2,'jump-in':.6,throw:.8},
+    'synth-dual-saber':{title:'Blade Dancer',aggro:.61,zone:.2,bait:1.55,poke:1.4,pressure:1.45,'dash-in':1.35,'jump-in':.6,throw:.8},
     'arcane-katana-mage':{title:'Stalker',aggro:.44,zone:.7,space:.8,bait:1.2,'jump-in':.7,poke:1.3},
     overload:{title:'Berserker',aggro:.74,zone:.22,pressure:1.3,hold:.45,bait:.4,'jump-in':1.4,heavy:1.8,rush:1.5},
     'lion-blade':{title:'Vanguard',aggro:.62,zone:.15,approach:1.4,poke:1.4,'jump-in':.6,hop:.5,heavy:1.6,throw:1.5},
@@ -39,7 +39,7 @@ export function moodOf(actor,tick){
         case 'overload':if(actor.hotUntil>tick)aggro+=.18;aggro+=.15*(1-actor.life/actor.spec.life);break;
         case 'arcane-katana-mage':if(actor.formUntil>tick){aggro+=.35;zone-=.35;}break;
         case 'synth-dual-saber':if(actor.powerStance)aggro+=.14;break;
-        case 'pulseforge-reactor':if(actor.heat>=3)zone+=.3;break;
+        case 'pulseforge-reactor':if(actor.heat>=3)zone+=.44;break;
         case 'lion-blade':if(actor.crest)aggro+=.12;break;
     }
     return {...persona,aggro,zone};
