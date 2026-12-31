@@ -1,3 +1,4 @@
+import {framePicture,steadyLift,steadyZoom} from './steady-camera.mjs';
 import {sceneOf} from './plains-scene.mjs';
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {traitReadout} from './fighter-traits.mjs';
@@ -670,14 +671,14 @@ export function renderGame(canvas, cache){
         const palette=stage.palette??['#101735','#273c65','#132138','#132735'];
         const distance=Math.abs(fighters[0].x-fighters[1].x);
         const cam=stage.camera??{};
-        // MVC-style framing keeps the fighters readable at neutral. Projects
-        // can opt out with rules.arcadeFraming=false when a stage needs its
-        // original wide composition.
+        // The view holds one size and the map stays still. Projects can opt
+        // out with rules.arcadeFraming=false for a camera that keeps zooming.
         const arcadeFraming=project.rules?.arcadeFraming!==false;
-        const maxZoom=(cam.maxZoom??1)*(arcadeFraming?1.05:1);
-        const neutralDistance=(cam.neutralDistance??550)*(arcadeFraming?.94:1);
-        const targetZoom=fx.cameraZoom()*clamp((W-(cam.margin??140))/Math.max(distance,neutralDistance),
-            cam.minZoom??Math.min(maxZoom,W/stage.width),maxZoom);
+        const maxZoom=cam.maxZoom??1,minZoom=cam.minZoom??Math.min(maxZoom,W/stage.width);
+        // Only the K.O. moves in close.
+        const closing=!arcadeFraming||state.phase==='finish';
+        const targetZoom=(closing?fx.cameraZoom():1)*(arcadeFraming?steadyZoom(distance,W,maxZoom,minZoom):
+            clamp((W-(cam.margin??140))/Math.max(distance,cam.neutralDistance??550),minZoom,maxZoom));
         if(state.tick<tick||stage.id!==stageId){camera=undefined;particles=[];shock=0;zoom=targetZoom;cheer=undefined;tick=-1;stageId=stage.id;trail=[];trailHold=[];flash=[];}
         // Camera easing factors are authored per 60 Hz frame; scale them by
         // real elapsed time so the camera glides identically at any refresh
@@ -690,8 +691,9 @@ export function renderGame(canvas, cache){
         const half=W/(2*zoom);
         const left=Math.min(fighters[0].x,fighters[1].x),right=Math.max(fighters[0].x,fighters[1].x);
         camera=fightCameraCenter(stage.width,half,cam.edgePadding??0,left,right,camera,ease(cam.smoothing??.14));
-        camera=fx.cameraFocus(camera,fighters,stage.width,half,ease(.1));
-        const above=clamp(-(fighters[0].y+fighters[1].y)*(cam.verticalTracking??.15),0,cam.verticalLimit??48);
+        if(closing)camera=fx.cameraFocus(camera,fighters,stage.width,half,ease(.1));
+        const above=arcadeFraming?steadyLift(-Math.min(fighters[0].y,fighters[1].y),zoom,stage.ground,cam.verticalLimit??48):
+            clamp(-(fighters[0].y+fighters[1].y)*(cam.verticalTracking??.15),0,cam.verticalLimit??48);
         const floor=stage.ground+above+Math.round(fx.koShake().y);
         if(tick!==state.tick){
             for(const e of events){
@@ -791,17 +793,23 @@ export function renderGame(canvas, cache){
             // At a fractional zoom, blocky scaling doubles some rows of pixels
             // and drops others as the camera moves. Smoothing keeps them even.
             c.imageSmoothingEnabled=true;c.imageSmoothingQuality='low';
-            c.drawImage(backdropImage,0,0,sourceWidth,sourceFloor,left,0,span,floorLine);
-            c.drawImage(backdropImage,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,H-floorLine);
+            const {top,ky,kf}=framePicture({height:sourceHeight,floor:sourceFloor,line:floorLine,zoom,screen:H});
+            const lay=(ctx,source)=>{
+                // Carry the top of the sky on up when the picture sits lower.
+                if(top>0)ctx.drawImage(source,0,0,sourceWidth,1,left,0,span,Math.ceil(top)+1);
+                ctx.drawImage(source,0,0,sourceWidth,sourceFloor,left,top,span,floorLine-top);
+                ctx.drawImage(source,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,(sourceHeight-sourceFloor)*kf);
+            };
+            const rowOf=share=>top+share*sourceHeight*ky;
+            lay(c,backdropImage);
             c.imageSmoothingEnabled=false;
             if(art){
                 // Painted stages move: at() turns backdrop pixels into screen pixels.
-                const kx=span/sourceWidth,ky=floorLine/sourceFloor,kf=(H-floorLine)/(sourceHeight-sourceFloor);
-                const at=(x,y)=>[left+x*kx,y<=sourceFloor?y*ky:floorLine+(y-sourceFloor)*kf];
+                const kx=span/sourceWidth;
+                const at=(x,y)=>[left+x*kx,y<=sourceFloor?top+y*ky:floorLine+(y-sourceFloor)*kf];
                 const overlay=ctx=>{if(!art.overlay)return;
                     const smooth=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=true;
-                    ctx.drawImage(art.overlay,0,0,sourceWidth,sourceFloor,left,0,span,floorLine);
-                    ctx.drawImage(art.overlay,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,H-floorLine);
+                    lay(ctx,art.overlay);
                     ctx.imageSmoothingEnabled=smooth;};
                 stageView={...fxView,floor:horizon,k:kx,at,overlay};
                 // A painter's behind() layer sits under the audience (a far crowd).
@@ -809,8 +817,8 @@ export function renderGame(canvas, cache){
             }
             const audience=stage.audience,peopleImage=audience&&cache(audience.image);
             if(peopleImage){
-                const railY=Math.round(floorLine*audience.rail/backdrop.floor);
-                const feetY=floorLine*audience.baseline/backdrop.floor;
+                const railY=Math.round(rowOf(audience.rail));
+                const feetY=rowOf(audience.baseline);
                 c.save();
                 c.beginPath();c.rect(0,0,W,railY);c.clip();
                 // Each spectator wears their own outfit (core/audience-looks.mjs).

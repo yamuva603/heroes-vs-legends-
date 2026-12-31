@@ -28,7 +28,7 @@ export function planeAt(near,zoom,offset){
 // The horizon sinks a little as fighters rise, and the floor sinks more.
 export function horizonOf(floor,ground,zoom){
     const rise=floor-ground;
-    return ground-EYE*(1+(zoom/REST_ZOOM-1)*.45)+rise*.3;
+    return ground-EYE*(1+(zoom/REST_ZOOM-1)*.45)+rise;
 }
 
 const canvasOf=(w,h)=>Object.assign(document.createElement('canvas'),{width:Math.ceil(w),height:Math.ceil(h)});

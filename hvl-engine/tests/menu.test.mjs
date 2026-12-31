@@ -51,9 +51,9 @@ test('every selectable fighter has a head portrait and an idle animation',()=>{
     }
 });
 
-test('the menu offers every mode and seven stages: Tokyo Station, the five painted maps and the Fractured Plains',()=>{
+test('the menu offers every mode and eight stages: Tokyo Station, the six painted maps and the Fractured Plains',()=>{
     assert.deepEqual(MENU_MODES.map(mode=>mode.id),['arcade','versus','versus-cpu','team','team-cpu','trio','trio-cpu','survival','tournament','boss','challenge','online','training','team-training','replay','tutorial','help','options','studio']);
-    const stages=['tokyo-station','night-rooftop','underground-arena','sunset-ruins','frozen-lake','tidal-utopia','fractured-plains'];
+    const stages=['tokyo-station','night-rooftop','underground-arena','sunset-ruins','frozen-lake','tidal-utopia','fractured-plains','ember-gate'];
     assert.match(app,new RegExp(`const PLAYABLE_STAGES=\\[${stages.map(id=>`'${id}'`).join(',')}\\];`));
     assert.deepEqual([project.stage,...(project.stages??[])].map(stage=>stage.id),stages);
     assert.equal(project.defaultTrainingStage,'tokyo-station');

@@ -27,10 +27,10 @@ test('nearer planes slide and grow more than far ones',()=>{
     assert(planeAt(.05,.8,0).scale>.97&&planeAt(1,.75,0).scale===.5);
 });
 
-test('a jump lifts the camera: the floor sinks further than the horizon',()=>{
+test('a high jump slides the whole view down in one piece',()=>{
     const still=horizonOf(stage.ground,stage.ground,REST_ZOOM),jumping=horizonOf(stage.ground+80,stage.ground,REST_ZOOM);
     assert.equal(still,stage.ground-EYE);
-    assert(jumping>still&&jumping-still<40);
+    assert.equal(jumping-still,80);
     assert(horizonOf(stage.ground,stage.ground,1)>still,'further back, the floor is seen flatter');
 });
 

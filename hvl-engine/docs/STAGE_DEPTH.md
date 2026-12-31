@@ -18,6 +18,10 @@ Lighting, haze and colour grading were not the cause, so more filters will not h
 - All art comes from one painting with one light: low sun on the right, plum shadows to the left.
 - `stage.camera` frames the fighters larger. Width, starting places, hit areas and move timing match the other stages.
 
+## Holding still
+
+`core/steady-camera.mjs` keeps `camera.maxZoom` as the resting view on every stage. Draw circles as circles: painted stages are shown at one scale both ways. At rest the life bars cover roughly the top 140 px of a 540 px picture, so keep moons and signs below that.
+
 ## Building the next one
 
 A stage opts in with `backdrop.scene`; see `SCENES`. The other stages still use the old path unchanged. Each needs one painting in the fighters' style, with these on clean backgrounds:

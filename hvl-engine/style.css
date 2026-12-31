@@ -927,7 +927,7 @@ body:has(#intro:not([hidden]) .menu-title:not([hidden])) .update-note{display:gr
 .menu-stage-name{margin:0;font:700 clamp(24px,min(5.4vw,8vh),84px)/1 var(--font);text-transform:uppercase;text-align:center;color:var(--bone);text-shadow:.08em .08em var(--ink)}
 .menu-stage-strip{position:relative;z-index:2;align-self:end;width:100%;box-sizing:border-box;padding:18px clamp(14px,3vw,40px) 12px;display:grid;gap:10px}
 .menu .menu-stage-ledge{position:absolute;inset:0;width:100%;height:100%;z-index:-1;border:0;background:none;image-rendering:pixelated}
-.menu .menu-stage .menu-stages{grid-template-columns:repeat(7,minmax(0,1fr));width:min(1180px,100%);justify-self:center;gap:10px}
+.menu .menu-stage .menu-stages{grid-template-columns:repeat(8,minmax(0,1fr));width:min(1180px,100%);justify-self:center;gap:10px}
 .menu .menu-stage-card,.menu .menu-stage-card:hover{padding:4px;background:var(--ink);clip-path:none;transition:none;transform:none}
 .menu .menu-stage-card.active{background:var(--gold);transform:translateY(-8px)}
 .menu .menu-stage-card b{display:none}

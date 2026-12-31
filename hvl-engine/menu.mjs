@@ -12,7 +12,7 @@ import {createButtonSetup} from './button-setup.mjs';
 import {createSideSelect,defaultRoute} from './side-select.mjs';
 
 // Stage cards per row on the stage screen (style.css .menu-stages matches).
-export const STAGE_COLUMNS=7;
+export const STAGE_COLUMNS=8;
 // Round time choices on the stage screen; null is no time limit.
 export const TIME_OPTIONS=[30,60,99,null];
 export const timeLabel=seconds=>seconds===null?'∞':String(seconds);

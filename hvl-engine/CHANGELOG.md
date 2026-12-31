@@ -1,5 +1,11 @@
 # Changelog
 
+## Maps hold still, and Ember Gate is playable
+
+- Stage pictures no longer stretch. They widened with the camera while their height stayed fixed, which bent moons and buildings. One scale now covers the whole picture.
+- The camera holds one size through walking, hits, supers and ordinary jumps. It pulls back only when fighters would leave the sides, lifts only for high jumps, and moves in only on a K.O.
+- Ember Gate is on the stage screen.
+
 ## Fractured Plains, the first stage with real depth
 
 - New stage cut from the title painting: sky, far dunes, near ruins, a stone plaza in perspective, banners, columns and front rocks each move at their own distance. Zooming moves the camera into the scene.

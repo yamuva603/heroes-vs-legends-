@@ -617,9 +617,9 @@ function openInviteLink(){
     window.history.replaceState(null,'',location.pathname+location.search);
     openOnline();lobby.openJoin(invite[1].toUpperCase());
 }
-// Players pick from Tokyo Station and the three painted stages. Legacy
+// Players pick from Tokyo Station, the painted stages and the Fractured Plains. Legacy
 // fighters stay hidden from every roster.
-const PLAYABLE_STAGES=['tokyo-station','night-rooftop','underground-arena','sunset-ruins','frozen-lake','tidal-utopia','fractured-plains'];
+const PLAYABLE_STAGES=['tokyo-station','night-rooftop','underground-arena','sunset-ruins','frozen-lake','tidal-utopia','fractured-plains','ember-gate'];
 const HIDDEN_FIGHTERS=['pulseforge','velastrike'];
 let menu;
 function playableStages(){
