@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fractured Plains • Guard studies</title>
+<style>
+*{box-sizing:border-box}body{background:#100f1d;color:#fff5e6;font:16px system-ui;margin:0}main{width:min(100%,1000px);margin:4vh auto;padding:0 16px}header,footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:16px 0}small{color:#ffc385;font-size:12px;font-weight:700;letter-spacing:.17em}h1{font-size:26px;margin:2px 0}canvas{width:100%;display:block;border:1px solid #524158}select,button{background:#221f36;color:#ffedda;font:600 15px system-ui;border:1px solid #655874;border-radius:5px;padding:10px;max-width:100%}button{cursor:pointer}button[aria-pressed=true]{background:#ffc385;color:#1b1627}p{color:#c2bace;font-size:14px}button:hover,select:hover{border-color:#ffc385}
+</style>
+<main><header><div><small>FRACTURED PLAINS</small><h1>Fighting stances</h1></div><select id="stagePick" aria-label="Stage"></select></header>
+<canvas id="arena" width="960" height="540"></canvas>
+<footer><select aria-label="Left fighter" id="lhs"></select><div><button id="oldArt">Current</button> <button id="newArt">Redesign</button></div><select aria-label="Right fighter" id="rhs"></select></footer>
+<p>Choose two fighters and a stage. Press Space to compare the standing drawings. The current art shows the base pose without extra wing or cloth layers. Combat animations are unchanged.</p></main>
+<script type="module">
+/*SCENES*/
+const assets=/*ASSETS*/,stages=/*STAGES*/;
+const byId=id=>document.getElementById(id);
+const left=byId('lhs'),right=byId('rhs'),pick=byId('stagePick'),cv=byId('arena'),ctx=cv.getContext('2d');
+const labels=['Guy','Pulseforge','Vera Strike','Astrid','Ronin-7','B','B · Crimson','Overload','Lion Blade'];
+for(const el of [left,right])labels.forEach((n,i)=>el.add(new Option(n,i)));
+left.value='2';right.value='0';
+stages.forEach((s,i)=>pick.add(new Option(s.name,i)));
+const loadImage=async src=>{const i=new Image();i.src=src;await i.decode();return i};
+const [sheet,skyArt,...baseArt]=await Promise.all([assets.atlas,assets.plains,...assets.old.map(x=>x.src)].map(loadImage));
+const gate=document.createElement('canvas');gate.width=1816;gate.height=600;
+const gateData=emberGate.paint(gate.getContext('2d'),1816,600,504);
+const useNew=byId('newArt'),useOld=byId('oldArt');
+let fresh=true;
+// Per-sprite source boundaries, stance centre, sole row, original height.
+// The bottom two capes share a column with a blade at a different height.
+const boxes=[
+[40,3,388,408,215,403,165],[450,3,791,408,619,402,156],[878,0,1200,408,1042,401,149],
+[53,409,389,823,212,817,180],[396,435,831,823,606,816,168],[835,412,1236,823,1059,817,163],
+[0,829,393,1248,218,1235,163],[397,829,826,1248,603,1235,159],[794,829,1254,1248,1045,1235,175]];
+function showFighter(i,x,dir,view){
+    const {floor,zoom}=view;
+    ctx.save();ctx.translate(x,floor);ctx.scale(dir,1);
+    ctx.fillStyle='#140e24a6';ctx.beginPath();ctx.ellipse(0,1,68*zoom,6*zoom,0,0,Math.PI*2);ctx.fill();
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    if(fresh){
+        const [l,t,r,b,m,y,h]=boxes[i],k=h*zoom/(y-[14,11,6,414,469,420,839,845,847][i]);
+        if(i===7||i===8){
+            const edge=i===7?-600:600;
+            ctx.beginPath();ctx.moveTo(edge,-500);ctx.lineTo((827-m)*k,-500);
+            ctx.lineTo((827-m)*k,(1024-y)*k);ctx.lineTo((794-m)*k,(1054-y)*k);
+            ctx.lineTo((794-m)*k,50);ctx.lineTo(edge,50);ctx.closePath();ctx.clip();
+        }
+        ctx.drawImage(sheet,l,t,r-l,b-t,(l-m)*k,(t-y)*k,(r-l)*k,(b-t)*k);
+    }else{
+        const a=assets.old[i],k=a.scale*zoom;
+        ctx.drawImage(baseArt[i],...a.crop,(a.offset[0]-a.anchor[0])*k,(a.offset[1]-a.anchor[1])*k,a.crop[2]*k,a.crop[3]*k);
+    }
+    ctx.restore();
+}
+function draw(){
+    useNew.setAttribute('aria-pressed',fresh);useOld.setAttribute('aria-pressed',!fresh);
+    const stage=stages[+pick.value],zoom=stage.camera.maxZoom*1.05,floor=stage.ground;
+    const v={W:960,H:540,stage,zoom,floor,camera:780,state:{tick:100},cache:()=>skyArt};
+    const scene=sceneOf(stage);
+    ctx.save();
+    if(scene)scene.back(ctx,v);
+    else{
+        const line=floor-34*zoom,k=zoom*.9;
+        ctx.drawImage(gate,0,0,1816,504,480-908*zoom,line-504*k,1816*zoom,504*k);
+        ctx.drawImage(gate,0,504,1816,96,480-908*zoom,line,1816*zoom,540-line);
+    }
+    showFighter(+left.value,480-165*zoom,1,v);showFighter(+right.value,480+165*zoom,-1,v);
+    if(scene)scene.front(ctx,v);
+    ctx.restore();
+    document.body.dataset.ready='yes';
+}
+for(const el of [pick,left,right])el.onchange=draw;
+useOld.onclick=()=>{fresh=false;draw()};useNew.onclick=()=>{fresh=true;draw()};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='SELECT'){e.preventDefault();fresh=!fresh;draw()}});
+draw();
+</script></html>
