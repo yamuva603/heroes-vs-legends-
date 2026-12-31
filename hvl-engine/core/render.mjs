@@ -1,6 +1,6 @@
 import {FIGHTER_TALL,framePicture,liftCap,lostEdge,moveLift,steadyLift,steadyZoom,LIFT_RATE} from './steady-camera.mjs';
 import {sceneOf} from './plains-scene.mjs';
-import {ROOF,drawHeights,drawHeightsFront,warmHeights} from './stage-heights.mjs';
+import {ROOF,drawHeights,drawHeightsFront,heightsOf,warmHeights} from './stage-heights.mjs';
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {traitReadout} from './fighter-traits.mjs';
 import {GUARD_LIMIT} from './arcade-rules.mjs';
@@ -829,7 +829,9 @@ export function renderGame(canvas, cache){
             const {top,ky,kf}=framePicture({height:sourceHeight,floor:sourceFloor,line:floorLine,zoom,screen:H});
             const lay=(ctx,source)=>{
                 // Above the picture: the stage's own heights, or its sky carried on up.
-                if(top>0&&(ctx!==c||source!==backdropImage||!drawHeights(c,fxView,source,{left,top,span,ky})))ctx.drawImage(source,0,0,sourceWidth,1,left,0,span,Math.ceil(top)+1);
+                // A layer laid over the picture must not cover them.
+                const over=ctx===c&&source!==backdropImage&&heightsOf(stage);
+                if(top>0&&!over&&(ctx!==c||source!==backdropImage||!drawHeights(c,fxView,source,{left,top,span,ky})))ctx.drawImage(source,0,0,sourceWidth,1,left,0,span,Math.ceil(top)+1);
                 ctx.drawImage(source,0,0,sourceWidth,sourceFloor,left,top,span,floorLine-top);
                 if(floorLine<H)ctx.drawImage(source,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,(sourceHeight-sourceFloor)*kf);
             };
