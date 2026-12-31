@@ -48,4 +48,5 @@ test('landings mark the ground without piling up',()=>{
     for(let i=0;i<60;i++)marks.add('crack',i*50,30,i);
     assert(marks.list.length<=16);
     marks.clear();assert.equal(marks.list.length,0);
+    assert.equal(groundOf({id:'tokyo-station'}).mark,null,'the station floor stays clean');
 });

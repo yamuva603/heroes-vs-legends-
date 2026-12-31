@@ -13,7 +13,7 @@ export const STAND_IN=34;
 // [stage x, colour, reach, strength, flicker].
 const PLAIN={dust:'#d9d2c4',mark:null,lights:[]};
 export const GROUNDS={
-    'tokyo-station':{dust:'#c3cbe0',mark:'crack',ink:'#141a38',edge:'#a9b8e6',
+    'tokyo-station':{dust:'#c3cbe0',mark:null,
         lights:[[182,'#bfe4ff',190,.2,0],[591,'#bfe4ff',190,.2,0],[967,'#bfe4ff',190,.2,.1],[1441,'#bfe4ff',190,.2,0]]},
     'night-rooftop':{dust:'#93a0d8',mark:'crack',step:'ripple',ink:'#07040f',edge:'#7d6aa8',
         lights:[[330,'#40e0ff',230,.24,.1],[760,'#ffd24a',200,.16,0],[1180,'#ff4f9a',260,.26,.1]]},
