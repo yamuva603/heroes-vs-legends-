@@ -4,8 +4,10 @@
 // Everything is laid out in stage pixels, WIDE across and TALL down, with y=0 at
 // the very top and y=TALL on the seam with the picture. Screen pixels are the
 // same multiple of a stage pixel both ways, so a circle here is a circle there.
-// The life bars and the camera leave y=130 to 300 clear at the top of a super
-// jump, so that band holds the shapes that matter.
+// The life bars and the camera leave about y=160 to 400 clear at the top of a
+// super jump, so that band holds the shapes that matter. Where the picture's own
+// upper sky is empty, front(c,view) draws over the picture itself; it takes the
+// same view as animate() but comes after the picture, at every lift.
 // Things that move are drawn once to a small canvas and only copied each frame.
 import {PALETTE_LEVELS,STAGE_PAINTERS} from './stage-painters.mjs';
 
@@ -66,10 +68,11 @@ function part(name,w,h,draw,look){
     }
     return made;
 }
-// Stage pixels to the screen, for animate(). Anything out of view is skipped.
-function frame(c,v){
-    const u=v.k*v.w/WIDE,[left,seam]=v.at(0,0),W=c.canvas.width,X=x=>left+x*u,Y=y=>seam+(y-TALL)*u;
-    const sees=(x,y,w,h)=>X(x+w)>0&&X(x)<W&&Y(y+h)>0&&Y(y)<seam;
+// Stage pixels to the screen, for animate(), and with `over` for front(), which
+// may reach below the seam, `down` stage pixels lower. Anything out of view is skipped.
+function frame(c,v,over=false,down=0){
+    const u=v.k*v.w/WIDE,[left,edge]=v.at(0,0),seam=edge+down*u,W=c.canvas.width,X=x=>left+x*u,Y=y=>seam+(y-TALL)*u,floor=over?c.canvas.height:seam;
+    const sees=(x,y,w,h)=>X(x+w)>0&&X(x)<W&&Y(y+h)>0&&Y(y)<floor;
     return {u,X,Y,sees,t:v.state.tick,
         put(img,x,y,w=img.width,h=img.height){if(sees(x,y,w,h))c.drawImage(img,X(x),Y(y),w*u,h*u);},
         // Only the visible slice of a stage-wide layer.
@@ -260,14 +263,17 @@ function drawWires(c,w){
 }
 
 // ------------------------------------------------------------ Night Rooftop
-// Above the skyline: tower tops standing out of the city's lit haze, and two
-// airships that carry their signs across the night.
-const NIGHT=STAGE_PAINTERS['night-rooftop'].finish,DARK='#07050f';
+// The tops of the great neon towers behind the skyline, and two airships that
+// carry their signs across the night. The picture's own upper sky is empty, and
+// it fills half the screen on a super jump, so the towers stand down over the
+// seam: front() draws them on top of the picture and they sink into the city's
+// lit haze before they reach the painted roofs.
+const NIGHT=STAGE_PAINTERS['night-rooftop'].finish,DARK='#07050f',CITY_DEEP=480;
 function tower(c,rnd,x,top,w,color,rim,lit){
-    c.fillStyle=color;c.fillRect(x,top,w,TALL-top);
-    c.fillStyle='rgba(5,3,14,.4)';c.fillRect(x+w*.7,top,w*.3,TALL-top);
-    c.fillStyle=rim;c.fillRect(x,top,2.5,TALL-top);
-    for(let y=top+10;y<TALL;y+=11)for(let i=x+8;i<x+w-7;i+=9)if(rnd()<lit){
+    c.fillStyle=color;c.fillRect(x,top,w,CITY_DEEP-top);
+    c.fillStyle='rgba(5,3,14,.4)';c.fillRect(x+w*.7,top,w*.3,CITY_DEEP-top);
+    c.fillStyle=rim;c.fillRect(x,top,3,CITY_DEEP-top);
+    for(let y=top+10;y<CITY_DEEP-20;y+=11)for(let i=x+8;i<x+w-7;i+=9)if(rnd()<lit){
         c.globalAlpha=.45+rnd()*.55;c.fillStyle=rnd()<.25?'#ff9fd2':rnd()<.3?'#ffd27a':'#7fe8ff';c.fillRect(i,y,4,5);
     }
     c.globalAlpha=1;
@@ -276,69 +282,89 @@ function neon(c,color,width,trace){
     c.save();c.strokeStyle=color;c.lineWidth=width;c.lineJoin='round';c.shadowColor=color;c.shadowBlur=12;c.beginPath();trace();c.stroke();c.shadowBlur=0;
     c.strokeStyle='rgba(255,255,255,.75)';c.lineWidth=width*.35;c.stroke();c.restore();
 }
+function drawCity(c){
+    const rnd=random(52),line=(color,width,...points)=>neon(c,color,width,()=>points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y)));
+    // City light behind the towers, so their dark shapes stand out.
+    c.fillStyle=shade(c,0,120,0,CITY_DEEP,'rgba(72,34,112,0)',[.35,'rgba(72,34,112,.62)'],[.75,'rgba(122,46,120,.72)'],[1,'rgba(122,46,120,.72)']);c.fillRect(0,120,WIDE,CITY_DEEP);
+    // Far towers, pale with distance.
+    for(const [x,top,w] of [[20,236,78],[96,268,60],[356,214,66],[618,250,74],[706,286,50],[1030,232,60],[1218,262,56],[1500,246,58],[1724,206,82]]){
+        tower(c,rnd,x,top,w,'#43296f','#7a52b8',.2);c.fillStyle='#43296f';c.fillRect(x+w*.3,top-16,w*.4,16);c.fillRect(x+w*.5-1,top-44,3,30);
+    }
+    // Stepped tower with a spire and gold crown.
+    for(const [x,y,w] of [[142,276,166],[166,226,118],[192,184,66]]){
+        tower(c,rnd,x,y,w,'#170e2e','#9a62d8',.34);line('#ffb84f',3,[x+1,y],[x+w-1,y]);
+    }
+    shape(c,[[194,182],[225,128],[256,182]],'#2c1a50','#9a62d8',2.5);c.fillStyle='#ffcf6a';for(let i=0;i<4;i++)c.fillRect(203+i*13,170,6,8);
+    c.fillStyle='#9a62d8';c.fillRect(224,104,3,26);
+    // The neon tower: three great letters down its face, "skyscraper".
+    tower(c,rnd,464,170,136,'#120b24','#ff4fa3',.28);c.fillStyle='#120b24';c.fillRect(500,156,64,14);
+    box(c,490,184,84,206,'#0a0614','#2a1840',3);neon(c,'#ff4fa3',4,()=>c.rect(495,189,74,196));
+    // Twin towers and the lit bridge between them.
+    for(const [x,side] of [[762,762],[936,1032]]){
+        tower(c,rnd,x,178,96,'#170f30','#4a7ac8',.38);c.fillStyle='#170f30';c.fillRect(x+44,140,6,38);
+        line('#4ff0ff',3.5,[x+1,178],[x+95,178]);line('#4ff0ff',3.5,[side,178],[side,430]);
+    }
+    box(c,858,250,78,30,'#1c1438',DARK);c.fillStyle='#ffd27a';for(let x=864;x<932;x+=11)c.fillRect(x,259,7,11);
+    line('#ff4fa3',3,[858,250],[936,250]);shape(c,[[858,280],[936,280],[897,306]],null,'#5a3a90',4);
+    // A round fight-club sign on the tower beside them.
+    tower(c,rnd,1092,206,112,'#140c28','#ff6b4f',.3);disc(c,1148,268,50,'#0a0614');
+    neon(c,'#ff5a4a',5,()=>c.arc(1148,268,46,0,TAU));
+    c.save();c.font=HEAVY.replace('16px','52px');c.textAlign='center';c.textBaseline='middle';c.shadowColor='#ffd24f';c.shadowBlur=12;c.fillStyle='#ffe08a';c.fillText('拳',1148,271);c.restore();
+    // Slanted glass tower, edged in light.
+    c.save();c.beginPath();c.moveTo(1562,CITY_DEEP);c.lineTo(1562,238);c.lineTo(1706,154);c.lineTo(1706,CITY_DEEP);c.closePath();c.clip();
+    tower(c,rnd,1562,154,144,'#150d2a','#4a7ac8',.38);c.restore();
+    line('#ffb84f',4,[1563,440],[1563,238],[1705,155],[1705,440]);
+    // Haze takes the feet of the towers, and is itself gone above the painted roofs.
+    c.fillStyle=shade(c,0,330,0,440,'rgba(70,32,96,0)','rgba(70,32,96,.9)');c.fillRect(0,330,WIDE,150);
+    c.globalCompositeOperation='destination-out';
+    c.fillStyle=shade(c,0,392,0,458,'rgba(0,0,0,0)','#000');c.fillRect(0,392,WIDE,CITY_DEEP);
+    // The painted moon keeps its place in the open sky.
+    const g=c.createRadialGradient(1344,403,34,1344,403,120);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(1224,283,240,197);
+    c.globalCompositeOperation='source-over';
+}
 const rooftop={
     paint(c,w,h){
         paintWide(c,w,h,NIGHT,c=>{
             const rnd=random(52);
-            c.fillStyle=shade(c,0,0,0,TALL,[0,'#1a1140'],[.4,'#2c1850'],[.72,'#1a1138'],[.93,'#070919'],[1,'#060818']);c.fillRect(0,0,WIDE,TALL);
-            for(let i=0;i<110;i++){c.globalAlpha=.3+rnd()*.6;c.fillStyle=rnd()<.2?'#ffd9f2':'#e6ecff';const s=rnd()<.2?2:1;c.fillRect(rnd()*WIDE,rnd()*TALL,s,s);}
+            c.fillStyle=shade(c,0,0,0,TALL,[0,'#1a1140'],[.4,'#24144a'],[.75,'#120c2c'],[.95,'#070919'],[1,'#060818']);c.fillRect(0,0,WIDE,TALL);
+            for(let i=0;i<150;i++){c.globalAlpha=.3+rnd()*.6;c.fillStyle=rnd()<.2?'#ffd9f2':'#e6ecff';const s=rnd()<.2?2:1;c.fillRect(rnd()*WIDE,rnd()*316,s,s);}
             c.globalAlpha=1;
-            c.save();c.translate(0,34);
-            // Far towers, pale with distance.
-            for(const [x,top,bw] of [[36,120,74],[392,104,62],[640,132,70],[1040,96,66],[1190,150,58],[1486,116,60],[1744,92,80]]){
-                tower(c,rnd,x,top,bw,'#33225e','#5a3f96',.16);c.fillStyle='#33225e';c.fillRect(x+bw*.3,top-16,bw*.4,16);c.fillRect(x+bw*.5-1,top-44,3,30);
-            }
-            // Stepped tower with a spire and gold crown.
-            tower(c,rnd,150,150,150,'#130d26','#7a4fb8',.3);tower(c,rnd,172,104,106,'#130d26','#7a4fb8',.3);tower(c,rnd,194,66,62,'#130d26','#7a4fb8',.3);
-            shape(c,[[196,66],[225,14],[254,66]],'#1f1438','#7a4fb8',2);c.fillStyle='#ffcf6a';for(let i=0;i<4;i++)c.fillRect(203+i*13,56,6,8);
-            for(const [x,y,l] of [[150,146,150],[172,100,106],[194,62,62]]){c.fillStyle='#e8a04a';c.fillRect(x,y,l,4);}
-            // The neon tower: three great letters down its face, "skyscraper".
-            tower(c,rnd,470,58,124,'#0e091c','#d04a9a',.24);
-            box(c,494,70,76,150,'#0a0614','#2a1840',3);
-            neon(c,'#ff4fa3',4,()=>c.rect(499,75,66,140));
-            // Twin towers and the bridge between them.
-            for(const x of [762,936]){tower(c,rnd,x,72,92,'#150e2a','#4a7ac8',.34);
-                neon(c,'#4ff0ff',3,()=>{c.moveTo(x+2,72);c.lineTo(x+90,72);});}
-            box(c,852,128,86,26,'#1c1438',DARK);c.fillStyle='#ffd27a';for(let x=858;x<934;x+=10)c.fillRect(x,136,6,9);
-            c.fillStyle='#4a7ac8';c.fillRect(853,129,84,2);
-            shape(c,[[852,154],[938,154],[895,178]],null,'#2a1f50',4);
-            c.fillStyle='#150e2a';c.fillRect(800,36,6,36);c.fillRect(980,30,6,42);
-            // Slanted glass tower, edged in light.
-            c.save();c.beginPath();c.moveTo(1570,TALL);c.lineTo(1570,124);c.lineTo(1700,46);c.lineTo(1700,TALL);c.closePath();c.clip();
-            tower(c,rnd,1570,46,130,'#120c24','#4a7ac8',.34);c.restore();
-            neon(c,'#ffb84f',3.5,()=>{c.moveTo(1571,TALL-90);c.lineTo(1571,124);c.lineTo(1699,47);c.lineTo(1699,TALL-90);});
-            c.restore();
-            // A deck of cloud, lit by the moon above and the signs below, closes
-            // over the towers before the seam. Its near bank drifts in animate().
-            c.fillStyle=shade(c,0,170,0,256,'rgba(74,34,104,0)','rgba(74,34,104,.75)');c.fillRect(0,170,WIDE,86);
-            cloudBank(c,WIDE,250,34,61,'#4a3480','#8f7cd8','#33225e');
-            c.fillStyle=shade(c,0,268,0,TALL,'#33225e',[.35,'#1d1540'],[.8,'#090a1c'],[1,'#060818']);c.fillRect(0,268,WIDE,52);
-            for(let i=0;i<34;i++){c.globalAlpha=.3+rnd()*.5;c.fillStyle='#e6ecff';c.fillRect(rnd()*WIDE,290+rnd()*26,1,1);}c.globalAlpha=1;
         // The moon hangs just under the seam; its light reaches up here.
         },c=>glow(c,w*.74,h+92,170,'rgba(190,200,255,.35)'));
     },
+    // A ceiling of cloud, only met on the very highest jumps.
     animate(c,v){
-        const f=frame(c,v),{t,u}=f;
+        const f=frame(c,v),drift=wrap(f.t*.22,WIDE),bank=part('night-bank',WIDE,84,c=>{
+            cloudBank(c,WIDE,30,36,17,'#33225e','#7463bc','#2a1a50');
+            c.globalCompositeOperation='destination-out';c.fillStyle=shade(c,0,30,0,72,'rgba(0,0,0,0)','#000');c.fillRect(0,30,WIDE,54);
+        },NIGHT);
+        f.layer(bank,-drift,18);f.layer(bank,WIDE-drift,18);
+    },
+    front(c,v){
+        const f=frame(c,v,true),{t,u}=f;
+        // Nothing of it shows from the floor.
+        if(f.Y(458)<=0)return;
+        f.layer(part('night-city',WIDE,CITY_DEEP,drawCity,NIGHT));
         // The great letters, one tube failing now and then.
-        const sign=part('night-sign',90,170,c=>{
-            c.font=HEAVY.replace('16px','42px');c.textAlign='center';c.textBaseline='middle';
-            ['摩','天','楼'].forEach((s,i)=>{c.shadowColor='#4ff0ff';c.shadowBlur=14;c.fillStyle='#4ff0ff';c.fillText(s,45,38+i*46);c.shadowBlur=0;c.fillStyle='#d8fcff';c.globalAlpha=.6;c.fillText(s,45,38+i*46);c.globalAlpha=1;});
+        const sign=part('night-sign',90,220,c=>{
+            c.font=HEAVY.replace('16px','56px');c.textAlign='center';c.textBaseline='middle';
+            ['摩','天','楼'].forEach((s,i)=>{c.shadowColor='#4ff0ff';c.shadowBlur=14;c.fillStyle='#4ff0ff';c.fillText(s,45,46+i*63);c.shadowBlur=0;c.fillStyle='#d8fcff';c.globalAlpha=.6;c.fillText(s,45,46+i*63);c.globalAlpha=1;});
         });
-        if(t%310>9||t%4<2)f.put(sign,487,95);
-        for(const [x,y,n] of [[225,48,0],[803,70,40],[983,64,70],[1073,86,20],[1774,82,60]])if((t+n)%96<48&&f.sees(x-16,y-16,32,32)){glow(c,f.X(x),f.Y(y),16*u,'#ff2a4a',.95);disc(c,f.X(x),f.Y(y),2.4*u,'#ffb0b8');}
-        // A far airship going the other way, then the great one in front.
-        const far=part('night-ship-far',210,96,c=>{c.scale(.42,.42);drawShip(c,'#4a3a78','#2a1c4c');},NIGHT),lap=WIDE+700;
-        f.put(far,WIDE+100-wrap(t*.55+900,lap),112+Math.sin(t*.011)*3);
-        // Searchlights from the streets come up through the cloud and hunt for it.
-        for(const [x,n] of [[380,0],[1010,2.2],[1420,4]]){
-            const lean=Math.sin(t*.009+n)*190,X=f.X(x),X2=f.X(x+lean),y=f.Y(276),y2=f.Y(-20);
-            if(Math.max(X,X2)<-60||Math.min(X,X2)>c.canvas.width+60)continue;
-            c.save();c.globalCompositeOperation='lighter';c.fillStyle=shade(c,0,y,0,y2,'rgba(150,170,255,.5)','rgba(150,170,255,.06)');
+        if(t%310>9||t%4<2)f.put(sign,487,178);
+        for(const [x,y,n] of [[225,104,0],[809,140,40],[983,140,70],[1060,188,20],[1765,162,60]])if((t+n)%96<48&&f.sees(x-16,y-16,32,32)){glow(c,f.X(x),f.Y(y),16*u,'#ff2a4a',.95);disc(c,f.X(x),f.Y(y),2.4*u,'#ffb0b8');}
+        // Searchlights from the streets hunt for the ships.
+        for(const [x,n] of [[400,0],[1240,2.2],[1520,4]]){
+            const lean=Math.sin(t*.009+n)*190,X=f.X(x),X2=f.X(x+lean),y=f.Y(420),y2=f.Y(60);
+            if(Math.max(X,X2)<-60||Math.min(X,X2)>c.canvas.width+60||y<=0)continue;
+            c.save();c.globalCompositeOperation='lighter';c.fillStyle=shade(c,0,y,0,y2,'rgba(150,170,255,0)',[.2,'rgba(150,170,255,.34)'],'rgba(150,170,255,0)');
             c.beginPath();c.moveTo(X-7*u,y);c.lineTo(X+7*u,y);c.lineTo(X2+30*u,y2);c.lineTo(X2-30*u,y2);c.fill();c.restore();
         }
+        // A far airship going the other way, then the great one in front.
+        const far=part('night-ship-far',210,96,c=>{c.scale(.42,.42);drawShip(c,'#6a58a8','#3a2866');},NIGHT),lap=WIDE+700;
+        f.put(far,WIDE+100-wrap(t*.55+900,lap),176+Math.sin(t*.011)*3);
         const ship=part('night-ship',500,226,c=>drawShip(c,'#8478c4','#3a2458'),NIGHT);
         for(const [offset,text,color] of [[620,'MYTHS v LEGENDS   ','#ffd24f'],[620+lap,'FIGHT TONIGHT   ','#4ff0ff']]){
-            const x=wrap(t*1.15+offset,lap*2)-600,y=100+Math.sin(t*.013+offset)*5;
+            const x=wrap(t*1.15+offset,lap*2)-600,y=196+Math.sin(t*.013+offset)*5;
             if(!f.sees(x,y,500,226))continue;
             f.put(ship,x,y);
             const strip=lamps('night-text-'+color,text,color,{size:14,pitch:3}),shift=wrap(t*1.2,strip.width);
@@ -347,12 +373,6 @@ const rooftop={
             c.restore();
             if(t%80<40)for(const [dx,dy,hue] of [[8,70,'#ff3a50'],[492,70,'#6affc0']])glow(c,f.X(x+dx),f.Y(y+dy),18*u,hue,.9);
         }
-        // The near bank of cloud slides past under the ships.
-        const bank=part('night-bank',WIDE,84,c=>{
-            cloudBank(c,WIDE,30,36,17,'#33225e','#7463bc','#1b1240');
-            c.globalCompositeOperation='destination-out';c.fillStyle=shade(c,0,34,0,62,'rgba(0,0,0,0)','#000');c.fillRect(0,34,WIDE,50);
-        },NIGHT),drift=wrap(t*.22,WIDE);
-        f.layer(bank,-drift,254);f.layer(bank,WIDE-drift,254);
     }
 };
 // Heaped cloud that joins up with itself at both ends, so it can drift for ever.
@@ -603,8 +623,11 @@ const ruins={
         // The sun's halo from the picture reaches past the seam.
         },c=>glow(c,w*.6,h+259,420,'rgba(255,190,110,.55)'));
     },
-    animate(c,v){
-        const f=frame(c,v),{t,u}=f,rise=(n,size)=>Math.sin(t*.016+n)*size;
+    // Drawn over the picture's empty sky, so the islands hang where a super jump
+    // carries the fighters and not behind the life bars.
+    front(c,v){
+        const f=frame(c,v,true,58),{t,u}=f,rise=(n,size)=>Math.sin(t*.016+n)*size;
+        if(f.Y(TALL+20)<=0)return;
         // The sun ring turns over a broken arch island on the right.
         const ring=part('ruins-ring',200,200,drawRing,{}),ry=148+rise(2,6);
         if(f.sees(1368,ry-110,220,320)){

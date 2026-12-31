@@ -24,18 +24,18 @@ async function heights(id){
     return done.get(id);
 }
 // One frame of the moving parts, at the top of a super jump.
-async function moving(id,tick,centre=780){
+async function moving(id,tick,centre=780,top=342){
     const {w,rows}=await heights(id),out=canvas(960,540),c=out.getContext('2d'),k=1816*1.3/w,ky=540*1.3/rows;
-    const view={state:{tick},stage:stageOf(id),W:960,H:540,k,w,h:rows,at:(x,y)=>[480-(centre+128)*1.3+x*k,398+y*ky]};
+    const view={state:{tick},stage:stageOf(id),W:960,H:540,k,w,h:rows,at:(x,y)=>[480-(centre+128)*1.3+x*k,top+y*ky]};
     c.globalAlpha=1;c.setTransform(1,0,0,1,0,0);
-    CITY_HEIGHTS[id].animate(c,view);
+    CITY_HEIGHTS[id].animate?.(c,view);CITY_HEIGHTS[id].front?.(c,view);
     return {c,data:c.getImageData(0,0,960,540).data};
 }
 const differs=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])n++;return n;};
 
 test('every built stage has heights of its own',()=>{
     assert.deepEqual(Object.keys(CITY_HEIGHTS).sort(),[...ids].sort());
-    for(const id of ids){assert.equal(typeof CITY_HEIGHTS[id].paint,'function',id);assert.equal(typeof CITY_HEIGHTS[id].animate,'function',id);}
+    for(const id of ids){assert.equal(typeof CITY_HEIGHTS[id].paint,'function',id);assert(CITY_HEIGHTS[id].animate||CITY_HEIGHTS[id].front,id+' moves');}
 });
 
 for(const id of ids){
@@ -67,3 +67,12 @@ for(const id of ids){
         assert.deepEqual([c.globalAlpha,c.globalCompositeOperation,c.shadowBlur,m.a,m.b,m.e,m.f],[1,'source-over',0,1,0,0,0]);
     });
 }
+
+test('what stands over the picture is out of sight from the floor',page,async()=>{
+    for(const id of ids.filter(id=>CITY_HEIGHTS[id].front))for(const centre of [241,780,1319]){
+        // A still fight: the camera is down and the life bars cover the top 100 rows.
+        const {c}=await moving(id,400,centre,428-504*540*1.3/600),d=c.getImageData(0,100,960,440).data;
+        let shown=0;for(let i=3;i<d.length;i+=4)if(d[i])shown++;
+        assert.equal(shown,0,id+' at '+centre);
+    }
+});
