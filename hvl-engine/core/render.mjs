@@ -1,3 +1,4 @@
+import {sceneOf} from './plains-scene.mjs';
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {traitReadout} from './fighter-traits.mjs';
 import {GUARD_LIMIT} from './arcade-rules.mjs';
@@ -751,6 +752,9 @@ export function renderGame(canvas, cache){
         // framed exactly like a backdrop picture.
         const backdrop=stage.backdrop,art=backdrop?.painter?paintedBackdrop(stage):null;
         const backdropImage=art?.canvas??(backdrop?.image?cache(backdrop.image):null);
+        // A scene is painted plane by plane, each at its own distance.
+        const scene=backdropImage?sceneOf(stage):null;
+        const sceneView=scene&&{...fxView,camera},gust=Math.min(1,shock/11);
         let stageView=null;
         if(!backdropImage){
             const sky=c.createLinearGradient(0,0,0,floor);
@@ -776,7 +780,8 @@ export function renderGame(canvas, cache){
                 const x=Math.round(i*76-camera%76);c.moveTo(x,floor);c.lineTo(W/2+(x-W/2)*1.6,H);
             }
             c.stroke();
-        }else{
+        }else if(scene)scene.back(c,sceneView,gust);
+        else{
             const bleed=backdrop.bleed??0;
             const width=(stage.width+bleed*2)*zoom;
             const left=Math.round(screenX(-bleed)),span=Math.ceil(width);
@@ -1065,6 +1070,7 @@ export function renderGame(canvas, cache){
         fx.front(c,fxView);
         fx.koFront(c,fxView);
         if(stageView)animateStage(art,stageView,true);
+        scene?.front(c,sceneView,gust);
         fx.foreground(c,fxView);
         drawLayers(stage,true);
         fx.post(c,fxView);

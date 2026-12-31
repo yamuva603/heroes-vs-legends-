@@ -8,7 +8,7 @@ import {EMPTY_INPUT} from '../core/lockstep.mjs';
 import {previewFight} from '../core/prediction.mjs';
 
 const project=JSON.parse(readFileSync(new URL('../project.json',import.meta.url),'utf8'));
-const rules={roster:['a','b','c','d'],stages:6,times:4,time:2};
+const rules={roster:['a','b','c','d'],stages:7,times:4,time:2};
 const press=(...buttons)=>({...EMPTY_INPUT,press:buttons});
 
 test('friends land on two teams, spots swap, and only the host starts',()=>{

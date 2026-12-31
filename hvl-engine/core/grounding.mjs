@@ -26,6 +26,7 @@ export const GROUNDS={
     'frozen-lake':{dust:'#f2f8ff',mark:'crack',step:'puff',ink:'#2d5d96',edge:'#ffffff',
         lights:[[640,'#ff7a28',330,.42,.45]]},
     'tidal-utopia':{dust:'#ffffff',mark:'crack',ink:'#6f8db4',edge:'#ffffff',lights:[]},
+    'fractured-plains':{dust:'#f0a878',mark:'crack',step:'puff',ink:'#2a1830',edge:'#f0a476',lights:[]},
 };
 export const groundOf=stage=>GROUNDS[stage?.id]??PLAIN;
 

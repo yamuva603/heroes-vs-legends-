@@ -4,6 +4,7 @@
 import {personaOf} from './core/cpu-mind.mjs';
 import {PAINTING,createPlainsWind} from './plains-wind.mjs';
 import {paintedThumbnail} from './core/stage-painters.mjs';
+import {sceneOf,sceneThumbnail} from './core/plains-scene.mjs';
 import {carve,drawBanner,drawPennant,keptStone} from './core/stone.mjs';
 import {CAST,SCENE,SPLIT,castHeroes,clipLength,orbPair,drawFigure,drawLedge,drawScene,drawStage,drawVersus,shatter} from './showpiece.mjs';
 import {UI} from './core/hud-style.mjs';
@@ -11,7 +12,7 @@ import {createButtonSetup} from './button-setup.mjs';
 import {createSideSelect,defaultRoute} from './side-select.mjs';
 
 // Stage cards per row on the stage screen (style.css .menu-stages matches).
-export const STAGE_COLUMNS=6;
+export const STAGE_COLUMNS=7;
 // Round time choices on the stage screen; null is no time limit.
 export const TIME_OPTIONS=[30,60,99,null];
 export const timeLabel=seconds=>seconds===null?'∞':String(seconds);
@@ -367,7 +368,10 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const unpainted=[];
     function paintCard(){
         const next=unpainted.shift();if(!next)return false;
-        const [art,item]=next,picture=paintedThumbnail(item);
+        const [art,item]=next,scene=sceneOf(item),source=scene&&image(scene.art);
+        // A scene is prepared a step at a time, keeping its place in the line.
+        if(source&&scene.prepare(source)){unpainted.unshift(next);return true;}
+        const picture=paintedThumbnail(item)??sceneThumbnail(item,image);
         if(picture)art.style.backgroundImage='url("'+picture+'")';
         return true;
     }
@@ -382,6 +386,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         const image=item.backdrop?.image??item.layers?.find(layer=>layer.image)?.image;
         if(image)art.style.backgroundImage='url("'+asset(image)+'")';
         else if(item.backdrop?.painter)unpainted.push([art,item]);
+        if(item.backdrop?.scene)unpainted.push([art,item]);
         card.append(art,el('b','',item.name));
         card.onmouseenter=()=>{if(guest())return;stageIndex=index;timeFocus=false;sendStage();paintStage();};
         card.onclick=()=>{if(guest())return;stageIndex=index;start();};

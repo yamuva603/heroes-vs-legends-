@@ -1,5 +1,11 @@
 # Changelog
 
+## Fractured Plains, the first stage with real depth
+
+- New stage cut from the title painting: sky, far dunes, near ruins, a stone plaza in perspective, banners, columns and front rocks each move at their own distance. Zooming moves the camera into the scene.
+- Fighters are framed larger there. Heavy blows shake the banners, light the rune in the floor and blow sand across the stones.
+- Findings and how to build the next one: [docs/STAGE_DEPTH.md](docs/STAGE_DEPTH.md)
+
 ## Hit recovery and pacing
 
 - A fighter who was just hit can guard, move and jump right away but not attack: 9 ticks after a light, 13 after a medium, 18 after a heavy or super, 8 after getting up. Hitstun and combos are unchanged. A full-bar super still works.

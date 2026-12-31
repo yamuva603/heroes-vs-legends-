@@ -20,9 +20,9 @@ import {emberGate} from './ember-gate.mjs';
 // lighting settings on the original backdrop, preserving custom maps.
 export function restoreStageLighting(stages,defaults){
     for(const stage of stages){
-        const painter=stage.backdrop?.painter;
-        if(!painter)continue;
-        const bundled=defaults.find(s=>s.id===stage.id&&s.backdrop?.painter===painter);
+        const painter=stage.backdrop?.painter,scene=stage.backdrop?.scene;
+        if(!painter&&!scene)continue;
+        const bundled=defaults.find(s=>s.id===stage.id&&s.backdrop?.painter===painter&&s.backdrop?.scene===scene);
         if(!bundled?.ambience)continue;
         stage.ambience={...structuredClone(bundled.ambience),...stage.ambience};
     }

@@ -6,6 +6,7 @@ import {UI} from './core/hud-style.mjs';
 import {carve,drawBanner,drawBolt,inked,keptStone} from './core/stone.mjs';
 import {drawWings} from './core/feather-wings.mjs';
 import {paintedBackdrop} from './core/stage-painters.mjs';
+import {sceneOf} from './core/plains-scene.mjs';
 
 export const clipLength=(fighter,name)=>(fighter?.animations?.[name]?.frames??[]).reduce((sum,f)=>sum+(f.ticks??6),0);
 // One fighter with their feet at x,y. `image(src)` returns a loaded picture or
@@ -266,7 +267,11 @@ export function drawStage(c,stage,tick,teams,image){
     const art=backdrop?.painter?paintedBackdrop(stage):null,picture=art?.canvas??(backdrop?.image?image(backdrop.image):null);
     c.setTransform(1,0,0,1,0,0);c.fillStyle=UI.ink;c.fillRect(0,0,W,H);
     c.save();c.translate(0,-LIFT);c.imageSmoothingEnabled=false;
-    if(picture){
+    const scene=picture?sceneOf(stage):null;
+    if(scene){
+        const view={W,H:H+LIFT,state:{tick,fighters:[],events:[]},stage,floor,zoom:1.12,camera,cache:image};
+        scene.back(c,view);stand();scene.front(c,view);
+    }else if(picture){
         const bleed=backdrop.bleed??0,left=Math.round(screenX(-bleed)),span=stage.width+bleed*2;
         const w=picture.naturalWidth??picture.width,h=picture.naturalHeight??picture.height,line=Math.round(h*backdrop.floor);
         const lay=(ctx,source)=>{ctx.drawImage(source,0,0,w,line,left,0,span,floor);ctx.drawImage(source,0,line,w,h-line,left,floor,span,H-floor);};

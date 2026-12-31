@@ -21,8 +21,8 @@ test('a menu figure plays its clip and shows the stance while a clip is still lo
 test('every mode has its own scene and the stage pictures sit in one row',()=>{
     const scenes=read('showpiece.mjs');
     for(const id of MENU_GROUPS.map(group=>group.id).filter(id=>id!=='studio'))assert(scenes.includes("scene.id==='"+id+"'"),id);
-    assert.equal(STAGE_COLUMNS,6);
-    assert(read('style.css').includes('repeat(6,minmax(0,1fr))'));
+    assert.equal(STAGE_COLUMNS,7);
+    assert(read('style.css').includes('repeat(7,minmax(0,1fr))'));
 });
 
 test('the shatter never takes input, always clears itself and respects reduced motion',()=>{
