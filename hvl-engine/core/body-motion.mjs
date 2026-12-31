@@ -8,6 +8,7 @@
 // Everything here is for the eye. It reads the match and never writes to it:
 // positions, hurtboxes, reach and timing are the simulation's alone.
 import {strengthOf} from './hit-feel.mjs';
+import {attackTransfer} from './attack-motion.mjs';
 import {SHAPES} from './body-shapes.mjs';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -255,6 +256,19 @@ export function createBodyMotion(){
         const tick=state.tick,frame=view.sample.frame,move=a.spec.moves[a.state];
         const thrown=THROWN.test(a.state)||!!a.reaction||!!a.turn,grounded=a.y>=0;
         const key=frame.image+'|'+(frame.crop??'')+'|'+a.state;
+        // The published attacks have a complete drawing per tick. Never
+        // blend them with a previous stride, pull their hands to an enemy
+        // or warp a blade on contact. Imported clips retain their own path.
+        if(move&&a.spec.steadyGuard&&!thrown){
+            m.shown=m.carry=m.plant=m.key=null;
+            m.reach={body:0,arm:0,y:0};
+            m.shape=shape;
+            const tickShown=Math.max(0,a.age-(move.technique?1:0));
+            const pose=attackTransfer(a,move,tickShown);
+            if(!pose)return null;
+            return {...pose,foot:0,arm:0,armY:0,tip:0,spine:shape.spine,
+                stride:1,middle:0,trail:0,tall:1,lift:0};
+        }
         if(a.spec.reactionCels&&(thrown||a.state==='idle')){
             m.shown=m.carry=m.plant=m.key=null;
             m.reach={body:0,arm:0,y:0};

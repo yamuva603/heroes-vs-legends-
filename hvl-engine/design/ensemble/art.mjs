@@ -46,6 +46,22 @@ export function prepare(build){
             const n=i<s?(i<s*.4?1:12):i<s+a?14:i<s+a+r*.6?15:i<s+a+r*.85?2:0;
             seq[i]={...seq[i],...frames[n]};
         }
+        // Keep the downward finish of the cleave, jab or slash, but show
+        // the extended weapon while it can connect. Only borrow the body,
+        // never a special's energy, projectile or timeline.
+        const extension={astrid:'dawn-lance',overload:'ember-rush',
+            'synth-dual-saber':'twin-thrust','lion-blade':'claymore'}[id];
+        if(extension){
+            const heavy=clips.hp.frames,at=info.hp.s,until=at+info.hp.a;
+            const source=extension==='claymore'?frames[14]:clips[extension].frames[info[extension].s];
+            const {layers,ticks,...body}=source;
+            const finish=heavy[at];
+            for(let t=at;t<until;t++)heavy[t]={...heavy[t],...body};
+            for(let t=until;t<until+Math.min(3,info.hp.r);t++){
+                const {layers,ticks,...lower}=finish;
+                heavy[t]={...heavy[t],...lower};
+            }
+        }
     }
     for(const [id,pack] of Object.entries(build.data)){
         steady(id,pack,build.art);

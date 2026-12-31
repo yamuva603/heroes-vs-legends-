@@ -55,6 +55,15 @@ export function recoilOf(hit,actor){
     // Drawn hit poses already show the bend. Retain a short, horizontal
     // kick on impact without rotating the soles or scaling the silhouette.
     if(actor.spec?.reactionCels){
+        if(actor.spec.steadyGuard){
+            // A compact tap, a longer push or a hard snap. Ground travel
+            // belongs to the simulation, so the kick dies out before stun.
+            const distance={light:1,medium:3,heavy:5,super:6}[hit.strength]??1;
+            const span=Math.min(weight.hold,Math.max(1,actor.age+actor.stun-1));
+            const t=Math.min(1,Math.max(0,actor.age-1)/span);
+            pose.dx=Math.round(distance*(guarding?.4:1)*(1-t)*(1-t));
+            return pose;
+        }
         pose.dx=Math.round(lean*(guarding?9:16));
         return pose;
     }
