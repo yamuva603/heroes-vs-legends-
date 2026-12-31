@@ -2,14 +2,14 @@
 // shared moves or clips. Tagging out resets temporary powers like flight.
 const VEIL=40,HEAT=3,OVERHEAT=180,MOMENTUM=3;
 export const TRAIT_TIPS={
-    guy:'Decoy · Smoke Veil leaves a copy that absorbs a shot. After recovery, tap Signature again to return to it. You are vulnerable for 5 frames.',
-    'pulseforge-reactor':'Heat · Land three melee hits to charge your next Reactor Burst for 35% more damage.',
-    'vera-strike':'Flow · Each clean hit adds 2% movement speed and 3% strike damage, up to three stacks. At full Flow, cancel a grounded hit into Petal Step. Taking a hit clears Flow.',
-    astrid:'Flight · Use Ascension and steer with the directions. Each aerial melee hit restores up to 20 frames of flight.',
-    'synth-dual-saber':'Stance · Force Saber Dash switches between Swift for movement and Power for 12% more strike damage.',
-    'arcane-katana-mage':'Corruption · Projectile hits build extra meter. Use Alter Awakening to switch to Crimson moves.',
-    overload:'Overheat · Redline Break and Meltdown boost movement by 32% for 3 seconds. Your strikes deal 12% more damage, but enemy strikes deal 15% more to you.',
-    'lion-blade':'Crest · Catch the claymore to earn a crest. Spend it to absorb one ordinary strike during Shoulder Barge startup or break guard with Siege Heel.',
+    guy:'Decoy · Smoke Veil absorbs a shot. Hit with Veil Ambush while the copy lasts to cut 30 frames off Veil’s cooldown. Tap Signature after recovery to recall with 5 vulnerable frames.',
+    'pulseforge-reactor':'Heat · Melee hits build Heat. Combo into Piston Rush for two stacks. At three, your next Reactor Burst deals 35% extra damage.',
+    'vera-strike':'Flow · Hits add 2% speed and 3% strike damage per stack. Land an air normal as hit two to gain two stacks. At three, cancel a ground hit into Petal Step. Getting hit clears Flow.',
+    astrid:'Flight · Steer after Ascension. Aerial melee hits restore 20 flight frames, or 30 against an airborne rival, up to full flight.',
+    'synth-dual-saber':'Stance · Force Saber Dash switches between Swift movement and Power’s 12% strike bonus. Land a third melee combo hit to cut its cooldown by 24 frames.',
+    'arcane-katana-mage':'Corruption · Projectile hits earn 8 extra meter. Punish recovery with Crescent Iai for 16 extra meter. Spend 100 on Alter Awakening to enter Crimson.',
+    overload:'Overheat · Redline Break and Meltdown grant 3 seconds of +32% speed and +12% strike damage. Incoming strikes hurt 15% more. Land Brand while hot to restore up to half a second.',
+    'lion-blade':'Crest · Catch your claymore or hit a jumper with Crown Breaker. Spend the crest for one hit of armor during Shoulder Barge startup or break guard with Siege Heel.',
 };
 // Full-meter finishers use the fighter's own strike windows and art.
 export const FINISHERS={
@@ -109,23 +109,52 @@ export function absorbBarge(b,m){
     return true;
 }
 
+function refund(a,id,frames,tick){
+    if(a.moveReady?.[id]>tick)a.moveReady[id]=Math.max(tick,a.moveReady[id]-frames);
+}
+
+// The engine increments combo before this call and starts the defender's
+// reaction afterwards. Their current position and move describe the hit.
 export function traitContact(a,b,m,contact,tick){
     if(b.flowHits)b.flowHits=0;
     if(!a.spec.abilityVersion||m.level==='throw'||contact?.source==='assist')return;
+    const melee=contact?.source==='fighter'&&!m.projectile&&m.effect?.kind!=='beam';
+    const move=melee?contact.move:null;
     switch(a.spec.id){
-    case 'pulseforge-reactor':
-        if(!m.projectile&&m.effect?.kind!=='beam')a.heat=Math.min(HEAT,(a.heat??0)+1);
+    case 'guy':
+        if(move==='veil-cut'&&a.smokeClone?.until>tick)refund(a,'smoke-veil',30,tick);
         break;
-    case 'vera-strike':
-        a.flowHits=Math.min(MOMENTUM,(a.flowUntil>tick?a.flowHits:0)+1);
+    case 'pulseforge-reactor':
+        if(!m.projectile&&m.effect?.kind!=='beam')
+            a.heat=Math.min(HEAT,(a.heat??0)+(move==='piston-rush'&&a.combo>1?2:1));
+        break;
+    case 'vera-strike':{
+        const aerial=a.combo===2&&a.y<0&&/^air-[lmh][pk]$/.test(move);
+        a.flowHits=Math.min(MOMENTUM,flow(a,tick)+(aerial?2:1));
         a.flowUntil=tick+75;
         break;
+    }
     case 'astrid':
         if(a.flightUntil>tick&&a.y<0&&!m.projectile)
-            a.flightUntil=Math.min(tick+(a.spec.moves.ascension?.flightDuration??105),a.flightUntil+20);
+            a.flightUntil=Math.min(tick+(a.spec.moves.ascension?.flightDuration??105),a.flightUntil+(melee&&b.y<0?30:20));
         break;
-    case 'arcane-katana-mage':
+    case 'synth-dual-saber':
+        if(melee&&a.combo===3)refund(a,'force-dash',24,tick);
+        break;
+    case 'arcane-katana-mage':{
         if(!a.formUntil&&m.projectile)a.meter=Math.min(a.spec.meter,a.meter+8);
+        if(!a.formUntil&&move==='crescent-iai'){
+            const attack=b.spec.moves[b.state];
+            if(attack&&b.age>=attack.startup+attack.active)
+                a.meter=Math.min(a.spec.meter,a.meter+16);
+        }
+        break;
+    }
+    case 'overload':
+        if(move==='brand'&&a.hotUntil>tick)a.hotUntil=Math.min(tick+OVERHEAT,a.hotUntil+30);
+        break;
+    case 'lion-blade':
+        if(move==='crown-break'&&a.y===0&&b.y<0)a.crest=true;
         break;
     }
 }

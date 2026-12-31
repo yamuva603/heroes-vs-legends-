@@ -121,3 +121,88 @@ test('Lion earns a crest on retrieval and can spend it for armor or to break a s
     assert.ok(b.life<b.spec.life);
     assert.equal(a.crest,false);
 });
+
+function connect({a,b},move,tick=100,source='fighter'){
+    const m=a.spec.moves[move];
+    assert.ok(m,move);
+    traitContact(a,b,m,{source,move},tick);
+}
+
+test('Veil Ambush rewards a live decoy and third-hit saber pressure refunds a stance change',()=>{
+    const guy=setup('guy');
+    guy.a.moveReady={'smoke-veil':175};
+    guy.a.smokeClone={until:100};
+    connect(guy,'veil-cut');
+    assert.equal(guy.a.moveReady['smoke-veil'],175);
+    guy.a.smokeClone.until=101;
+    connect(guy,'veil-cut');
+    assert.equal(guy.a.moveReady['smoke-veil'],145);
+    const ronin=setup('synth-dual-saber');
+    ronin.a.moveReady={'force-dash':118};
+    ronin.a.combo=2;
+    connect(ronin,'mp');
+    ronin.a.combo=3;
+    connect(ronin,'hp',100,'assist');
+    assert.equal(ronin.a.moveReady['force-dash'],118);
+    connect(ronin,'hp');
+    assert.equal(ronin.a.moveReady['force-dash'],100);
+});
+
+test('Pulseforge needs a confirmed rush and Vera needs the aerial link for bonus stacks',()=>{
+    const reactor=setup('pulseforge-reactor');
+    reactor.a.combo=1;
+    connect(reactor,'piston-rush');
+    assert.equal(reactor.a.heat,1);
+    reactor.a.combo=2;
+    connect(reactor,'piston-rush');
+    assert.equal(reactor.a.heat,3);
+    const vera=setup('vera-strike');
+    vera.a.combo=1;
+    connect(vera,'crouch-hp');
+    assert.equal(vera.a.flowHits,1);
+    Object.assign(vera.a,{combo:2,y:-44});
+    connect(vera,'air-lp',120);
+    assert.equal(vera.a.flowHits,3);
+    assert.equal(vera.a.flowUntil,195);
+});
+
+test('Astrid rewards air-to-air pressure and Brand sustains only active Overheat within the cap',()=>{
+    const astrid=setup('astrid');
+    Object.assign(astrid.a,{flightUntil:160,y:-25});
+    astrid.b.y=-52;
+    connect(astrid,'air-mp');
+    assert.equal(astrid.a.flightUntil,190);
+    connect(astrid,'air-hp',101);
+    assert.equal(astrid.a.flightUntil,206);
+    const red=setup('overload');
+    red.a.hotUntil=100;
+    connect(red,'brand');
+    assert.equal(red.a.hotUntil,100);
+    red.a.hotUntil=240;
+    connect(red,'brand');
+    assert.equal(red.a.hotUntil,270);
+    connect(red,'brand',101);
+    assert.equal(red.a.hotUntil,281);
+});
+
+test('Crescent Iai rewards recovery punishes only before the transformation',()=>{
+    const mage=setup('arcane-katana-mage'),move=mage.b.spec.moves.hp;
+    mage.b.state='hp';mage.b.age=move.startup+move.active-1;
+    connect(mage,'crescent-iai');
+    assert.equal(mage.a.meter,0);
+    mage.b.age++;
+    connect(mage,'crescent-iai');
+    assert.equal(mage.a.meter,16);
+    mage.a.formUntil=200;
+    connect(mage,'crescent-iai');
+    assert.equal(mage.a.meter,16);
+});
+
+test('a grounded Crown Breaker earns a crest by intercepting a jump, not by launching a grounded opponent',()=>{
+    for(const jumps of [false,true]){
+        const {game,a,b,run}=setup('lion-blade',80);
+        game.step({left:true,press:['mk']},jumps?{press:['jump']}:{});run(10);
+        assert.ok(b.life<b.spec.life);
+        assert.equal(!!a.crest,jumps);
+    }
+});
