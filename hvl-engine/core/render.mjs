@@ -1,6 +1,6 @@
-import {framePicture,steadyLift,steadyZoom} from './steady-camera.mjs';
+import {FIGHTER_TALL,framePicture,liftCap,lostEdge,moveLift,steadyLift,steadyZoom,LIFT_RATE} from './steady-camera.mjs';
 import {sceneOf} from './plains-scene.mjs';
-import {drawHeights} from './stage-heights.mjs';
+import {ROOF,drawHeights} from './stage-heights.mjs';
 import { animationFrame, allBoxes, clamp, HZ } from './engine.mjs';
 import {traitReadout} from './fighter-traits.mjs';
 import {GUARD_LIMIT} from './arcade-rules.mjs';
@@ -411,6 +411,24 @@ function drawPortrait(c,cache,spec,x,y,size,side,{dim=false}={}){
         x+size/2,y+size*.64,{size:size>40?20:10,align:'center'});
     c.restore();
 }
+// Where a fighter went who is out of view: a stone tag on the edge they left
+// by, over their place on the floor. Drawn clear of the life bars and meters.
+function drawLostTag(c,cache,spec,side,x,edge,W,H,tick,teamHud){
+    const w=88,h=44,color=side?UI.p2:UI.p1,left=Math.round(clamp(x-w/2,12,W-w-12)),nod=Math.floor(tick/14)%2*PIXEL;
+    const y=edge>0?H-122:teamHud?152:118,tip=clamp(x,left+20,left+w-20);
+    c.save();
+    placeStone(c,keptStone('lost',()=>carve(w/PIXEL,h/PIXEL,()=>1,{seed:33,wear:1})),left,y);
+    c.fillStyle=UI.ink;c.fillRect(left+6,y+6,w-12,h-12);
+    drawPortrait(c,cache,spec,left+9,y+9,26,side);
+    hudText(c,'P'+(side+1),left+60,y+30,{size:20,color,align:'center'});
+    // The arrow is stepped, block by block, like the stone it hangs from.
+    c.translate(Math.round(tip),edge>0?y+h+2+nod:y-2-nod);c.scale(1,edge);
+    for(const [grow,fill] of [[4,UI.ink],[0,color]]){
+        c.fillStyle=fill;
+        for(let row=0;row<4;row++){const half=16-row*4+grow;c.fillRect(-half,row*4-grow,half*2,4+grow*2);}
+    }
+    c.restore();
+}
 function drawLifeBar(c,a,side,trailLife,W,tick,cache){
     const px=side?W-HUD_EDGE-PORTRAIT:HUD_EDGE;
     drawPortrait(c,cache,a.spec,px,12,PORTRAIT,side);
@@ -630,7 +648,7 @@ export function renderGame(canvas, cache){
     const previousReady=new WeakMap();
     const fx=createFx(),look=createLook(),motion=createBodyMotion();
     let accent=null;
-    let camera,zoom=1,tick=-1,shock=0,particles=[],cheer,stageId,lastFrame;
+    let camera,rise,zoom=1,tick=-1,shock=0,particles=[],cheer,stageId,lastFrame;
     // HUD state: the red "damage trail" behind each life bar and the tick
     // until which a freshly hit fighter flashes white.
     let trail=[],trailHold=[],flash=[];
@@ -653,7 +671,7 @@ export function renderGame(canvas, cache){
     function drawLayers(stage,foreground){
         for(const layer of stage.layers??[]){
             if(Boolean(layer.foreground)!==foreground)continue;
-            const x=Math.round((layer.x??0)-camera*(layer.parallax??(foreground?1:.5))),y=layer.y??0;
+            const near=layer.parallax??(foreground?1:.5),x=Math.round((layer.x??0)-camera*near),y=(layer.y??0)+Math.round((rise??0)*near);
             const scale=layer.scale??1;
             if(layer.image){
                 const image=cache(layer.image);
@@ -680,7 +698,7 @@ export function renderGame(canvas, cache){
         const closing=!arcadeFraming||state.phase==='finish';
         const targetZoom=(closing?fx.cameraZoom():1)*(arcadeFraming?steadyZoom(distance,W,maxZoom,minZoom):
             clamp((W-(cam.margin??140))/Math.max(distance,cam.neutralDistance??550),minZoom,maxZoom));
-        if(state.tick<tick||stage.id!==stageId){camera=undefined;particles=[];shock=0;zoom=targetZoom;cheer=undefined;tick=-1;stageId=stage.id;trail=[];trailHold=[];flash=[];}
+        if(state.tick<tick||stage.id!==stageId){camera=rise=undefined;particles=[];shock=0;zoom=targetZoom;cheer=undefined;tick=-1;stageId=stage.id;trail=[];trailHold=[];flash=[];}
         // Camera easing factors are authored per 60 Hz frame; scale them by
         // real elapsed time so the camera glides identically at any refresh
         // rate and does not lurch after a late frame.
@@ -693,9 +711,18 @@ export function renderGame(canvas, cache){
         const left=Math.min(fighters[0].x,fighters[1].x),right=Math.max(fighters[0].x,fighters[1].x);
         camera=fightCameraCenter(stage.width,half,cam.edgePadding??0,left,right,camera,ease(cam.smoothing??.14));
         if(closing)camera=fx.cameraFocus(camera,fighters,stage.width,half,ease(.1));
-        const above=arcadeFraming?steadyLift(-Math.min(fighters[0].y,fighters[1].y),zoom,stage.ground,cam.verticalLimit??48):
-            clamp(-(fighters[0].y+fighters[1].y)*(cam.verticalTracking??.15),0,cam.verticalLimit??48);
-        const floor=stage.ground+above+Math.round(fx.koShake().y);
+        let cap=cam.verticalLimit??48;
+        if(arcadeFraming){
+            // A K.O. is about the loser: the view comes down with them.
+            const over=state.phase==='finish',first=over&&state.winner!=null?1-state.winner:fighters[0].y<=fighters[1].y?0:1;
+            const top=fighters[first],other=fighters[1-first];
+            cap=liftCap(zoom,stage.ground,STAND_IN+H*(stage.backdrop?.floor??.84)+ROOF);
+            // The K.O. plays its own fall, so the speed in the match is stale.
+            const place={high:-top.y,low:over?0:-other.y,rise:over?0:-(top.vy??0),zoom,ground:stage.ground,cap,screen:H,hold:!over};
+            rise=moveLift(rise,steadyLift(place),ease(LIFT_RATE),place);
+        }else rise=clamp(-(fighters[0].y+fighters[1].y)*(cam.verticalTracking??.15),0,cap);
+        // Whole pixels, and a K.O. rattle never shows what is over the roof.
+        const floor=stage.ground+Math.min(cap,Math.round(rise+fx.koShake().y));
         if(tick!==state.tick){
             for(const e of events){
                 if(['armor','decoy','perfect','wall','bounce','tech','burst','super','rush','breaker','guard-break','combo-tag','snap','team-super'].includes(e.kind))accent={...e,until:state.tick+24};
@@ -775,6 +802,7 @@ export function renderGame(canvas, cache){
                 }
             }
             drawLayers(stage,false);
+            if(floor<H){
             c.fillStyle=palette[3];c.fillRect(0,floor,W,H-floor);
             c.fillStyle='#80c4cf';c.fillRect(0,Math.round(floor),W,2);
             c.strokeStyle='#275276';c.lineWidth=1;c.beginPath();
@@ -783,8 +811,12 @@ export function renderGame(canvas, cache){
                 const x=Math.round(i*76-camera%76);c.moveTo(x,floor);c.lineTo(W/2+(x-W/2)*1.6,H);
             }
             c.stroke();
-        }else if(scene)scene.back(c,sceneView,gust);
-        else{
+            }
+        }else if(scene){
+            // Its planes have edges. Nothing of the last frame shows past them.
+            c.fillStyle=palette[0];c.fillRect(0,0,W,H);
+            scene.back(c,sceneView,gust);
+        }else{
             const bleed=backdrop.bleed??0;
             const width=(stage.width+bleed*2)*zoom;
             const left=Math.round(screenX(-bleed)),span=Math.ceil(width);
@@ -799,7 +831,7 @@ export function renderGame(canvas, cache){
                 // Above the picture: the stage's own heights, or its sky carried on up.
                 if(top>0&&(ctx!==c||source!==backdropImage||!drawHeights(c,fxView,source,{left,top,span,ky})))ctx.drawImage(source,0,0,sourceWidth,1,left,0,span,Math.ceil(top)+1);
                 ctx.drawImage(source,0,0,sourceWidth,sourceFloor,left,top,span,floorLine-top);
-                ctx.drawImage(source,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,(sourceHeight-sourceFloor)*kf);
+                if(floorLine<H)ctx.drawImage(source,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,(sourceHeight-sourceFloor)*kf);
             };
             const rowOf=share=>top+share*sourceHeight*ky;
             lay(c,backdropImage);
@@ -817,7 +849,8 @@ export function renderGame(canvas, cache){
                 if(art.painter.behind)animateStage(art,stageView,'behind');
             }
             const audience=stage.audience,peopleImage=audience&&cache(audience.image);
-            if(peopleImage){
+            // Up in the heights the crowd is under the screen with the floor.
+            if(peopleImage&&rowOf(audience.baseline)-260*zoom<H){
                 const railY=Math.round(rowOf(audience.rail));
                 const feetY=rowOf(audience.baseline);
                 c.save();
@@ -839,7 +872,7 @@ export function renderGame(canvas, cache){
             if(art&&backdrop.painter==='frozen-lake'&&!audience){
                 for(const person of lakeCrowd(state.tick)){
                     const [x,y]=stageView.at(art.data.hut[0]+person.x,art.data.hut[1]+person.y);
-                    if(x< -65||x>W+65)continue;
+                    if(x< -65||x>W+65||y-150*zoom>H)continue;
                     const sheet=guestFrame(person.look,person.action,person.frame);
                     c.save();c.globalAlpha=person.alpha;
                     c.fillStyle='#13284955';c.beginPath();c.ellipse(x,y,21*zoom,3*zoom,0,0,Math.PI*2);c.fill();
@@ -1092,6 +1125,11 @@ export function renderGame(canvas, cache){
             const word=accent.name?.toUpperCase()??({tech:'AIR RECOVERY',burst:'AIR DASH',wall:'WALL BOUNCE',perfect:'PERFECT GUARD',rush:'RUSH CANCEL',breaker:'COMBO BREAKER','guard-break':'GUARD BREAK','combo-tag':'COMBO TAG',snap:'FORCED SWITCH','team-super':'TEAM SUPER'})[accent.kind]??accent.kind.toUpperCase();
             const tx=clamp(screenX(accent.x),95,W-95),ty=clamp(screenY(accent.y)-83+accent.until-state.tick,135,H-110);
             hudText(c,word,tx,ty,{size:20,color:accent.color??UI.gold,align:'center'});c.restore();
+        }
+        if(state.phase!=='finish'&&!state.cinema)for(const [side,a] of fighters.entries()){
+            const body=allBoxes(a).hurt??[],tall=Math.max(...body.map(b=>a.y-b.y),body.length?0:FIGHTER_TALL)+22;
+            const edge=lostEdge(screenY(a.y-tall),screenY(a.y),H);
+            if(edge)drawLostTag(c,cache,a.spec,side,screenX(a.x),edge,W,H,state.tick,Boolean(state.teams?.[0]?.reserves));
         }
         // Every mode uses the same life bar and portrait; team modes stack
         // the reserve partner's bar underneath.
