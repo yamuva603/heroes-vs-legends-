@@ -3,6 +3,7 @@ import {readyFinisher} from './fighter-traits.mjs';
 import {comboRecipes} from '../combo-recipes.mjs';
 import {THINK,attackWeights,guardsLow,habit,heightChance,moodOf,pickWeighted,planWeight,wakeWeights,watch,worthOf,actKind,tryIdea} from './cpu-mind.mjs';
 import {FALL} from './arcade-rules.mjs';
+import {isShaken,breathOf,easeOf} from './pacing.mjs';
 
 // Route-following CPU combos. When a CPU's opening hit lands, it picks one of
 // the verified combo recipes that continues from that move and follows it
@@ -226,6 +227,22 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         return held;
     }
     if(dummy.stun)return away;
+    // Just hit: cover up and let the moment pass before swinging back.
+    if(mind&&!own&&onGround(dummy)){
+        if(isShaken(dummy))dummy.cpuBreath=state.tick+dummy.shaken+breathOf(level,roll({tick:state.tick+dummy.shaken},side,109));
+        if(dummy.cpuBreath>state.tick){
+            if(threat?.level==='throw'&&opponent.age<threat.startup&&distance<90)return press('jump',{...away,up:true});
+            // The other side is wide open: no need to wait.
+            const open=!isShaken(dummy)&&threat&&opponent.attackOutcome!=='hit'&&opponent.age>=threat.startup+threat.active;
+            if(!open)return !threat?{...away,down:distance<130}:roll(seen,side,113)<skill.guard?blockThreat():{};
+        }
+        // Their turn to recover: step back rather than crowd them.
+        if(isShaken(opponent)&&!opponent.stun&&onGround(opponent)){
+            const end=state.tick+opponent.shaken,extra=easeOf(level,roll({tick:end},side,127));
+            if(extra!==null)dummy.cpuEase=end+extra;
+        }
+        if(dummy.cpuEase>state.tick&&!threat)return distance<150?away:{};
+    }
     if(own){
         // Guy: slash out of Smoke Veil when it ends next to the opponent.
         if(guy&&dummy.state==='smoke-veil'&&dummy.age>=6&&distance<125&&onGround(opponent)&&phase<62&&!dummy.pending.length)

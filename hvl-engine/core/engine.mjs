@@ -4,6 +4,7 @@ import {advancedCommands,compileCommands,directionCode,eligibleCommands,isAdvanc
 import {beginMovement,canMove,movementVelocity,onGround,validateMovement} from './movement.mjs';
 import {validateAssets} from './assets.mjs';
 import {movementOptions,impact,rebound} from './impact.mjs';
+import {shake,settle,isShaken} from './pacing.mjs';
 import {COMBO_TAG_COOLDOWN,RED_HEAL,SNAP_COST,SNAP_LOCK,SUPER_GLIDE,TAG_COST,TEAM_SUPER_COOLDOWN,aimOf,assistCalled,assistFor,assistSpot,bruise,carryCombo,
     connectedTag,holdForSuper,inSuper,moveAssist,noteCalls,teamSuperOf,teamSuperOn} from './team-combat.mjs';
 import {FALL,GRIP,HOP,SHOVE,holdClocks,pauseOf,comboBreaker,fluidOptions,leapOf,noteWishes,specialJump,spendSpecialJump} from './arcade-rules.mjs';
@@ -703,6 +704,7 @@ export function createMatch(config,options={}) {
         const current=a.spec.moves[a.state];
         let locked=!!current||a.stun>0||!!a.mobilityAction||!!custom&&!custom.allowMovement;
         if(!locked&&onGround(a))a.facing=a.x<=b.x?1:-1;
+        settle(a);
         if(a.stun>0||a.hardLanding){
             a.stun=Math.max(0,a.stun-1);
             if(a.state==='knockdown'&&a.stun===0&&onGround(a)){enter(a,'rise');a.stun=wakeTiming(index,10);}
@@ -719,6 +721,7 @@ export function createMatch(config,options={}) {
             const canAct=(p,command)=>{
                 const {action}=command,moveId=command.move??action;
                 const candidate=a.spec.moves[moveId];
+                if(candidate&&isShaken(a)&&!command.finisher)return false;
                 if(command.finisher&&readyFinisher(a,s.tick)?.move!==moveId)return false;
                 selected=command;
                 if(moveId==='smoke-veil'&&a.smokeClone?.until>s.tick){
@@ -1030,7 +1033,7 @@ export function createMatch(config,options={}) {
         }
         if(m.cancelRules&&a.spec.moves[a.state]===m)a.attackOutcome=guard?'block':'hit';
         if(training.enabled&&training.infiniteHealth&&(target===1||training.infiniteBoth))b.life=b.spec.life;
-        b.stun=guard?m.block:m.stun;b.pending.length=0;
+        b.stun=guard?m.block:m.stun;b.pending.length=0;delete b.shaken;
         if(!guard&&knockdown&&onGround(b))b.stun=wakeTiming(target,b.stun);
         if(!guard&&held)b.stun=Math.max(b.stun,24);
         delete b.mobilityAction;
@@ -1070,6 +1073,7 @@ export function createMatch(config,options={}) {
         // The last blow of anything that stopped the fight lands as a super.
         const closing=superHit?finish:rules.arcadeImpact&&!guard&&pauseOf(m)>0&&(!m.windows||contact?.source!=='fighter'||activeWindow(m,a.age)===m.windows.length-1);
         const strength=strengthOf(a.spec.moves[a.state]===m?a.state:null,m,closing||superHit&&b.life<=0);
+        if(rules.arcadeImpact&&!guard)shake(b,strength,knockdown);
         s.freeze=Math.max(s.freeze,m.stop+(closing&&rules.arcadeImpact&&!guard?14:superHit&&finish?5:heavy&&(knockdown||launch)?2:0),strike?HIT_STOP[strength]:0);
         if(refined(a)&&contact?.hitbox&&contact.hurtbox){
             const {hitbox,hurtbox}=contact;
