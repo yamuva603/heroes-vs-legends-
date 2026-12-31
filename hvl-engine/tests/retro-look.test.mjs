@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {LOOK,createLook,gradePixel} from '../core/retro-look.mjs';
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
-const spread=p=>Math.max(...p)-Math.min(...p);
 
-test('Retro+ Stable mutes the scenery and keeps the fighters bright',()=>{
-    const red=[200,80,60],wall=gradePixel(red),cloth=gradePixel(red,1);
-    assert(spread(wall)<spread(red)&&spread(cloth)>spread(wall)+20);
+test('the same pigment on scenery and fighters receives one grade, even at silhouette edges',()=>{
+    for(const rgb of [[200,80,60],[24,32,72],[240,221,190]]){
+        for(const alpha of [.25,.5,1])assert.deepEqual(gradePixel(rgb,alpha),gradePixel(rgb));
+        assert.deepEqual(gradePixel(rgb,1,1),gradePixel(rgb,1));
+    }
     assert(gradePixel([120,120,120],0,1)[0]<gradePixel([120,120,120])[0]-20,'planted feet deepen the ground');
     const [r,,b]=gradePixel([20,20,20]);assert(b>r,'shadows lean blue');
     // One palette for everything.
@@ -27,6 +28,21 @@ test('without a page there is nothing to grade and nothing breaks',()=>{
     const look=createLook(null);
     look.begin({},{W:960,H:540,floor:428});look.body(null,{});look.feet(null,1);look.finish({});
     assert.equal(look.ready,false);
+});
+
+test('without WebGL the shared stage light goes on after the fighters',()=>{
+    const draws=[],stops=[];
+    const doc={createElement:()=>({getContext:type=>type==='2d'?{}:null,addEventListener(){}})};
+    const c={save(){},restore(){},setTransform(){},
+        createLinearGradient:()=>({addColorStop:(at,color)=>stops.push(color)}),
+        fillRect(...bounds){draws.push([this.globalCompositeOperation,...bounds]);}};
+    const look=createLook(doc);
+    const ambience={key:'#ffcbaa',shadow:'#121533',bounce:'#ffffff'};
+    look.begin(c,{W:960,H:540,floor:428,stage:{ambience}});
+    assert.deepEqual(draws,[]);
+    look.finish(c);
+    assert.deepEqual(stops,[ambience.key,ambience.shadow,ambience.bounce]);
+    assert.deepEqual(draws,[['soft-light',0,0,960,540]]);
 });
 
 test('the graphics card gives the same colours as the formula',()=>{

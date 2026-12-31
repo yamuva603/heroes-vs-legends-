@@ -1000,25 +1000,52 @@ const frozen={
         c.fillStyle='#f4f8ff';c.beginPath();c.arc(moon[0],moon[1],54,0,Math.PI*2);c.fill();
         c.fillStyle='rgba(170,195,230,.45)';
         for(const [dx,dy,r] of [[-16,-10,11],[14,8,8],[-4,20,6],[20,-18,5]]){c.beginPath();c.arc(moon[0]+dx,moon[1]+dy,r,0,Math.PI*2);c.fill();}
-        // Two ranges of snow-capped peaks.
+        // Split the ridges into broken faces. Use a separate seed so painting
+        // more snow never moves the trees, the pier or the animated lights.
+        function shape(color,pts){
+            c.fillStyle=color;c.beginPath();
+            for(const [x,y] of pts)c.lineTo(Math.round(x),Math.round(y));
+            c.closePath();c.fill();
+        }
         const range=(base,peaks,color,snow,seed)=>{
-            const g=random(seed);c.fillStyle=color;c.beginPath();c.moveTo(0,F);
-            const pts=[];for(let i=0;i<=peaks;i++){const x=i*W/peaks+(g()-.5)*60,y=base-60-g()*150;pts.push([x,y]);}
-            pts.forEach(([x,y],i)=>{if(i){const [px,py]=pts[i-1];c.lineTo((px+x)/2,Math.max(py,y)+40+g()*30);}c.lineTo(x,y);});
-            c.lineTo(W,F);c.closePath();c.fill();
-            c.fillStyle=snow;
-            for(const [x,y] of pts){c.beginPath();c.moveTo(x,y);c.lineTo(x+34,y+38);c.lineTo(x+18,y+30);c.lineTo(x+6,y+44);c.lineTo(x-8,y+32);c.lineTo(x-22,y+40);c.lineTo(x-34,y+38);c.closePath();c.fill();}
+            const g=random(seed),span=W/peaks;
+            for(let i=0;i<=peaks;i++){
+                const x=i*span+(g()-.5)*70,y=base-85-g()*125;
+                const ridge=[];
+                for(let j=-32;j<=32;j++){
+                    const u=j/32;
+                    ridge.push([x+span*.94*u,y+Math.abs(u)*(148+g()*20)+Math.sin(j*.7)*5+g()*6]);
+                }
+                shape(color,[[ridge[0][0],F],...ridge,[ridge.at(-1)[0],F]]);
+                for(let j=0;j<64;j++){
+                    const [a,b]=ridge[j],side=j<32?-1:1;
+                    const depth=14+g()*62,dx=side*depth*(.2+g()*.65);
+                    shape(side===1?'#a9c4eb42':'#0d214436',[ridge[j],ridge[j+1],[a+dx,b+depth]]);
+                    if(Math.abs(j-32)>7+g()*10)continue;
+                    const d=3+g()*29;
+                    shape(side===1?snow:'#87a8d2',[ridge[j],ridge[j+1],[a+d*.38*side,b+d],[a+2,b+6]]);
+                }
+            }
         };
         range(F-120,9,'#3d628f','#dde9f7',4);
         range(F-60,7,'#24466f','#c9daef',9);
         // Far shore: snowy pines and a timber lodge.
+        const branch=random(83);
         const pine=(x,base,h,dark,snow)=>{
-            c.fillStyle=dark;c.fillRect(x-2,base-12,4,12);
-            for(let t=0;t<4;t++){const y=base-12-t*h*.22,w=h*(.36-t*.07);
-                c.fillStyle=dark;c.beginPath();c.moveTo(x-w,y);c.lineTo(x,y-h*.34);c.lineTo(x+w,y);c.closePath();c.fill();
-                c.fillStyle=snow;c.beginPath();c.moveTo(x-w*.7,y-h*.06);c.lineTo(x,y-h*.34);c.lineTo(x+w*.5,y-h*.1);c.closePath();c.fill();}
+            c.fillStyle=dark;c.fillRect(x-2,base-h,4,h);
+            for(let t=11;t>=0;t--)for(const side of [-1,1]){
+                const y=base-h+t*h*.067,w=side*h*(.025+t*.019)*(.74+branch()*.48);
+                const tip=y+h*(.08+branch()*.08);
+                shape(dark,[[x,y-4],[x+w*.62,tip-7],[x+w,tip],[x+w*.47,tip-1],[x+w*.6,tip+3],[x,tip]]);
+                shape(side>0?'#7798c5':'#45668e',[[x,y],[x+w,tip],[x+w*.55,tip-3],[x+w*.33,tip-2]]);
+                shape(side>0?snow:'#9fbbe0',[[x,y-3],[x+w*.54,tip-9],[x+w,tip-2],[x+w*.52,tip-5],[x+w*.34,tip-4]]);
+            }
         };
         const shore=F-38;
+        for(let x=0;x<W;x+=4){
+            const top=shore-88-24*Math.sin(x/85)-branch()*38;
+            shape('#254467',[[x-9,shore],[x,top],[x+13,shore]]);
+        }
         c.fillStyle='#e8f1fb';c.beginPath();c.moveTo(0,shore+8);for(let x=0;x<=W;x+=30)c.lineTo(x,shore-Math.sin(x/70)*5-4);c.lineTo(W,F);c.lineTo(0,F);c.closePath();c.fill();
         for(let i=0;i<70;i++){const x=i*W/70+(rnd()-.5)*20,h=60+rnd()*70;if(x>W*.36&&x<W*.46)continue;pine(x,shore+4,h,i%3?'#14304f':'#1b3b5e','#eaf2fc');}
         const hut=[W*.41,shore];
@@ -1026,6 +1053,13 @@ const frozen={
         // The lake: clear blue ice from the far shore to the front edge.
         c.fillStyle=gradient(c,0,F-14,0,H,[[0,'#bcd6f0'],[.25,'#8fb6de'],[.7,'#5f8fc4'],[1,'#3a6aa3']]);
         c.fillRect(0,F-14,W,H-F+14);
+        // Broken shoreline reflections, with the fire carried into the ice.
+        for(let i=0;i<1500;i++){
+            const x=branch()*W,depth=branch()**2;
+            const fire=Math.abs(x-hut[0])<120*(1-depth*.7);
+            c.fillStyle=fire?'#ff985e42':i%3?'#22497524':'#ecf8ff59';
+            c.fillRect(x,F-14+depth*88,2+branch()*(fire?38:22),1);
+        }
         // The moon in the ice, and the far shore's reflection.
         c.fillStyle='rgba(255,255,255,.35)';
         for(let i=0;i<14;i++){const y=F-6+i*7,w=(40-i*2)*(1+(i%3)*.2);c.fillRect(moon[0]-w/2,y,w,3);}
@@ -1301,12 +1335,9 @@ export const STAGE_PAINTERS={'night-rooftop':rooftop,'underground-arena':arena,'
 // The scene behind the title and every menu screen.
 export const TITLE_SCENE={id:'tidal-utopia',name:'Tidal Utopia',width:1560,backdrop:{painter:'tidal-utopia',floor:.84,bleed:128}};
 
-// Pixel-art finish, so painted stages match the fighters' sprites rather than
-// looking like smooth vector art: the painting is shrunk to chunky pixels,
-// given a little grain, cut down to a limited palette per channel with an
-// ordered (Bayer) dither for banded shading, and scaled back up without
-// smoothing. Transparent overlays get hard pixel edges.
-export const PIXEL_SIZE=3,PALETTE_LEVELS=22;
+// Retain native detail at sprite scale. Light ordered dithering breaks up
+// shading bands without a coarse checkerboard behind the fighters.
+export const PIXEL_SIZE=1,PALETTE_LEVELS=22;
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 // Dark stages can ask for finer shading and less grain (painter.finish), so
 // their night tones band smoothly instead of breaking into a dot pattern.
@@ -1317,7 +1348,7 @@ function pixelate(src,size=PIXEL_SIZE,levels=PALETTE_LEVELS,crispAlpha=false,gra
     sx.imageSmoothingEnabled=true;sx.imageSmoothingQuality='high';sx.drawImage(src,0,0,w,h);
     const image=sx.getImageData(0,0,w,h),d=image.data,step=255/(levels-1),grain=random(5);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-        const i=(y*w+x)*4,dither=(BAYER[(y&3)*4+(x&3)]+.5)/16-.5,noise=(grain()-.5)*grainAmount;
+        const i=(y*w+x)*4,dither=((BAYER[(y&3)*4+(x&3)]+.5)/16-.5)*.55,noise=(grain()-.5)*grainAmount;
         for(let ch=0;ch<3;ch++)d[i+ch]=Math.round((d[i+ch]+noise)/step+dither)*step;
         if(crispAlpha)d[i+3]=d[i+3]>110?255:0;
     }

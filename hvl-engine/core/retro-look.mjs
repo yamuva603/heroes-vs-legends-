@@ -1,7 +1,7 @@
 // Retro+ Stable: the colour finish over the fight scene, before the HUD.
 //
-// Scenery is muted and slightly darkened, fighters keep fuller colour and
-// contrast, the ground deepens under planted feet, shadows lean blue and
+// Fighter lighting is already painted into the scene. Grade matching colours
+// equally on both sides of a silhouette. Ground deepens under feet, shadows lean blue and
 // highlights amber, and everything lands on one 22-step palette. It runs at
 // the arena's native 960x540, so nothing is rescaled and nothing shimmers.
 //
@@ -11,7 +11,7 @@
 const VERTEX='attribute vec2 p;varying vec2 at;void main(){at=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
 // Rows kept under the silhouettes for the strip of ground at the feet.
 const FEET=16;
-export const LOOK={steps:21,scenery:{contrast:.93,saturation:.82,drop:5},fighter:{contrast:1.11,saturation:1.14},feet:.34};
+export const LOOK={steps:21,contrast:1.04,saturation:.98,feet:.34};
 const FRAGMENT=`precision highp float;varying vec2 at;
 uniform sampler2D scene,mask;uniform float high,floorRow;
 void main(){
@@ -21,15 +21,15 @@ void main(){
     float foot=row>0.&&row<${FEET}.?texture2D(mask,vec2(at.x,(high+row)/(high+${FEET}.))).a*(1.-body):0.;
     float v=(54.*p.r+183.*p.g+19.*p.b)/256.;
     float shade=max(0.,1.-v/120.),sun=max(0.,(v-120.)/135.);
-    float value=((v-100.)*(.93+.18*body)+100.-5.*(1.-body))*(1.-.34*foot);
-    vec3 q=value+(p-v)*(.82+.32*body)+vec3(shade*7.+sun*8.,shade*8.+sun*3.,shade*19.-sun*6.);
+    float value=((v-100.)*${LOOK.contrast}+100.)*(1.-${LOOK.feet}*foot);
+    vec3 q=value+(p-v)*${LOOK.saturation}+vec3(shade*7.+sun*8.,shade*8.+sun*3.,shade*19.-sun*6.);
     gl_FragColor=vec4(floor(clamp(q,0.,255.)*${LOOK.steps}./255.+.5)/${LOOK.steps}.,1.);
 }`;
 
 // The same colour, worked out in plain numbers (tests and tools).
 export function gradePixel([r,g,b],body=0,foot=0){
     const v=(54*r+183*g+19*b)/256,shade=Math.max(0,1-v/120),sun=Math.max(0,(v-120)/135);
-    const value=((v-100)*(.93+.18*body)+100-5*(1-body))*(1-.34*foot),sat=.82+.32*body,step=255/LOOK.steps;
+    const value=((v-100)*LOOK.contrast+100)*(1-LOOK.feet*foot*(1-body)),sat=LOOK.saturation,step=255/LOOK.steps;
     return [[r,shade*7+sun*8],[g,shade*8+sun*3],[b,shade*19-sun*6]]
         .map(([p,tone])=>Math.round(Math.round(Math.max(0,Math.min(255,value+(p-v)*sat+tone))/step)*step));
 }
@@ -62,21 +62,21 @@ export function createLook(doc=globalThis.document){
         mask??=doc.createElement('canvas');mask.width=w;mask.height=h+FEET;m=mask.getContext('2d');
         if(screen){screen.width=w;screen.height=h;return;}
         screen=doc.createElement('canvas');screen.width=w;screen.height=h;
-        // A computer without a graphics card gets the plain muted scenery.
+        // Without WebGL we still apply the shared stage light in finish().
         gl=screen.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,failIfMajorPerformanceCaveat:true});
         ready=!!gl&&build();
         screen.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;});
         screen.addEventListener('webglcontextrestored',()=>{ready=build();});
     }
+    let light;
     return {
         get ready(){return ready;},
         // Once the scenery is down and before the fighters.
-        begin(c,{W:w,H:h,floor}){
+        begin(c,{W:w,H:h,floor,stage}){
+            light=stage?.ambience;
             open(w,h);
             if(!doc)return;
             if(ready){m.setTransform(1,0,0,1,0,0);m.globalAlpha=1;m.clearRect(0,0,w,h+FEET);floorRow=Math.round(floor)-4;return;}
-            c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=.18;c.globalCompositeOperation='saturation';c.fillStyle='#808080';c.fillRect(0,0,w,h);
-            c.globalAlpha=.05;c.globalCompositeOperation='source-over';c.fillStyle='#0a0d20';c.fillRect(0,0,w,h);c.restore();
         },
         // A posed fighter, and the strip of their soles at ground level.
         body(canvas,{x,y,w,h},alpha=1){
@@ -90,6 +90,16 @@ export function createLook(doc=globalThis.document){
             m.restore();
         },
         finish(c){
+            // One wash of skylight across scenery, spectators and fighters,
+            // including on systems where the palette shader is unavailable.
+            if(doc&&light?.key&&light?.shadow){
+                c.save();c.setTransform(1,0,0,1,0,0);
+                const sky=c.createLinearGradient(0,0,0,H);
+                sky.addColorStop(0,light.key);sky.addColorStop(.7,light.tint??light.shadow);
+                sky.addColorStop(1,light.bounce??light.key);
+                c.globalCompositeOperation='soft-light';c.globalAlpha=.24;
+                c.fillStyle=sky;c.fillRect(0,0,W,H);c.restore();
+            }
             if(!ready)return;
             gl.viewport(0,0,W,H);
             [c.canvas,mask].forEach((source,unit)=>{
