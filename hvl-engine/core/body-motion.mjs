@@ -461,7 +461,7 @@ export function createBodyMotion(){
             trail:thrown?0:clamp(m.cloth,-1,1)*MOTION.trail,
             arm:reach.arm,armY:reach.y,tip:reach.tip??0,spine:shape.spine,
             tall:1+carried.tall,
-            lift:!grounded&&a.state==='jump'&&!(a.flightUntil>tick)?hangLift(a.vy,a.spec.jump):0};
+            lift:!grounded&&!a.sprung&&!a.soaring&&a.state==='jump'&&!(a.flightUntil>tick)?hangLift(a.vy,a.spec.jump):0};
         m.shape=shape;
         m.shown={shape,head:carried.head,hip:carried.hip,middle:shape.middle*result.tall,grounded,move:!!move};
         return result;

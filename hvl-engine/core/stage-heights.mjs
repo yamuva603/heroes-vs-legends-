@@ -29,18 +29,21 @@ function roofOf(stage,picture,w,h){
     return known;
 }
 // Gets the heights ready while the round is being called, a step a frame, so
-// the first super jump never waits for them.
+// the first super jump never waits for them. They are drawn on the real screen,
+// which also loads them onto the graphics card: call this just before the
+// picture is laid over the top.
 const warming=new WeakMap();
-export function warmHeights(stage,picture){
+export function warmHeights(c,stage,picture){
     const entry=heightsOf(stage),step=warming.get(picture)??0;
-    if(!entry||step>4||typeof document==='undefined')return;
+    if(!entry||step>5||typeof document==='undefined')return;
     warming.set(picture,step+1);
     const w=picture.naturalWidth??picture.width,h=picture.naturalHeight??picture.height;
-    if(!step){roofOf(stage,picture,w,h);return;}
-    const W=960,H=540,k=(stage.width+2*(stage.backdrop?.bleed??0))*1.3/w,left=-(step-1)*(w*k-W)/3;
-    const c=Object.assign(document.createElement('canvas'),{width:W,height:H}).getContext('2d');
+    const roof=roofOf(stage,picture,w,h);
+    if(!step)return;
+    c.save();c.drawImage(roof,0,0,960,540);
+    const W=960,H=540,k=(stage.width+2*(stage.backdrop?.bleed??0))*1.3/w,left=-(step-1)*(w*k-W)/4;
     const view={stage,state:{tick:0,fighters:[],events:[]},W,H,k,w,h,at:(x,y)=>[left+x*k,416+y*H*1.3/h]};
-    entry.animate?.(c,view);entry.front?.(c,view);
+    entry.animate?.(c,view);entry.front?.(c,view);c.restore();
 }
 // Draws the heights over a stage picture laid at `left`,`top`, `span` wide on
 // screen, at `ky` screen pixels a picture row. False when the stage has none.

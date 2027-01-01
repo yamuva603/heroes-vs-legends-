@@ -51,7 +51,7 @@ export const FLOOR={slam:[layer('thud',.95,.72),layer('punch',.35,.6)],step:[lay
 // movement, and a deep strike as a super's cut-in slams shut.
 const METAL=[layer('ring',.5,.95),layer('thud',.5,1.1)],AIR=[layer('swish',.3,.9)],CUT=[layer('thud',1,.55),layer('ring',.45,.6),layer('punch',.6,.55,.04)];
 const EVENTS={perfect:METAL,counter:METAL,armor:METAL,breaker:METAL,'guard-break':METAL,super:CUT,cinema:CUT,'team-super':CUT,
-    'ground-impact':FLOOR.slam,bounce:FLOOR.slam,wall:FLOOR.slam};
+    'ground-impact':FLOOR.slam,bounce:FLOOR.slam,wall:FLOOR.slam,touchdown:[layer('thud',.45,.8)]};
 export const eventLayers=kind=>EVENTS[kind]??AIR;
 
 // Plays layers through one limiter, so a flurry gets busier but not louder.

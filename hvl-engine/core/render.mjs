@@ -836,9 +836,9 @@ export function renderGame(canvas, cache){
                 if(floorLine<H)ctx.drawImage(source,0,sourceFloor,sourceWidth,sourceHeight-sourceFloor,left,floorLine,span,(sourceHeight-sourceFloor)*kf);
             };
             const rowOf=share=>top+share*sourceHeight*ky;
+            warmHeights(c,stage,backdropImage);
             lay(c,backdropImage);
             drawHeightsFront(c,fxView,backdropImage,{left,top,span,ky});
-            warmHeights(stage,backdropImage);
             c.imageSmoothingEnabled=false;
             if(art){
                 // Painted stages move: at() turns backdrop pixels into screen pixels.

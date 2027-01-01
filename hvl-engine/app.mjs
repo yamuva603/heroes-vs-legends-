@@ -155,6 +155,14 @@ function load(){
                 }
                 fighter.rangeVersion=bundled.rangeVersion;
             }
+            if(bundled?.arcVersion===1&&!fighter.arcVersion){
+                // Higher jumps. Only numbers nobody changed in the Studio move.
+                const stock={guy:12.4,'pulseforge-reactor':13.8,'vera-strike':14.5,astrid:13.6,'synth-dual-saber':14.2,'arcane-katana-mage':14,overload:13.8,'lion-blade':12.9};
+                if(fighter.jump===stock[fighter.id])fighter.jump=bundled.jump;
+                const high=fighter.mobility?.abilities?.['super-jump'];
+                if(high?.vy===-16.2)high.vy=bundled.mobility.abilities['super-jump'].vy;
+                fighter.arcVersion=1;
+            }
             if(bundled?.wings&&!fighter.wings)fighter.wings=structuredClone(bundled.wings);
             if(bundled?.normalArt&&!fighter.normalArt){
                 fighter.normalArt=structuredClone(bundled.normalArt);
@@ -275,6 +283,11 @@ function load(){
         const defaultStages=[defaults.stage,...(defaults.stages??[])];
         const kept=[saved.stage,...(saved.stages??[])].filter(item=>item&&!RETIRED_STAGES.includes(item.id));
         restoreStageLighting(kept,defaultStages);
+        // The closer view, unless this map's camera was changed in the Studio.
+        for(const item of kept){
+            const made=defaultStages.find(other=>other.id===item.id);
+            if(made?.camera&&[1.16,1.26,1.5].includes(item.camera?.maxZoom))item.camera.maxZoom=made.camera.maxZoom;
+        }
         for(const item of defaultStages)if(!kept.some(other=>other.id===item.id))kept.push(structuredClone(item));
         saved.stage=kept.includes(saved.stage)?saved.stage:kept.find(item=>item.id===defaults.stage.id)??kept[0];
         saved.stages=kept.filter(item=>item!==saved.stage);
@@ -288,6 +301,7 @@ function load(){
         // New ruleset keys (such as the damage system) reach projects saved
         // before they existed; rules the player already set are kept.
         saved.rules={...structuredClone(defaults.rules??{}),...(saved.rules??{})};
+        saved.effects={...structuredClone(defaults.effects??{}),...(saved.effects??{})};
         if(!saved.defaultFighters?.every(id=>validIds.has(id)))saved.defaultFighters=structuredClone(defaults.defaultFighters);
         if(!saved.defaultTrainingStage||RETIRED_STAGES.includes(saved.defaultTrainingStage))saved.defaultTrainingStage=defaults.defaultTrainingStage;
         return validate(saved);
