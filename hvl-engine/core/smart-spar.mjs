@@ -1,8 +1,8 @@
 import {onGround} from './movement.mjs';
 import {readyFinisher} from './fighter-traits.mjs';
 import {comboRecipes} from '../combo-recipes.mjs';
-import {THINK,attackWeights,guardsLow,habit,heightChance,moodOf,pickWeighted,planWeight,wakeWeights,watch,worthOf,actKind,tryIdea} from './cpu-mind.mjs';
-import {FALL} from './arcade-rules.mjs';
+import {THINK,attackWeights,guardsLow,habit,heightChance,moodOf,pickWeighted,planWeight,wakeWeights,watch,worthOf,actKind,tryIdea,soarReason} from './cpu-mind.mjs';
+import {FALL,SOAR,airGravity} from './arcade-rules.mjs';
 import {isShaken,breathOf,easeOf} from './pacing.mjs';
 import {beginRoute,observeRoute,routeBonus} from './route-memory.mjs';
 
@@ -12,6 +12,8 @@ import {beginRoute,observeRoute,routeBonus} from './route-memory.mjs';
 // on match state, so replays stay deterministic. Fighters fall back to the
 // hand-tuned follow-ups below when no recipe fits.
 const ROUTE_MEMORY=4;
+// Above this nothing thrown from the floor reaches, and nothing up there reaches down.
+const HIGH=190;
 // CPU difficulty. Normal is the reference behaviour; Easy reacts late, misses
 // guards, rarely punishes and drops combos early; Hard reacts fast, punishes
 // almost every whiff, holds its ground and favours the longest routes.
@@ -387,6 +389,21 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if(distance<100&&dummy.y<-70)return press('hp',toward);
         return {...(shooting||distance<100?away:toward),...rise};
     }
+    if(dummy.cpuSoar&&onGround(dummy)){
+        // Down, then up: the same two inputs a player makes.
+        const {tick,to}=dummy.cpuSoar;
+        if(state.tick-tick===1)return press('jump',{...(to>0?{right:true}:to<0?{left:true}:{}),up:true});
+        if(state.tick-tick>3)delete dummy.cpuSoar;
+    }
+    if(dummy.soaring){
+        const {to=0,why}=dummy.cpuSoar??{},over=(dummy.x-opponent.x)*to;
+        if(why==='chase'&&!onGround(opponent)&&distance<112&&Math.abs(dummy.y-opponent.y)<64)return press('lp',toward);
+        // Travel first: nothing down there can be hit from up here.
+        const on=to>0?{right:true}:to<0?{left:true}:toward;
+        if(dummy.vy<0||dummy.y<-HIGH)return why==='chase'?toward:over>90?{}:on;
+        // Already past them: land beyond, don't drift back on top.
+        if(why!=='chase'&&over>30)return on;
+    }
     if(!onGround(dummy)&&dummy.cpuHop&&state.tick-dummy.cpuHop<30){
         // A short hop: let go of jump at once, then swing on the way over.
         if(state.tick-dummy.cpuHop===1)return {...toward,release:['jump']};
@@ -427,9 +444,23 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         if(mind&&skill.mix&&onGround(opponent)&&distance<92&&dummy.vy>1&&dummy.y<-24&&dummy.y>-80)return press('hk',toward);
         return toward;
     }
+    if(opponent.y<-HIGH-(opponent.vy>0?50:0)&&!opponent.stun){
+        // Far overhead: be standing where they come down, a step out from
+        // under them, and leave the buttons alone until they are in reach.
+        const up=-opponent.y,rise=Math.max(0,-opponent.vy),flying=opponent.flightUntil>state.tick;
+        const left=rise/SOAR+Math.sqrt(2*(up+rise*rise/2/SOAR)/(SOAR*FALL));
+        const land=Math.max(0,Math.min(state.stage.width,opponent.x+(flying||skill.punish<.2?0:opponent.vx*left)));
+        const gap=land-dummy.x,step=way=>way>0?{right:true}:{left:true};
+        if(Math.abs(gap)>(flying?170:98))return step(gap);
+        if(Math.abs(gap)<58){
+            const out=gap>0?-1:1,room=out>0?state.stage.width-dummy.x:dummy.x;
+            return step(room<110?-out:out);
+        }
+        return {down:true};
+    }
     // Intercept rising opponents before the claymore would pass under them.
     if(lion&&!onGround(opponent)&&!opponent.stun&&distance>=60&&distance<=230&&
-        opponent.y<-30&&opponent.vy<3&&(dummy.moveReady?.['sky-hunt']??0)<=state.tick)
+        opponent.y<-30&&opponent.y>-HIGH&&opponent.vy<3&&(dummy.moveReady?.['sky-hunt']??0)<=state.tick)
         return press('special',{down:true});
     // Anti-airs against a jump-in: Guy's invincible Skyward Cut, Pulseforge's Pulse Blast,
     // Vera's Violet Crescent and Astrid's Seraph Pillar.
@@ -448,7 +479,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         // over makes the answer all but certain.
         const waiting=skill.antiAir+(1-skill.antiAir)*skill.adapt*habit(mind,'jump');
         if(roll(seen,side,43)<waiting){
-            if(opponent.y<-30&&opponent.y>-150&&distance<106){
+            if(opponent.y<-30&&opponent.y>-(opponent.soaring?235:150)&&distance<106){
                 if(antiAir&&ready(antiAir))return press('special',{...toward,down:true});
                 if(lion&&ready('crown-break'))return press('mk',away);
                 if(red&&ready('flare-rise'))return press('special',{...toward,down:true});
@@ -524,6 +555,15 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
         opponent.age<threat.startup+threat.active){
         const overhead=['high','overhead'].includes(threat.level)||!onGround(opponent);
         return {...away,down:!overhead};
+    }
+    if(mind&&!threat&&!dummy.pending.length&&!dummy.mobilityAction){
+        const room=toward.right?dummy.x:state.stage.width-dummy.x;
+        const why=soarReason(mind,skill,persona,{tick:state.tick,side,room,distance,foe:opponent,roll});
+        if(why){
+            mind.soarAt=state.tick;
+            dummy.cpuSoar={tick:state.tick,why,to:why==='chase'&&distance<50?0:toward.right?1:-1};
+            return {down:true};
+        }
     }
     // In lively mode abilities come out only during plans that allow them.
     const plan=lively&&onGround(opponent)?currentPlan(dummy,opponent,state,side,distance,skill,mind,persona):null;
@@ -663,7 +703,7 @@ export function smartSparInput(dummy,opponent,state,side=1,careful=false,situati
     if(distance>140)return dummy.mobilityAction?toward:press('dash',toward);
     if(pulse&&distance>96&&distance<=142&&threat&&opponent.age>=threat.startup+threat.active&&
         onGround(opponent)&&phase<46&&dummy.spec.moves.special?.projectile?.duckable)return press('hp',toward);
-    if(!onGround(opponent)&&distance<85&&opponent.y<-12)return press('hp',{down:true});
+    if(!onGround(opponent)&&distance<85&&opponent.y<-12&&opponent.y>-HIGH)return press('hp',{down:true});
     if(!onGround(opponent)||distance>100)return toward;
     if(opponent.stun>0&&['knockdown','rise','block','block-low'].includes(opponent.state))return {};
     if(mind&&skill.mix)return mixUp();
@@ -729,7 +769,7 @@ function techniqueInput(actor,target,state,distance,toward,away,kind,side){
                     // The engine moves before checking contact. Reject a dive
                     // that would clear the target or land during its startup.
                     if(ahead<vx*travel||
-                        actor.y+actor.vy*start+actor.spec.gravity*(actor.vy>0?FALL:1)*start*(start-1)/2+vy*travel>=0)continue;
+                        actor.y+actor.vy*start+airGravity(actor,actor.spec.gravity,FALL)*start*(start-1)/2+vy*travel>=0)continue;
                 }
                 if(dive&&(low||distance<90))score+=3;
             }

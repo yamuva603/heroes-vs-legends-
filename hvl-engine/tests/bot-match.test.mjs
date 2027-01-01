@@ -12,8 +12,8 @@ test('both CPU slots reproduce a live matchup and Guy finishes a five-hit air ro
     const match=createMatch(project,{...settings,observe:event=>trace.push(event)});
     const session=startSession(project,settings,match.state);
     const all=[];
-    // Lively CPUs space out between routes, so the window covers several exchanges.
-    for(let tick=0;tick<1500;tick++){
+    // Lively CPUs space out between routes, so the window covers most of a fight.
+    for(let tick=0;tick<2400;tick++){
         trace=[];
         match.step({}, {});
         recordTick(session,match,[{},{}],trace);

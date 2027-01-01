@@ -179,6 +179,21 @@ export function attackWeights(persona,mind,skill,{distance,overhead,hop}){
     return weights;
 }
 
+// Super jumps are rare and always for something: out of a corner, up after
+// somebody who was knocked into the air, or over a player who keeps shooting.
+export const SOAR_REST=480;
+export function soarReason(mind,skill,persona,{tick,side,room,distance,foe,roll}){
+    if(tick<240||tick-(mind.soarAt??-SOAR_REST)<SOAR_REST)return null;
+    if(foe.stun>8&&foe.y<-70&&foe.vy<4&&!foe.throwMotion&&distance<150)
+        return roll({tick:tick-foe.age},side,151)<.12+.6*skill.adapt?'chase':null;
+    // One thought every 24 ticks, not one every tick.
+    if(foe.stun||foe.y<0||tick%24!==side*11)return null;
+    if(room<95&&distance<180)return roll({tick},side,153)<.4+.35*skill.adapt?'escape':null;
+    if(distance>170&&distance<440)
+        return roll({tick},side,157)<(.13+.2*habit(mind,'shot')*skill.adapt)*(persona['jump-in']??1)?'cross':null;
+    return null;
+}
+
 // What to do as they get up.
 export function wakeWeights(persona,mind,skill,{overhead}){
     const know=name=>habit(mind,name)*skill.adapt,attack=know('wake-attack'),wait=know('wake-wait');

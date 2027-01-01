@@ -3,13 +3,55 @@
 // so online play, prediction and replays stay identical.
 import {beginMovement,onGround} from './movement.mjs';
 
-export const RUSH_COST=25,BREAKER_COST=50,GUARD_LIMIT=420,PERFECT_WINDOW=4,HOP=.62;
+export const RUSH_COST=25,BREAKER_COST=50,GUARD_LIMIT=420,PERFECT_WINDOW=4;
 // Weight: bodies drop faster than they rise, so jumps keep their height but
 // lose the float. A shove starts harder and grips the floor sooner, covering
 // about the same ground (distance goes with SHOVE squared over GRIP).
 export const FALL=1.6,SHOVE=1.2,GRIP=.55;
-const HOP_WINDOW=4,WISH=8,NORMAL=/^(crouch-|air-)?[lmh][pk]$/;
+const HOP_WINDOW=4,HOP_HEIGHT=53,WISH=8,NORMAL=/^(crouch-|air-)?[lmh][pk]$/;
 const GUARDS=['block','block-low','block-air'];
+// The arc of a jump: a fast rise, a short hang around the top and a harder
+// fall. A super jump has its own lighter pull, the same for everybody.
+export const HANG=.31,SOAR=.6,SOAR_LANDING=6,SOAR_SPEED=1.1;
+const HANG_FROM=3.2,HANG_TO=1.1,AIR_DRAG=.2;
+export function airGravity(a,base,fall=1){
+    const own=!a.stun&&(a.soaring||a.sprung);
+    if(own&&a.vy>-HANG_FROM&&a.vy<=HANG_TO)return HANG;
+    return (own&&a.soaring?SOAR:base)*(a.vy>0?fall:1);
+}
+// The push that still reaches hop height from here, whenever jump is let go.
+export function hopSpeed(a){
+    const left=HOP_HEIGHT+a.y-HANG_FROM**2/2/HANG;
+    return left>0?Math.sqrt(HANG_FROM**2+2*a.spec.gravity*left):2;
+}
+// Speed is carried through the air: let go and it fades, push back and it
+// turns at the fighter's own rate. Chases after a launcher keep the old grip.
+export function airSteer(a,direction,speed,grip){
+    if(a.leap>1)a.leap=Math.max(1,a.leap-.012);
+    const target=direction*speed*(a.soaring?SOAR_SPEED:direction===a.facing?a.leap??1:1);
+    const carried=(a.sprung||a.soaring)&&!(a.airBurst&&Math.abs(a.vx)>speed)&&
+        (!direction||a.vx*direction>Math.abs(target));
+    const rate=carried?AIR_DRAG:grip;
+    return a.vx<target?Math.min(target,a.vx+rate):Math.max(target,a.vx-rate);
+}
+// Down then up: straight up, or away with the speed of a run.
+export function soar(a,input){
+    const direction=(input.right?1:0)-(input.left?1:0);
+    for(const key of ['sprung','leap','jumpedAt'])delete a[key];
+    a.soaring=true;
+    a.vx=direction?direction*Math.max(a.spec.speed*SOAR_SPEED,a.vx*direction):a.vx*.5;
+}
+export function touchGround(a){delete a.soaring;delete a.sprung;}
+// The same command leaning forward or back.
+export const leaningJumps=commands=>commands.flatMap(command=>command.action==='super-jump'&&command.direction==='8'?
+    [command,...['7','9'].map(direction=>({...command,direction}))]:[command]);
+// A dash is a burst that eases out, over the same ground.
+export const dashBurst=(step,ticks,back)=>(back?.91:1)*(1.55-.95*step/Math.max(1,ticks-1));
+// Someone passing high overhead turns a fighter round once, not back and forth.
+export function faceFoe(a,b){
+    if(Math.abs(a.y-b.y)>120&&Math.abs(a.x-b.x)<16)return a.facing;
+    return a.x<=b.x?1:-1;
+}
 const LEAP={guy:1.45,'vera-strike':1.45,'synth-dual-saber':1.45,'lion-blade':1.2,'pulseforge-reactor':1.2};
 // How much of a dash a jump out of it keeps: light fighters fly furthest.
 export const leapOf=spec=>LEAP[spec.id]??1.32;
@@ -60,9 +102,9 @@ export const spendSpecialJump=(a,tick)=>spend(a,'jump',tick);
 export function fluidOptions(a,b,input,tick,emit,side){
     if(a.guardWear&&!GUARDS.includes(a.state)&&tick-a.guardWearTick>50)a.guardWear=Math.max(0,a.guardWear-3);
     if(onGround(a))delete a.leap;
-    // Short hop: let go of jump at once.
-    if(input.release?.includes('jump')&&a.state==='jump'&&!a.stun&&a.vy<0&&tick-(a.jumpedAt??-999)<=HOP_WINDOW){
-        a.vy*=HOP;delete a.jumpedAt;
+    // Short hop: let go of jump at once. A chase after a launcher never shrinks.
+    if(input.release?.includes('jump')&&a.state==='jump'&&a.sprung&&!a.stun&&a.vy<0&&tick-(a.jumpedAt??-999)<=HOP_WINDOW){
+        a.vy=-hopSpeed(a);delete a.jumpedAt;
     }
     const own=a.spec.moves[a.state],dash=a.spec.mobility?.abilities?.dash,cost=rushCost(a,tick);
     if(!own||!dash||!wished(a,'dash',tick)||!onGround(a)||a.stun||!plain(a,own)||

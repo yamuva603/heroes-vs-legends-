@@ -7,7 +7,7 @@ import {movementOptions,impact,rebound} from './impact.mjs';
 import {shake,settle,isShaken} from './pacing.mjs';
 import {COMBO_TAG_COOLDOWN,RED_HEAL,SNAP_COST,SNAP_LOCK,SUPER_GLIDE,TAG_COST,TEAM_SUPER_COOLDOWN,aimOf,assistCalled,assistFor,assistSpot,bruise,carryCombo,
     connectedTag,holdForSuper,inSuper,moveAssist,noteCalls,teamSuperOf,teamSuperOn} from './team-combat.mjs';
-import {FALL,GRIP,HOP,SHOVE,holdClocks,pauseOf,comboBreaker,fluidOptions,leapOf,noteWishes,specialJump,spendSpecialJump} from './arcade-rules.mjs';
+import {FALL,GRIP,SHOVE,SOAR_LANDING,airGravity,airSteer,dashBurst,faceFoe,hopSpeed,leaningJumps,soar,touchGround,holdClocks,pauseOf,comboBreaker,fluidOptions,leapOf,noteWishes,specialJump,spendSpecialJump} from './arcade-rules.mjs';
 import {buildAlterSpec,updateAlterForm} from './alter-form.mjs';
 import {withMediumNormals} from './medium-normals.mjs';
 import {alignStrikes} from './strike-boxes.mjs';
@@ -16,6 +16,8 @@ import {startTrait,flowCancel,stride,strikePower,launchTrait,absorbBarge,traitCo
 
 export const HZ = 60;
 export const BUTTONS = ['lp','mp','hp','lk','mk','hk','special','throw','dash'];
+// How high Ascension can carry its owner.
+const FLIGHT_CEILING=-260;
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const overlap = (a,b) => a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
 export const boxAt = (actor,b) => ({x:actor.x+(actor.facing===1?b.x:-b.x-b.w),y:actor.y+b.y,w:b.w,h:b.h});
@@ -407,7 +409,7 @@ export function createMatch(config,options={}) {
     if(teams.length!==2||teams.some(team=>!Array.isArray(team)||team.length<1||team.length>3||
         team.some(id=>!config.characters.some(c=>c.id===id))))throw Error('Each side requires one to three known fighters');
     const specs=teams.map(team=>config.characters.find(c=>c.id===team[0]));
-    const registries=new Map(config.characters.map(spec=>[spec.id,compileCommands(spec,config.commands).map(command=>{
+    const registries=new Map(config.characters.map(spec=>[spec.id,leaningJumps(compileCommands(spec,config.commands)).map(command=>{
         const buffer=command.buffer??(command.action==='jump'?spec.jumpBuffer??spec.commandBuffer:spec.commandBuffer);
         return buffer===undefined?command:{...command,buffer};
     })]));
@@ -703,7 +705,7 @@ export function createMatch(config,options={}) {
         if(a.flightUntil!==undefined&&a.flightUntil<=s.tick)delete a.flightUntil;
         const current=a.spec.moves[a.state];
         let locked=!!current||a.stun>0||!!a.mobilityAction||!!custom&&!custom.allowMovement;
-        if(!locked&&onGround(a))a.facing=a.x<=b.x?1:-1;
+        if(!locked&&onGround(a))a.facing=faceFoe(a,b);
         settle(a);
         if(a.stun>0||a.hardLanding){
             a.stun=Math.max(0,a.stun-1);
@@ -788,7 +790,10 @@ export function createMatch(config,options={}) {
                 if(refined(a))delete a.mobilityAction;
                 if(nextState){
                     a.state=moveId;a.age=0;a.customState=true;locked=true;
-                }else if(motion){beginMovement(a,moveId,motion,input,s.tick);locked=true;}
+                }else if(motion){
+                    beginMovement(a,moveId,motion,input,s.tick);locked=true;
+                    if(moveId==='super-jump')soar(a,input);
+                }
                 else if(selected.recall){
                     emit('decoy',a.x,a.y-85,index);
                     a.x=a.smokeClone.x;a.vx=0;a.facing=a.x<=b.x?1:-1;
@@ -798,8 +803,10 @@ export function createMatch(config,options={}) {
                 }
                 else if(action==='jump'){
                     a.vy=-(current?.followJump??a.spec.jump);a.y=-.01;enter(a,'jump');
+                    // A chase after a launcher keeps the arc its combos were tuned on.
+                    if(!current?.followJump)a.sprung=true;
                     // A tap shorter than one frame is a short hop too.
-                    if(rules.arcadeImpact&&input.press?.includes('jump')&&input.release?.includes('jump'))a.vy*=HOP;
+                    if(rules.arcadeImpact&&input.press?.includes('jump')&&input.release?.includes('jump')&&a.sprung)a.vy=-hopSpeed(a);
                     if(refined(a)){
                         const direction=(input.right?1:0)-(input.left?1:0);
                         a.vx=direction*a.spec.speed+(current?.followJump&&!direction?a.facing*1.2:0);
@@ -840,13 +847,16 @@ export function createMatch(config,options={}) {
             if(!locked&&onGround(a)&&a.state!=='dash'){
                 const d=input.trainingHold?0:(input.right?1:0)-(input.left?1:0);
                 const target=input.down?0:d*a.spec.speed*stride(a,s.tick);
+                // Turning round drops the old speed at once.
+                const turning=target*a.vx<0;
+                if(turning)a.vx=0;
                 const acceleration=target===0?a.spec.friction:
-                    target*a.vx<0?(mobility.turnAcceleration??a.spec.acceleration):a.spec.acceleration;
+                    turning?(mobility.turnAcceleration??a.spec.acceleration):a.spec.acceleration;
                 a.vx=approach(a.vx,target,acceleration);
                 if(!a.customState)enter(a,input.down?'crouch':d?(d===a.facing?'walk':'back-walk'):'idle');
             }else if(!locked&&!onGround(a)){
                 const d=(input.right?1:0)-(input.left?1:0);
-                a.vx=approach(a.vx,d*a.spec.speed*stride(a,s.tick)*(d===a.facing?a.leap??1:1),mobility.airAcceleration??a.spec.acceleration*.28);
+                a.vx=airSteer(a,d,a.spec.speed*stride(a,s.tick),mobility.airAcceleration??a.spec.acceleration*.28);
                 if(a.flightUntil>s.tick)a.vy=approach(a.vy,((input.down?1:0)-(input.up?1:0))*4,1.5);
             }else if(refined(a)&&!onGround(a)&&a.spec.moves[a.state]?.airDrift){
                 const d=(input.right?1:0)-(input.left?1:0);
@@ -866,6 +876,8 @@ export function createMatch(config,options={}) {
         const movement=a.mobilityAction?ability(a.mobilityAction.key):null;
         if(movement){
             if(movement.acceleration!==undefined)a.vx+=a.facing*movement.acceleration;
+            else if(movement.vx&&movement.duration&&['dash','backdash'].includes(a.mobilityAction.key))
+                a.vx=Math.sign(a.vx)*movement.vx*dashBurst(movement.duration-a.mobilityAction.left,movement.duration,a.mobilityAction.key==='backdash');
             a.mobilityAction.left--;
         }
         const moveMotion=special?.movement;
@@ -910,17 +922,18 @@ export function createMatch(config,options={}) {
                 playReaction(a,'fall');
             const flying=a.flightUntil>s.tick&&!a.stun;
             const authored=moveMotionActive?moveMotion.gravity:movement?.gravity;
-            // Authored paths and blade chases keep their exact arcs.
-            const drop=rules.arcadeImpact&&a.vy>0&&authored===undefined&&!(special?.projectile?.pursuit&&!a.stun)?FALL:1;
-            const gravity=flying?0:(authored??1)*drop;
+            const from=a.y;
             a.y+=a.vy;
             if(flying){
-                const bounded=clamp(a.y,-175,-14);
+                const bounded=clamp(a.y,Math.min(FLIGHT_CEILING,from),-14);
                 if(bounded!==a.y)a.vy=0;
                 a.y=bounded;
             }
             const baseGravity=(a.reaction||a.hardLanding)?(a.spec.defense?.reactionGravity??a.spec.gravity):a.spec.gravity;
-            a.vy=Math.min(a.vy+baseGravity*gravity,mobility.terminalVelocity??Infinity);
+            // Authored paths and blade chases keep their exact arcs.
+            const exact=!rules.arcadeImpact||special?.projectile?.pursuit&&!a.stun;
+            const pull=flying?0:authored===undefined?airGravity(a,baseGravity,exact?1:FALL):baseGravity*authored;
+            a.vy=Math.min(a.vy+pull,mobility.terminalVelocity??Infinity);
             if(rules.arcadeImpact)rebound(a,stage,emit,index);
             if(a.y>=0){
                 a.y=0;a.vy=0;
@@ -932,7 +945,10 @@ export function createMatch(config,options={}) {
                     delete a.hardLanding;
                     enter(a,'knockdown');a.stun=wakeTiming(index,Math.max(a.stun,16));
                     emit('ground-impact',a.x,a.y,index);
-                }else if(a.stun===0){enter(a,'land');a.stun=special?.landingRecovery??mobility.landingDuration??4;}
+                }else if(a.stun===0){
+                    enter(a,'land');a.stun=special?.landingRecovery??mobility.landingDuration??4;
+                    if(a.soaring){a.stun=Math.max(a.stun,SOAR_LANDING);emit('touchdown',a.x,0,index);}
+                }
             }
         }
         if(rules.arcadeImpact&&onGround(a)&&a.bounce==='wall')rebound(a,stage,emit,index);
@@ -1165,7 +1181,7 @@ export function createMatch(config,options={}) {
         }
         if(s.freeze===0)actors.forEach((actor,side)=>{
             if(refined(actor)&&!actor.stun&&!actor.spec.moves[actor.state]&&!actor.mobilityAction&&!actor.customState)
-                actor.facing=actor.x<=actors[1-side].x?1:-1;
+                actor.facing=faceFoe(actor,actors[1-side]);
         });
         if(observe)observe({kind:'effective-input',inputs});
         actors.forEach((a,i)=>{
@@ -1205,6 +1221,7 @@ export function createMatch(config,options={}) {
         recovering.clear();
         for(const actor of actors)if(actor.stun===1&&actor.state==='hit')recovering.add(actor);
         actors.forEach((a,i)=>move(a,actors[1-i],inputs[i],i,inputs[1-i]));
+        for(const actor of actors)if(onGround(actor))touchGround(actor);
         actors.forEach((a,i)=>applyPushblockMotion(a,actors[1-i]));
         const [l,r]=actors[0].x<=actors[1].x?actors:[actors[1],actors[0]];
         const minimum=l.spec.push+r.spec.push;
@@ -1284,7 +1301,11 @@ export function createMatch(config,options={}) {
             const contact=observe||refined(actors[p.owner])?{kind:'contact',source:'projectile',side:p.owner,target,move:p.moveId??'special',
                 age:p.age,...pair,hitboxes,hurtboxes,eligible,...(ducked?{ducked:true}:{})}:undefined;
             if(pair.allowed&&eligible){
-                contacts.push([actors[p.owner],b,p.move,inputs[target],p,target,contact]);
+                // Online prediction works on a copy of the match, where the shot's
+                // move is a copy too. Hand on the owner's own move when they agree.
+                const authored=actors[p.owner].spec.moves[p.moveId];
+                const landed=authored&&JSON.stringify(authored)===JSON.stringify(p.move)?authored:p.move;
+                contacts.push([actors[p.owner],b,landed,inputs[target],p,target,contact]);
                 if(chase){
                     // Keep a struck or blocked sword visible until the catch,
                     // but never grant a second collision on its return.
