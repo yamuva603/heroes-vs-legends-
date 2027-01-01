@@ -1,5 +1,15 @@
 # Changelog
 
+## Super jumps, a camera that follows, and a world above every map
+
+- Super jumps (down, then up) reach about 400 pixels instead of about 160, can go forward or back, and land with weight. Ordinary jumps are a little higher, hang briefly and fall harder. Dashes burst and ease out.
+- The camera follows a high jump until the floor leaves the screen, without zooming or stretching. A marker shows where a fighter out of view is.
+- All eight maps go on upward, each with something large moving up there. `core/stage-heights.mjs`, `core/heights-city.mjs`, `core/heights-wild.mjs`.
+- Jumps show push-off, rise, top and fall by speed. Light fighters somersault, heavy and caped ones lean or roll. Landings squash with the height fallen. One clear shadow under the feet.
+- The CPU super jumps now and then, and waits under a fighter who is high up.
+- Fighters are framed about 12% larger on seven maps.
+- Shared rules: [docs/ARCADE_MOTION.md](docs/ARCADE_MOTION.md). Drawings still needed: [design/ANIMATION_DRAWINGS.md](design/ANIMATION_DRAWINGS.md), [design/AIR_POSES.md](design/AIR_POSES.md).
+
 ## Maps hold still, and Ember Gate is playable
 
 - Stage pictures no longer stretch. They widened with the camera while their height stayed fixed, which bent moons and buildings. One scale now covers the whole picture.
