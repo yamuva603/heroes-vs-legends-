@@ -1,5 +1,12 @@
 # Changelog
 
+## One arcade look for fighters and maps, and bodies that move behind every pose
+
+- Everything in a fight is now made of the same size of pixel. Fighters are painted in a few flat tones with strong colour and one dark outline. Maps keep more tones and less colour, so they sit behind. `core/retro-look.mjs`.
+- The six maps drawn in code, and the heights above them, have brushwork: uneven edges, stepped light, strokes on every surface and line work. Less haze. `core/paint-finish.mjs`.
+- Fighters load back before a blow, throw their weight into it, hold, and return loosely. A struck body snaps back at once and rights itself. Waiting fighters breathe and walking ones rise and fall. `core/body-drive.mjs`. Timing, reach and hit boxes are the same.
+- Fitting the picture to the window no longer takes longer than drawing it: about a third less time per frame on a laptop. `core/arena-display.mjs`.
+
 ## Super jumps, a camera that follows, and a world above every map
 
 - Super jumps (down, then up) reach about 400 pixels instead of about 160, can go forward or back, and land with weight. Ordinary jumps are a little higher, hang briefly and fall harder. Dashes burst and ease out.

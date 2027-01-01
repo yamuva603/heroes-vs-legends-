@@ -7,6 +7,7 @@
 // comes out in another place. Everything is laid out in stage pixels, y
 // negative going up from the seam, so circles come out as circles. Pictures
 // whose sky and hills slide at their own rates carry on doing so up here.
+import {brush} from './paint-finish.mjs';
 import {lakeDepth} from './stage-painters.mjs';
 import {gateOffsets} from './ember-gate.mjs';
 
@@ -32,7 +33,7 @@ function finish(source,levels=22,grain=4){
         for(let b=0;b<16;b++)for(let v=0;v<272;v++)table[b*272+v]=Math.round((v-8)/step+((BAYER[b]+.5)/16-.5)*.55)*step;
         tables.set(levels,table);
     }
-    const w=source.width,h=source.height,image=pen(source).getImageData(0,0,w,h),d=image.data,out=canvasOf(w,h);
+    const w=source.width,h=source.height,image=brush(pen(source).getImageData(0,0,w,h),{seam:w>900?'bottom':null}),d=image.data,out=canvasOf(w,h);
     let seed=5;
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
         if(!d[i+3])continue;

@@ -21,6 +21,7 @@ import {lakeCrowd} from './lake-lodge.mjs';
 import {introCall} from './match-flow.mjs';
 import {STAND_IN} from './grounding.mjs';
 import {createLook} from './retro-look.mjs';
+import {driveOf} from './body-drive.mjs';
 import {createBodyMotion} from './body-motion.mjs';
 import {isMirror,mirrorCache} from './mirror-palette.mjs';
 import {signatureClip} from './showtime.mjs';
@@ -642,6 +643,9 @@ export function signatureReadout(actor,tick){
     return {phase,text:move.name+' · '+status};
 }
 
+// Everything that moves does so in whole blocks of the finished picture
+// (core/retro-look.mjs), so nothing crawls across its grid.
+const onGrid=v=>Math.round(v/PIXEL)*PIXEL;
 export function renderGame(canvas, cache){
     const c=canvas.getContext('2d');
     const W=canvas.width,H=canvas.height;
@@ -722,7 +726,7 @@ export function renderGame(canvas, cache){
             rise=moveLift(rise,steadyLift(place),ease(LIFT_RATE),place);
         }else rise=clamp(-(fighters[0].y+fighters[1].y)*(cam.verticalTracking??.15),0,cap);
         // Whole pixels, and a K.O. rattle never shows what is over the roof.
-        const floor=stage.ground+Math.min(cap,Math.round(rise+fx.koShake().y));
+        const floor=onGrid(stage.ground+Math.min(cap,rise+fx.koShake().y));
         if(tick!==state.tick){
             for(const e of events){
                 if(['armor','decoy','perfect','wall','bounce','tech','burst','super','rush','breaker','guard-break','combo-tag','snap','team-super'].includes(e.kind))accent={...e,until:state.tick+24};
@@ -771,8 +775,8 @@ export function renderGame(canvas, cache){
         const koShake=fx.koShake();
         // Scenery and fighters share one whole-pixel origin while the zoom
         // rests, so they pan together instead of rounding apart.
-        const origin=W/2-camera*zoom,steady=zoom===targetZoom?Math.round(origin):origin;
-        const screenX=x=>steady+x*zoom+Math.round(Math.sin(state.tick*2)*(state.phase==='finish'?0:shock)+koShake.x);
+        const origin=W/2-camera*zoom,steady=zoom===targetZoom?onGrid(origin):origin;
+        const screenX=x=>steady+x*zoom+onGrid(Math.sin(state.tick*2)*(state.phase==='finish'?0:shock)+koShake.x);
         const screenY=y=>floor+y*zoom;
         // The scenery meets the floor a step behind the fighters, so they stand
         // on the ground rather than along its far edge.
@@ -894,14 +898,14 @@ export function renderGame(canvas, cache){
         for(const assist of state.assists??[]){
             const spec=project.characters.find(character=>character.id===assist.id);
             if(!spec)continue;
-            const x=screenX(assist.x),y=screenY(assist.y);
+            const x=onGrid(screenX(assist.x)),y=onGrid(screenY(assist.y));
             fx.shadow(c,{spec,y:assist.y},x,floor,zoom,stage);
             fx.fighter(c,fxView,ctx=>drawVisual(ctx,spec,clipOf(spec,assist.state,assist.finisher),poseAge(spec,assist.state,assist.age),assist.facing,
                 x,y,zoom,cache),{x,zoom,grounded:assist.y===0,at:assist.x,up:-assist.y});
         }
         for(const [side,a] of fighters.entries()){
             const visualEffect=timedMoveEffect(a);
-            const x=screenX(a.x),y=screenY(a.y);
+            const x=onGrid(screenX(a.x)),y=onGrid(screenY(a.y));
             fx.shadow(c,a,x,floor,zoom,stage);
             const clone=a.smokeClone;
             if(clone?.until>state.tick){
@@ -937,7 +941,7 @@ export function renderGame(canvas, cache){
                     });
                     // Weight and follow-through between the drawn poses.
                     const bend=motion.solve(side,a,fighters[1-side],state,view),shown=fx.squash(a,view);
-                    const air=motion.air(side,a,state);
+                    const air=motion.air(side,a,state),drive=driveOf(a,state,fx.struck()[side]);
                     const pose=bend?{...shown,scale:[shown.scale[0],shown.scale[1]*bend.tall]}:shown;
                     const standY=y-(bend?.lift??0)*zoom,standX=x+fx.shake(side,state,flash[side]>=now,zoom);
                     c.save();
@@ -949,6 +953,11 @@ export function renderGame(canvas, cache){
                     fx.fighter(c,fxView,ctx=>{
                         ctx.save();
                         fx.recoil(ctx,side,a,x,y,zoom);
+                        // The weight behind the pose: leaning from the soles, or the waist in the air.
+                        if(drive.lean||drive.dx||drive.sy!==1||drive.sx!==1){
+                            const from=y-(a.y<0?75*zoom:0);
+                            ctx.translate(x+drive.dx*a.facing*zoom,from);ctx.transform(drive.sx,0,-drive.lean*a.facing,drive.sy,0,0);ctx.translate(-x,-from);
+                        }
                         // Rolls and stretches of the airborne body, about its middle.
                         if(!a.turn&&(air.turn||air.sx!==1||air.sy!==1)){ctx.translate(x,y-air.pivot*zoom);ctx.rotate(air.turn*a.facing);ctx.scale(air.sx,air.sy);ctx.translate(-x,air.pivot*zoom-y);}
                         if(a.turn){ctx.translate(x,y-60*zoom);ctx.rotate(a.turn);ctx.translate(-x,60*zoom-y);}

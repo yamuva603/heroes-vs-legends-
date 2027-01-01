@@ -1,19 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {LOOK,createLook,gradePixel} from '../core/retro-look.mjs';
+import {LOOK,PIXEL,createLook,gradePixel} from '../core/retro-look.mjs';
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
 
-test('the same pigment on scenery and fighters receives one grade, even at silhouette edges',()=>{
-    for(const rgb of [[200,80,60],[24,32,72],[240,221,190]]){
-        for(const alpha of [.25,.5,1])assert.deepEqual(gradePixel(rgb,alpha),gradePixel(rgb));
-        assert.deepEqual(gradePixel(rgb,1,1),gradePixel(rgb,1));
-    }
+test('scenery keeps its tones, fighters get a few flat ones in stronger colour, and all land on one palette',()=>{
+    const light=([r,g,b])=>(54*r+183*g+19*b)/256,span=([r,g,b])=>Math.max(r,g,b)-Math.min(r,g,b);
+    const skin=Array.from({length:60},(_,i)=>[90+i*2,55+i*1.3,38+i].map(Math.round));
+    const count=body=>new Set(skin.map(p=>gradePixel(p,body).join())).size;
+    assert(count(1)<count(0)*.7,`${count(1)} tones on a fighter, ${count(0)} on scenery`);
+    for(const p of [[200,90,60],[60,90,190],[150,60,140]])assert(span(gradePixel(p,1))>span(gradePixel(p,0)),p.join());
+    // Brighter paint never comes out darker.
+    let last=0;for(let v=0;v<256;v+=3){const now=light(gradePixel([v,v,v],1));assert(now>=last-1);last=now;}
     assert(gradePixel([120,120,120],0,1)[0]<gradePixel([120,120,120])[0]-20,'planted feet deepen the ground');
     const [r,,b]=gradePixel([20,20,20]);assert(b>r,'shadows lean blue');
-    // One palette for everything.
     const levels=new Set(Array.from({length:LOOK.steps+1},(_,i)=>Math.round(i*255/LOOK.steps)));
     for(let v=0;v<256;v+=5)for(const body of [0,1])for(const p of gradePixel([v,255-v,(v*7)%256],body))assert(levels.has(p));
+});
+
+test('fighters, floor and camera move in whole blocks of the picture',()=>{
+    const code=read('core/render.mjs');
+    for(const part of ['const floor=onGrid(','?onGrid(origin):origin','const x=onGrid(screenX(a.x)),y=onGrid(screenY(a.y));'])assert(code.includes(part),part);
 });
 
 test('the look finishes the scene before the HUD, at the arena\'s own size',()=>{
@@ -45,25 +52,23 @@ test('without WebGL the shared stage light goes on after the fighters',()=>{
     assert.deepEqual(draws,[['soft-light',0,0,960,540]]);
 });
 
-test('the graphics card gives the same colours as the formula',()=>{
+test('the graphics card gives the same colours as the formula, in even blocks with a line round the fighter',()=>{
     if(typeof document==='undefined')return;
-    const W=64,H=48,make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
-    const scene=make(W,H),c=scene.getContext('2d',{willReadFrequently:true}),data=c.createImageData(W,H);
-    for(let i=0;i<W*H;i++)data.data.set([(i*37)%256,(i*91+40)%256,(i*13+90)%256,255],i*4);
-    c.putImageData(data,0,0);
-    const body=make(W,H),b=body.getContext('2d');b.fillStyle='#fff';b.fillRect(10,5,20,20);
-    const strip=make(W,8),s=strip.getContext('2d');s.fillStyle='#000';s.fillRect(40,0,10,8);
-    const look=createLook();look.begin(c,{W,H,floor:36});
+    const W=96,H=64,make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+    const scene=make(W,H),c=scene.getContext('2d',{willReadFrequently:true});
+    const wall=[70,90,140],coat=[190,80,60];
+    c.fillStyle=`rgb(${wall})`;c.fillRect(0,0,W,H);c.fillStyle=`rgb(${coat})`;c.fillRect(20,10,24,30);
+    const body=make(W,H),b=body.getContext('2d');b.fillStyle='#fff';b.fillRect(20,10,24,30);
+    const strip=make(W,8),s=strip.getContext('2d');s.fillStyle='#000';s.fillRect(64,0,16,8);
+    const look=createLook();look.begin(c,{W,H,floor:48});
     if(!look.ready)return;
     look.body(body,{x:0,y:0,w:W,h:H});look.feet(strip,1);look.finish(c);
-    const out=c.getImageData(0,0,W,H).data;let far=0,feet=0;
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-        const i=(y*W+x)*4,inside=x>=10&&x<30&&y>=5&&y<25;
-        // Skip the soft ends of the strip.
-        const foot=y>=35&&y<40&&x>=45&&x<46;if(!foot&&y>=32&&y<44&&x>=34&&x<56)continue;
-        if(foot)feet++;
-        const want=gradePixel([...data.data.slice(i,i+3)],inside?1:0,foot?1:0);
-        for(let k=0;k<3;k++)if(Math.abs(want[k]-out[i+k])>1)far++;
-    }
-    assert(feet>0);assert(far<=W*H*3*.004,far+' colours differ');
+    const out=c.getImageData(0,0,W,H).data,at=(x,y)=>[...out.slice((y*W+x)*4,(y*W+x)*4+3)];
+    const close=(p,q,what)=>assert(p.every((v,i)=>Math.abs(v-q[i])<=9),`${what}: ${p} for ${q}`);
+    close(at(32,24),gradePixel(coat,1),'fighter');close(at(6,6),gradePixel(wall),'wall');
+    close(at(72,51),gradePixel(wall,0,1),'under the feet');
+    for(const [x,y] of [[18,24],[45,24],[32,8],[32,41]])assert(Math.max(...at(x,y))<80,`line at ${x},${y}: ${at(x,y)}`);
+    for(let y=0;y<H;y+=PIXEL)for(let x=0;x<W;x+=PIXEL)assert.deepEqual(at(x,y),at(x+1,y+1));
+    // The right way up.
+    close(at(32,60),gradePixel(wall),'bottom');
 });

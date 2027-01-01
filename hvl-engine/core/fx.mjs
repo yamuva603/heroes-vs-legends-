@@ -605,7 +605,7 @@ export function createFx(){
         const {W,H,stage}=view,floor=view.horizon??view.floor,light=lighting(stage);
         if(!stage.backdrop&&!(light.hazeAlpha>0))return;
         const tone=hexRgb(light.haze??light.tint);
-        const a=stage.id==='tokyo-station' ? .30 : Math.min(.32,(light.hazeAlpha??0)+.055);
+        const a=stage.id==='tokyo-station' ? .30 : Math.min(.32,(light.hazeAlpha??0)+.055)*(stage.backdrop?.painter?.6:1);
         // Tied to the horizon, so it sinks out of view with the floor.
         const drop=view.floor-(stage.ground??view.floor),g=c.createLinearGradient(0,drop,0,floor+50),share=(floor-drop)/(floor-drop+50);
         g.addColorStop(0,`rgba(${tone},${(a*.3).toFixed(3)})`);

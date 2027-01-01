@@ -9,6 +9,7 @@
 // upper sky is empty, front(c,view) draws over the picture itself; it takes the
 // same view as animate() but comes after the picture, at every lift.
 // Things that move are drawn once to a small canvas and only copied each frame.
+import {brush} from './paint-finish.mjs';
 import {PALETTE_LEVELS,STAGE_PAINTERS} from './stage-painters.mjs';
 
 const WIDE=1816,TALL=320,TAU=Math.PI*2;
@@ -42,8 +43,8 @@ function box(c,x,y,w,h,fill,line,width=2){
 }
 // The pictures' own pixel finish (stage-painters.mjs, pixelate): the same colour
 // steps, ordered dither and grain, so the heights are not smoother than the stage.
-function finish(canvas,{levels=PALETTE_LEVELS,grain=4}={}){
-    const c=canvas.getContext('2d'),{width:w,height:h}=canvas,image=c.getImageData(0,0,w,h),d=image.data;
+function finish(canvas,{levels=PALETTE_LEVELS,grain=4,strokes}={},seam=null){
+    const c=canvas.getContext('2d'),{width:w,height:h}=canvas,image=brush(c.getImageData(0,0,w,h),{...strokes,seam}),d=image.data;
     const step=255/(levels-1),values=new Uint8ClampedArray(levels+2);
     for(let i=0;i<values.length;i++)values[i]=Math.round(i*step);
     let seed=5;
@@ -99,7 +100,7 @@ function lamps(name,text,color,{size=16,pitch=3,dot=2}={}){
 function paintWide(c,w,h,look,draw,after){
     const work=canvasOf(w,h),x=work.getContext('2d',{willReadFrequently:true});
     x.save();x.scale(w/WIDE,h/TALL);draw(x);x.restore();after?.(x);
-    finish(work,look);c.drawImage(work,0,0);
+    finish(work,look,'bottom');c.drawImage(work,0,0);
 }
 const TOKYO_LOOK={levels:36,grain:9};
 

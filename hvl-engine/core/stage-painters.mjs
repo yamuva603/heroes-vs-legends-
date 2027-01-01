@@ -15,6 +15,7 @@
 export const PAINTED_HEIGHT=600;
 import {paintLodge,lakePanic} from './lake-lodge.mjs';
 import {emberGate} from './ember-gate.mjs';
+import {brush,NIGHT} from './paint-finish.mjs';
 
 // Older Studio saves have the painter but no lighting. Only fill missing
 // lighting settings on the original backdrop, preserving custom maps.
@@ -75,7 +76,7 @@ function floorLines(c,W,H,F,color,alpha,across=7,fan=30){
 // lights; rain, blinking antennas and flickering signs move.
 const SIGN_FONT='900 16px "Arial Black","Segoe UI Black",system-ui,sans-serif';
 const rooftop={
-    finish:{levels:24,grain:3},
+    finish:{levels:24,grain:3,strokes:NIGHT},
     paint(c,W,H,F){
         const rnd=random(41);
         c.fillStyle=gradient(c,0,0,0,F,[[0,'#060818'],[.42,'#171037'],[.78,'#45204f'],[1,'#7c3463']]);
@@ -397,7 +398,7 @@ const rooftop={
 // a chain-link fence, a red FIGHT NIGHT sign and a padded barrier. The crowd is
 // the stage's audience (Tokyo Station's people); lamps sway and smoke drifts.
 const arena={
-    finish:{levels:24,grain:3},
+    finish:{levels:24,grain:3,strokes:NIGHT},
     paint(c,W,H,F){
         const rnd=random(77);
         c.fillStyle=gradient(c,0,0,0,F,[[0,'#0b0a0e'],[.5,'#1b171d'],[1,'#2a2224']]);c.fillRect(0,0,W,F);
@@ -1404,12 +1405,12 @@ export const PIXEL_SIZE=1,PALETTE_LEVELS=22;
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 // Dark stages can ask for finer shading and less grain (painter.finish), so
 // their night tones band smoothly instead of breaking into a dot pattern.
-function pixelate(src,size=PIXEL_SIZE,levels=PALETTE_LEVELS,crispAlpha=false,grainAmount=4){
+function pixelate(src,size=PIXEL_SIZE,levels=PALETTE_LEVELS,crispAlpha=false,grainAmount=4,strokes){
     const w=Math.ceil(src.width/size),h=Math.ceil(src.height/size);
     const small=document.createElement('canvas');small.width=w;small.height=h;
     const sx=small.getContext('2d',{willReadFrequently:true});
     sx.imageSmoothingEnabled=true;sx.imageSmoothingQuality='high';sx.drawImage(src,0,0,w,h);
-    const image=sx.getImageData(0,0,w,h),d=image.data,step=255/(levels-1),grain=random(5);
+    const image=brush(sx.getImageData(0,0,w,h),{...strokes,seam:'top',floor:Math.round(h*.84)}),d=image.data,step=255/(levels-1),grain=random(5);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         const i=(y*w+x)*4,dither=((BAYER[(y&3)*4+(x&3)]+.5)/16-.5)*.55,noise=(grain()-.5)*grainAmount;
         for(let ch=0;ch<3;ch++)d[i+ch]=Math.round((d[i+ch]+noise)/step+dither)*step;
@@ -1433,14 +1434,14 @@ export function paintedBackdrop(stage){
         const data=painter.paint(canvas.getContext('2d'),W,H,F)??{};
         let overlay=null;
         if(painter.overlay){overlay=document.createElement('canvas');overlay.width=W;overlay.height=H;painter.overlay(overlay.getContext('2d'),W,H,F);}
-        const levels=painter.finish?.levels??PALETTE_LEVELS,grain=painter.finish?.grain??4;
+        const {levels=PALETTE_LEVELS,grain=4,strokes}=painter.finish??{};
         // Keep a fixed centre view for menus and a moving full-resolution
         // overlay for the fight. Its layers were already palette reduced.
         if(data.overlay){
             const still=document.createElement('canvas');still.width=W;still.height=H;
             still.getContext('2d').drawImage(canvas,0,0);
             painted.set(key,{canvas:still,overlay:data.overlay,data,painter});
-        }else painted.set(key,{canvas:pixelate(canvas,PIXEL_SIZE,levels,false,grain),overlay:overlay&&pixelate(overlay,PIXEL_SIZE,levels,true,grain),data,painter});
+        }else painted.set(key,{canvas:pixelate(canvas,PIXEL_SIZE,levels,false,grain,strokes),overlay:overlay&&pixelate(overlay,PIXEL_SIZE,levels,true,grain,strokes),data,painter});
     }
     return painted.get(key);
 }

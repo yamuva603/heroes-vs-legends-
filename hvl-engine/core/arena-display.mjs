@@ -36,7 +36,10 @@ export function presentArena(draw,arena,doc=globalThis.document){
             if(step.width!==sw||step.height!==sh){step.width=sw;step.height=sh;}
             stepContext.imageSmoothingEnabled=false;
             stepContext.drawImage(arena,0,0,sw,sh);
-            viewContext.imageSmoothingEnabled=true;viewContext.imageSmoothingQuality='high';
+            // Never more than halved, so the quick filter reads every pixel. The
+            // better one built a whole set of smaller pictures every frame and
+            // took longer than drawing the game.
+            viewContext.imageSmoothingEnabled=true;viewContext.imageSmoothingQuality='low';
             viewContext.drawImage(step,0,0,width,height);
         }else{
             // Exactly a whole multiple: blocky. Smaller than the arena: smooth.
