@@ -1,0 +1,42 @@
+[
+  {
+    "state": "mp",
+    "start": 5,
+    "end": 9,
+    "file": "mp-contact.png",
+    "anchor": [
+      144,
+      236
+    ]
+  },
+  {
+    "state": "crouch-hp",
+    "start": 4,
+    "end": 5,
+    "file": "crouch-hp-startup-3.png",
+    "anchor": [
+      144,
+      236
+    ]
+  },
+  {
+    "state": "starfall-dive",
+    "start": 2,
+    "end": 4,
+    "file": "starfall-dive-startup-2.png",
+    "anchor": [
+      144,
+      236
+    ]
+  },
+  {
+    "state": "knockdown",
+    "start": 0,
+    "end": 1,
+    "file": "knockdown-1.png",
+    "anchor": [
+      144,
+      236
+    ]
+  }
+]
