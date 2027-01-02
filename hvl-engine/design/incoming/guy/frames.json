@@ -1,0 +1,22 @@
+[
+  {
+    "state": "sky-bolt",
+    "start": 0,
+    "end": 4,
+    "file": "sky-bolt-startup.png",
+    "anchor": [
+      144,
+      236
+    ]
+  },
+  {
+    "state": "sky-bolt",
+    "start": 17,
+    "end": 23,
+    "file": "sky-bolt-recovery-2.png",
+    "anchor": [
+      144,
+      236
+    ]
+  }
+]
