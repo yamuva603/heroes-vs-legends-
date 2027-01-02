@@ -1,0 +1,22 @@
+[
+  {
+    "state": "crouch-lk",
+    "start": 3,
+    "end": 5,
+    "file": "crouch-lk-startup-2.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "crouch-lk",
+    "start": 8,
+    "end": 12,
+    "file": "crouch-lk-startup-2.png",
+    "anchor": [
+      220,
+      280
+    ]
+  }
+]
