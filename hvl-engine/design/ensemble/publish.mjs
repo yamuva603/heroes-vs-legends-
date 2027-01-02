@@ -35,4 +35,6 @@ for(const [key,p] of Object.entries(data)){
     p.images=[...images];
     delete p.info;
 }
+import {detailReactor} from './detail-reactor.mjs';
+detailReactor(art);
 register(data,art);writeRoster(data,outlines({data,art}));
