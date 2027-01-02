@@ -4,6 +4,7 @@
 import {createMatch} from '../core/engine.mjs';
 import {buildAlterSpec} from '../core/alter-form.mjs';
 import {withPulseTuning} from '../pulse-tuning.mjs';
+import {artFor} from '../core/live-render.mjs';
 
 const load=src=>new Promise(done=>{const i=new Image();i.onload=()=>done(i);i.onerror=()=>done(null);i.src='../'+src;});
 const canvas=document.createElement('canvas'),c=canvas.getContext('2d',{willReadFrequently:true});
@@ -36,7 +37,8 @@ export async function audit(only=null){
         const base=createMatch(project,{ids:[id,id==='guy'?'astrid':'guy']}).state.fighters[0].spec;
         for(const spec of [base,...(base.alterForm?[buildAlterSpec(base)]:[])]){
             const jobs=[];
-            for(const [clip,{frames}] of Object.entries(spec.animations))frames.forEach((frame,index)=>jobs.push({clip,index,frame}));
+            const clips=artFor(spec)?.clips??spec.animations;
+            for(const [clip,{frames}] of Object.entries(clips))frames.forEach((frame,index)=>jobs.push({clip,index,frame}));
             const images=new Map();
             await Promise.all([...new Set(jobs.map(j=>j.frame.image))].map(async src=>images.set(src,await load(src))));
             const rows=[];

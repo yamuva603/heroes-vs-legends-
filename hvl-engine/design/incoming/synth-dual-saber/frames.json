@@ -1,0 +1,192 @@
+[
+  {
+    "state": "crouch",
+    "start": 0,
+    "end": 1,
+    "file": "crouch-1.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "hp",
+    "start": 0,
+    "end": 7,
+    "file": "hp-startup.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "hp",
+    "start": 7,
+    "end": 11,
+    "file": "hp-contact.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "hp",
+    "start": 11,
+    "end": 14,
+    "file": "hp-recovery.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "hp",
+    "start": 14,
+    "end": 21,
+    "file": "hp-recovery-2.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "hk",
+    "start": 0,
+    "end": 8,
+    "file": "hk-startup.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "hk",
+    "start": 8,
+    "end": 12,
+    "file": "hk-contact.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "hk",
+    "start": 12,
+    "end": 21,
+    "file": "hk-recovery.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "throw",
+    "start": 0,
+    "end": 5,
+    "file": "throw-startup.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "reverse-throw",
+    "start": 0,
+    "end": 5,
+    "file": "throw-startup.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "throw",
+    "start": 5,
+    "end": 8,
+    "file": "throw-contact.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "reverse-throw",
+    "start": 5,
+    "end": 8,
+    "file": "throw-contact.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "throw",
+    "start": 8,
+    "end": 23,
+    "file": "throw-recovery.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "reverse-throw",
+    "start": 8,
+    "end": 23,
+    "file": "throw-recovery.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "hit",
+    "start": 0,
+    "end": 1,
+    "file": "hit-1.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "hit",
+    "start": 1,
+    "end": 2,
+    "file": "hit-2.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "fang-drop",
+    "start": 0,
+    "end": 5,
+    "file": "fang-drop-startup.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "fang-drop",
+    "start": 5,
+    "end": 12,
+    "file": "fang-drop-contact.png",
+    "anchor": [
+      220,
+      280
+    ]
+  },
+  {
+    "state": "fang-drop",
+    "start": 12,
+    "end": 23,
+    "file": "fang-drop-recovery.png",
+    "anchor": [
+      220,
+      280
+    ]
+  }
+]

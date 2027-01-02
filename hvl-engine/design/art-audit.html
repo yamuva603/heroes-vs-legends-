@@ -11,7 +11,8 @@ for(const {id,rows} of data){
     const seen=new Set();
     for(const r of rows){
         if(r.missing){flag(r,'MISSING');continue;}
-        if(seen.has(r.image+r.density))continue;seen.add(r.image+r.density);
+        const drawing=JSON.stringify([r.clip,r.image,r.top,r.foot,r.left,r.right,r.crisp]);
+        if(seen.has(drawing))continue;seen.add(drawing);
         if(!r.air&&r.foot<-5)flag(r,'floats '+(-r.foot).toFixed(1)+'px above the ground');
         if(!r.air&&r.foot>7)flag(r,'sinks '+r.foot.toFixed(1)+'px below the ground');
         if(r.crisp<crisp*.62||r.crisp>crisp*1.6)flag(r,'crispness '+r.crisp.toFixed(1)+' against '+crisp.toFixed(1));
