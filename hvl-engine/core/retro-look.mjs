@@ -13,21 +13,22 @@ export const PIXEL=2;
 // Rows kept under the silhouettes for the strip of ground at the feet.
 const FEET=16;
 export const LOOK={steps:31,contrast:1.05,saturation:.9,feet:.34,
-    tones:6,flat:.7,vivid:1.14,body:1.28,ink:.2,line:.55};
+    tones:6,flat:.7,vivid:1.14,body:1.28,ink:.2,line:.35,edge:.22};
 const f=v=>Number(v).toFixed(4);
 // Each block takes the average of its pixels; on a fighter it leans to the
 // darkest one, which keeps drawn lines from washing out.
 const GRID=`precision highp float;varying vec2 at;
 uniform sampler2D scene,mask;uniform vec2 size;uniform float high;
 void main(){
-    vec2 from=floor(at*size/${f(PIXEL)})*${f(PIXEL)};vec3 sum=vec3(0.),dark=vec3(1.);float body=0.,low=9.;
+    vec2 from=floor(at*size/${f(PIXEL)})*${f(PIXEL)};vec3 sum=vec3(0.),dark=vec3(1.);float low=9.;
+    // The silhouettes are kept at one pixel per block.
+    vec2 mid=(from+${f(PIXEL/2)})/size;float body=texture2D(mask,vec2(mid.x,mid.y*high/(high+${FEET}.))).a;
     for(int y=0;y<${PIXEL};y++)for(int x=0;x<${PIXEL};x++){
         vec2 p=(from+vec2(float(x),float(y))+.5)/size;
         vec3 q=texture2D(scene,p).rgb;float v=dot(q,vec3(.211,.715,.074));
         sum+=q;if(v<low){low=v;dark=q;}
-        body+=texture2D(mask,vec2(p.x,p.y*high/(high+${FEET}.))).a;
     }
-    sum/=${f(PIXEL*PIXEL)};body/=${f(PIXEL*PIXEL)};
+    sum/=${f(PIXEL*PIXEL)};
     gl_FragColor=vec4(mix(sum,dark,body>.5?${f(LOOK.line)}:0.),body);
 }`;
 const CEL=`precision highp float;varying vec2 at;
@@ -60,7 +61,7 @@ void main(){
     vec3 p=mix(best.rgb,s[4].rgb,drawn)*255.;
     float v=max(1.,(54.*p.r+183.*p.g+19.*p.b)/256.),value;vec3 q;
     if(body>.5){
-        float t=sqrt(min(1.,v*${f(LOOK.body)}/255.)),b=(floor(t*${f(LOOK.tones)})+.5)/${f(LOOK.tones)};
+        float t=sqrt(min(1.,v*${f(LOOK.body)}/255.)),n=t*${f(LOOK.tones)},b=(floor(n)+smoothstep(${f(LOOK.edge)},${f(1-LOOK.edge)},fract(n)))/${f(LOOK.tones)};
         value=mix(t*t,b*b,${f(LOOK.flat)})*255.;
         q=value+(p*value/v-value)*${f(LOOK.vivid)};
     }else{
@@ -82,7 +83,7 @@ export function gradePixel([r,g,b],body=0,foot=0){
     const v=Math.max(1,(54*r+183*g+19*b)/256),shade=Math.max(0,1-v/120),sun=Math.max(0,(v-120)/135),step=255/LOOK.steps;
     let of;
     if(body>.5){
-        const t=Math.sqrt(Math.min(1,v*LOOK.body/255)),flat=(Math.floor(t*LOOK.tones)+.5)/LOOK.tones;
+        const t=Math.sqrt(Math.min(1,v*LOOK.body/255)),n=t*LOOK.tones,u=Math.max(0,Math.min(1,(n%1-LOOK.edge)/(1-2*LOOK.edge))),flat=(Math.floor(n)+u*u*(3-2*u))/LOOK.tones;
         const value=(t*t*(1-LOOK.flat)+flat*flat*LOOK.flat)*255;
         of=p=>value+(p*value/v-value)*LOOK.vivid;
     }else{
@@ -138,9 +139,10 @@ export function createLook(doc=globalThis.document){
     function open(w,h){
         if(!doc||screen&&W===w&&H===h)return;
         W=w;H=h;
-        mask??=doc.createElement('canvas');mask.width=w;mask.height=h+FEET;m=mask.getContext('2d');
-        if(screen){screen.width=w;screen.height=h;if(ready)ready=resize();return;}
-        screen=doc.createElement('canvas');screen.width=w;screen.height=h;
+        mask??=doc.createElement('canvas');mask.width=Math.ceil(w/PIXEL);mask.height=Math.ceil((h+FEET)/PIXEL);m=mask.getContext('2d');
+        if(screen){screen.width=Math.ceil(w/PIXEL);screen.height=Math.ceil(h/PIXEL);if(ready)ready=resize();return;}
+        // One pixel per block: it is enlarged as it is laid back on the arena.
+        screen=doc.createElement('canvas');screen.width=Math.ceil(w/PIXEL);screen.height=Math.ceil(h/PIXEL);
         // Without WebGL we still apply the shared stage light in finish().
         gl=screen.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,failIfMajorPerformanceCaveat:true});
         ready=!!gl&&build();
@@ -150,26 +152,29 @@ export function createLook(doc=globalThis.document){
     let light;
     return {
         get ready(){return ready;},
+        // Cold air over the trees, behind the people, so they stay solid.
+        air(c,{W:w,H:h,horizon,zoom}){
+            c.save();c.setTransform(1,0,0,1,0,0);
+            const fog=c.createLinearGradient(0,horizon-218*zoom,0,horizon+4);
+            fog.addColorStop(0,'#537bab00');fog.addColorStop(.45,'#587dae38');
+            fog.addColorStop(.83,'#84a9d178');fog.addColorStop(1,'#ceeaff00');
+            c.fillStyle=fog;c.fillRect(0,0,w,h);c.restore();
+        },
         // Once the scenery is down and before the fighters.
         begin(c,{W:w,H:h,floor,stage,horizon,screenX,zoom}){
             light=stage?.ambience;
             open(w,h);
             if(!doc)return;
-            // Cold air across the far bank. The spectators are already drawn
-            // here, but no fighter or assist has been composited yet.
+            // Firelight on the far bank and the people in front of it.
             if(stage?.backdrop?.painter==='frozen-lake'&&screenX){
                 c.save();c.setTransform(1,0,0,1,0,0);
-                const fog=c.createLinearGradient(0,horizon-218*zoom,0,horizon+4);
-                fog.addColorStop(0,'#537bab00');fog.addColorStop(.45,'#587dae30');
-                fog.addColorStop(.83,'#84a9d155');fog.addColorStop(1,'#ceeaff00');
-                c.fillStyle=fog;c.fillRect(0,0,w,h);
                 const bleed=stage.backdrop.bleed??0;
                 const fire=screenX((stage.width+2*bleed)*.41-bleed);
                 const glow=c.createRadialGradient(fire,horizon-56,0,fire,horizon-56,245*zoom);
-                glow.addColorStop(0,'#ff864443');glow.addColorStop(1,'#ff924000');
+                glow.addColorStop(0,'#ff864430');glow.addColorStop(1,'#ff924000');
                 c.fillStyle=glow;c.fillRect(0,0,w,h);c.restore();
             }
-            if(ready){m.setTransform(1,0,0,1,0,0);m.globalAlpha=1;m.clearRect(0,0,w,h+FEET);floorRow=Math.round(floor)-4;return;}
+            if(ready){m.setTransform(1/PIXEL,0,0,1/PIXEL,0,0);m.globalAlpha=1;m.clearRect(0,0,w,h+FEET);floorRow=Math.round(floor)-4;return;}
         },
         // A posed fighter, and the strip of their soles at ground level.
         body(canvas,{x,y,w,h},alpha=1){
@@ -204,14 +209,14 @@ export function createLook(doc=globalThis.document){
             steps.forEach(({program,place},i)=>{
                 const last=i===steps.length-1;
                 gl.bindFramebuffer(gl.FRAMEBUFFER,last?null:targets[i].frame);
-                gl.viewport(0,0,last?W:bw,last?H:bh);
+                gl.viewport(0,0,bw,bh);
                 gl.useProgram(program);
                 gl.uniform2f(place.size,W,H);gl.uniform2f(place.blocks,bw,bh);
                 gl.uniform1f(place.high,H);gl.uniform1f(place.floorRow,floorRow);gl.uniform1f(place.turn,last?-1:1);
                 gl.drawArrays(gl.TRIANGLES,0,3);
             });
             c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='copy';c.filter='none';
-            c.imageSmoothingEnabled=false;c.drawImage(screen,0,0);c.restore();
+            c.imageSmoothingEnabled=false;c.drawImage(screen,0,0,bw*PIXEL,bh*PIXEL);c.restore();
         },
     };
 }

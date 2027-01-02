@@ -32,6 +32,8 @@ export function mirrorTexture(image){
         }
         c.putImageData(data,0,0);
     }catch{return image;}
+    // A canvas that is read back is slow to draw from every frame.
+    const kept=document.createElement('canvas');kept.width=w;kept.height=h;kept.getContext('2d').drawImage(canvas,0,0);canvas=kept;
     // sprite() reads naturalWidth when a frame has no crop.
     canvas.naturalWidth=w;canvas.naturalHeight=h;
     recoloured.set(image,canvas);

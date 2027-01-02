@@ -5,8 +5,9 @@
 import {UI} from './core/hud-style.mjs';
 import {carve,drawBanner,drawBolt,inked,keptStone} from './core/stone.mjs';
 import {drawWings} from './core/feather-wings.mjs';
-import {paintedBackdrop} from './core/stage-painters.mjs';
-import {sceneOf} from './core/plains-scene.mjs';
+import {stageAhead} from './core/stage-ready.mjs';
+import {createMatch} from './core/engine.mjs';
+import {renderGame,visualPose} from './core/render.mjs';
 
 export const clipLength=(fighter,name)=>(fighter?.animations?.[name]?.frames??[]).reduce((sum,f)=>sum+(f.ticks??6),0);
 // One fighter with their feet at x,y. `image(src)` returns a loaded picture or
@@ -256,46 +257,41 @@ export function drawVersus(c,tick,teams,image){
 }
 
 // ---- Stage select -----------------------------------------------------
-// The stage itself, moving, with both teams already standing on it. LIFT
-// keeps the floor clear of the row of pictures under it.
-const LIFT=64;
-let lights=null;
-export function drawStage(c,stage,tick,teams,image){
+// The stage as it looks in a fight: the fight's own renderer draws it, without
+// the life bars, with both teams already standing on it. LIFT keeps the floor
+// clear of the row of pictures under it.
+const LIFT=64,SPREAD=120;
+let shown=null,held=0;
+export function drawStage(c,stage,tick,teams,image,project){
     fitView(c.canvas);
-    const W=c.canvas.width,H=540,fit=Math.min(1,W/560),floor=stage.ground??430,drift=Math.sin(tick*.004)*Math.max(0,stage.width-W)*.3,camera=stage.width/2+drift;
-    const screenX=x=>x-camera+W/2,backdrop=stage.backdrop;
-    const art=backdrop?.painter?paintedBackdrop(stage):null,picture=art?.canvas??(backdrop?.image?image(backdrop.image):null);
-    c.setTransform(1,0,0,1,0,0);c.fillStyle=UI.ink;c.fillRect(0,0,W,H);
-    c.save();c.translate(0,-LIFT);c.imageSmoothingEnabled=false;
-    const scene=picture?sceneOf(stage):null;
-    if(scene){
-        const view={W,H:H+LIFT,state:{tick,fighters:[],events:[]},stage,floor,zoom:1.12,camera,cache:image};
-        scene.back(c,view);stand();scene.front(c,view);
-    }else if(picture){
-        const bleed=backdrop.bleed??0,left=Math.round(screenX(-bleed)),span=stage.width+bleed*2;
-        const w=picture.naturalWidth??picture.width,h=picture.naturalHeight??picture.height,line=Math.round(h*backdrop.floor);
-        const lay=(ctx,source)=>{ctx.drawImage(source,0,0,w,line,left,0,span,floor);ctx.drawImage(source,0,line,w,h-line,left,floor,span,H-floor);};
-        lay(c,picture);
-        if(art){
-            const k=span/w,ky=floor/line,kf=(H-floor)/(h-line),P=3;
-            const at=(x,y)=>[left+x*k,y<=line?y*ky:floor+(y-line)*kf];
-            lights??=Object.assign(document.createElement('canvas'),{width:W/P,height:H/P});
-            if(lights.width!==W/P)lights.width=W/P;
-            const p=lights.getContext('2d');
-            const view={W,H,state:{tick,fighters:[],events:[]},stage,screenX,screenY:y=>floor+y,floor,zoom:1,k,at,overlay:()=>{if(art.overlay)lay(c,art.overlay);}};
-            for(const front of [false,true]){
-                p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,W/P,H/P);p.setTransform(1/P,0,0,1/P,0,0);
-                if(front)stand();
-                p.save();art.painter.animate?.(p,view,front,art.data);p.restore();
-                c.drawImage(lights,0,0,W,H);
-            }
-        }else stand();
-    }else stand();
-    function stand(){
-        for(const side of [0,1])for(let i=(teams[side]?.length??0)-1;i>=0;i--)
-            drawFigure(c,teams[side][i],W/2+(side?1:-1)*(120+i*105)*fit,floor-i*5,{tick,side,zoom:1.05*(.4+.6*fit),image,shade:i*.2});
+    const W=c.canvas.width,H=540;
+    // A map that is not painted yet is painted over the next few frames, with
+    // the last one left up meanwhile.
+    for(const from=performance.now();stageAhead(stage,image,{sky:false});)if(performance.now()-from>9)return;
+    const sides=teams.map((team,side)=>team.length?team:[teams[1-side][0]??project.characters[0]]);
+    // Nor does anyone walk on before their picture has arrived. One that never
+    // comes is waited for only so long.
+    const missing=sides.flat().filter(spec=>{
+        const source=visualPose(spec,'idle',tick,1).sample?.frame?.image;return source&&!image(source);
+    });
+    if(!missing.length)held=0;else if(++held<90)return;
+    const key=[W,stage.id,...sides.map(team=>team.map(spec=>spec.id).join('+'))].join(':');
+    if(shown?.key!==key){
+        const canvas=Object.assign(document.createElement('canvas'),{width:W,height:H});
+        const {state}=createMatch(project,{ids:sides.map(team=>team[0].id),stageId:stage.id});
+        shown={key,canvas,state,draw:renderGame(canvas,image,{hud:false})};
     }
-    c.restore();
+    const {state}=shown,drift=Math.sin(tick*.004)*Math.max(0,stage.width-W)*.3,middle=stage.width/2+drift;
+    state.tick=tick;state.events=[];state.assists=[];
+    const near=Math.min(SPREAD,W*.2);
+    sides.forEach((team,side)=>{
+        const way=side?1:-1;
+        Object.assign(state.fighters[side],{x:middle+way*near,y:0,state:'idle',age:tick,facing:-way});
+        team.slice(1).forEach((spec,i)=>state.assists.unshift({id:spec.id,owner:side,state:'idle',age:tick,facing:-way,x:middle+way*(near+(i+1)*near*.85),y:0}));
+    });
+    shown.draw(state,false,project,[]);
+    c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;c.fillStyle=UI.ink;c.fillRect(0,0,W,H);
+    c.drawImage(shown.canvas,0,-LIFT);
 }
 export function drawLedge(c,w,h,seed=71){
     const art=keptStone('strip '+[w,h],()=>carve(w,h,(x,y)=>y>0?1:0,{seed,dark:1.5,crack:1}));

@@ -6,9 +6,15 @@ const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
 
 test('scenery keeps its tones, fighters get a few flat ones in stronger colour, and all land on one palette',()=>{
     const light=([r,g,b])=>(54*r+183*g+19*b)/256,span=([r,g,b])=>Math.max(r,g,b)-Math.min(r,g,b);
-    const skin=Array.from({length:60},(_,i)=>[90+i*2,55+i*1.3,38+i].map(Math.round));
-    const count=body=>new Set(skin.map(p=>gradePixel(p,body).join())).size;
-    assert(count(1)<count(0)*.7,`${count(1)} tones on a fighter, ${count(0)} on scenery`);
+    // Along an even ramp of skin, a fighter's shading stands still for a stretch
+    // and then steps; scenery keeps climbing the whole way.
+    const climbs=body=>{
+        const ramp=Array.from({length:120},(_,i)=>light(gradePixel([90+i,55+i*.65,38+i*.5],body)));
+        return ramp.slice(16).map((v,i)=>v-ramp[i]);
+    };
+    const figure=climbs(1),scenery=climbs(0);
+    assert(Math.min(...figure)<1&&Math.min(...scenery)>4,'flat tones on a fighter only');
+    assert(Math.max(...figure)>Math.max(...scenery)*1.5,'a clear step between them');
     for(const p of [[200,90,60],[60,90,190],[150,60,140]])assert(span(gradePixel(p,1))>span(gradePixel(p,0)),p.join());
     // Brighter paint never comes out darker.
     let last=0;for(let v=0;v<256;v+=3){const now=light(gradePixel([v,v,v],1));assert(now>=last-1);last=now;}

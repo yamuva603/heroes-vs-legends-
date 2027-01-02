@@ -15,7 +15,7 @@
 export const PAINTED_HEIGHT=600;
 import {paintLodge,lakePanic} from './lake-lodge.mjs';
 import {emberGate} from './ember-gate.mjs';
-import {brush,NIGHT} from './paint-finish.mjs';
+import {brushSteps,NIGHT} from './paint-finish.mjs';
 
 // Older Studio saves have the painter but no lighting. Only fill missing
 // lighting settings on the original backdrop, preserving custom maps.
@@ -118,7 +118,14 @@ const rooftop={
                 c.fillStyle=color;c.fillRect(x,top,w,F-top);
                 if(rnd()<.35){c.fillRect(x+w*.2,top-12,w*.6,12);}
                 for(let wy=top+10;wy<F-10;wy+=11)for(let wx=x+6;wx<x+w-6;wx+=9){
-                    if(rnd()<lit){c.globalAlpha=.35+rnd()*.55;c.fillStyle=rnd()<.25?'#ff9fd2':window;c.fillRect(wx,wy,4,5);}
+                    if(rnd()<lit){
+                        // Rooms light up along a floor, and most floors are dark: the
+                        // blocks read as buildings, not as specks behind the fighters.
+                        const glowing=.2+rnd()*.34,pink=rnd()<.25;
+                        if(hash(Math.round(x)*.37+wy*1.9+row)>.36)continue;
+                        c.globalAlpha=glowing;c.fillStyle=pink?'#ff9fd2':window;c.fillRect(wx,wy,4,5);
+                        if(wx+15<x+w)c.fillRect(wx+9,wy,4,5);
+                    }
                 }
                 c.globalAlpha=1;
                 if(rnd()<.3){
@@ -664,12 +671,14 @@ const ruins={
         c.fillStyle='#4c3360';c.beginPath();c.moveTo(600,F-90);c.lineTo(640,F-190);c.lineTo(690,F-262);c.lineTo(770,F-276);c.lineTo(820,F-220);c.lineTo(880,F-90);c.closePath();c.fill();
         c.fillStyle='#6b4a78';c.beginPath();c.moveTo(690,F-262);c.lineTo(770,F-276);c.lineTo(764,F-262);c.lineTo(700,F-254);c.closePath();c.fill();
         c.fillStyle='rgba(255,170,120,.25)';c.beginPath();c.moveTo(640,F-190);c.lineTo(690,F-262);c.lineTo(700,F-254);c.lineTo(652,F-186);c.closePath();c.fill();
-        c.fillStyle=gradient(c,fall[0],0,fall[0]+fall[2],0,[[0,'#b49ac8'],[.5,'#fff0e6'],[1,'#b49ac8']]);c.fillRect(fall[0],fall[1],fall[2],fall[3]-fall[1]);
-        c.fillStyle='rgba(255,236,230,.55)';c.beginPath();c.ellipse(fall[0]+12,fall[3],46,11,0,0,Math.PI*2);c.fill();
-        // Columns, lit from the sun on their left edge.
+        c.fillStyle=gradient(c,fall[0],0,fall[0]+fall[2],0,[[0,'#8d76a6'],[.5,'#dcbfd0'],[1,'#8d76a6']]);c.fillRect(fall[0],fall[1],fall[2],fall[3]-fall[1]);
+        c.fillStyle='rgba(226,196,212,.4)';c.beginPath();c.ellipse(fall[0]+12,fall[3],46,11,0,0,Math.PI*2);c.fill();
+        // Columns, lit from the sun.
         const stone=(x,y,w,h)=>{
-            c.fillStyle=gradient(c,x,0,x+w,0,[[0,'#f2c08e'],[.25,'#c48d70'],[.7,'#7a5560'],[1,'#4f3a4c']]);c.fillRect(x,y,w,h);
-            c.fillStyle='rgba(60,35,50,.25)';for(let fx=x+w*.3;fx<x+w-3;fx+=w/6)c.fillRect(fx,y,1.5,h);
+            // The side toward the sun is the lit one.
+            const [near,far]=x+w/2<sun[0]?[x+w,x]:[x,x+w];
+            c.fillStyle=gradient(c,near,0,far,0,[[0,'#f2c08e'],[.25,'#c48d70'],[.7,'#7a5560'],[1,'#4f3a4c']]);c.fillRect(x,y,w,h);
+            c.fillStyle='rgba(60,35,50,.25)';for(let fx=w*.3;fx<w-3;fx+=w/6)c.fillRect(near<far?x+fx:x+w-fx-1.5,y,1.5,h);
         };
         const column=(x,base,h,w,broken)=>{
             stone(x-w/2-6,base-12,w+12,12);
@@ -681,7 +690,8 @@ const ruins={
             }else stone(x-w/2-8,base-h-14,w+16,14);
             // Long evening shadow on the ground.
             c.save();c.globalAlpha=.28;c.fillStyle='#2a1830';c.beginPath();
-            c.moveTo(x-w/2,base);c.lineTo(x+w/2,base);c.lineTo(x+w/2+h*.9,base+18);c.lineTo(x-w/2+h*.9,base+18);c.closePath();c.fill();c.restore();
+            const fall=(x<sun[0]?-1:1)*h*.9;
+            c.moveTo(x-w/2,base);c.lineTo(x+w/2,base);c.lineTo(x+w/2+fall,base+18);c.lineTo(x-w/2+fall,base+18);c.closePath();c.fill();c.restore();
         };
         const base=F-26;
         const colonnade=[];
@@ -732,7 +742,9 @@ const ruins={
         for(const [x,len] of [[W*.58,90],[W*.12,60]]){stone(x,F-22,len,20);c.fillStyle='rgba(60,35,50,.4)';c.beginPath();c.ellipse(x+len,F-12,6,10,0,0,Math.PI*2);c.fill();}
         for(let i=0;i<60;i++){
             const x=rnd()*W,y=F-26+rnd()*(H-F+20),h=6+rnd()*12;
-            c.strokeStyle=rnd()<.5?'#6b7a3a':'#8a8a42';c.lineWidth=1.4;c.beginPath();
+            c.strokeStyle=rnd()<.5?'#6b7a3a':'#8a8a42';
+            // Worn away where people fight.
+            if(y>F-4&&y<H-14)c.strokeStyle='#0000';c.lineWidth=1.4;c.beginPath();
             for(let b=-2;b<=2;b++){c.moveTo(x+b*2,y);c.lineTo(x+b*3+(rnd()-.5)*3,y-h);}
             c.stroke();
         }
@@ -1014,10 +1026,10 @@ function lakeLayers(data,sky,peaks){
 }
 
 const frozen={
-    paint(c,W,H,F){
+    *paint(c,W,H,F){
         const rnd=random(31);
-        const takeLayer=()=>{
-            const layer=pixelate(c.canvas);
+        const takeLayer=function*(){
+            const layer=yield* pixelateSteps(c.canvas);
             c.clearRect(0,0,W,H);
             return layer;
         };
@@ -1030,7 +1042,7 @@ const frozen={
         c.fillStyle='#f4f8ff';c.beginPath();c.arc(moon[0],moon[1],54,0,Math.PI*2);c.fill();
         c.fillStyle='rgba(170,195,230,.45)';
         for(const [dx,dy,r] of [[-16,-10,11],[14,8,8],[-4,20,6],[20,-18,5]]){c.beginPath();c.arc(moon[0]+dx,moon[1]+dy,r,0,Math.PI*2);c.fill();}
-        const sky=takeLayer();
+        const sky=yield* takeLayer();
         // Split the ridges into broken faces. Use a separate seed so painting
         // more snow never moves the trees, the pier or the animated lights.
         function shape(color,pts){
@@ -1063,7 +1075,7 @@ const frozen={
         // Blue air between the mountains and the tree line.
         c.fillStyle=gradient(c,0,F-225,0,F-74,[[0,'#94c8ff00'],[1,'#95c5ee75']]);
         c.fillRect(0,F-225,W,225);
-        const peaks=takeLayer();
+        const peaks=yield* takeLayer();
         // Far shore: snowy pines and a timber lodge.
         const branch=random(83);
         const pine=(x,base,h,dark,snow)=>{
@@ -1121,7 +1133,7 @@ const frozen={
         c.fillStyle='#6f7f99';c.fillRect(lantern[0]-12,lantern[1]-70,24,24);
         c.fillStyle='#ffe1a8';c.fillRect(lantern[0]-6,lantern[1]-64,12,12);
         c.fillStyle='#eef4fb';c.beginPath();c.moveTo(lantern[0]-26,lantern[1]-70);c.quadraticCurveTo(lantern[0],lantern[1]-92,lantern[0]+26,lantern[1]-70);c.closePath();c.fill();
-        const data={W,F,moon,hut,lantern,sky,peaks,shore:takeLayer(),overlay:c.canvas};
+        const data={W,F,moon,hut,lantern,sky,peaks,shore:yield* takeLayer(),overlay:c.canvas};
         lakeLayers(data,0,0);
         return data;
     },
@@ -1129,6 +1141,7 @@ const frozen={
         const {sky,peaks}=lakeDepth(v,data.W);
         lakeLayers(data,sky,peaks);
         v.overlay(c);
+        return false;
     },
     animate(c,v,front,data){
         const t=v.state.tick,k=v.k;
@@ -1221,8 +1234,8 @@ const utopia={
         const horizon=F-212,sea=F-40;
         c.fillStyle=gradient(c,0,horizon,0,sea,[[0,'#9fd6f2'],[.3,'#3aa0d8'],[1,'#1667b3']]);
         c.fillRect(0,horizon,W,sea-horizon+40);
-        c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=2;
-        for(let i=0;i<60;i++){const y=horizon+8+Math.pow(rnd(),1.6)*(sea-horizon),x=rnd()*W,w=20+rnd()*60*(y-horizon)/(sea-horizon);c.beginPath();c.moveTo(x,y);c.lineTo(x+w,y);c.stroke();}
+        c.strokeStyle='rgba(225,243,255,.4)';c.lineWidth=2;
+        for(let i=0;i<60;i++){const y=horizon+8+Math.pow(rnd(),1.6)*(sea-horizon),x=rnd()*W,w=20+rnd()*60*(y-horizon)/(sea-horizon);if(i%2)continue;c.beginPath();c.moveTo(x,y);c.lineTo(x+w,y);c.stroke();}
         // Island cities: white towers, blue domes, gold spires, arches.
         const island=(cx,w,seed)=>{
             const g=random(seed),base=horizon+18;
@@ -1256,6 +1269,8 @@ const utopia={
         c.restore();
         // The balustrade at the back of the plaza.
         c.fillStyle='#f4f8fc';c.fillRect(0,sea-6,W,12);
+        // Shade between the posts, near enough to them in tone to stay quiet.
+        c.fillStyle='#a9c6e2';c.fillRect(0,sea+6,W,28);
         for(let x=10;x<W;x+=26){c.fillStyle='#e2ebf4';c.fillRect(x,sea+6,12,30);c.fillStyle='#f7fbff';c.fillRect(x+2,sea+8,4,26);}
         c.fillStyle='#d4e0ec';c.fillRect(0,sea+34,W,8);
         // The marble plaza: white slabs with blue inlay and a mosaic disc.
@@ -1277,7 +1292,7 @@ const utopia={
     },
     animate(c,v,front,data){
         const t=v.state.tick,k=v.k;
-        if(front)return;
+        if(front)return false;
         // Waterfalls stream and foam where they land.
         for(const [x,top,bottom] of data.falls){
             for(let i=0;i<6;i++){const y=top+((t*3+i*23)%(bottom-top)),[px,py]=v.at(x-5+i*2,y);c.fillStyle='rgba(255,255,255,.8)';c.fillRect(px,py,1.5*k,10*k);}
@@ -1405,18 +1420,19 @@ export const PIXEL_SIZE=1,PALETTE_LEVELS=22;
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 // Dark stages can ask for finer shading and less grain (painter.finish), so
 // their night tones band smoothly instead of breaking into a dot pattern.
-function pixelate(src,size=PIXEL_SIZE,levels=PALETTE_LEVELS,crispAlpha=false,grainAmount=4,strokes){
+function* pixelateSteps(src,size=PIXEL_SIZE,levels=PALETTE_LEVELS,crispAlpha=false,grainAmount=4,strokes){
     const w=Math.ceil(src.width/size),h=Math.ceil(src.height/size);
     const small=document.createElement('canvas');small.width=w;small.height=h;
     const sx=small.getContext('2d',{willReadFrequently:true});
-    sx.imageSmoothingEnabled=true;sx.imageSmoothingQuality='high';sx.drawImage(src,0,0,w,h);
-    const image=brush(sx.getImageData(0,0,w,h),{...strokes,seam:'top',floor:Math.round(h*.84)}),d=image.data,step=255/(levels-1),grain=random(5);
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    sx.imageSmoothingEnabled=true;sx.imageSmoothingQuality='high';sx.drawImage(src,0,0,w,h);yield;
+    const image=sx.getImageData(0,0,w,h),d=image.data,step=255/(levels-1),grain=random(5);
+    yield* brushSteps(image,{...strokes,seam:'top',floor:Math.round(h*.84)});
+    for(let y=0;y<h;y++){if(y%60===0)yield;for(let x=0;x<w;x++){
         const i=(y*w+x)*4,dither=((BAYER[(y&3)*4+(x&3)]+.5)/16-.5)*.55,noise=(grain()-.5)*grainAmount;
         for(let ch=0;ch<3;ch++)d[i+ch]=Math.round((d[i+ch]+noise)/step+dither)*step;
         if(crispAlpha)d[i+3]=d[i+3]>110?255:0;
-    }
-    sx.putImageData(image,0,0);
+    }}
+    sx.putImageData(image,0,0);yield;
     const out=document.createElement('canvas');out.width=src.width;out.height=src.height;
     const ox=out.getContext('2d');ox.imageSmoothingEnabled=false;ox.drawImage(small,0,0,w*size,h*size);
     return out;
@@ -1426,12 +1442,30 @@ function pixelate(src,size=PIXEL_SIZE,levels=PALETTE_LEVELS,crispAlpha=false,gra
 // stage and painter; returns null without a document or for an unknown painter.
 const painted=new Map();
 export function paintedBackdrop(stage){
+    while(paintAhead(stage));
+    return painted.get(keyOf(stage))??null;
+}
+// Paints a little more of a stage's backdrop; false once there is nothing left
+// to do. Menus call it between frames, so nobody waits for a whole map.
+const painting=new Map();
+export function paintAhead(stage){
+    if(!STAGE_PAINTERS[stage?.backdrop?.painter]||typeof document==='undefined')return false;
+    const key=keyOf(stage);if(painted.has(key))return false;
+    if(!painting.has(key))painting.set(key,backdropSteps(stage,key));
+    if(!painting.get(key).next().done)return true;
+    painting.delete(key);return false;
+}
+const keyOf=stage=>{
+    const name=stage?.backdrop?.painter;if(!STAGE_PAINTERS[name])return null;
+    const [W,H]=paintedSize(stage);return [stage.id,name,W,H,Math.round(H*stage.backdrop.floor)].join(':');
+};
+function* backdropSteps(stage,key){
     const name=stage?.backdrop?.painter,painter=STAGE_PAINTERS[name];
-    if(!painter||typeof document==='undefined')return null;
-    const [W,H]=paintedSize(stage),F=Math.round(H*stage.backdrop.floor),key=[stage.id,name,W,H,F].join(':');
-    if(!painted.has(key)){
+    const [W,H]=paintedSize(stage),F=Math.round(H*stage.backdrop.floor);
+    {
         const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
-        const data=painter.paint(canvas.getContext('2d'),W,H,F)??{};
+        const work=painter.paint(canvas.getContext('2d'),W,H,F),data=(typeof work?.next==='function'?yield* work:work)??{};
+        yield;
         let overlay=null;
         if(painter.overlay){overlay=document.createElement('canvas');overlay.width=W;overlay.height=H;painter.overlay(overlay.getContext('2d'),W,H,F);}
         const {levels=PALETTE_LEVELS,grain=4,strokes}=painter.finish??{};
@@ -1441,9 +1475,11 @@ export function paintedBackdrop(stage){
             const still=document.createElement('canvas');still.width=W;still.height=H;
             still.getContext('2d').drawImage(canvas,0,0);
             painted.set(key,{canvas:still,overlay:data.overlay,data,painter});
-        }else painted.set(key,{canvas:pixelate(canvas,PIXEL_SIZE,levels,false,grain,strokes),overlay:overlay&&pixelate(overlay,PIXEL_SIZE,levels,true,grain,strokes),data,painter});
+        }else {
+            const picture=yield* pixelateSteps(canvas,PIXEL_SIZE,levels,false,grain,strokes);
+            painted.set(key,{canvas:picture,overlay:overlay&&(yield* pixelateSteps(overlay,PIXEL_SIZE,levels,true,grain,strokes)),data,painter});
+        }
     }
-    return painted.get(key);
 }
 // A small picture of a painted stage for menus.
 export function paintedThumbnail(stage,width=320){

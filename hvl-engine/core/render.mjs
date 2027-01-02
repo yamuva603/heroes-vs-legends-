@@ -646,7 +646,8 @@ export function signatureReadout(actor,tick){
 // Everything that moves does so in whole blocks of the finished picture
 // (core/retro-look.mjs), so nothing crawls across its grid.
 const onGrid=v=>Math.round(v/PIXEL)*PIXEL;
-export function renderGame(canvas, cache){
+// hud:false leaves out the life bars and the rest, for the stage screen.
+export function renderGame(canvas, cache,{hud=true}={}){
     const c=canvas.getContext('2d');
     const W=canvas.width,H=canvas.height;
     const previousReady=new WeakMap();
@@ -669,7 +670,9 @@ export function renderGame(canvas, cache){
         const p=stagePixels.getContext('2d');
         p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,w,h);p.setTransform(1/P,0,0,1/P,-shift/P,0);
         const draw=front==='behind'?(...args)=>art.painter.behind(...args):art.painter.animate;
-        p.save();draw?.(p,{...view,overlay:()=>view.overlay(c)},front===true,art.data);p.restore();
+        p.save();const drew=draw?.(p,{...view,overlay:()=>view.overlay(c)},front===true,art.data);p.restore();
+        // A painter with nothing on this layer says so, which saves a whole-screen copy.
+        if(drew===false)return;
         c.save();c.imageSmoothingEnabled=false;c.setTransform(1,0,0,1,0,0);c.drawImage(stagePixels,shift,0,w*P,h*P);c.restore();
     }
     function drawLayers(stage,foreground){
@@ -878,6 +881,7 @@ export function renderGame(canvas, cache){
             // Draw at the same resolution as Tokyo's audience. The low-res
             // snow and fire pass would erase facial features and coat seams.
             if(art&&backdrop.painter==='frozen-lake'&&!audience){
+                look.air(c,fxView);
                 for(const person of lakeCrowd(state.tick)){
                     const [x,y]=stageView.at(art.data.hut[0]+person.x,art.data.hut[1]+person.y);
                     if(x< -65||x>W+65||y-150*zoom>H)continue;
@@ -1133,6 +1137,7 @@ export function renderGame(canvas, cache){
         drawLayers(stage,true);
         fx.post(c,fxView);
         look.finish(c);
+        if(!hud)return particles.length;
         if(accent&&accent.kind!=='super'&&accent.until>state.tick&&accent.until-state.tick<=24){
             c.save();
             const word=accent.name?.toUpperCase()??({tech:'AIR RECOVERY',burst:'AIR DASH',wall:'WALL BOUNCE',perfect:'PERFECT GUARD',rush:'RUSH CANCEL',breaker:'COMBO BREAKER','guard-break':'GUARD BREAK','combo-tag':'COMBO TAG',snap:'FORCED SWITCH','team-super':'TEAM SUPER'})[accent.kind]??accent.kind.toUpperCase();

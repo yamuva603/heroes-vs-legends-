@@ -7,7 +7,7 @@
 // comes out in another place. Everything is laid out in stage pixels, y
 // negative going up from the seam, so circles come out as circles. Pictures
 // whose sky and hills slide at their own rates carry on doing so up here.
-import {brush} from './paint-finish.mjs';
+import {brushSteps} from './paint-finish.mjs';
 import {lakeDepth} from './stage-painters.mjs';
 import {gateOffsets} from './ember-gate.mjs';
 
@@ -26,21 +26,23 @@ const pen=canvas=>canvas.getContext('2d',{willReadFrequently:true});
 // stage-painters.mjs, through a table so that whole skies stay cheap.
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 const tables=new Map();
-function finish(source,levels=22,grain=4){
+function finish(...args){const steps=finishSteps(...args);for(;;){const {done,value}=steps.next();if(done)return value;}}
+function* finishSteps(source,levels=22,grain=4){
     let table=tables.get(levels);
     if(!table){
         const step=255/(levels-1);table=new Uint8ClampedArray(16*272);
         for(let b=0;b<16;b++)for(let v=0;v<272;v++)table[b*272+v]=Math.round((v-8)/step+((BAYER[b]+.5)/16-.5)*.55)*step;
         tables.set(levels,table);
     }
-    const w=source.width,h=source.height,image=brush(pen(source).getImageData(0,0,w,h),{seam:w>900?'bottom':null}),d=image.data,out=canvasOf(w,h);
+    const w=source.width,h=source.height,image=pen(source).getImageData(0,0,w,h),d=image.data,out=canvasOf(w,h);
+    yield* brushSteps(image,{seam:w>900?'bottom':null});
     let seed=5;
-    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+    for(let y=0,i=0;y<h;y++){if(y%60===0)yield;for(let x=0;x<w;x++,i+=4){
         if(!d[i+3])continue;
         seed=Math.imul(seed,1664525)+1013904223|0;
         const at=((y&3)*4+(x&3))*272+8+Math.round(((seed>>>16)/65536-.5)*grain);
         d[i]=table[at+d[i]];d[i+1]=table[at+d[i+1]];d[i+2]=table[at+d[i+2]];
-    }
+    }}
     out.getContext('2d').putImageData(image,0,0);
     return out;
 }
@@ -208,23 +210,23 @@ export function wireAt(u){
     const [[x0,y0],[x1,y1],sag]=WIRE;
     return [x0+(x1-x0)*u,y0+(y1-y0)*u+Math.sin(u*Math.PI)*sag];
 }
-function buildLake(w){
+function* buildLake(w){
     const wide=WIDE,mid=wide/2,rnd=random(612);
-    const sky=finish(layer(wide,c=>{
+    const sky=yield* finishSteps(layer(wide,c=>{
         box(c,fade(c,0,-TALL,0,0,'#030a1f','#040d25','#06122e'),0,-TALL,wide,TALL+1);
         stars(c,rnd,wide,190,['#ffffff','#cfe4ff']);
         // The moon in the picture lights the air up here as well.
         const mx=mid+w*.16,my=118/1.1111;
         c.save();c.translate(mx,my);c.scale(1,.9);halo(c,0,0,230,'rgba(200,225,255,.55)',.9);c.restore();
     }));
-    const hills=finish(layer(wide,c=>{
+    const hills=yield* finishSteps(layer(wide,c=>{
         const g=random(77);
         for(const [x,top,l,r] of [[-560,-150,190,170],[-60,-122,190,200],[60,-140,150,180],[560,-168,200,200],[860,-130,170,190],[-860,-128,180,190]])
             peak(c,g,mid+x,top,20,l,r,FAR_ICE);
         box(c,fade(c,0,-170,0,0,'#5d8fce00','#5d8fce66'),0,-170,wide,170);
         c.clearRect(0,-14,wide,20);   // the cloud closes over their feet
     },180));
-    const summits=finish(layer(wide,c=>{
+    const summits=yield* finishSteps(layer(wide,c=>{
         piece(c,0,wide,TALL,'#0c2347',2,g=>{
             const r=random(9);
             peak(g,r,mid-330,-262,14,250,200,ICE);
@@ -250,13 +252,13 @@ function buildLake(w){
         wire(c,'#0a1c3c',3,Array.from({length:41},(_,i)=>{const [x,y]=wireAt(i/40);return [mid+x,y];}));
         wire(c,'#7f9fca',1,Array.from({length:41},(_,i)=>{const [x,y]=wireAt(i/40);return [mid+x,y-1];}));
     }));
-    const cloud=finish(layer(wide,c=>{
+    const cloud=yield* finishSteps(layer(wide,c=>{
         const g=random(31),tones=['#29507f','#3b679c','#5f8cc0','#93b8e0','#cfe2f7','#f2f8ff'];
         heap(c,shelf(g,-40,wide+40,-14,x=>Math.abs(x-mid)*.07,30),tones.slice(0,3),[.55,-.8]);
         heap(c,shelf(g,-60,wide+60,-4,x=>Math.max(0,Math.abs(x-mid)-170)*.07,30),['#2c5589','#5b87bd','#a9c8ea','#eaf3fe'],[.5,-.86]);
     },150));
     // The cabin.
-    const cabin=finish(outlined(sheet(118,124,c=>{
+    const cabin=yield* finishSteps(outlined(sheet(118,124,c=>{
         const x=59;
         box(c,'#24385a',x-3,14,6,38);box(c,'#24385a',x-20,10,40,6);
         for(const d of [-14,14]){ball(c,'#0d1d38',x+d,9,6);ball(c,'#b9cfec',x+d,9,3);}
@@ -391,7 +393,7 @@ function fall(c,x,y,w,h){
     }
 }
 const ISLE={x:1062,y:-96,half:262};
-function buildUtopia(w){
+function* buildUtopia(w){
     const isle=layer(w,c=>{
         const g=random(17),{x,y,half}=ISLE,from=x-half-20,to=x+half+20;
         piece(c,from,to,TALL,INK,1,s=>{
@@ -432,7 +434,7 @@ function buildUtopia(w){
         heap(c,shelf(random(44),1420,w+60,-10,()=>34,46),clouds,[-.6,-.78]);
         heap(c,shelf(random(8),ISLE.x-220,ISLE.x+220,-4,()=>4,24),clouds,[-.6,-.78]);
     });
-    const ship=finish(outlined(sheet(330,150,c=>{
+    const ship=yield* finishSteps(outlined(sheet(330,150,c=>{
         // Hull of a white airship with blue panels and gold ribs, nose to the right.
         const hull=(color,x,y,rx,ry)=>ball(c,color,x,y,rx,ry);
         poly(c,DOME[3],[[52,58],[6,18],[4,60],[42,66]]);poly(c,DOME[1],[[52,58],[14,24],[12,56],[42,62]]);
@@ -453,7 +455,7 @@ function buildUtopia(w){
         for(let x=116;x<228;x+=13){box(c,INK,x,116,9,8);box(c,'#bfe8ff',x+1,117,4,6);}
         box(c,INK,84,104,26,4);ball(c,GOLD[2],84,106,7,6);
     }),INK,2));
-    const flat=finish(base);
+    const flat=yield* finishSteps(base);
     // Birds: wings up, level and down.
     const birds=[-1,-.35,.3,.75].map(flap=>finish(outlined(sheet(74,54,c=>{
         const y=27;
@@ -543,9 +545,9 @@ function crown(c,x,y,tiers){
     for(let i=0;i<8;i++){ball(c,'#202236',x,y-6-i*6,13-i*1.2,3.2);ball(c,'#d08a52',x-1,y-7-i*6,11-i*1.1,1.6);}
     ball(c,'#efbc78',x,y-60,5);ball(c,'#fff0c4',x-1,y-61,2.4);
 }
-function buildGate(w){
+function* buildGate(w){
     const wide=WIDE,mid=wide/2;
-    const sky=finish(layer(wide,c=>{
+    const sky=yield* finishSteps(layer(wide,c=>{
         box(c,fade(c,0,-TALL,0,0,'#040a1b','#050d20','#071229'),0,-TALL,wide,TALL+1);
         stars(c,random(303),wide,240,['#d7f8ff','#ffe9cf'],.62);
         // Long lit streamers of high cloud.
@@ -555,7 +557,7 @@ function buildGate(w){
             for(let j=0;j<5;j++)ball(c,j%2?'#2b3a5c66':'#1a294c88',x+j*l*.2,y+Math.sin(j*2+i)*5,l*.2,3+g()*4);
         }
     }));
-    const temple=finish(layer(wide,c=>{
+    const temple=yield* finishSteps(layer(wide,c=>{
         piece(c,mid-640,mid-370,210,'#0b1022',2,s=>crown(s,mid-505,-2,[[122,34,30],[100,28,30]]));
         piece(c,mid+500,mid+760,210,'#0b1022',2,s=>crown(s,mid+640,-2,[[118,34,32],[100,30,30]]));
         box(c,fade(c,0,-190,0,0,'#46507c00','#5c4a7088'),0,-200,wide,200);
@@ -563,7 +565,7 @@ function buildGate(w){
         piece(c,mid-126,mid+318,TALL,'#0b1022',2,s=>crown(s,mid+96,34,[[214,46,42],[176,40,40],[138,34,38]]));
         c.clearRect(0,-12,wide,20);
     }));
-    const bank=finish(layer(wide,c=>{
+    const bank=yield* finishSteps(layer(wide,c=>{
         // Dark heaps with a bright rim where the lamps and the moon catch them:
         // the light tone goes down first and the body covers it from below.
         const g=random(52),rim={reach:.17,shrink:.06};
@@ -571,13 +573,13 @@ function buildGate(w){
         heap(c,shelf(g,-60,wide+60,-4,x=>Math.max(0,Math.abs(x-mid-96)-170)*.06,34),['#f0a070','#a8627a','#4c3f69','#2f2d56'],[.4,.95],rim);
         heap(c,shelf(g,-60,wide+60,-3,()=>0,17),['#c9786a','#70507a','#252548'],[.4,.95],rim);
     },170));
-    const lantern=finish(outlined(sheet(46,60,c=>{
+    const lantern=yield* finishSteps(outlined(sheet(46,60,c=>{
         poly(c,'#d9571f',[[7,8],[39,8],[35,50],[11,50]]);poly(c,'#ff9034',[[9,14],[37,14],[34,50],[12,50]]);poly(c,'#ffcf6a',[[12,24],[34,24],[32,50],[14,50]]);
         poly(c,'#fff2bc',[[16,34],[30,34],[29,50],[17,50]]);box(c,'#8a2f22',22,8,2,42);box(c,'#8a2f22',8,8,30,3);box(c,'#6e2420',11,49,24,4);
         poly(c,'#b8401f',[[7,8],[12,2],[34,2],[39,8]]);
     }),'#2a1020',2));
     // The carp, nose to the right. It is drawn in slices so that it swims.
-    const carp=finish(outlined(sheet(270,96,c=>{
+    const carp=yield* finishSteps(outlined(sheet(270,96,c=>{
         const y=48,back=u=>y-6-26*Math.pow(Math.sin(Math.PI*clamp(u*.86+.1,0,1)),.75),belly=u=>y+6+24*Math.pow(Math.sin(Math.PI*clamp(u*.86+.1,0,1)),.75);
         poly(c,'#c02c26',[[66,y],[8,8],[30,44],[6,88]]);poly(c,'#f2643a',[[62,y],[20,20],[36,44]]);poly(c,'#ffd27a',[[14,14],[24,26],[34,42],[28,40]]);
         const body=[],under=[];for(let i=0;i<=30;i++){const u=i/30;body.push([50+u*205,back(u)]);under.push([50+u*205,belly(u)]);}
@@ -638,8 +640,10 @@ function drawGate(c,view){
 
 // ------------------------------------------------------------------------
 const place=(id,build,draw)=>({
-    paint(c,w,h){
-        if(built[id]?.w!==w)built[id]=build(w);
+    paint(...args){for(const _ of this.steps(...args));},
+    // The same, a little at a time.
+    *steps(c,w,h){
+        if(built[id]?.w!==w)built[id]=yield* build(w);
         // The still picture is the first moment, seen from the middle.
         const view={W:w,H:h,w,h,k:1,state:{tick:0},at:(x,y)=>[x,h+y*h/TALL]};
         c.save();c.scale(1,h/TALL);

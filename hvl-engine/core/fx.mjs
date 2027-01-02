@@ -570,29 +570,26 @@ export function createFx(){
         // Key light from the sun, moon or lamps, and bounce light off the
         // floor, added onto the body only.
         if(at&&(light.keyAlpha>0||light.bounceAlpha>0||local)){
-            const glow=layer('glow',W,H),g=glow.ctx;
-            g.globalCompositeOperation='source-over';clear(g);
+            // Light only the existing paint. Additive blending bleaches ink lines.
+            const g=body.ctx,add=(ramp,alpha)=>{g.globalAlpha=alpha*.65;g.fillStyle=ramp;fill(g);g.globalAlpha=1;};
             if(light.keyAlpha>0){
                 const side=light.keySide,reach=90*zoom;
                 const ramp=side?g.createLinearGradient(at.x+side*reach,0,at.x-side*reach*.6,0):g.createLinearGradient(0,floor-230*zoom,0,floor-40*zoom);
                 ramp.addColorStop(0,light.key);ramp.addColorStop(1,light.key+'00');
-                g.globalAlpha=light.keyAlpha;g.fillStyle=ramp;fill(g);
+                add(ramp,light.keyAlpha);
             }
             if(light.bounceAlpha>0){
                 const up=g.createLinearGradient(0,floor,0,floor-110*zoom);
                 up.addColorStop(0,light.bounce);up.addColorStop(1,light.bounce+'00');
-                g.globalAlpha=light.bounceAlpha;g.fillStyle=up;fill(g);
+                add(up,light.bounceAlpha);
             }
             if(local){
                 // The fire, lamp or sign they are standing near.
                 const cx=at.x+local.side*94*zoom,cy=floor-(166+(at.up??0))*zoom;
                 const ramp=g.createRadialGradient(cx,cy,0,cx,cy,164*zoom);
                 ramp.addColorStop(0,local.color);ramp.addColorStop(1,local.color+'00');
-                g.globalAlpha=local.alpha;g.fillStyle=ramp;fill(g);
+                add(ramp,local.alpha);
             }
-            // Light only the existing paint. Additive blending bleaches ink lines.
-            g.globalAlpha=1;
-            body.ctx.globalAlpha=.65;copy(body.ctx,glow.canvas,box);body.ctx.globalAlpha=1;
         }
         body.ctx.restore();
         copy(c,body.canvas,box);
@@ -632,6 +629,9 @@ export function createFx(){
             const spacing=amb.fgSpacing??560,bleed=stage.backdrop?.bleed??0;
             for(let wx=-bleed-120,i=0;wx<stage.width+bleed+240;wx+=spacing,i++){
                 const x=W/2+(screenX(wx+hash(i*13)*spacing*.4)-W/2)*FG_PARALLAX,s=zoom*(amb.fgScale??1)*(1+hash(i*7)*.3);
+                // Tall things stand only towards the two ends, so the middle of
+                // the fight stays clear.
+                if(['vent','marble','grass'].includes(kind)&&Math.abs(wx-stage.width/2)<stage.width*.36)continue;
                 if(x<-260*s||x>W+260*s)continue;
                 g.save();g.translate(x,low);g.scale(s*(i%2?-1:1),s);
                 FG_SHAPES[kind]?.(g,dark,edge,i,t);

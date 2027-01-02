@@ -13,6 +13,7 @@
 //
 // Drawing only. It reads the match state and never changes it.
 import {ROOF} from './stage-heights.mjs';
+import {PIXEL} from './retro-look.mjs';
 import {hash as roll,mist,outlined,random,underside} from './heights-wild.mjs';
 
 export const PLAINS_ART='assets/fractured-plains.png';
@@ -38,6 +39,9 @@ export function horizonOf(floor,ground,zoom){
 }
 
 const canvasOf=(w,h)=>Object.assign(document.createElement('canvas'),{width:Math.ceil(w),height:Math.ceil(h)});
+// A canvas that is read back lives in main memory and is sent to the graphics
+// chip again whenever it is drawn. Pictures drawn every frame are kept plain.
+const plain=canvas=>{const out=canvasOf(canvas.width,canvas.height);out.getContext('2d').drawImage(canvas,0,0);return out;};
 const pen=canvas=>{const c=canvas.getContext('2d',{willReadFrequently:true});c.imageSmoothingEnabled=false;return c;};
 // The painting is made of 3-pixel blocks, so every cut follows them.
 function cut(image,box,outline,keep){
@@ -146,15 +150,15 @@ function paintBanner(image){
         (r,g,b)=>r+g+b<190||b>r*1.18||r>150&&b>150&&g<200&&b>g);
     const pole=cut(image,box,[[1664,440],[1672,440],[1672,560],[1654,650],[1632,896],[1608,896],[1622,790],[1642,650],[1660,500],[1596,518],[1594,504]],
         (r,g,b)=>r+g+b<235);
-    return {cloth,pole,foot:[1620-x,892-y],w:box[2],h:box[3]};
+    return {cloth:plain(cloth),pole:plain(pole),foot:[1620-x,892-y],w:box[2],h:box[3]};
 }
 function paintRock(image){
-    return cut(image,[522,794,480,147],[[524,800],[525,850],[560,806],[590,797],[668,794],[690,818],[686,862],[672,880],[672,905],[718,899],[742,919],[788,911],
-        [816,924],[898,901],[950,911],[1000,938],[1000,941],[522,941]]);
+    return plain(cut(image,[522,794,480,147],[[524,800],[525,850],[560,806],[590,797],[668,794],[690,818],[686,862],[672,880],[672,905],[718,899],[742,919],[788,911],
+        [816,924],[898,901],[950,911],[1000,938],[1000,941],[522,941]]));
 }
 // A column of the ruined arcade, big enough to stand beside the fighters.
 function paintColumn(image){
-    return cut(image,[1500,592,92,222],[[1512,606],[1530,597],[1578,602],[1581,628],[1576,640],[1578,700],[1584,776],[1574,800],[1524,806],[1522,760],[1524,640],[1513,630]]);
+    return plain(cut(image,[1500,592,92,222],[[1512,606],[1530,597],[1578,602],[1581,628],[1576,640],[1578,700],[1584,776],[1574,800],[1524,806],[1522,760],[1524,640],[1513,630]]));
 }
 
 // ------------------------------------------------------------------ plaza
@@ -540,15 +544,16 @@ function air(c,W,top,bottom,color,alpha){
 function paintFloor(c,{W,H,floor,zoom,camera,stage},plaza,horizon,pulse,shock){
     const {rows,w,step}=plaza,span=floor-horizon,offset=camera-stage.width/2;
     if(horizon+span*PLAZA[0]>=H)return;
-    const first=Math.max(0,Math.floor(horizon+span*PLAZA[0])),[from,to]=PLAZA,part=REST_ZOOM/(zoom*step);
+    const block=y=>Math.floor(y/PIXEL)*PIXEL,first=Math.max(0,block(horizon+span*PLAZA[0])),[from,to]=PLAZA,part=REST_ZOOM/(zoom*step);
     const strip=(canvas,y)=>{
-        const near=(y+.5-horizon)/span,row=clamp(Math.floor((near-from)/(to-from)*rows),0,rows-1);
+        const near=(y+PIXEL/2-horizon)/span,row=clamp(Math.floor((near-from)/(to-from)*rows),0,rows-1);
         const sw=W*part,sx=w/2+offset*REST_ZOOM*near/step-sw/2;
-        c.drawImage(canvas,sx,row,sw,1,0,y,W,1);
+        c.drawImage(canvas,sx,row,sw,1,0,y,W,PIXEL);
     };
-    for(let y=first;y<H;y++)strip(plaza.canvas,y);
+    // One strip for each row of blocks in the finished picture (retro-look.mjs).
+    for(let y=first;y<H;y+=PIXEL)strip(plaza.canvas,y);
     c.save();c.globalCompositeOperation='lighter';c.globalAlpha=Math.min(1,.02+pulse*.2+shock*.5);
-    for(let y=Math.max(first,Math.floor(horizon+span*.7));y<Math.min(H,horizon+span*1.75);y++)strip(plaza.glow,y);
+    for(let y=Math.max(first,block(horizon+span*.7));y<Math.min(H,horizon+span*1.75);y+=PIXEL)strip(plaza.glow,y);
     c.restore();
 }
 
@@ -575,10 +580,13 @@ function shade(c,dir,width,length){
 function flag(c,{cloth,pole,foot,w,h},k,x,tick,shock){
     const at=-foot[0]*k,top=-foot[1]*k,gust=gustAt(x,tick,shock);
     c.drawImage(pole,at,top,w*k,h*k);
-    // Row by row: still at the crossbar, loose at the hem.
-    for(let y=36;y<300;y+=3){
-        const loose=(y-36)/264,wave=Math.round((Math.sin(y*.035-tick*.13+x)*9*loose-loose*loose*26*gust)/3)*3;
-        c.drawImage(cloth,0,y,w,3,at+wave*k,top+y*k,w*k,3*k+.6);
+    // Row by row: still at the crossbar, loose at the hem. Rows that have
+    // swung equally far go down together.
+    const waveAt=y=>{const loose=(y-36)/264;return Math.round((Math.sin(y*.035-tick*.13+x)*9*loose-loose*loose*26*gust)/3)*3;};
+    for(let y=36;y<300;){
+        const wave=waveAt(y);let end=y+3;
+        while(end<300&&waveAt(end)===wave)end+=3;
+        c.drawImage(cloth,0,y,w,end-y,at+wave*k,top+y*k,w*k,(end-y)*k+.6);y=end;
     }
 }
 // Sand running low over the stones, ahead of the wind.

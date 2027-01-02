@@ -57,6 +57,14 @@ export function recolorPixel(r,g,b,row,look,head=false){
 }
 
 // A recoloured copy of the sheet for one look (one canvas per look, made once).
+// The menu and the fight each load their own copy of a picture. Work done on
+// one counts for the other.
+const copies=new Map();
+export function samePicture(image){
+    if(!image?.src||!image.naturalWidth)return image;
+    if(!copies.has(image.src))copies.set(image.src,image);
+    return copies.get(image.src);
+}
 const sheets=new WeakMap();
 export function audienceSheet(image,lookIndex,rowHeight=160){
     const look=AUDIENCE_LOOKS[lookIndex%AUDIENCE_LOOKS.length];
@@ -82,7 +90,19 @@ export function audienceSheet(image,lookIndex,rowHeight=160){
 
 // The same crowd as another species, in the same outfits.
 const crocodiles=new WeakMap();
-export function speciesSheet(image,lookIndex,species){
+// Dresses one more of a stage's people; false once everyone is ready.
+export function crowdAhead(stage,image){
+    const audience=stage?.audience,picture=samePicture(image);
+    if(!audience||!picture||typeof document==='undefined')return false;
+    for(const look of new Set(audience.people.map(personLook))){
+        const known=(audience.species==='crocodile'?crocodiles:sheets).get(picture);
+        if(known?.has(look)||audience.species!=='crocodile'&&!Object.keys(AUDIENCE_LOOKS[look%AUDIENCE_LOOKS.length]).length)continue;
+        speciesSheet(picture,look,audience.species);return true;
+    }
+    return false;
+}
+export function speciesSheet(original,lookIndex,species){
+    const image=samePicture(original);
     const sheet=audienceSheet(image,lookIndex);
     if(species!=='crocodile'||!image||typeof document==='undefined')return sheet;
     let byLook=crocodiles.get(image);if(!byLook){byLook=new Map();crocodiles.set(image,byLook);}

@@ -116,5 +116,7 @@ export function crocodileSheet(sheet,original,look,isSkin){
         if(cel.hands){const [x0,y0,x1,y1]=cel.hands;c.drawImage(dressed,X+x0,Y+y0,x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);}
         c.restore();
     }));
-    return out;
+    // A canvas that is read back is slow to draw from every frame.
+    const kept=canvas();kept.getContext('2d').drawImage(out,0,0);
+    return kept;
 }

@@ -72,7 +72,7 @@ const standalone=JSON.stringify({config,art:Object.fromEntries(embedded)}).repla
 const page=await read('index.html');
 const scoped=page.match(/<script type="importmap" id="game-modules">([\s\S]*?)<\/script>/);
 const {scopes}=JSON.parse(scoped[1]);
-if(studioArt)delete scopes['./app.mjs']['./core/render.mjs'];
+if(studioArt)for(const from of ['./app.mjs','./showpiece.mjs'])delete scopes[from]['./core/render.mjs'];
 const imports={},pending=new Set(['app.mjs']);
 for(const name of pending){
     const code=(await read(name)).replace(

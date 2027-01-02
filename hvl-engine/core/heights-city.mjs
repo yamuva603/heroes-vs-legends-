@@ -9,7 +9,7 @@
 // upper sky is empty, front(c,view) draws over the picture itself; it takes the
 // same view as animate() but comes after the picture, at every lift.
 // Things that move are drawn once to a small canvas and only copied each frame.
-import {brush} from './paint-finish.mjs';
+import {brushSteps} from './paint-finish.mjs';
 import {PALETTE_LEVELS,STAGE_PAINTERS} from './stage-painters.mjs';
 
 const WIDE=1816,TALL=320,TAU=Math.PI*2;
@@ -43,17 +43,19 @@ function box(c,x,y,w,h,fill,line,width=2){
 }
 // The pictures' own pixel finish (stage-painters.mjs, pixelate): the same colour
 // steps, ordered dither and grain, so the heights are not smoother than the stage.
-function finish(canvas,{levels=PALETTE_LEVELS,grain=4,strokes}={},seam=null){
-    const c=canvas.getContext('2d'),{width:w,height:h}=canvas,image=brush(c.getImageData(0,0,w,h),{...strokes,seam}),d=image.data;
+function finish(...args){for(const _ of finishSteps(...args));return args[0];}
+function* finishSteps(canvas,{levels=PALETTE_LEVELS,grain=4,strokes}={},seam=null){
+    const c=canvas.getContext('2d'),{width:w,height:h}=canvas,image=c.getImageData(0,0,w,h),d=image.data;
+    yield* brushSteps(image,{...strokes,seam});
     const step=255/(levels-1),values=new Uint8ClampedArray(levels+2);
     for(let i=0;i<values.length;i++)values[i]=Math.round(i*step);
     let seed=5;
-    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+    for(let y=0,i=0;y<h;y++){if(y%60===0)yield;for(let x=0;x<w;x++,i+=4){
         if(!d[i+3])continue;
         seed=Math.imul(seed,1103515245)+12345|0;
         const noise=((seed>>>16&255)/255-.5)*grain,nudge=((BAYER[(y&3)*4+(x&3)]+.5)/16-.5)*.55+.5;
         for(let k=i;k<i+3;k++){const at=(d[k]+noise)/step+nudge;d[k]=at<0?0:values[at|0];}
-    }
+    }}
     c.putImageData(image,0,0);
     return canvas;
 }
@@ -97,10 +99,10 @@ function lamps(name,text,color,{size=16,pitch=3,dot=2}={}){
 // Paints in stage pixels, gives that the pixel finish and lays it on the canvas.
 // The work canvas is one made for reading back, which halves the wait. `after`
 // paints in the canvas's own pixels, for what has to line up with the picture.
-function paintWide(c,w,h,look,draw,after){
+function* paintWide(c,w,h,look,draw,after){
     const work=canvasOf(w,h),x=work.getContext('2d',{willReadFrequently:true});
     x.save();x.scale(w/WIDE,h/TALL);draw(x);x.restore();after?.(x);
-    finish(work,look,'bottom');c.drawImage(work,0,0);
+    yield* finishSteps(work,look,'bottom');c.drawImage(work,0,0);
 }
 const TOKYO_LOOK={levels:36,grain:9};
 
@@ -143,8 +145,8 @@ function stationDome(c,x,base){
 }
 const VIADUCT=260;
 const tokyo={
-    paint(c,w,h,picture){
-        paintWide(c,w,h,TOKYO_LOOK,c=>{
+    *steps(c,w,h,picture){
+        yield* paintWide(c,w,h,TOKYO_LOOK,c=>{
             const rnd=random(31);
             c.fillStyle=shade(c,0,0,0,250,'#141b78','#2139b4','#3f52dc','#8b52cc','#d862b4');c.fillRect(0,0,WIDE,TALL);
             // Flat evening clouds, dark above and lit pink from below.
@@ -324,8 +326,8 @@ function drawCity(c){
     c.globalCompositeOperation='source-over';
 }
 const rooftop={
-    paint(c,w,h){
-        paintWide(c,w,h,NIGHT,c=>{
+    *steps(c,w,h){
+        yield* paintWide(c,w,h,NIGHT,c=>{
             const rnd=random(52);
             c.fillStyle=shade(c,0,0,0,TALL,[0,'#1a1140'],[.4,'#24144a'],[.75,'#120c2c'],[.95,'#070919'],[1,'#060818']);c.fillRect(0,0,WIDE,TALL);
             for(let i=0;i<150;i++){c.globalAlpha=.3+rnd()*.6;c.fillStyle=rnd()<.2?'#ffd9f2':'#e6ecff';const s=rnd()<.2?2:1;c.fillRect(rnd()*WIDE,rnd()*316,s,s);}
@@ -428,8 +430,8 @@ function crowd(c,w,h,seed,body,edge){
 }
 const FANS=[[322,166],[1494,166]],FAN=78;
 const arena={
-    paint(c,w,h){
-        paintWide(c,w,h,PIT,c=>{
+    *steps(c,w,h){
+        yield* paintWide(c,w,h,PIT,c=>{
             const rnd=random(83);
             c.fillStyle=shade(c,0,0,0,TALL,'#120e14','#251a20','#38202a','#1c1418');c.fillRect(0,0,WIDE,TALL);
             // Concrete bays, stained, with the roof ribs running over them.
@@ -605,8 +607,8 @@ function drawRing(c){
     disc(c,0,0,30,NOTCH);disc(c,0,0,27,'#e8b64a');disc(c,0,0,17,'#fff0b8');
 }
 const ruins={
-    paint(c,w,h){
-        paintWide(c,w,h,{},c=>{
+    *steps(c,w,h){
+        yield* paintWide(c,w,h,{},c=>{
         const rnd=random(19);
         c.fillStyle=shade(c,0,0,0,TALL,[0,'#4c2f68'],[.32,'#3a2f6c'],[.7,'#252c60'],[1,'#1f2a58']);c.fillRect(0,0,WIDE,TALL);
         for(let i=0;i<70;i++){c.globalAlpha=.35+rnd()*.5;c.fillStyle='#ffe8d0';const s=rnd()<.25?2:1;c.fillRect(rnd()*WIDE,rnd()*300,s,s);}c.globalAlpha=1;
@@ -664,3 +666,5 @@ const ruins={
 };
 
 export const CITY_HEIGHTS={'tokyo-station':tokyo,'night-rooftop':rooftop,'underground-arena':arena,'sunset-ruins':ruins};
+// `steps` paints a little at a time, for menus; `paint` does it all at once.
+for(const entry of Object.values(CITY_HEIGHTS))entry.paint=(...args)=>{for(const _ of entry.steps(...args));};

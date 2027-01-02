@@ -27,17 +27,19 @@ function noise(x,y){
     return top+(low-top)*v;
 }
 const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
-export const BRUSH={warp:1.5,strokes:.2,steps:15,ragged:.95,ink:.5,lit:.16,edge:15,vivid:1.1,contrast:1.08,middle:96};
+export const BRUSH={warp:1.3,strokes:.11,steps:15,ragged:.95,ink:.5,lit:.16,edge:15,vivid:1.1,contrast:1.08,middle:96};
 
 // Night maps: little windows stay square, and nothing sinks into black.
-export const NIGHT={warp:.6,strokes:.17,ink:.4,contrast:1.12,middle:14};
+export const NIGHT={warp:.6,strokes:.1,ink:.4,contrast:1.12,middle:14};
 
-const FADE=46;
+const FADE=46,ROWS=24;
 // Works on an ImageData-like {data,width,height} in place. `floor` is the row
 // the ground starts on: below it strokes lie flatter and wider. `seam` names the
 // edge, 'top' or 'bottom', where another picture carries on (the heights over a
 // map): the brushwork fades out toward it on both, so they meet in plain paint.
-export function brush(image,{floor=image.height,seam=null,...over}={}){
+export function brush(image,options){for(const _ of brushSteps(image,options));return image;}
+// The same, pausing after every few rows so a menu can carry on between them.
+export function* brushSteps(image,{floor=image.height,seam=null,...over}={}){
     noiseGrid();
     const {warp:wander,strokes,steps,ragged,ink,lit,edge,vivid,contrast,middle}={...BRUSH,...over},{width:w,height:h,data:d}=image,src=new Uint32Array(d.buffer.slice(d.byteOffset,d.byteOffset+d.length)),from=new Uint32Array(w*h),out=new Uint32Array(d.buffer,d.byteOffset,w*h),lum=new Float32Array(w*h),alpha=new Uint8Array(w*h);
     const full=y=>seam?ease(((seam==='top'?y:h-1-y)-3)/FADE):1;
@@ -45,6 +47,7 @@ export function brush(image,{floor=image.height,seam=null,...over}={}){
     // block on screen. It is most of the work.
     const half=(w>>1)+1,one=new Float32Array(half),two=new Float32Array(half);
     for(let y=0;y<h;y++){
+        if(y&&y%ROWS===0)yield;
         const warp=wander*full(y);
         if(!(y&1))for(let n=0;n<half;n++){one[n]=noise(n/3,y/6)-.5;two[n]=noise(n/3+91,y/6+37)-.5;}
         for(let x=0;x<w;x++){
@@ -59,6 +62,7 @@ export function brush(image,{floor=image.height,seam=null,...over}={}){
     }
     const step=255/steps;
     for(let y=0;y<h;y++){
+        if(y%ROWS===0)yield;
         const much=full(y),ground=y>=floor,near=ground?1+(y-floor)/60:1;
         if(!(y&1)||y===floor)for(let n=0;n<half;n++){
             const x=n*2;

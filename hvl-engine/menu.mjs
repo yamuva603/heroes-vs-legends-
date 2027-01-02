@@ -3,7 +3,8 @@
 // through onStart and never touches the match itself.
 import {personaOf} from './core/cpu-mind.mjs';
 import {PAINTING,createPlainsWind} from './plains-wind.mjs';
-import {paintedThumbnail} from './core/stage-painters.mjs';
+import {paintAhead,paintedThumbnail} from './core/stage-painters.mjs';
+import {stageAhead} from './core/stage-ready.mjs';
 import {sceneOf,sceneThumbnail} from './core/plains-scene.mjs';
 import {carve,drawBanner,drawPennant,keptStone} from './core/stone.mjs';
 import {CAST,SCENE,SPLIT,castHeroes,clipLength,orbPair,drawFigure,drawLedge,drawScene,drawStage,drawVersus,shatter} from './showpiece.mjs';
@@ -361,18 +362,27 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
     const stageView=el('canvas','menu-stage-view');stageView.width=960;stageView.height=540;stageView.setAttribute('aria-hidden','true');
     const strip=el('div','menu-stage-strip'),ledge=el('canvas','menu-stage-ledge');ledge.setAttribute('aria-hidden','true');
     const stageRow=el('div','menu-stages');
-    // Painted stages take tens of milliseconds each to draw, so their cards
-    // are painted one at a time while the title sits idle instead of before
-    // it appears; reaching stage select first paints whatever is left. This
+    // Painted stages take a while to draw, so their cards
+    // are painted a few rows at a time while the title sits idle instead of before
+    // it appears, and go on filling in on the stage screen if need be. This
     // also readies each stage's full backdrop for the fight.
     const unpainted=[];
     function paintCard(){
-        const next=unpainted.shift();if(!next)return false;
+        const next=unpainted.shift();if(!next)return readyNext();
         const [art,item]=next,scene=sceneOf(item),source=scene&&image(scene.art);
         // A scene is prepared a step at a time, keeping its place in the line.
         if(source&&scene.prepare(source)){unpainted.unshift(next);return true;}
+        // So is a painted map.
+        if(paintAhead(item)){unpainted.unshift(next);return true;}
         const picture=paintedThumbnail(item)??sceneThumbnail(item,image);
         if(picture)art.style.backgroundImage='url("'+picture+'")';
+        return true;
+    }
+    // With every card painted, get the crowds and the skies ready as well.
+    const waiting=[...stages];
+    function readyNext(){
+        if(!waiting.length)return false;
+        if(!stageAhead(waiting[0],image))waiting.shift();
         return true;
     }
     function paintCardsWhenIdle(){
@@ -517,7 +527,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
         if(name==='options')paintOptions();
         if(name==='title'){if(from!=='title'||!heroes.length)rollHeroes();paintTitle();}
         if(name==='select')paintSelect();
-        if(name==='stage'){while(paintCard());paintStage();warm();sendStage();}
+        if(name==='stage'){paintStage();warm();sendStage();}
         loop();
     }
     // `again`: straight back to the characters, with the sides already picked.
@@ -864,7 +874,7 @@ export function createMenu({root,project,roster,stages,onStart,onStudio,onWarm=(
             const now=performance.now(),tick=Math.floor((now-started)/1000*60);
             if(screen==='title')drawWind(tick);
             if(screen==='title'&&!title.classList.contains('awaiting')){drawFlags(tick);drawTitle(tick);}
-            if(screen==='stage')drawStage(stageView.getContext('2d'),stages[stageIndex],tick,teamSpecs(),image);
+            if(screen==='stage')drawStage(stageView.getContext('2d'),stages[stageIndex],tick,teamSpecs(),image,project);
             if(screen==='splash')drawVersus(splashView.getContext('2d'),tick,teamSpecs(),image);
             if(screen==='select')sides.forEach((view,side)=>{
                 // A new pick strikes a pose: their heavy punch, once.

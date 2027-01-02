@@ -135,7 +135,7 @@ function lamp(c,x,y){
         rect(c,'#dfa648',x-9,y+d*36,18,2);
     }
 }
-function bridge(c,W,H,F,rnd,lamps){
+function* bridge(c,W,H,F,rnd,lamps){
     const mid=W/2;
     // Maple branches and vermilion gate frame the opening onto the valley.
     for(const d of [-1,1]){
@@ -146,6 +146,7 @@ function bridge(c,W,H,F,rnd,lamps){
                 const ax=x-218+rnd()*390,ay=110+rnd()*155;
                 line(c,'#26172a',5+rnd()*11,x-30,325,x-62,ay+50,ax,ay);
                 canopy(c,rnd,ax,ay,104,48,i%3===0);
+                if(i%2)yield;
             }
         }
         const x=286;
@@ -230,7 +231,7 @@ function compose(data,far,hill){
     data.far=far;data.hill=hill;
 }
 export const emberGate={
-    paint(c,W,H,F){
+    *paint(c,W,H,F){
         const rnd=seed(),pad=Math.ceil(W*.34);
         function layer(w,paint){
             const src=document.createElement('canvas');
@@ -238,10 +239,10 @@ export const emberGate={
             paint(src.getContext('2d'));return src;
         }
         const lamps=[-695,-450,-226,226,450,695].map(x=>W/2+x);
-        const data={W,F,pad,lamps,overlay:c.canvas,
-            sky:layer(W+2*pad,g=>valley(g,W+2*pad,F,rnd)),
-            ridge:layer(W+2*pad,g=>ridge(g,W+2*pad,F,rnd)),
-            deck:layer(W,g=>bridge(g,W,H,F,rnd,lamps))};
+        const data={W,F,pad,lamps,overlay:c.canvas};
+        data.sky=layer(W+2*pad,g=>valley(g,W+2*pad,F,rnd));yield;
+        data.ridge=layer(W+2*pad,g=>ridge(g,W+2*pad,F,rnd));yield;
+        let deck;data.deck=layer(W,g=>{deck=bridge(g,W,H,F,rnd,lamps);});yield* deck;
         compose(data,0,0);
         return data;
     },

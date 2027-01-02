@@ -37,6 +37,6 @@ export function visualPose(spec,state,age,facing){
     return pose({...spec,animations:pack.clips,states:{},techniqueArtVersion:0},state,age,facing);
 }
 
-export function renderGame(canvas,cache){
-    return preview(render(canvas,cache),cache,roster,artFor);
+export function renderGame(canvas,cache,options){
+    return preview(render(canvas,cache,options),cache,roster,artFor);
 }

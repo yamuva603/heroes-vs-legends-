@@ -39,7 +39,8 @@ repository. `AGENTS.md` remains the binding repository instruction file.
 | Tokyo's crocodiles | `core/crocodile-crowd.mjs`: turns the audience sheet into crocodiles in the same outfits. A stage opts in with `audience.species:"crocodile"` |
 | Fight sounds | `core/fight-sound.mjs`: which real recordings in `assets/sfx/` each hit, block and swing plays, and each fighter's kit (which moves use a weapon, and its pitch). `sound()` in `app.mjs` calls it |
 | Supers | `core/super-cinema.mjs` draws the cut-in, the burst behind the last hit and the damage total. `pauseOf` in `core/arcade-rules.mjs` sets how long the fight stops; `state.cinema` says whose super it is. To use close-up art, add `assets/supers/<id>.png` (head and shoulders, facing right, transparent) and the id to `CLOSE_UPS` |
-| Big menu moments | `showpiece.mjs`: the scene beside the title bars (new fighters per mode and every `CAST` ticks, the Battle Tower campfire), the VS split, the live stage preview, the results banner and `shatter()` between screens |
+| Getting a map ready | `core/stage-ready.mjs`: `stageAhead(stage,cache)` does one small piece of a map (picture, crowd, heights) and returns false when nothing is left. Menus call it when idle. Painters and heights that take long are generators: `yield` between pieces |
+| Big menu moments | `showpiece.mjs`: the scene beside the title bars (new fighters per mode and every `CAST` ticks, the Battle Tower campfire), the VS split, the live stage preview (the fight renderer with `hud:false`), the results banner and `shatter()` between screens |
 | Regression coverage | `tests/` |
 
 Do not replace these files with an older handoff or standalone HTML artifact.
