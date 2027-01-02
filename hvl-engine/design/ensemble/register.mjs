@@ -12,6 +12,16 @@ export function register(data,art,only){
         const dir='design/incoming/'+id+'/',path=dir+'frames.json';
         if(!existsSync(path))continue;
         const manifest=JSON.parse(readFileSync(path)),tiles=new Map();
+        // Subdivide single held reactions only. Keep all non-art data on each tick.
+        for(const state of new Set(manifest.filter(m=>m.ticks!=null).map(m=>m.state))){
+            assert(['hit','reaction-low-hit'].includes(state));
+            const clip=p.clips[state],parts=manifest.filter(m=>m.state===state);
+            assert(parts.every((m,i)=>m.start===i&&m.end===i+1&&Number.isInteger(m.ticks)&&m.ticks>0));
+            const total=frames=>frames.reduce((sum,f)=>sum+f.ticks,0);
+            assert.equal(total(clip.frames),total(parts),state);
+            if(clip.frames.length===1)clip.frames=parts.map(({ticks})=>({...clip.frames[0],ticks}));
+            else assert.deepEqual(clip.frames.map(f=>f.ticks),parts.map(m=>m.ticks));
+        }
         const image='assets/roster/'+id+'/cleanup.png';
         let width=0,height=0;
         for(const {file} of manifest){
